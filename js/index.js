@@ -1,7 +1,7 @@
 // Homepage data comes from the always-on helper (api.ibadhasan.com), so it works even when
-// the home PC is off. No Firebase, no third-party trackers.
+// the home PC is off. No Firebase, no third-party trackers, no fonts to download.
 const EDGE = 'https://api.ibadhasan.com';
-const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = (id) => document.getElementById(id);
 
 // Count a visit once per browser session (city and country come from Cloudflare; no IP is kept)
 try {
@@ -11,140 +11,226 @@ try {
   }
 } catch (e) {}
 
-// Navigation Logic
-document.querySelectorAll('.pub-nav-link').forEach(link => {
-  link.addEventListener('click', (e) => {
-    document.querySelectorAll('.pub-nav-link').forEach(l => l.classList.remove('active')); 
-    e.currentTarget.classList.add('active');
-    document.querySelectorAll('.view-container').forEach(v => v.classList.remove('active'));
-    document.getElementById(`pub-view-${e.currentTarget.getAttribute('data-pubtarget')}`).classList.add('active'); 
-    if(navigator.vibrate) navigator.vibrate(10);
-  });
-});
+$('year').textContent = new Date().getFullYear();
 
-let vcardData = { name: "Ibad Hasan", phone: "", email: "" };
-let publicPhotos = [];
+const vcard = { name: 'Ibad Hasan', phone: '', email: '' };
+let photos = [];
 
-// Profile and exhibition, set from The Lair's Settings
-fetch(`${EDGE}/public/site`).then(r => r.json()).then(({ profile = {}, exhibition = [] }) => {
-  const d = profile;
-  if (d.heroTitle) document.getElementById('dynamic-hero-title').textContent = d.heroTitle;
-  if (d.heroSub) document.getElementById('dynamic-hero-desc').textContent = d.heroSub;
-  if (d.bio) document.getElementById('dynamic-bio-text').textContent = d.bio;
-  if (d.email) {
-    document.getElementById('contact-email-link').href = `mailto:${d.email}`;
-    document.getElementById('contact-email-text').textContent = d.email;
+const text = (v) => (typeof v === 'string' ? v.trim() : '');
+
+// Only ever link to a normal web address, whatever was typed in Settings
+function webLink(v) {
+  let s = text(v);
+  if (!s) return '';
+  if (!/^https?:\/\//i.test(s)) s = `https://${s}`;
+  try {
+    const u = new URL(s);
+    return (u.protocol === 'https:' || u.protocol === 'http:') && u.hostname.includes('.') ? u.href : '';
+  } catch (e) { return ''; }
+}
+
+// ---------- Profile (set from The Lair's Settings). Anything left blank is hidden. ----------
+function showProfile(p) {
+  if (text(p.heroTitle)) $('hero-title').textContent = text(p.heroTitle);
+  if (text(p.heroSub)) $('hero-sub').textContent = text(p.heroSub);
+
+  const bio = text(p.bio);
+  if (bio) {
+    $('bio').textContent = bio;
+    $('about').hidden = false;
+    $('nav-about').hidden = false;
   }
-  if (d.vcardName) vcardData.name = d.vcardName;
-  if (d.vcardPhone) vcardData.phone = d.vcardPhone;
-  vcardData.email = d.email || '';
-  publicPhotos = exhibition.map(x => ({ url: EDGE + x.url, dateFormatted: x.date }));
-  renderSpatialCloud();
-}).catch(() => {
-  document.getElementById('dynamic-bio-text').textContent = 'Back soon.';
-  document.getElementById('contact-email-text').textContent = 'Unavailable right now';
-  renderSpatialCloud();
-});
 
-// Apple visionOS Spatial Portal Logic
-const portalBtn = document.getElementById('btn-enter-spatial');
-const portalWindow = document.getElementById('visionos-portal');
-const spatialViewport = document.getElementById('spatial-viewport');
-const spatialCloud = document.getElementById('spatial-cloud');
-const exitBtn = document.getElementById('btn-exit-spatial');
+  const email = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(text(p.email)) ? text(p.email) : '';
+  if (email) {
+    $('email-row').href = `mailto:${email}`;
+    $('email-text').textContent = email;
+    $('email-row').hidden = false;
+  }
 
+  const socials = [['ig', 'Instagram'], ['x', 'X'], ['git', 'GitHub']]
+    .map(([key, name]) => ({ name, url: webLink(p.socials?.[key]) }))
+    .filter((s) => s.url);
+  for (const s of socials) {
+    const a = document.createElement('a');
+    a.className = 'chip';
+    a.href = s.url;
+    a.target = '_blank';
+    a.rel = 'me noopener noreferrer';
+    a.textContent = s.name;
+    $('socials').appendChild(a);
+  }
+  $('socials').hidden = !socials.length;
 
-function renderSpatialCloud() {
-    spatialCloud.innerHTML = '';
-    if (!publicPhotos.length) {
-        spatialCloud.innerHTML = '<p style="font-family:var(--font-mono); font-size:13px; color:var(--ink-soft); text-align:center; padding-top:200px;">New work is on its way.</p>';
-        return;
-    }
+  if (text(p.vcardName)) vcard.name = text(p.vcardName);
+  vcard.phone = text(p.vcardPhone);
+  vcard.email = email;
+  $('vcard').hidden = !(vcard.phone || vcard.email);
 
-    const count = publicPhotos.length;
-    publicPhotos.forEach((photo, idx) => {
-        const card = document.createElement('div');
-        card.className = 'floating-photo-card';
-
-        // Organic 3D coordinate distribution algorithm
-        const angle = (idx / count) * Math.PI * 2;
-        const radius = Math.min(window.innerWidth * 0.4, 600); 
-        
-        // Randomizing drift and depth
-        const x = Math.cos(angle) * radius + (Math.random() * 100 - 50);
-        const y = Math.sin(angle) * (radius * 0.5) + (Math.random() * 100 - 50);
-        const z = (idx % 4) * 150 - 300; 
-        const rotY = (Math.random() * 20 - 10);
-        const rotZ = (Math.random() * 6 - 3);
-
-        card.style.left = `calc(50% + ${x - 120}px)`;
-        card.style.top = `calc(50% + ${y - 160}px)`;
-        
-        // Store base transform so hover can return to it
-        const baseTransform = `translateZ(${z}px) rotateY(${rotY}deg) rotateZ(${rotZ}deg)`;
-        card.style.transform = baseTransform;
-        card.dataset.baseTransform = baseTransform;
-
-        // Render the image
-        card.innerHTML = `<img src="${esc(photo.url)}" alt="Photograph by Ibad Hasan" loading="lazy" decoding="async">
-                          <span style="font-family:var(--font-mono); font-size:10px; color:var(--ink-soft); text-align:center;">${esc(photo.dateFormatted || 'Archive')}</span>`;
-        
-        spatialCloud.appendChild(card);
-    });
+  if (email || socials.length || vcard.phone) {
+    $('contact').hidden = false;
+    $('nav-contact').hidden = false;
+  }
 }
 
-// Magnetic drift: one animation loop for all cards, running only while the exhibition is open
-let driftFrame = null;
-function drift() {
-    const t = Date.now() / 2000;
-    spatialCloud.querySelectorAll('.floating-photo-card').forEach((card, idx) => {
-        card.style.transform = `${card.dataset.baseTransform} translateY(${Math.sin(t + idx) * 15}px)`;
+// ---------- Photos ----------
+const tiles = new Map(); // photo -> its button on the page
+const tabletUp = matchMedia('(min-width: 700px)');
+const desktopUp = matchMedia('(min-width: 1100px)');
+
+// Deal the photos out across the columns: 2 on a phone, 3 on an iPad, 4 on a desktop, and never
+// more columns than photos. Each photo goes to whichever column is shortest so far, so the
+// columns end up about the same length. A photo's shape is only known once it has loaded, so
+// this runs again as they arrive, and only touches the page when the arrangement changes.
+let arrangement = '';
+function layoutGallery() {
+  const gallery = $('gallery');
+  const cols = Math.min(photos.length, desktopUp.matches ? 4 : tabletUp.matches ? 3 : 2);
+  const heights = new Array(cols).fill(0);
+  const places = photos.map((photo) => {
+    const c = heights.indexOf(Math.min(...heights));
+    heights[c] += (photo.shape || 1.25) + 0.05;
+    return c;
+  });
+  $('gallery-note').hidden = photos.length > 0;
+  const next = `${cols}:${places.join('')}:${photos.map((p) => p.url).join('|')}`;
+  if (next === arrangement) return;
+  arrangement = next;
+  const columns = Array.from({ length: cols }, () => {
+    const col = document.createElement('div');
+    col.className = 'col';
+    return col;
+  });
+  photos.forEach((photo, i) => columns[places[i]].appendChild(tiles.get(photo)));
+  gallery.dataset.cols = cols;
+  gallery.replaceChildren(...columns);
+}
+let layoutQueued = false;
+function queueLayout() {
+  if (layoutQueued) return;
+  layoutQueued = true;
+  requestAnimationFrame(() => { layoutQueued = false; layoutGallery(); });
+}
+tabletUp.addEventListener('change', layoutGallery);
+desktopUp.addEventListener('change', layoutGallery);
+
+function renderGallery(emptyMessage) {
+  tiles.clear();
+  arrangement = '';
+  $('gallery-note').textContent = emptyMessage;
+
+  photos.forEach((photo, i) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'shot';
+    btn.setAttribute('aria-label', `Open photo${photo.date ? `, ${photo.date}` : ''}`);
+    const img = document.createElement('img');
+    img.alt = 'Photograph by Ibad Hasan';
+    img.decoding = 'async';
+    img.loading = i < 4 ? 'eager' : 'lazy';
+    img.addEventListener('load', () => {
+      img.classList.add('in');
+      if (img.naturalWidth) { photo.shape = img.naturalHeight / img.naturalWidth; queueLayout(); }
     });
-    driftFrame = requestAnimationFrame(drift);
+    // A photo that will not load is taken out rather than left as a broken box
+    img.addEventListener('error', () => {
+      photos = photos.filter((p) => p !== photo);
+      tiles.delete(photo);
+      layoutGallery();
+    });
+    img.src = photo.url;
+    btn.appendChild(img);
+    btn.addEventListener('click', () => openViewer(photos.indexOf(photo)));
+    tiles.set(photo, btn);
+  });
+  layoutGallery();
 }
 
-// Handle Portal Expansion
-portalBtn.addEventListener('click', () => {
-    if (!driftFrame) driftFrame = requestAnimationFrame(drift);
-    portalWindow.classList.add('expanded');
-    spatialViewport.classList.add('active');
-    if (navigator.vibrate) navigator.vibrate(15);
-    document.body.style.overflow = 'hidden'; // Lock background scrolling
+async function load() {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 10000);
+  try {
+    const res = await fetch(`${EDGE}/public/site`, { signal: stop.signal });
+    if (!res.ok) throw new Error(`site ${res.status}`);
+    const data = await res.json();
+    showProfile(data.profile || {});
+    photos = (Array.isArray(data.exhibition) ? data.exhibition : [])
+      .filter((x) => x && typeof x.url === 'string' && x.url.startsWith('/'))
+      .map((x) => ({ url: EDGE + x.url, date: text(x.date) }));
+    renderGallery('New work is on its way.');
+  } catch (e) {
+    photos = [];
+    renderGallery('Photos can’t load right now. Please try again in a little while.');
+  } finally {
+    clearTimeout(timer);
+    document.body.classList.remove('loading');
+  }
+}
+load();
+
+// ---------- Photo viewer: tap a photo to see it full screen ----------
+const viewer = $('viewer');
+let current = 0;
+
+function showPhoto(i) {
+  if (!photos.length) return;
+  current = (i + photos.length) % photos.length;
+  const photo = photos[current];
+  $('viewer-img').src = photo.url;
+  const count = photos.length > 1 ? `${current + 1} of ${photos.length}` : '';
+  $('viewer-cap').textContent = [count, photo.date].filter(Boolean).join(' · ');
+  $('viewer-prev').hidden = $('viewer-next').hidden = photos.length < 2;
+  if (photos.length > 1) new Image().src = photos[(current + 1) % photos.length].url; // have the next one ready
+}
+
+function openViewer(i) {
+  if (i < 0) return;
+  if (typeof viewer.showModal !== 'function') { window.open(photos[i].url, '_blank', 'noopener'); return; } // very old browsers
+  showPhoto(i);
+  if (!viewer.open) viewer.showModal();
+  document.documentElement.classList.add('viewer-open');
+}
+
+viewer.addEventListener('close', () => {
+  document.documentElement.classList.remove('viewer-open');
+  $('viewer-img').removeAttribute('src');
+});
+$('viewer-close').addEventListener('click', () => viewer.close());
+$('viewer-prev').addEventListener('click', () => showPhoto(current - 1));
+$('viewer-next').addEventListener('click', () => showPhoto(current + 1));
+// Tapping the dark area around the photo closes it
+viewer.addEventListener('click', (e) => { if (e.target === viewer || e.target === $('viewer-stage')) viewer.close(); });
+viewer.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft') showPhoto(current - 1);
+  if (e.key === 'ArrowRight') showPhoto(current + 1);
 });
 
-exitBtn.addEventListener('click', () => {
-    cancelAnimationFrame(driftFrame); driftFrame = null;
-    portalWindow.classList.remove('expanded');
-    spatialViewport.classList.remove('active');
-    document.body.style.overflow = 'auto';
-});
+// Swipe left or right for the next photo (ignored while pinch-zoomed in)
+let swipe = null;
+viewer.addEventListener('touchstart', (e) => {
+  swipe = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+}, { passive: true });
+viewer.addEventListener('touchend', (e) => {
+  if (!swipe || photos.length < 2 || (window.visualViewport && window.visualViewport.scale > 1.05)) { swipe = null; return; }
+  const dx = e.changedTouches[0].clientX - swipe.x;
+  const dy = e.changedTouches[0].clientY - swipe.y;
+  swipe = null;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) showPhoto(current + (dx < 0 ? 1 : -1));
+}, { passive: true });
 
-// Spatial Parallax Tilt (Mouse Tracking)
-window.addEventListener('mousemove', (e) => {
-    if (!spatialViewport.classList.contains('active')) return;
-    
-    const xPct = (e.clientX / window.innerWidth) - 0.5;
-    const yPct = (e.clientY / window.innerHeight) - 0.5;
-    
-    // Tilt the entire cloud based on mouse position
-    spatialCloud.style.transform = `rotateY(${xPct * 25}deg) rotateX(${-yPct * 25}deg)`;
-});
-
-// V-Card Downloader
-document.getElementById('btn-download-vcard').addEventListener('click', () => {
-    if(navigator.vibrate) navigator.vibrate(15);
-    const lines = ['BEGIN:VCARD', 'VERSION:3.0', `FN:${vcardData.name}`];
-    if (vcardData.phone) lines.push(`TEL;TYPE=CELL:${vcardData.phone}`);
-    if (vcardData.email) lines.push(`EMAIL:${vcardData.email}`);
-    lines.push('URL:https://ibadhasan.com', 'END:VCARD');
-    const vcfStr = lines.join('\n');
-    const blob = new Blob([vcfStr], { type: "text/vcard" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${vcardData.name.replace(/[^a-zA-Z0-9]/g, "_")}.vcf`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+// ---------- Save to contacts ----------
+$('vcard').addEventListener('click', () => {
+  const oneLine = (v) => v.replace(/[\r\n]+/g, ' ');
+  const lines = ['BEGIN:VCARD', 'VERSION:3.0', `FN:${oneLine(vcard.name)}`];
+  if (vcard.phone) lines.push(`TEL;TYPE=CELL:${oneLine(vcard.phone)}`);
+  if (vcard.email) lines.push(`EMAIL:${vcard.email}`);
+  lines.push('URL:https://ibadhasan.com', 'END:VCARD');
+  const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/vcard' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${vcard.name.replace(/[^a-zA-Z0-9]/g, '_')}.vcf`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 });
