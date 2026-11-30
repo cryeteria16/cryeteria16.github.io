@@ -5,7 +5,7 @@ Personal site of Ibad Hasan. The owner is not a developer: keep explanations pla
 ## Hard rules
 - This repo is PUBLIC. Never commit passwords, keys, tokens, `.env`, `serviceAccountKey.json` or any of his files (Drive/, Photography/, Movies/).
 - Personal only. Nothing from his work (Al Ghurair) goes here, and personal work never touches the work hub repo's `hub/`, `receiver/` or workflows.
-- Pushing to `main` publishes the site within 1-2 minutes (GitHub Pages). Show him the change and get his OK in chat first, and test at phone, iPad and desktop widths, light and dark mode.
+- Pushing to `main` publishes the site within 1-2 minutes (GitHub Pages). No need to show him each change or ask first (his call, Nov 2026): push, then tell him plainly what changed so he can look at it live. Still test at phone, iPad and desktop widths, light and dark mode, before pushing.
 - Keep it light on data and battery (his iPhone runs hot): previews not originals, no heavy animation or blur on phones, no constant polling.
 
 ## How it fits together
