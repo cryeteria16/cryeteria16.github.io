@@ -1528,7 +1528,7 @@ function closeVideo() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=5';
+const MUSIC_JS = './music.js?v=6';
 let music = null;
 function initMusic() {
   import(MUSIC_JS).then((m) => {

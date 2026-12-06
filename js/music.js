@@ -562,6 +562,7 @@ function listMenu(list) {
 function trackMenu(t) {
   const list = S.detail && S.detail.type === 'list' ? S.lists.find((x) => x.id === S.detail.id) : null;
   const a = [{ label: 'Play next', icon: 'next', run: () => playNext(t.id) }];
+  if (S.shown.includes(t.id)) a.push({ label: 'Select several songs', icon: 'check', run: () => { startPick(); S.pick.add(t.id); render(); paintPick(); } });
   if (S.pcOn !== false && !L.lookOnly) a.push({ label: 'Add to playlist', icon: 'list', run: () => addToList(t.id) });
   if (canSave) a.push(S.saved.has(t.id)
     ? { label: 'Remove from this phone', icon: 'phone', run: () => unsave([t.id]) }
