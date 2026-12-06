@@ -140,8 +140,8 @@ function render() {
   if (d && d.type === 'list' && !list) { S.detail = null; return render(); }
   $('music-title').textContent = d ? (list ? list.name : d.title) : 'Music';
   $('music-seg').hidden = !!d;
-  $('music-menu').hidden = !list;
-  $('music-add').hidden = !!d;
+  $('music-menu').hidden = !list || !!L.lookOnly;
+  $('music-add').hidden = !!d || !!L.lookOnly;
   $('music-add').disabled = S.pcOn === false;
   $('music-search-box').hidden = !!d || (S.seg !== 'songs' && S.seg !== 'saved') || !S.tracks.length;
   document.querySelectorAll('#music-seg .seg').forEach((b) => { const on = b.dataset.seg === S.seg; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); });
@@ -157,7 +157,7 @@ function render() {
     body.innerHTML = asleep
       ? empty('moon', 'violet', 'Your PC is asleep', S.problem ? L.esc(S.problem) : 'Your music lives on it, so it comes back when it is on.', '<button class="btn" data-act="retry">Try again</button>')
       : S.scanning ? `<p class="ph-empty">Reading your songs (${S.scanning.done} of ${S.scanning.total})…</p>`
-        : empty('music', 'rose', 'No music yet', 'Add songs you own from this device, or copy them into the Music folder on your PC.', '<button class="btn btn-primary" data-act="add">Add songs</button>');
+        : L.lookOnly ? empty('music', 'rose', 'No music yet', '') : empty('music', 'rose', 'No music yet', 'Add songs you own from this device, or copy them into the Music folder on your PC.', '<button class="btn btn-primary" data-act="add">Add songs</button>');
     return;
   }
 
@@ -194,7 +194,7 @@ function render() {
   sub.textContent = S.lists.length ? plural(S.lists.length, 'playlist') : '';
   S.shown = [];
   const lists = [...S.lists].sort((a, b) => byText(a.name, b.name));
-  body.innerHTML = note + `<div class="m-actions"><button class="btn btn-primary" data-act="new-list"${asleep ? ' disabled' : ''}>${L.icon('plus')}New playlist</button></div>`
+  body.innerHTML = note + (L.lookOnly ? '' : `<div class="m-actions"><button class="btn btn-primary" data-act="new-list"${asleep ? ' disabled' : ''}>${L.icon('plus')}New playlist</button></div>`)
     + (lists.length ? `<div class="drive list m-list">${lists.map((l) => {
       const have = l.tracks.filter((id) => S.byId.has(id)); const saved = have.filter((id) => S.saved.has(id)).length;
       return `<div class="item"><button class="item-main" data-list="${L.esc(l.id)}"><span class="thumb m-listicon">${L.icon('list')}</span><span class="item-text"><span class="item-name">${L.esc(l.name)}</span><span class="item-meta">${plural(have.length, 'song')}${saved ? ` · ${saved} on this phone` : ''}</span></span></button><span class="item-more">${L.icon('chev')}</span></div>`;
@@ -440,11 +440,11 @@ function listMenu(list) {
 function trackMenu(t) {
   const list = S.detail && S.detail.type === 'list' ? S.lists.find((x) => x.id === S.detail.id) : null;
   const a = [{ label: 'Play next', icon: 'next', run: () => playNext(t.id) }];
-  if (S.pcOn !== false) a.push({ label: 'Add to playlist', icon: 'list', run: () => addToList(t.id) });
+  if (S.pcOn !== false && !L.lookOnly) a.push({ label: 'Add to playlist', icon: 'list', run: () => addToList(t.id) });
   if (canSave) a.push(S.saved.has(t.id)
     ? { label: 'Remove from this phone', icon: 'phone', run: () => unsave([t.id]) }
     : { label: 'Save on this phone', icon: 'save', run: () => (S.pcOn === false ? L.showToast('Your PC needs to be on to save songs.', 'error') : saveTracks([t.id])) });
-  if (list && S.pcOn !== false) {
+  if (list && S.pcOn !== false && !L.lookOnly) {
     const i = list.tracks.indexOf(t.id);
     const moved = (to) => { const x = [...list.tracks]; x.splice(i, 1); x.splice(to, 0, t.id); return x; };
     if (i > 0) a.push({ label: 'Move up', icon: 'up', run: () => changeList(list, moved(i - 1)) });

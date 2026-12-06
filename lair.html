@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
 <script src="/js/light.js?v=1"></script>
-<link rel="stylesheet" href="/css/lair.css?v=15">
+<link rel="stylesheet" href="/css/lair.css?v=16">
 </head>
 <body class="auth-pending signed-out">
 
@@ -47,6 +47,7 @@
     <symbol id="i-face" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9v1.5M15 9v1.5M12 9v4h-1M9.5 16a3.5 3.5 0 0 0 5 0"/></symbol>
     <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-9-9.2C1.7 7.3 4 4 7.4 4c2 0 3.6 1.2 4.6 2.8C13 5.2 14.6 4 16.6 4 20 4 22.3 7.3 21 10.8 19 15.6 12 20 12 20z"/></symbol>
     <symbol id="i-album" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="3"/><path d="M6 4h12M8 1.5h8"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
     <symbol id="i-photos" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 12a4 4 0 1 0-8 0 4 4 0 0 0 8 0zM12 12a4 4 0 1 0 8 0 4 4 0 0 0-8 0z"/></symbol>
     <symbol id="i-cloudup" viewBox="0 0 24 24"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18"/><path d="M12 12v8M9 15l3-3 3 3"/></symbol>
@@ -103,7 +104,7 @@
 <!-- Top bar -->
 <header class="topbar app-only">
   <svg class="ic" aria-hidden="true" style="fill:none;stroke:none"><use href="#i-lair"/></svg>
-  <b class="topbar-title">The Lair</b>
+  <b class="topbar-title" id="topbar-title">The Lair</b>
   <button class="pill" id="pc-pill" aria-label="PC status">
     <span class="dot" id="pc-dot"></span><span id="pc-pill-text">Checking PC…</span>
   </button>
@@ -132,7 +133,7 @@
       <div class="notice-text"><strong>Your PC is asleep</strong><span id="pc-offline-text">Files and movies come back when it's on. Everything else works.</span></div>
     </div>
 
-    <div class="card dates-card" id="home-dates" hidden>
+    <div class="card dates-card owner-only" id="home-dates" hidden>
       <div class="memories-head"><span class="tile-label">Important dates</span><button class="tile-label link" data-go="documents">See all</button></div>
       <div id="home-dates-list"></div>
     </div>
@@ -143,12 +144,12 @@
         <span class="tile-body"><span class="tile-big" id="tile-vault-big">--</span><span class="tile-label" id="tile-vault-label">Vault</span></span>
         <span class="tile-bar"><span class="tile-bar-fill" id="tile-vault-fill"></span></span>
       </button>
-      <button class="card tile" id="tile-pc">
+      <button class="card tile owner-only" id="tile-pc">
         <span class="tile-icon teal"><svg class="ic"><use href="#i-pc"/></svg></span>
         <span class="tile-body"><span class="tile-big" id="tile-pc-big">--</span><span class="tile-label" id="tile-pc-label">PC</span></span>
       </button>
 
-      <div class="card wide upnext" id="tile-upnext">
+      <div class="card wide upnext need-movies" id="tile-upnext">
         <div class="poster-sm" id="upnext-poster" aria-hidden="true"></div>
         <button class="upnext-text" data-go="theater">
           <span class="tile-label">Up next</span>
@@ -158,13 +159,13 @@
         <button class="play-btn" id="upnext-play" aria-label="Play"><svg class="ic fill" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></button>
       </div>
 
-      <button class="card wide row-tile" data-go="music" id="tile-music">
+      <button class="card wide row-tile need-music" data-go="music" id="tile-music">
         <span class="tile-icon rose"><svg class="ic"><use href="#i-music"/></svg></span>
         <span class="row-text"><span class="row-title">Music</span><span class="tile-label soft">Your songs and playlists, on the phone too</span></span>
         <svg class="ic chev"><use href="#i-chev"/></svg>
       </button>
 
-      <button class="card wide row-tile" data-go="documents" id="tile-docs">
+      <button class="card wide row-tile need-documents" data-go="documents" id="tile-docs">
         <span class="tile-icon amber"><svg class="ic"><use href="#i-doc"/></svg></span>
         <span class="row-text"><span class="row-title">Documents</span><span class="tile-label soft" id="docs-sub">Scan, search and keep track of dates</span></span>
         <svg class="ic chev"><use href="#i-chev"/></svg>
@@ -176,19 +177,19 @@
         <svg class="ic chev"><use href="#i-chev"/></svg>
       </a>
 
-      <button class="card wide row-tile" data-go="radar" id="tile-radar">
+      <button class="card wide row-tile owner-only" data-go="radar" id="tile-radar">
         <span class="tile-icon violet"><svg class="ic"><use href="#i-radar"/></svg></span>
         <span class="row-text"><span class="row-title" id="radar-today">Visitors</span><span class="tile-label soft" id="radar-cities">Loading…</span></span>
         <svg class="ic chev"><use href="#i-chev"/></svg>
       </button>
     </div>
 
-    <div class="card memories" id="home-memories" hidden>
+    <div class="card memories need-photos" id="home-memories" hidden>
       <div class="memories-head"><span class="tile-label">On this day</span><span class="tile-label soft" id="home-memories-sub"></span></div>
       <div class="memories-strip" id="home-memories-strip"></div>
     </div>
 
-    <div class="shortcuts">
+    <div class="shortcuts owner-only">
       <a class="chip" href="https://github.com/cryeteria16" target="_blank" rel="noopener">GitHub</a>
       <a class="chip" href="https://dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare</a>
       <a class="chip" href="/" target="_blank" rel="noopener">ibadhasan.com</a>
@@ -203,16 +204,16 @@
         <h1 class="page-title" id="photos-title">Photos</h1>
       </div>
       <div class="head-actions">
-        <button class="pill-btn" id="photos-select">Select</button>
-        <button class="round" id="album-menu" aria-label="Album options" hidden><svg class="ic"><use href="#i-more"/></svg></button>
-        <button class="round accent" id="photos-backup" aria-label="Back up from this phone"><svg class="ic"><use href="#i-cloudup"/></svg></button>
+        <button class="pill-btn owner-only" id="photos-select">Select</button>
+        <button class="round owner-only" id="album-menu" aria-label="Album options" hidden><svg class="ic"><use href="#i-more"/></svg></button>
+        <button class="round accent owner-only" id="photos-backup" aria-label="Back up from this phone"><svg class="ic"><use href="#i-cloudup"/></svg></button>
       </div>
     </div>
     <div class="segmented" role="tablist" id="photos-seg">
       <button role="tab" class="seg active" data-seg="all" aria-selected="true">Library</button>
       <button role="tab" class="seg" data-seg="albums" aria-selected="false">Albums</button>
       <button role="tab" class="seg" data-seg="favs" aria-selected="false">Favourites</button>
-      <button role="tab" class="seg" data-seg="site" aria-selected="false">Homepage</button>
+      <button role="tab" class="seg owner-only" data-seg="site" aria-selected="false">Homepage</button>
     </div>
     <p class="soft page-sub" id="photos-sub"></p>
 
@@ -292,27 +293,27 @@
     <h2 class="section-title">Watchlist</h2>
     <div class="posters" id="shared-watchlist"><p class="soft">Loading…</p></div>
 
-    <h2 class="section-title">Add to watchlist</h2>
-    <form class="inline-form" id="tmdb-form">
+    <h2 class="section-title owner-only">Add to watchlist</h2>
+    <form class="inline-form owner-only" id="tmdb-form">
       <label class="sr" for="tmdb-search-input">Search movies and shows</label>
       <input type="search" id="tmdb-search-input" placeholder="Search movies and shows">
       <button class="btn btn-glass" type="submit">Search</button>
     </form>
-    <div class="posters" id="tmdb-results"></div>
+    <div class="posters owner-only" id="tmdb-results"></div>
   </section>
 
   <!-- ================= DOCUMENTS ================= -->
   <section id="view-documents" class="view" aria-label="Documents">
     <div class="page-head">
       <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Documents</h1></div>
-      <div class="head-actions"><button class="round accent" id="docs-scan" aria-label="Scan a document"><svg class="ic"><use href="#i-camera"/></svg></button></div>
+      <div class="head-actions"><button class="round accent owner-only" id="docs-scan" aria-label="Scan a document"><svg class="ic"><use href="#i-camera"/></svg></button></div>
     </div>
     <form class="search card" id="docs-search-form" role="search">
       <svg class="ic"><use href="#i-search"/></svg>
       <input type="search" id="docs-search" placeholder="Search inside your documents" autocomplete="off" enterkeyhint="search" aria-label="Search documents">
     </form>
 
-    <div id="docs-dates-block">
+    <div id="docs-dates-block" class="owner-only">
       <div class="toolbar"><h2 class="section-title tight">Important dates</h2><button class="pill-btn" id="dates-add">Add</button></div>
       <div class="card group" id="dates-list"></div>
     </div>
@@ -336,7 +337,7 @@
       <div class="page-title-wrap"><button class="round" id="music-back" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title" id="music-title">Music</h1></div>
       <div class="head-actions">
         <button class="round" id="music-menu" aria-label="Playlist options" hidden><svg class="ic"><use href="#i-more"/></svg></button>
-        <button class="round accent" id="music-add" aria-label="Add songs from this device"><svg class="ic"><use href="#i-plus"/></svg></button>
+        <button class="round accent owner-only" id="music-add" aria-label="Add songs from this device"><svg class="ic"><use href="#i-plus"/></svg></button>
       </div>
     </div>
     <div class="segmented" role="tablist" id="music-seg">
@@ -365,10 +366,10 @@
   <a class="start" href="/" aria-label="Back to the desktop"><svg aria-hidden="true"><use href="#i-bulb"/></svg>start</a>
   <div class="tabs app-only">
     <button class="tab active" data-target="home" id="tab-home"><svg class="ic"><use href="#i-home"/></svg><span>Home</span></button>
-    <button class="tab" data-target="photos" id="tab-photos"><svg class="ic"><use href="#i-photos"/></svg><span>Photos</span></button>
+    <button class="tab need-photos" data-target="photos" id="tab-photos"><svg class="ic"><use href="#i-photos"/></svg><span>Photos</span></button>
     <button class="tab" data-target="vault" id="tab-vault"><svg class="ic"><use href="#i-folder"/></svg><span>Vault</span></button>
-    <button class="tab" data-target="theater" id="tab-theater"><svg class="ic"><use href="#i-play"/></svg><span>Theater</span></button>
-    <a class="tab" href="/admin" id="tab-settings"><svg class="ic"><use href="#i-settings"/></svg><span>Settings</span></a>
+    <button class="tab need-movies" data-target="theater" id="tab-theater"><svg class="ic"><use href="#i-play"/></svg><span>Theater</span></button>
+    <a class="tab owner-only" href="/admin" id="tab-settings"><svg class="ic"><use href="#i-settings"/></svg><span>Settings</span></a>
   </div>
   <div class="tray"><button type="button" data-lamp aria-label="Switch between day and night"><svg aria-hidden="true"><use href="#i-bulb"/></svg></button></div>
 </nav>
@@ -470,6 +471,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=14"></script>
+<script type="module" src="/js/lair.js?v=15"></script>
 </body>
 </html>

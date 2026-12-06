@@ -571,3 +571,9 @@ body.signed-out .player-bar { display: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* People the owner lets in: only their parts show (the PC and the helper check it too) */
+body.person .owner-only { display: none !important; }
+body.no-photos .need-photos, body.no-movies .need-movies, body.no-documents .need-documents, body.no-music .need-music { display: none !important; }
+.lookonly { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; font-size: 12px; color: var(--soft); }
+body.person #tile-vault .tile-bar { display: none; }

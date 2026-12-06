@@ -9,7 +9,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Settings · The Lair</title>
 <script src="/js/light.js?v=1"></script>
-<link rel="stylesheet" href="/css/admin.css?v=6">
+<link rel="stylesheet" href="/css/admin.css?v=7">
 </head>
 <body>
 <div class="wallpaper" aria-hidden="true"></div>
@@ -84,6 +84,34 @@
     <p>Each photo goes to Photos › iPhone › its month, at full quality. Ones already there are skipped. Videos over about 95 MB can't go through the Shortcut: use Back up in The Lair for those. Stuck on a step? Ask Claude and it will walk you through it.</p>
   </details>
 
+  <h2 class="group-title">People</h2>
+  <p class="note">Let other people into The Lair with their own username and a password you choose. Each gets a private folder in the Vault and can back up their phone into it. In your areas they can only look and play: nothing they do changes your things. Settings, Radar, your important dates and the PC stay yours only. Everything counts toward the same 200 GB.</p>
+  <section class="group" id="people-list"><div class="row"><span class="soft">Loading…</span></div></section>
+  <form id="person-form" class="person-form" hidden autocomplete="off">
+    <h3 id="person-form-title">Add a person</h3>
+    <section class="group">
+      <label class="row field"><span>Name</span><input type="text" id="person-name" maxlength="40" placeholder="Sara" required></label>
+      <label class="row field"><span>Username (what they type to sign in)</span><input type="text" id="person-username" maxlength="30" placeholder="sara" autocapitalize="none" spellcheck="false" required></label>
+      <label class="row field"><span id="person-pass-label">Password (8 or more characters)</span><input type="text" id="person-password" maxlength="200" autocapitalize="none" spellcheck="false" autocomplete="new-password"></label>
+    </section>
+    <p class="note">What they can open (look and play only):</p>
+    <section class="group" id="person-areas">
+      <label class="row"><span>Photos</span><input type="checkbox" class="switch" value="photos"></label>
+      <label class="row"><span>Files</span><input type="checkbox" class="switch" value="files"></label>
+      <label class="row"><span>Movies and the watchlist</span><input type="checkbox" class="switch" value="movies"></label>
+      <label class="row"><span>Documents</span><input type="checkbox" class="switch" value="documents"></label>
+      <label class="row"><span>Music</span><input type="checkbox" class="switch" value="music"></label>
+    </section>
+    <p class="person-error" id="person-error" role="alert"></p>
+    <button class="btn" type="submit" id="person-save">Add</button>
+    <div class="person-more" id="person-more" hidden>
+      <button class="btn btn-glass" type="button" id="person-signout">Sign them out everywhere</button>
+      <button class="btn btn-glass danger" type="button" id="person-remove">Remove from The Lair</button>
+    </div>
+    <button class="btn btn-glass" type="button" id="person-cancel">Cancel</button>
+  </form>
+  <button class="btn" id="btn-add-person">Add a person</button>
+
   <h2 class="group-title">Face ID</h2>
   <p class="note">Sign in with Face ID, Touch ID or Windows Hello instead of your password. Set it up once on each device.</p>
   <section class="group" id="passkey-list"><div class="row"><span class="soft">Loading…</span></div></section>
@@ -95,6 +123,6 @@
   <p class="note">To change your password, update the <b>LAIR_PASSWORD</b> secret in the <b>lair-edge</b> repository on GitHub (Settings › Secrets and variables › Actions), then run <b>Actions › Deploy › Run workflow</b>. It signs out every device.</p>
 </main>
 
-<script type="module" src="/js/admin.js?v=4"></script>
+<script type="module" src="/js/admin.js?v=5"></script>
 </body>
 </html>

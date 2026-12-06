@@ -46,7 +46,18 @@ Needs the PC: Vault files, movies, TMDB search, picking homepage photos from the
 Homepage photos can be added and removed with the PC off: The Lair > Photos > Homepage > Add from this phone (shrunk in the browser, stored in the helper).
 
 ## Sign-in
-Owner only, password only. The password is the `LAIR_PASSWORD` secret in `lair-edge`; changing it means updating that secret and re-running the deploy. Sessions last 60 days, can be signed out from settings.
+Password only. The owner's password is the `LAIR_PASSWORD` secret in `lair-edge`; changing it means updating that secret and re-running the deploy. Sessions last 60 days, can be signed out from settings.
+- Refused requests: the PC locks out an address for 15 minutes after too many refused sign-ins. Only requests that sent a sign-in count (expired song/photo links and pages without sign-in don't). Every 401/403/429 is written to `lair.log` as `[refused] ...` (at most 120 an hour).
+
+## People (Dec 2026, his choices)
+Other people can sign in to The Lair. He adds them in Settings › People and sets their password himself (8+ characters; a new password signs them out). Stored in the helper (D1 tables `people`, `people_sessions`; PBKDF2 with a salt per person, not the pepper, which changes every deploy).
+- Each person gets a private Vault folder, `People/<username>` in the home folder, and can back up their phone into it (`Phone backups` inside). Counts toward the same 200 GB. Only the owner sees `People` (when it isn't empty).
+- In the owner's areas he ticks for them (photos, files, movies + watchlist, documents, music) they can only look and play, always: no delete, rename, upload, playlists, favourites or albums. Music is off unless he ticks it.
+- Owner only, always: Settings, Radar, important dates, PC status details, TMDB, homepage photos, scanning documents, Shortcut keys.
+- `/auth/check` on the helper returns `role` (owner/person) and the person's areas; the PC server caches it 5 minutes. The PC server must understand roles before the helper sends them (deploy PC first).
+
+## Not built, on purpose
+- Downloading videos from YouTube or similar sites into the Vault (Dec 2026 ask): against YouTube's terms and others' copyright, like the music rule. His own YouTube films can be downloaded from YouTube Studio and uploaded; other videos can go on the watchlist, which plays them embedded.
 
 ## Installing on the PC
 `lair-server/setup.cmd` (first time), `boot-start.cmd` (start at Windows boot, needs his Windows password), `stop-lair.cmd`.

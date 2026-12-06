@@ -128,7 +128,9 @@ const guessName = () => (/SM-|Samsung/i.test(navigator.userAgent) ? 'Samsung' : 
 const cleanName = (v) => String(v || '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '').replace(/^[. ]+|[. ]+$/g, '').slice(0, 40);
 let phone = cleanName(store.get('lair.backup.phone')) || guessName();
 $('phone-name').value = phone;
-const showDest = () => { $('dest-path').textContent = `Backups › ${phone}`; };
+// Someone the owner let in backs up into their own folder (lair.js remembers who is signed in)
+const person = (() => { try { const w = JSON.parse(localStorage.getItem('lair.who')); return w && w.role === 'person'; } catch { return false; } })();
+const showDest = () => { $('dest-path').textContent = person ? `My folder › Phone backups › ${phone}` : `Backups › ${phone}`; };
 showDest();
 $('phone-name').addEventListener('input', (e) => { phone = cleanName(e.target.value) || guessName(); store.set('lair.backup.phone', phone); showDest(); });
 

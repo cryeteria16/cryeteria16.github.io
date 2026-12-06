@@ -4,7 +4,7 @@
 // It never touches sign-in, private files, or anything going to the always-on helper or the PC.
 // Songs saved on the phone are kept and played by js/music.js ("lair-music-v1"), not by this file.
 
-const SHELL = 'lair-os-v15';
+const SHELL = 'lair-os-v16';
 const SHELL_PATHS = /^\/(lair(\.html)?|manifest\.json|(css|js|icons)\/[^?]+)$/;
 const WAIT_MS = 3500; // on a weak signal, fall back to the saved copy after this long
 

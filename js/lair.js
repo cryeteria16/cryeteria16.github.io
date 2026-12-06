@@ -119,12 +119,47 @@ function tickClock() {
 }
 tickClock();
 
+// ================= who is signed in: the owner, or someone he let in =================
+// A person sees their own folder in the Vault, Phone backup (into that folder), and the areas the
+// owner gave them, to look at only. The PC and the helper check all of this too; this only hides
+// what they could not use anyway. Remembered on the device so the page doesn't flash the owner's parts.
+const WHO_KEY = 'lair.who';
+let who = store.get(WHO_KEY) || { role: 'owner' };
+const isPerson = () => who.role === 'person';
+const may = (area) => !isPerson() || (who.areas || []).includes(area);
+const VIEW_AREA = { photos: 'photos', theater: 'movies', documents: 'documents', music: 'music' };
+const viewAllowed = (v) => (v === 'radar' ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
+function applyWho() {
+  document.body.classList.toggle('person', isPerson());
+  for (const a of ['photos', 'files', 'movies', 'documents', 'music']) document.body.classList.toggle(`no-${a}`, !may(a));
+  $('topbar-title').textContent = isPerson() ? `The Lair · ${who.name || who.username}` : 'The Lair';
+  if (isPerson()) { // words for someone who isn't the owner
+    $('tile-vault-big').textContent = 'My folder'; $('tile-vault-label').textContent = 'Vault';
+    document.querySelector('#tile-music .tile-label').textContent = 'Listen, and save songs on your phone';
+    $('docs-sub').textContent = 'Search and open documents';
+    document.querySelector('#tile-backup .tile-label').textContent = 'Send photos, videos and files to your folder';
+  }
+}
+applyWho();
+// Ask the helper who this session belongs to. Returns false when the session is no longer good.
+async function checkWho() {
+  const r = await fetchWithAuth(`${EDGE}/auth/check`);
+  if (r.status === 401) return false;
+  if (!r.ok) return true;
+  const d = await r.json().catch(() => ({}));
+  const next = d.role === 'person' && d.person ? { role: 'person', username: d.person.username, name: d.person.name, areas: d.person.areas || [] } : { role: 'owner' };
+  const changed = JSON.stringify(next) !== JSON.stringify(who);
+  who = next; store.set(WHO_KEY, who); applyWho();
+  if (changed && booted) location.reload(); // what they may see changed: start again with the right parts
+  return true;
+}
+
 // ================= navigation =================
 const VIEWS = ['home', 'photos', 'vault', 'theater', 'radar', 'documents', 'music'];
 const onOpen = {}; // view -> run once when first shown
 let current = 'home';
 function openView(target) {
-  if (!VIEWS.includes(target)) target = 'home';
+  if (!VIEWS.includes(target) || !viewAllowed(target)) target = 'home';
   current = target;
   document.querySelectorAll('.tab[data-target]').forEach(t => { const on = t.dataset.target === target; t.classList.toggle('active', on); if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === `view-${target}`));
@@ -152,8 +187,9 @@ $('signin-form').addEventListener('submit', async (e) => {
     if (!res.ok) throw new Error(data.error || 'Sign-in failed.');
     session.set(data.token);
     $('signin-pass').value = '';
+    await checkWho().catch(() => {});
     signedIn();
-    offerFaceId();
+    if (!isPerson()) offerFaceId();
   } catch (e2) {
     err.textContent = e2.message === 'Failed to fetch' ? 'No internet connection.' : e2.message;
   } finally { btn.disabled = false; btn.textContent = 'Sign in'; }
@@ -165,7 +201,7 @@ function signedIn() {
   if (!booted) { booted = true; boot(); }
 }
 function signedOut(message = '') {
-  session.clear();
+  session.clear(); store.del(WHO_KEY);
   if (booted) { location.reload(); return; }
   $('signin-error').textContent = message;
   document.body.classList.add('signed-out'); document.body.classList.remove('auth-pending');
@@ -188,6 +224,7 @@ $('btn-faceid').addEventListener('click', async () => {
   try {
     const data = await loginWithPasskey();
     session.set(data.token);
+    await checkWho().catch(() => {});
     signedIn();
   } catch (e) {
     if (!e.cancelled) err.textContent = e.message;
@@ -210,22 +247,21 @@ async function offerFaceId() {
 $('btn-signout').addEventListener('click', async () => {
   if (!(await showConfirm('Lock The Lair?', 'You will need your password to come back in on this device.', 'Lock'))) return;
   try { await fetchWithAuth(`${EDGE}/auth/logout`, { method: 'POST' }); } catch {}
-  session.clear(); location.reload();
+  session.clear(); store.del(WHO_KEY); location.reload();
 });
 
 function boot() {
-  initConfig();
+  if (!isPerson()) { initConfig(); loadRadar(); }
   pollStatus();
-  loadRadar();
-  loadWatchlist();
+  if (may('movies')) loadWatchlist();
   onOpen.vault = initDrive;
   onOpen.theater = initTheater;
   onOpen.photos = initPhotos;
   onOpen.documents = initDocuments;
   onOpen.music = initMusic;
-  loadDates();
+  if (!isPerson()) loadDates();
   bindLightbox();
-  loadMemories();
+  if (may('photos')) loadMemories();
   const params = new URLSearchParams(location.search);
   const want = location.hash.replace('#', '');
   if (params.get('share') === 'true') { history.replaceState({}, '', location.pathname); openView('vault'); }
@@ -269,7 +305,7 @@ async function pollStatus() {
       $('pc-pill-text').textContent = 'PC not connected';
       $('tile-pc-big').textContent = '--'; $('tile-pc-label').textContent = 'Not connected';
     } else if (!st) {
-      $('pc-pill-text').textContent = 'Waiting for PC';
+      $('pc-pill-text').textContent = isPerson() ? (r.online ? 'PC online' : 'PC asleep') : 'Waiting for PC';
     } else {
       $('pc-pill-text').textContent = r.online ? 'PC online' : 'PC asleep';
       $('pc-offline-text').textContent = `Last seen ${ago(st.lastSeen)}. Files and movies come back when it's on. Everything else works.`;
@@ -289,8 +325,10 @@ function renderUsage(u) {
   const pct = Math.min(100, (u.used / u.quota) * 100);
   const color = pct > 90 ? 'var(--err)' : pct > 75 ? 'var(--warn)' : 'var(--accent)';
   for (const id of ['tile-vault-fill', 'drive-usage-fill']) { $(id).style.width = `${pct.toFixed(1)}%`; $(id).style.background = color; }
-  $('tile-vault-big').textContent = fmtBytes(u.used);
-  $('tile-vault-label').textContent = `Vault · of ${fmtBytes(u.quota)}`;
+  if (!isPerson()) {
+    $('tile-vault-big').textContent = fmtBytes(u.used);
+    $('tile-vault-label').textContent = `Vault · of ${fmtBytes(u.quota)}`;
+  }
   $('drive-usage-text').textContent = `${fmtBytes(u.used)} of ${fmtBytes(u.quota)}${u.counting ? ' (counting…)' : ''}`;
 }
 
@@ -310,7 +348,7 @@ function showPcSheet() {
   openSheet('Home PC', `<div class="sheet-group">${rows.map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><span>${esc(v)}</span></div>`).join('')}</div>
     <div class="sheet-group"><div class="kv"><span>Recent updates</span></div><div class="log">${esc(log)}</div></div>`);
 }
-$('pc-pill').addEventListener('click', showPcSheet);
+$('pc-pill').addEventListener('click', () => { if (!isPerson()) showPcSheet(); });
 $('tile-pc').addEventListener('click', showPcSheet);
 
 // Connect PC: the helper gives a one-time code, the PC swaps it for its own key
@@ -360,6 +398,8 @@ let driveItems = [];
 let driveSort = store.get('lair.driveSort') || 'name';
 let driveLayout = store.get('lair.driveLayout') || 'list';
 let driveQuery = '';
+let driveReadOnly = false; // a person looking in one of the owner's areas
+const myFolder = () => (isPerson() ? `People/${who.username}` : '');
 const KIND_ICON = { image: 'image', video: 'film', audio: 'music', pdf: 'doc', text: 'doc', other: 'box' };
 
 function initDrive() {
@@ -367,8 +407,9 @@ function initDrive() {
   $('drive-sort').addEventListener('change', (e) => { driveSort = e.target.value; store.set('lair.driveSort', driveSort); renderDrive(); });
   $('drive-search').addEventListener('input', (e) => { driveQuery = e.target.value.trim().toLowerCase(); renderDrive(); });
   $('drive-view-toggle').addEventListener('click', () => { driveLayout = driveLayout === 'list' ? 'grid' : 'list'; store.set('lair.driveLayout', driveLayout); renderDrive(); });
-  $('drive-back').addEventListener('click', () => loadDrive(drivePath.split('/').slice(0, -1).join('/')));
+  $('drive-back').addEventListener('click', () => loadDrive(drivePath === myFolder() ? '' : drivePath.split('/').slice(0, -1).join('/')));
   $('drive-add').addEventListener('click', () => {
+    if (!drivePath && isPerson()) return loadDrive(myFolder());
     if (!drivePath) {
       return actionSheet('Add to the Vault', [
         { label: 'Take a photo or video', icon: 'camera', run: () => $('drive-camera-input').click() },
@@ -387,15 +428,15 @@ function initDrive() {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     const stamp = new Date().toISOString().slice(0, 19).replace('T', ' ').replace(/:/g, '.');
     const ext = (f.name.match(/\.[^.]+$/) || ['.jpg'])[0];
-    const dir = drivePath || 'Photos';
+    const dir = (driveReadOnly ? '' : drivePath) || (isPerson() ? myFolder() : 'Photos');
     queueUploads([new File([f], `Camera ${stamp}${ext}`, { type: f.type, lastModified: f.lastModified })], dir);
   });
 
   // Drag and drop on a computer
   const zone = $('view-vault');
-  ['dragenter', 'dragover'].forEach(t => zone.addEventListener(t, (e) => { if (drivePath && e.dataTransfer?.types.includes('Files')) { e.preventDefault(); zone.classList.add('dragging'); } }));
+  ['dragenter', 'dragover'].forEach(t => zone.addEventListener(t, (e) => { if (drivePath && !driveReadOnly && e.dataTransfer?.types.includes('Files')) { e.preventDefault(); zone.classList.add('dragging'); } }));
   ['dragleave', 'drop'].forEach(t => zone.addEventListener(t, (e) => { if (t === 'dragleave' && zone.contains(e.relatedTarget)) return; zone.classList.remove('dragging'); }));
-  zone.addEventListener('drop', (e) => { if (!drivePath) return; e.preventDefault(); queueUploads([...e.dataTransfer.files], drivePath); });
+  zone.addEventListener('drop', (e) => { if (!drivePath || driveReadOnly) return; e.preventDefault(); queueUploads([...e.dataTransfer.files], drivePath); });
 
   loadDrive();
   resumePendingUploads();
@@ -414,6 +455,7 @@ async function loadDrive(path = drivePath) {
     const data = await api(`/api/drive/list?path=${encodeURIComponent(path)}`);
     drivePath = data.path; store.set('lair.drivePath', drivePath);
     driveItems = data.items;
+    driveReadOnly = isPerson() && !!drivePath && data.readOnly !== false;
     renderUsage(data.usage);
     renderDrive();
   } catch (e) {
@@ -438,11 +480,14 @@ function sortedItems() {
 }
 
 function renderDrive() {
-  const parts = drivePath ? drivePath.split('/') : [];
+  let parts = drivePath ? drivePath.split('/') : [];
+  const mine = myFolder();
+  if (mine && (drivePath === mine || drivePath.startsWith(`${mine}/`))) parts = ['My folder', ...parts.slice(2)]; // a person's own space
   $('drive-title').textContent = parts.length ? parts[parts.length - 1] : 'Vault';
-  $('drive-crumbs').textContent = parts.length > 1 ? `Vault › ${parts.slice(0, -1).join(' › ')}` : parts.length ? 'Vault' : '';
+  $('drive-crumbs').innerHTML = esc(parts.length > 1 ? `Vault › ${parts.slice(0, -1).join(' › ')}` : parts.length ? 'Vault' : '') + (driveReadOnly ? `<span class="lookonly">${icon('eye')}Look only</span>` : '');
   $('drive-back').hidden = !parts.length;
   $('drive-add').disabled = false;
+  $('drive-add').hidden = driveReadOnly;
   const grid = driveLayout === 'grid';
   $('drive-view-toggle').innerHTML = icon(grid ? 'list' : 'grid');
   $('drive-view-toggle').setAttribute('aria-label', grid ? 'Show as list' : 'Show as grid');
@@ -451,7 +496,7 @@ function renderDrive() {
   list.className = `drive ${grid ? 'grid' : 'list'}`;
   list.innerHTML = '';
   const items = sortedItems();
-  if (!items.length) { list.innerHTML = `<p class="empty">${driveQuery ? 'Nothing matches that search.' : 'This folder is empty. Tap + to add something.'}</p>`; return; }
+  if (!items.length) { list.innerHTML = `<p class="empty">${driveQuery ? 'Nothing matches that search.' : driveReadOnly ? 'This folder is empty.' : 'This folder is empty. Tap + to add something.'}</p>`; return; }
   const frag = document.createDocumentFragment();
   items.forEach(item => {
     const el = document.createElement('div'); el.className = 'item';
@@ -487,8 +532,10 @@ const inPhotosRoot = (item) => item.path.startsWith('Photos/') && item.kind === 
 function showActions(item) {
   const acts = [{ label: 'Open', icon: item.type === 'folder' ? 'folder' : 'image', run: () => openItem(item) }];
   if (item.type === 'file') acts.push({ label: 'Download original', icon: 'upload', run: () => downloadItem(item) });
-  acts.push({ label: 'Rename', icon: 'doc', run: () => renameItem(item) });
-  acts.push({ label: 'Delete', icon: 'x', danger: true, run: () => deleteItem(item) });
+  if (!driveReadOnly) {
+    acts.push({ label: 'Rename', icon: 'doc', run: () => renameItem(item) });
+    acts.push({ label: 'Delete', icon: 'x', danger: true, run: () => deleteItem(item) });
+  }
   actionSheet(item.name, acts);
 }
 async function renameItem(item) {
@@ -540,6 +587,7 @@ function showLightboxItem() {
   $('lightbox-name').textContent = `${item.name} · ${fmtBytes(item.size)}`;
   $('lb-prev').style.visibility = $('lb-next').style.visibility = lbList.length > 1 ? 'visible' : 'hidden';
   $('lb-original').onclick = () => window.open(TUNNEL_URL + item.url, '_blank', 'noopener');
+  $('lb-delete').hidden = isPerson() && (lbSource === 'photos' || driveReadOnly);
   $('lb-delete').onclick = async () => {
     if (!(await deleteItem(item, lbSource === 'photos' ? () => photosRemoved([item.path]) : undefined))) return;
     lbList.splice(lbIndex, 1);
@@ -547,15 +595,15 @@ function showLightboxItem() {
     lbIndex = Math.min(lbIndex, lbList.length - 1); showLightboxItem();
   };
   const fav = $('lb-fav'); const alb = $('lb-album');
-  fav.hidden = alb.hidden = lbSource !== 'photos';
-  if (lbSource === 'photos') {
+  fav.hidden = alb.hidden = lbSource !== 'photos' || isPerson();
+  if (lbSource === 'photos' && !isPerson()) {
     const paintFav = () => { fav.classList.toggle('on', !!item.fav); fav.classList.add('fav-btn'); fav.querySelector('span').textContent = item.fav ? 'Loved' : 'Favourite'; };
     paintFav();
     fav.onclick = async () => { fav.disabled = true; try { await setFavourite([item], !item.fav); paintFav(); } catch (e) { showToast(e.message, 'error'); } fav.disabled = false; };
     alb.onclick = () => pickAlbum([item]);
   }
   const ex = $('lb-exhibit');
-  ex.hidden = !inPhotosRoot(item);
+  ex.hidden = isPerson() || !inPhotosRoot(item);
   if (ex.hidden) return;
   const paint = (on) => { ex.classList.toggle('on', on); ex.querySelector('span').textContent = on ? 'On homepage' : 'Homepage'; ex.dataset.on = on ? '1' : ''; };
   paint(false);
@@ -725,6 +773,7 @@ async function loadPhotos(more) {
 function emptyPhotos() {
   if (phView === 'favs') return `<div class="ph-empty"><span class="tile-icon rose">${icon('heart')}</span><strong>No favourites yet</strong>Tap the heart on a photo to keep it here.</div>`;
   if (phAlbum) return `<div class="ph-empty"><span class="tile-icon blue">${icon('album')}</span><strong>This album is empty</strong>Go to Library, tap Select, choose photos, then the album button.</div>`;
+  if (isPerson()) return `<div class="ph-empty"><span class="tile-icon teal">${icon('photos')}</span><strong>No photos yet</strong></div>`;
   return `<div class="ph-empty"><span class="tile-icon teal">${icon('photos')}</span><strong>No photos yet</strong>Back up photos from this phone, or put them in Photos on your PC.<br><button class="btn btn-primary" onclick="document.getElementById('backup-input').click()">Back up from this phone</button></div>`;
 }
 function appendPhotos(items) {
@@ -1105,6 +1154,7 @@ function docActions(item) {
     { label: 'Open', icon: 'doc', run: () => window.open(TUNNEL_URL + item.url, '_blank', 'noopener') },
     { label: 'Download', icon: 'upload', run: () => downloadItem(item) },
   ];
+  if (isPerson()) return actionSheet(item.name, acts);
   if (item.expiryGuess && !(dateItems || []).some(x => x.doc === item.path)) acts.push({ label: `Add expiry to Important dates (${longDate(item.expiryGuess)})`, icon: 'star', run: () => dateSheet(null, { label: item.name.replace(/\.[^.]+$/, ''), date: item.expiryGuess, doc: item.path }) });
   acts.push({ label: 'Rename', icon: 'doc', run: () => renameDoc(item) }, { label: 'Delete', icon: 'x', danger: true, run: () => deleteItem(item, loadDocs) });
   actionSheet(item.name, acts);
@@ -1231,18 +1281,19 @@ async function loadWatchlist() {
     $('upnext-play').disabled = true;
   }
 
-  if (!watchlist.length) { listEl.innerHTML = '<p class="soft">Your watchlist is empty. Search below to add something.</p>'; return; }
+  if (!watchlist.length) { listEl.innerHTML = `<p class="soft">${isPerson() ? 'The watchlist is empty.' : 'Your watchlist is empty. Search below to add something.'}</p>`; return; }
   listEl.innerHTML = '';
   watchlist.forEach(m => {
     const card = document.createElement('div'); card.className = 'poster-card';
     card.innerHTML = `
       <button class="poster" aria-label="${m.streamUrl ? 'Play' : 'Link a video for'} ${esc(m.title)}" ${okPoster(m.poster) ? `style="background-image:url('${esc(m.poster)}')"` : ''}></button>
       <span class="poster-title">${esc(m.title)}</span>
-      <span class="poster-sub ${m.streamUrl ? 'ready' : ''}">${m.streamUrl ? 'Play' : 'Link a video'}</span>`;
+      <span class="poster-sub ${m.streamUrl ? 'ready' : ''}">${m.streamUrl ? 'Play' : isPerson() ? 'Not yet' : 'Link a video'}</span>`;
     const rm = document.createElement('button'); rm.className = 'poster-remove'; rm.setAttribute('aria-label', `Remove ${m.title}`); rm.innerHTML = icon('x');
-    card.appendChild(rm);
+    if (!isPerson()) card.appendChild(rm);
     card.querySelector('.poster').addEventListener('click', async () => {
       if (m.streamUrl) { window.scrollTo({ top: 0, behavior: 'smooth' }); return playInTheater(m.streamUrl, m.title); }
+      if (isPerson()) return showToast('Nothing to play for this one yet.');
       const url = await askText(`Video for ${m.title}`, '', 'Save', 'YouTube or video link');
       if (url) { try { await edgeJSON('PATCH', `/watchlist/${m.id}`, { streamUrl: url }); showToast('Video linked', 'success'); loadWatchlist(); } catch (err) { showToast(err.message, 'error'); } }
     });
@@ -1284,12 +1335,12 @@ function initTheater() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=1';
+const MUSIC_JS = './music.js?v=2';
 let music = null;
 function initMusic() {
   import(MUSIC_JS).then((m) => {
     music = m;
-    return m.init({ $, esc, icon, fmtBytes, api, postJSON, fetchWithAuth, PC: TUNNEL_URL, showToast, showConfirm, askText, openSheet, closeSheet, actionSheet, openView, queueUploads });
+    return m.init({ $, esc, icon, fmtBytes, api, postJSON, fetchWithAuth, PC: TUNNEL_URL, showToast, showConfirm, askText, openSheet, closeSheet, actionSheet, openView, queueUploads, lookOnly: isPerson() });
   }).catch(() => { onOpen.music = initMusic; showToast('Could not open Music. Check your connection.', 'error'); });
 }
 
@@ -1306,5 +1357,5 @@ if ('serviceWorker' in navigator) {
 // A remembered session goes straight in; the helper confirms it in the background.
 if (session.get()) {
   signedIn();
-  fetchWithAuth(`${EDGE}/auth/check`).then(r => { if (r.status === 401) signedOut(); }).catch(() => {});
+  checkWho().then((ok) => { if (!ok) signedOut(); }).catch(() => {});
 } else signedOut();
