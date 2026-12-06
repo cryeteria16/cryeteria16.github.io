@@ -37,6 +37,7 @@ Inside The Lair only (Home > Music), never on the public desktop. Only music fil
 
 ## Phone backup (Dec 2026)
 `/backup` (backup.html, js/backup.js): Ibad's Samsung sends photos, videos and files to the PC's `D:\IbadPC\Backups\Phones` (shown in the Vault as Backups) so he can free up the phone. On demand only. Checked piece by piece and read back on the PC; "Safe to delete" only after that. Server side: `lair-server/backups.js`. Needs the PC on.
+- Home Wi-Fi fast lane (Dec 2026): at home the page sends straight to the PC at home.ibadhasan.com:8443 (a home-network address with a real certificate, `lair-server/lan.js`) instead of out through the internet; it falls back to the internet by itself. It stays off until he puts a Cloudflare DNS token (`LAIR_CF_DNS_TOKEN`) in the PC server .env himself; never ask him to paste it in chat.
 
 ## What works with the PC off
 Works: homepage, sign-in, watchlist, settings, visitor radar, PC status, exhibition photo previews, songs saved on the phone.
