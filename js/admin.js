@@ -32,11 +32,9 @@ async function merge(key, patch, button) {
     return;
   }
   loadPeople();
-  const [config, profile] = await Promise.all([getValue('config'), getValue('profile')]);
-  if (config.accentColor && /^#[0-9a-f]{6}$/i.test(config.accentColor)) { $('config-accent').value = config.accentColor; document.documentElement.style.setProperty('--accent', config.accentColor); }
-  $('edit-broadcast').value = config.broadcast || '';
-  const f = config.features || {};
-  for (const k of ['drop', 'theater', 'radar']) $(`toggle-${k}`).checked = f[k] !== false;
+  const profile = await getValue('profile');
+  wallChoice = typeof profile.wallpaper === 'string' ? profile.wallpaper : 'default';
+  drawWalls();
   $('edit-hero-title').value = profile.heroTitle || '';
   $('edit-hero-sub').value = profile.heroSub || '';
   $('edit-bio').value = profile.bio || '';
@@ -65,11 +63,69 @@ async function loadSessions() {
   } catch { box.innerHTML = '<div class="row"><span class="soft">Could not load.</span></div>'; }
 }
 
-$('btn-save-os').addEventListener('click', (e) => merge('config', {
-  broadcast: $('edit-broadcast').value.trim(),
-  accentColor: $('config-accent').value,
-  features: Object.fromEntries(['drop', 'theater', 'radar'].map((k) => [k, $(`toggle-${k}`).checked])),
-}, e.currentTarget));
+// ---- desktop wallpaper: the built-in picture, a film photo, a homepage photo, a colour, or his own ----
+const FILMS = Array.from({ length: 10 }, (_, i) => String(i + 1).padStart(2, '0'));
+const COLOURS = [['#1f6f78', 'Teal'], ['#2a4b8d', 'Blue'], ['#5b4636', 'Brown'], ['#26232f', 'Night']];
+let wallChoice = 'default'; let homePhotos = []; let ownWall = '';
+async function drawWalls() {
+  try { // homepage photos and his own upload, as the homepage sees them
+    const site = await (await fetch(`${EDGE}/public/site`, { cache: 'no-store' })).json();
+    homePhotos = (site.exhibition || []).filter((x) => x && typeof x.url === 'string' && x.url.startsWith('/'));
+    ownWall = site.profile?.wallpaperUrl ? EDGE + site.profile.wallpaperUrl : ownWall;
+  } catch {}
+  const opts = [
+    { id: 'default', name: 'Kleve (standard)', thumb: '/img/wall-s.webp' },
+    ...FILMS.map((n) => ({ id: `film-${n}`, name: `Film photo ${Number(n)}`, thumb: `/img/film/kleve-${n}-s.webp` })),
+    ...homePhotos.map((p) => ({ id: `photo:${p.id}`, name: `Homepage photo ${p.id}`, thumb: EDGE + p.url })),
+    ...COLOURS.map(([c, name]) => ({ id: `color:${c}`, name: `${name} colour`, colour: c })),
+    ...(ownWall ? [{ id: 'custom', name: 'Your own photo', thumb: ownWall }] : []),
+  ];
+  const grid = $('wall-grid'); grid.innerHTML = '';
+  for (const o of opts) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'wall-opt';
+    b.dataset.id = o.id; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(o.id === wallChoice)); b.setAttribute('aria-label', o.name); b.title = o.name;
+    if (o.colour) b.style.background = o.colour; else b.style.backgroundImage = `url("${o.thumb}")`;
+    b.addEventListener('click', () => pickWall(o.id));
+    grid.appendChild(b);
+  }
+  const up = document.createElement('button'); up.type = 'button'; up.className = 'wall-opt wall-add'; up.textContent = ownWall ? 'Change your photo' : 'Use your own photo';
+  up.addEventListener('click', () => $('wall-input').click());
+  grid.appendChild(up);
+}
+async function pickWall(id) {
+  const before = wallChoice; wallChoice = id; drawWallMarks();
+  try { const current = await getValue('profile'); await edge('/data/profile', { method: 'PUT', body: JSON.stringify({ value: { ...current, wallpaper: id } }) }); }
+  catch (e) { wallChoice = before; drawWallMarks(); alert(e.message); }
+}
+function drawWallMarks() {
+  $('wall-grid').querySelectorAll('.wall-opt[role=radio]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.id === wallChoice)));
+}
+// A picture from this phone, shrunk here first (the helper keeps up to 1.9 MB)
+function shrink(file, longSide) {
+  return new Promise((resolve, reject) => {
+    const img = new Image(); const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, longSide / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not read that picture.'))), 'image/jpeg', 0.85);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read that picture.')); };
+    img.src = url;
+  });
+}
+$('wall-input').addEventListener('change', async (e) => {
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+  const up = $('wall-grid').querySelector('.wall-add'); if (up) { up.disabled = true; up.textContent = 'Uploading…'; }
+  try {
+    let blob = await shrink(file, 2560);
+    if (blob.size > 1_850_000) blob = await shrink(file, 1920);
+    const res = await fetch(`${EDGE}/wallpaper`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'image/jpeg' }, body: blob });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Error ${res.status}`);
+    ownWall = URL.createObjectURL(blob);
+    wallChoice = 'custom'; await drawWalls(); await pickWall('custom');
+  } catch (err) { alert(err.message); drawWalls(); }
+});
 
 $('btn-save-profile').addEventListener('click', (e) => merge('profile', {
   heroTitle: $('edit-hero-title').value.trim(), heroSub: $('edit-hero-sub').value.trim(), bio: $('edit-bio').value.trim(),
@@ -84,7 +140,7 @@ $('btn-logout-others').addEventListener('click', async (e) => {
 });
 
 // ---- People: others the owner lets into The Lair ----
-const AREA_NAMES = { photos: 'Photos', files: 'Files', movies: 'Movies', documents: 'Documents', music: 'Music' };
+const AREA_NAMES = { photos: 'Photos', files: 'Files', movies: 'Videos', documents: 'Documents', music: 'Music' };
 let people = []; let editing = null; // the person being changed, or null when adding
 async function loadPeople() {
   const box = $('people-list');

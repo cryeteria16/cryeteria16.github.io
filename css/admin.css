@@ -109,3 +109,16 @@ input[type=color]::-webkit-color-swatch { border: none; }
 .person-error:empty { display: none; }
 .row .edit { min-height: 40px; padding: 0 2px 0 12px; background: none; border: none; color: var(--link, var(--ink)); font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer; }
 .owner-note { margin-top: 40px; text-align: center; }
+
+/* desktop wallpaper picker */
+.wall-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 18px; }
+.wall-opt { aspect-ratio: 4 / 3; border: 1px solid var(--line, #9a8f7c); border-radius: 3px; background: #5b5148 center / cover no-repeat; position: relative; cursor: pointer; padding: 0; }
+.wall-opt[aria-checked="true"] { outline: 3px solid #f5a623; outline-offset: 1px; }
+.wall-opt[aria-checked="true"]::after { content: "✓"; position: absolute; right: 4px; bottom: 4px; width: 20px; height: 20px; border-radius: 50%; background: #f5a623; color: #2b1d0e; font: 700 13px/20px sans-serif; text-align: center; }
+.wall-add { background: transparent; border-style: dashed; font-size: 12.5px; font-weight: 700; color: inherit; display: flex; align-items: center; justify-content: center; text-align: center; padding: 6px; }
+.wall-add:disabled { opacity: .6; }
+
+/* rarely needed things, folded away at the bottom */
+.more-group { margin-top: 26px; }
+.more-group > summary { cursor: pointer; font-weight: 700; padding: 8px 2px; }
+

@@ -9,7 +9,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Settings · The Lair</title>
 <script src="/js/light.js?v=1"></script>
-<link rel="stylesheet" href="/css/admin.css?v=7">
+<link rel="stylesheet" href="/css/admin.css?v=8">
 </head>
 <body>
 <div class="wallpaper" aria-hidden="true"></div>
@@ -25,64 +25,23 @@
 <main>
   <h1>Settings</h1>
 
-  <h2 class="group-title">The Lair</h2>
-  <section class="group">
-    <label class="row field">
-      <span>Banner</span>
-      <input type="text" id="edit-broadcast" placeholder="A note shown at the top (blank to hide)">
-    </label>
-    <label class="row"><span>Vault</span><input type="checkbox" id="toggle-drop" class="switch"></label>
-    <label class="row"><span>Videos</span><input type="checkbox" id="toggle-theater" class="switch"></label>
-    <label class="row"><span>Radar</span><input type="checkbox" id="toggle-radar" class="switch"></label>
-    <label class="row"><span>Accent colour</span><input type="color" id="config-accent" value="#7cc4ff"></label>
-  </section>
-  <button class="btn" id="btn-save-os">Save</button>
+  <h2 class="group-title">Desktop wallpaper</h2>
+  <p class="note">What ibadhasan.com shows behind the icons. Tap one to use it; it changes within a minute.</p>
+  <div class="wall-grid" id="wall-grid" role="radiogroup" aria-label="Desktop wallpaper"></div>
+  <input type="file" id="wall-input" accept="image/*" hidden>
 
   <h2 class="group-title">Homepage</h2>
-  <p class="note">Shown on ibadhasan.com. Changes appear within a minute.</p>
   <section class="group">
     <label class="row field"><span>Title</span><input type="text" id="edit-hero-title"></label>
     <label class="row field"><span>Subtitle</span><textarea id="edit-hero-sub" rows="2"></textarea></label>
-    <label class="row field"><span>About</span><textarea id="edit-bio" rows="4"></textarea></label>
+    <label class="row field"><span>About (shown in Welcome.txt)</span><textarea id="edit-bio" rows="4"></textarea></label>
     <label class="row field"><span>Email</span><input type="email" id="edit-email"></label>
     <label class="row field"><span>Phone for "Save to contacts" (optional)</span><input type="tel" id="edit-vcard-phone" placeholder="+971…"></label>
-  </section>
-  <p class="note">Social links. Leave blank to hide.</p>
-  <section class="group">
-    <label class="row field"><span>Instagram</span><input type="url" id="edit-social-ig" placeholder="https://instagram.com/…"></label>
-    <label class="row field"><span>X</span><input type="url" id="edit-social-x" placeholder="https://x.com/…"></label>
-    <label class="row field"><span>GitHub</span><input type="url" id="edit-social-git" placeholder="https://github.com/…"></label>
+    <label class="row field"><span>Instagram (blank to hide)</span><input type="url" id="edit-social-ig" placeholder="https://instagram.com/…"></label>
+    <label class="row field"><span>X (blank to hide)</span><input type="url" id="edit-social-x" placeholder="https://x.com/…"></label>
+    <label class="row field"><span>GitHub (blank to hide)</span><input type="url" id="edit-social-git" placeholder="https://github.com/…"></label>
   </section>
   <button class="btn" id="btn-save-profile">Save homepage</button>
-
-  <h2 class="group-title">iPhone backup Shortcut</h2>
-  <p class="note">A one-tap Shortcut that sends every photo taken since its last run to your PC. It uses its own key that can only add photos: it can't see, download or delete anything. Your PC needs to be on.</p>
-  <section class="group" id="key-list"><div class="row"><span class="soft">Loading…</span></div></section>
-  <div id="new-key" class="group key-box" hidden>
-    <div class="row field"><span>Your new key (shown once, copy it now)</span><code id="new-key-text"></code></div>
-    <div class="row"><button class="btn btn-glass" id="btn-copy-key" style="margin:0">Copy key</button></div>
-  </div>
-  <button class="btn" id="btn-new-key">Create a Shortcut key</button>
-  <details class="howto">
-    <summary>How to make the Shortcut (5 minutes, once)</summary>
-    <ol>
-      <li>Create a key above and copy it.</li>
-      <li>Open the <b>Shortcuts</b> app, tap <b>+</b>, name it <b>Back up to Lair</b>.</li>
-      <li>Add <b>Text</b> and paste your key into it. Long-press it, <b>Rename</b> to <i>Key</i>.</li>
-      <li>Add <b>Get Contents of URL</b>: <code>https://vault.ibadhasan.com/api/photos/backup/since</code>. Show More, Headers: <code>Authorization</code> = <code>Bearer </code> then the <i>Key</i> variable.</li>
-      <li>Add <b>Get Dates from Input</b> (input: Contents of URL).</li>
-      <li>Add <b>Find Photos</b> with the filter <b>Date Taken is after</b> the <i>Dates</i> variable, sorted by Date Taken.</li>
-      <li>Add <b>Repeat with Each</b> (Photos). Inside it:
-        <ol>
-          <li><b>Format Date</b>: Repeat Item's Date Taken, format <b>ISO 8601</b>, include time.</li>
-          <li><b>Get Contents of URL</b>: <code>https://vault.ibadhasan.com/api/photos/backup/upload?name=</code> then Repeat Item's <i>Name</i>, then <code>&amp;taken=</code> then the Formatted Date. Method <b>POST</b>, header <code>Authorization</code> = <code>Bearer </code> + <i>Key</i>, Request Body <b>File</b> = Repeat Item.</li>
-        </ol>
-      </li>
-      <li>After the repeat, add <b>Get Contents of URL</b>: <code>https://vault.ibadhasan.com/api/photos/backup/finish</code>, method <b>POST</b>, same header.</li>
-      <li>Add <b>Show Notification</b>: "Backed up to The Lair". Then tap the share button, <b>Add to Home Screen</b>.</li>
-    </ol>
-    <p>Each photo goes to Photos › iPhone › its month, at full quality. Ones already there are skipped. Videos over about 95 MB can't go through the Shortcut: use Back up in The Lair for those. Stuck on a step? Ask Claude and it will walk you through it.</p>
-  </details>
 
   <h2 class="group-title">People</h2>
   <p class="note">Let other people into The Lair with their own username and a password you choose. Each gets a private folder in the Vault and can back up their phone into it. In your areas they can only look and play: nothing they do changes your things. Settings, Radar, your important dates and the PC stay yours only. Everything counts toward the same 300 GB.</p>
@@ -121,8 +80,39 @@
   <section class="group" id="session-list"><div class="row"><span class="soft">Loading…</span></div></section>
   <button class="btn btn-glass danger" id="btn-logout-others">Sign out all other devices</button>
   <p class="note">To change your password, update the <b>LAIR_PASSWORD</b> secret in the <b>lair-edge</b> repository on GitHub (Settings › Secrets and variables › Actions), then run <b>Actions › Deploy › Run workflow</b>. It signs out every device.</p>
+
+  <details class="more-group">
+    <summary>iPhone backup Shortcut</summary>
+    <p class="note">A one-tap Shortcut that sends every photo taken since its last run to your PC. It uses its own key that can only add photos: it can't see, download or delete anything. Your PC needs to be on.</p>
+    <section class="group" id="key-list"><div class="row"><span class="soft">Loading…</span></div></section>
+    <div id="new-key" class="group key-box" hidden>
+      <div class="row field"><span>Your new key (shown once, copy it now)</span><code id="new-key-text"></code></div>
+      <div class="row"><button class="btn btn-glass" id="btn-copy-key" style="margin:0">Copy key</button></div>
+    </div>
+    <button class="btn" id="btn-new-key">Create a Shortcut key</button>
+    <details class="howto">
+      <summary>How to make the Shortcut (5 minutes, once)</summary>
+      <ol>
+        <li>Create a key above and copy it.</li>
+        <li>Open the <b>Shortcuts</b> app, tap <b>+</b>, name it <b>Back up to Lair</b>.</li>
+        <li>Add <b>Text</b> and paste your key into it. Long-press it, <b>Rename</b> to <i>Key</i>.</li>
+        <li>Add <b>Get Contents of URL</b>: <code>https://vault.ibadhasan.com/api/photos/backup/since</code>. Show More, Headers: <code>Authorization</code> = <code>Bearer </code> then the <i>Key</i> variable.</li>
+        <li>Add <b>Get Dates from Input</b> (input: Contents of URL).</li>
+        <li>Add <b>Find Photos</b> with the filter <b>Date Taken is after</b> the <i>Dates</i> variable, sorted by Date Taken.</li>
+        <li>Add <b>Repeat with Each</b> (Photos). Inside it:
+          <ol>
+            <li><b>Format Date</b>: Repeat Item's Date Taken, format <b>ISO 8601</b>, include time.</li>
+            <li><b>Get Contents of URL</b>: <code>https://vault.ibadhasan.com/api/photos/backup/upload?name=</code> then Repeat Item's <i>Name</i>, then <code>&amp;taken=</code> then the Formatted Date. Method <b>POST</b>, header <code>Authorization</code> = <code>Bearer </code> + <i>Key</i>, Request Body <b>File</b> = Repeat Item.</li>
+          </ol>
+        </li>
+        <li>After the repeat, add <b>Get Contents of URL</b>: <code>https://vault.ibadhasan.com/api/photos/backup/finish</code>, method <b>POST</b>, same header.</li>
+        <li>Add <b>Show Notification</b>: "Backed up to The Lair". Then tap the share button, <b>Add to Home Screen</b>.</li>
+      </ol>
+      <p>Each photo goes to Photos › iPhone › its month, at full quality. Ones already there are skipped. Videos over about 95 MB can't go through the Shortcut: use Back up in The Lair for those. Stuck on a step? Ask Claude and it will walk you through it.</p>
+    </details>
+  </details>
 </main>
 
-<script type="module" src="/js/admin.js?v=5"></script>
+<script type="module" src="/js/admin.js?v=6"></script>
 </body>
 </html>

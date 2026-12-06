@@ -287,19 +287,25 @@ function setSession(t) {
   if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return;
   const url = coverUrl(t);
   navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: artistOf(t), album: t.album || '', artwork: url ? [{ src: url, sizes: '400x400', type: 'image/webp' }] : [] });
+  bindSession(); // again for every song: iPhone only shows next/previous on the lock screen when they are set while playing
 }
 function positionState() {
   if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState || !Number.isFinite(audio.duration)) return;
   try { navigator.mediaSession.setPositionState({ duration: audio.duration, playbackRate: audio.playbackRate || 1, position: Math.min(audio.currentTime, audio.duration) }); } catch {}
 }
-if ('mediaSession' in navigator) {
+// Next and previous song, never "skip 10 seconds": the seek buttons are switched off on purpose.
+function bindSession() {
+  if (!('mediaSession' in navigator)) return;
   const on = (name, fn) => { try { navigator.mediaSession.setActionHandler(name, fn); } catch {} };
+  on('seekbackward', null);
+  on('seekforward', null);
   on('play', () => { wantPlay = true; audio.play().catch(() => {}); });
   on('pause', () => { wantPlay = false; audio.pause(); });
-  on('previoustrack', prev);
+  on('previoustrack', () => prev());
   on('nexttrack', () => next());
   on('seekto', (e) => { if (Number.isFinite(e.seekTime)) audio.currentTime = e.seekTime; });
 }
+bindSession();
 
 function paintNow() {
   if (!L) return;

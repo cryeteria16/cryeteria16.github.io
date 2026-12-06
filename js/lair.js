@@ -251,7 +251,7 @@ $('btn-signout').addEventListener('click', async () => {
 });
 
 function boot() {
-  if (!isPerson()) { initConfig(); loadRadar(); }
+  if (!isPerson()) loadRadar();
   pollStatus();
   if (may('movies')) showContinue();
   onOpen.vault = initDrive;
@@ -266,24 +266,6 @@ function boot() {
   const want = location.hash.replace('#', '').replace(/^theater$/, 'videos'); // old links to Theater
   if (params.get('share') === 'true') { history.replaceState({}, '', location.pathname); openView('vault'); }
   else if (VIEWS.includes(want)) openView(want);
-}
-
-// ================= settings from the Settings page =================
-async function initConfig() {
-  let d;
-  try { d = (await edge('/data/config')).value || {}; } catch { return; }
-  const banner = $('broadcast-banner');
-  banner.textContent = d.broadcast || ''; banner.style.display = d.broadcast ? 'block' : 'none';
-  if (d.accentColor && /^#[0-9a-f]{6}$/i.test(d.accentColor)) document.documentElement.style.setProperty('--accent', d.accentColor);
-  const f = d.features || {};
-  const hide = { vault: f.drop === false, videos: f.theater === false, radar: f.radar === false }; // the Videos switch is still called theater
-  for (const [v, off] of Object.entries(hide)) {
-    const tab = $(`tab-${v}`); if (tab) tab.hidden = off;
-    if (v === 'vault') $('tile-vault').hidden = off;
-    if (v === 'radar') $('tile-radar').hidden = off;
-    if (v === 'videos') $('tile-videos').hidden = off;
-    if (off && current === v) openView('home');
-  }
 }
 
 // ================= PC status (only while Home is on screen) =================
@@ -1478,7 +1460,7 @@ function closeVideo() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=2';
+const MUSIC_JS = './music.js?v=3';
 let music = null;
 function initMusic() {
   import(MUSIC_JS).then((m) => {

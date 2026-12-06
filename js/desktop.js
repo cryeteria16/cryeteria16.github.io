@@ -308,6 +308,20 @@ const tick = () => { const d = new Date(); clock.textContent = `${String(d.getHo
 tick();
 setInterval(tick, 15000);
 
+/* ---------- the wallpaper picked in The Lair › Settings (remembered here so it shows straight away next time) ---------- */
+const wall = document.querySelector('.wall');
+function showWall(choice, ownUrl) {
+  let image = ''; let colour = '';
+  if (/^film-\d{2}$/.test(choice || '')) image = `img/film/kleve-${choice.slice(5)}.webp`;
+  else if (/^color:#[0-9a-f]{6}$/i.test(choice || '')) colour = choice.slice(6);
+  else if ((choice || '').startsWith('photo:')) { const p = photos.find((x) => x.name === choice.slice(6)); if (p) image = p.src; }
+  else if (choice === 'custom' && ownUrl) image = ownUrl;
+  wall.style.backgroundImage = image ? `url("${image.replace(/"/g, '%22')}")` : colour ? 'none' : '';
+  wall.style.backgroundColor = colour;
+  keep(localStorage, 'os.wall', JSON.stringify({ choice, ownUrl, image, colour }));
+}
+try { const w = JSON.parse(recall(localStorage, 'os.wall') || 'null'); if (w) { wall.style.backgroundImage = w.image ? `url("${w.image.replace(/"/g, '%22')}")` : w.colour ? 'none' : ''; wall.style.backgroundColor = w.colour || ''; } } catch (e) {}
+
 /* ---------- profile and the Photos folder, from the helper ---------- */
 async function load() {
   const stop = new AbortController();
@@ -321,6 +335,7 @@ async function load() {
       .filter((x) => x && typeof x.url === 'string' && x.url.startsWith('/'))
       .map((x, i) => ({ name: text(x.id) || `photo-${i + 1}.jpg`, src: EDGE + x.url, thumb: EDGE + x.url, note: text(x.date) }));
     online = true;
+    showWall(text(profile.wallpaper), profile.wallpaperUrl ? EDGE + profile.wallpaperUrl : '');
   } catch (e) {
     online = false;
   } finally {
@@ -338,8 +353,7 @@ function arrive() {
   setTimeout(() => { boot.hidden = true; }, 700);
   keep(sessionStorage, 'os.on', '1');
   const want = query.get('open');
-  if (want) want.split(',').forEach((id) => openApp(id, id === 'view' ? { list: FILM, at: 0 } : null));
-  else openApp('welcome');
+  if (want) want.split(',').forEach((id) => openApp(id, id === 'view' ? { list: FILM, at: 0 } : null)); // otherwise just the desktop (his choice, Dec 2026)
 }
 function switchOn() {
   if (boot.classList.contains('going')) return;
