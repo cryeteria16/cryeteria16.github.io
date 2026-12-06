@@ -133,12 +133,56 @@ showDest();
 $('phone-name').addEventListener('input', (e) => { phone = cleanName(e.target.value) || guessName(); store.set('lair.backup.phone', phone); showDest(); });
 
 // ---------- choosing ----------
-$('btn-media').addEventListener('click', () => $('in-media').click());
-$('btn-files').addEventListener('click', () => $('in-files').click());
-$('btn-folder').addEventListener('click', () => $('in-folder').click());
+// On iPhone the picker gets every chosen video ready (and downloads it from iCloud) before the page
+// sees anything. With a lot at once it can give up without a word, or the iPhone reloads the page
+// to free memory. Either way the page would just sit there, so it notices and says so.
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+$('ios-tip').hidden = !IOS;
+const PICK_FLAG = 'lair.backup.picking';
+const pickWarn = (text) => { $('pick-warn').textContent = text || ''; $('pick-warn').hidden = !text; };
+let picking = null; // { waitTimer, giveUpTimer } while a picker is open
+function pickDone() {
+  if (picking) { clearTimeout(picking.wait); clearTimeout(picking.giveUp); picking = null; }
+  try { sessionStorage.removeItem(PICK_FLAG); } catch {}
+}
+function openPicker(id) {
+  pickWarn('');
+  pickDone();
+  try { sessionStorage.setItem(PICK_FLAG, String(Date.now())); } catch {}
+  picking = {};
+  // The iPhone may not tell the page when its picker closes, so the note is there from the start
+  if (IOS) pickWarn('Waiting for your choice… With many videos the iPhone takes a while to get them ready.');
+  $(id).click();
+}
+// Back on the page with the picker closed but nothing chosen yet
+function backFromPicker() {
+  if (!picking || picking.wait) return;
+  picking.wait = setTimeout(() => {
+    if (!picking) return;
+    pickWarn(IOS ? 'Getting your selection ready on the iPhone… Videos can take a while, especially ones kept in iCloud.' : 'Getting your selection ready…');
+    picking.giveUp = setTimeout(() => {
+      if (!picking) return;
+      pickDone();
+      pickWarn(IOS ? 'Nothing came through from the iPhone. Choose fewer at a time (about 10 videos) and try again.' : 'Nothing came through. Choose fewer at a time and try again.');
+    }, 90000);
+  }, 1500);
+}
+window.addEventListener('focus', backFromPicker);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') backFromPicker(); });
+// The iPhone reloaded the page while the picker was open: the choice was lost
+try {
+  const at = Number(sessionStorage.getItem(PICK_FLAG));
+  sessionStorage.removeItem(PICK_FLAG);
+  if (at && Date.now() - at < 30 * 60000) pickWarn(`The ${IOS ? 'iPhone' : 'phone'} reloaded this page while getting your selection ready, so nothing was sent. Choose fewer at a time (about 10 videos) and try again.`);
+} catch {}
+
+$('btn-media').addEventListener('click', () => openPicker('in-media'));
+$('btn-files').addEventListener('click', () => openPicker('in-files'));
+$('btn-folder').addEventListener('click', () => openPicker('in-folder'));
 if ('webkitdirectory' in $('in-folder')) $('btn-folder').hidden = false;
 for (const id of ['in-media', 'in-files', 'in-folder']) {
-  $(id).addEventListener('change', (e) => { const files = [...e.target.files]; e.target.value = ''; if (files.length) add(files); });
+  $(id).addEventListener('change', (e) => { pickDone(); pickWarn(''); const files = [...e.target.files]; e.target.value = ''; if (files.length) add(files); });
+  $(id).addEventListener('cancel', () => { pickDone(); pickWarn(''); }); // closed without choosing
 }
 
 // ---------- the queue ----------

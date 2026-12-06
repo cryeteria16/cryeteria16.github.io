@@ -10,7 +10,7 @@
 <title>Phone backup · The Lair</title>
 <script src="/js/light.js?v=1"></script>
 <link rel="stylesheet" href="/css/admin.css?v=6">
-<link rel="stylesheet" href="/css/backup.css?v=3">
+<link rel="stylesheet" href="/css/backup.css?v=4">
 </head>
 <body>
 <div class="wallpaper" aria-hidden="true"></div>
@@ -87,6 +87,8 @@
     <button class="btn" id="btn-media">Choose photos and videos</button>
     <button class="btn btn-glass" id="btn-files">Choose files</button>
     <button class="btn btn-glass" id="btn-folder" hidden>Choose a whole folder</button>
+    <p class="note warn" id="pick-warn" role="status" hidden></p>
+    <p class="note" id="ios-tip" hidden>On iPhone, pick about <b>10 videos at a time</b> (photos can be more). The iPhone has to get each video ready first, and with too many at once it can give up without saying so.</p>
     <input type="file" id="in-media" accept="image/*,video/*" multiple hidden>
     <input type="file" id="in-files" multiple hidden>
     <input type="file" id="in-folder" webkitdirectory multiple hidden>
@@ -102,9 +104,10 @@
       <li>If it stops halfway (signal lost, page closed), choose the same files again: it carries on where it stopped.</li>
     </ol>
     <p>Your PC must be on. Plugging the phone in and using Wi-Fi is fastest.</p>
+    <p><b>iPhone:</b> pick about 10 videos at a time. Videos stored in iCloud are downloaded to the iPhone first, which takes a while. The iPhone sends photos as JPEG copies, not its original HEIC files, and Live Photos arrive without their motion. For the untouched originals use the cable: on the iPhone, Settings › Photos › Transfer to Mac or PC › Keep Originals, then plug it into the PC and copy the photos into <b>Backups › Phones › iPhone</b>.</p>
   </details>
 </main>
 
-<script type="module" src="/js/backup.js?v=3"></script>
+<script type="module" src="/js/backup.js?v=4"></script>
 </body>
 </html>
