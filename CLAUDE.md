@@ -14,7 +14,8 @@ Personal site of Ibad Hasan. The owner is not a developer: keep explanations pla
 - `lair-server` (private repo `cryeteria16/admin-dashboard`, folder `lair-server/`): Node server on his home PC at `vault.ibadhasan.com` (Cloudflare tunnel, port 3005). Vault drive, music, phone backups, videos, exhibition previews. Pushing `lair-server/` to that repo's `main` deploys it: the PC updates itself within ~2 minutes. Test first.
 - Firebase is retired and nothing uses `serviceAccountKey.json` any more. Fridge Door and Fridge Magnet were removed on purpose.
 - Homepage (rebuilt Dec 2026, "IbadOS"): the site dressed as an early-2000s home PC. `index.html`, `css/desktop.css`, `js/desktop.js`. Boot screen (once per visit), a Kleve film photo as wallpaper, desktop icons, windows that move, taskbar, start menu, and a hanging light bulb that switches to a night look (indigo and amber, stars). No Microsoft logos. On phones every window is full screen. After the boot screen it lands on the bare desktop, no window open (his choice, Dec 2026; `?open=` can still open one).
-  - Wallpaper (Dec 2026): picked in Settings › Desktop wallpaper: the standard Kleve photo, a Film photo, a homepage photo, a plain colour, or his own photo (shrunk in the browser to a JPEG under 1.9 MB, kept in the helper's `wallpaper` table, served at `/public/wallpaper`). Saved as `profile.wallpaper` (`default`, `film-NN`, `photo:<id>`, `color:#rrggbb`, `custom`); the helper only passes on values of those shapes. `js/desktop.js` remembers the last one (`localStorage os.wall`) so it shows at once.
+  - Wallpaper (Dec 2026): picked in Settings › Desktop wallpaper: the standard Kleve photo, a Film photo, a homepage photo, a plain colour, or his own photo (shrunk in the browser to a JPEG under 1.9 MB, kept in the helper's `wallpaper` table, served at `/public/wallpaper`), plus a lighter 1280px copy for phones (`/public/wallpaper?size=small`, `profile.wallpaperSmallUrl`; a new full picture drops the old phone copy). Saved as `profile.wallpaper` (`default`, `film-NN`, `photo:<id>`, `color:#rrggbb`, `custom`); the helper only passes on values of those shapes. `js/desktop.js` remembers the last one (`localStorage os.wall`) so it shows at once.
+  - Icons can be moved (Dec 2026, his ask): drag with the mouse, or press and hold then drag on a phone. They snap to a grid and swap places; spots are kept per device in `localStorage os.icons.w` (big screens) / `os.icons.s` (phones). Start menu › Line up icons puts them back.
   - Welcome.txt (shows the About text from Settings), Film (his Kleve roll, files in `img/film/`), Photos (whatever is picked in The Lair > Photos > Homepage; the icon hides when there are none), Videos (his YouTube films, listed by hand in `js/desktop.js`; nothing from YouTube loads until the window is opened), The Lair (a link to `/lair`), Hub (a shortcut that opens his work web app, the DD Variable Works hub, in a new tab; no window), Say Hello (email and socials from Settings, anything blank is hidden, plus YouTube).
   - Hub: his choice, made knowing the web app opens for anyone with no sign-in, so every visitor can use it. Its link sits in `js/desktop.js` (`APPS.hub.link`); change it there if the web app's address changes.
   - Left out for now, on his say: My Story. Music lives inside The Lair, not on the public desktop.
@@ -34,6 +35,8 @@ Inside The Lair only (Home > Music), never on the public desktop. Only music fil
 - `js/music.js` is loaded by `lair.js` the first time Music is opened: Songs, Albums, Playlists, Saved; a small player above the taskbar; a Now Playing window; lock-screen controls (Media Session).
 - "Save on this phone" keeps songs, their covers and the last library list in the browser's storage on that device (Cache Storage `lair-music-v1`). Saved songs play with the PC off and with no signal. Playlists can only be changed with the PC on.
 - `sw.js` is registered by `lair.js`. Its only job: keep The Lair's own page, styles and scripts on the device so the app opens with no signal (newest copy from the internet always wins). It never touches sign-in, the helper or the PC. Bump `lair-os-vNN` in it when old saved copies should be dropped; never delete `lair-music-*` there.
+- Keep on this phone (Dec 2026, his ask): on a playlist, saves every song and keeps it up to date: songs added later are saved the next time Music opens (only while the PC answers). Which playlists: `localStorage 'lair.music.keep'` on that device.
+- Import playlists (Dec 2026, his ask): Music › Playlists › Import (owner only), `js/music-import.js`, loaded only when tapped. Reads Spotify account data (Playlist1.json, YourLibrary.json = Liked Songs), CSV from Exportify/TuneMyMusic/Soundiiz, Apple Music text exports, or a pasted list ("Artist - Song"). It only matches songs he already owns (title + artist, ignoring "(feat. …)", "Remastered" and the like) and lists the missing ones; nothing is downloaded. YouTube's own Takeout CSV has only video codes, so the page says to use TuneMyMusic for YouTube Music.
 - Song and cover links carry a signed pass from the PC (runs out after two days); `music.js` asks for a new one after 10 hours, because refused links count toward the PC's lock-out.
 
 ## Phone backup (Dec 2026)
@@ -43,7 +46,7 @@ Inside The Lair only (Home > Music), never on the public desktop. Only music fil
 
 ## What works with the PC off
 Works: homepage, sign-in, settings, visitor radar, PC status, exhibition photo previews, songs and videos saved on that device (The Lair itself opens with no signal once it has been opened before).
-Needs the PC: Vault files, videos, picking homepage photos from the Library, the rest of the music and changing playlists.
+Needs the PC: Vault files, videos, picking homepage photos from the Library, the rest of the music, changing or importing playlists, share links and drop boxes.
 Homepage photos can be added and removed with the PC off: The Lair > Photos > Homepage > Add from this phone (shrunk in the browser, stored in the helper).
 
 ## Videos (Dec 2026, replaced Theater)
@@ -54,6 +57,9 @@ Home > Videos (tab `videos`; old `#theater` links still land there). Lists every
 - Where you stopped is kept on that device (`localStorage 'lair.videoPos'`); Home shows "Continue watching".
 - Owner adds with + (uploads to Movies) and deletes from the ••• menu. People with the Videos area can watch and download only.
 - Gone on purpose: Artplayer, YouTube links, the watchlist and TMDB movie search (the helper still holds the old watchlist table, unused; the Settings switch is still stored as `features.theater`).
+
+## Share links and drop boxes (Dec 2026, his ask)
+Owner only, made in the Vault: ⋯ on a file or folder › Share link, ⋯ on a folder › Drop-box link (or + inside a folder). Each link works 1, 7 or 30 days or until removed, with an optional password. The Vault's top level has Shared links: copy or remove (stops at once). Server side `lair-server/shares.js` (kept in `.lair-shares.json` in the home folder); public routes `/api/s/<id>` on the PC (30 wrong tries per 15 minutes per address, then a wait). Visitors open `ibadhasan.com/share#<id>` (`share.html`, `js/share.js`, no sign-in): a file downloads; a folder lists its files and offers a .zip (up to 3.9 GB); a drop box takes files in 8 MB pieces that resume, never shows what is in the folder, and counts toward the 300 GB. Links follow a renamed folder and stop when it is deleted. Needs the PC on.
 
 ## Sign-in
 Password only. The owner's password is the `LAIR_PASSWORD` secret in `lair-edge`; changing it means updating that secret and re-running the deploy. Sessions last 60 days, can be signed out from settings.
@@ -78,6 +84,6 @@ Other people can sign in to The Lair. He adds them in Settings › People and se
    Phone backup, on demand only (never automatic): (A) "Back up" button with the photo picker, (B) a one-tap iPhone Shortcut with an upload-only key that can be revoked in Settings. Skip duplicates; keep originals; folders Photos/iPhone/YYYY-MM.
 3. Documents (DONE, live Oct 2026): camera scanner to PDF, search inside PDFs and scans (text read on the PC), important dates (Emirates ID, passport, visa, car) shown on Home.
 4. Safety: app-style install, nightly cloud backup of chosen Vault folders (Cloudflare R2, he sets up the bucket), sign-in activity log in Settings.
-5. Share links (expiry, optional password) and a drop-box link. (Videos with continue watching: done Dec 2026.)
+5. Share links (expiry, optional password) and a drop-box link: done Dec 2026. (Videos with continue watching: done Dec 2026.)
 6. Everyday: notes and lists, search everything, Dubai weather on Home, read-later, trackers.
 Not wanted (don't build): notifications (later), photo map, PC controls, storage cleanup, Fridge Door/Magnet.

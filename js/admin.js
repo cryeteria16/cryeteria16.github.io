@@ -101,14 +101,14 @@ function drawWallMarks() {
   $('wall-grid').querySelectorAll('.wall-opt[role=radio]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.id === wallChoice)));
 }
 // A picture from this phone, shrunk here first (the helper keeps up to 1.9 MB)
-function shrink(file, longSide) {
+function shrink(file, longSide, quality = 0.85) {
   return new Promise((resolve, reject) => {
     const img = new Image(); const url = URL.createObjectURL(file);
     img.onload = () => {
       const k = Math.min(1, longSide / Math.max(img.naturalWidth, img.naturalHeight));
       const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-      c.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not read that picture.'))), 'image/jpeg', 0.85);
+      c.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not read that picture.'))), 'image/jpeg', quality);
     };
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read that picture.')); };
     img.src = url;
@@ -118,10 +118,15 @@ $('wall-input').addEventListener('change', async (e) => {
   const file = e.target.files[0]; e.target.value = ''; if (!file) return;
   const up = $('wall-grid').querySelector('.wall-add'); if (up) { up.disabled = true; up.textContent = 'Uploading…'; }
   try {
+    // a sharp copy for computers and a much lighter one for phones (saves mobile data)
     let blob = await shrink(file, 2560);
     if (blob.size > 1_850_000) blob = await shrink(file, 1920);
-    const res = await fetch(`${EDGE}/wallpaper`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'image/jpeg' }, body: blob });
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Error ${res.status}`);
+    const phone = await shrink(file, 1280, 0.78);
+    const send = async (b, q) => {
+      const res = await fetch(`${EDGE}/wallpaper${q}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'image/jpeg' }, body: b });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Error ${res.status}`);
+    };
+    await send(blob, ''); await send(phone, '?size=small');
     ownWall = URL.createObjectURL(blob);
     wallChoice = 'custom'; await drawWalls(); await pickWall('custom');
   } catch (err) { alert(err.message); drawWalls(); }

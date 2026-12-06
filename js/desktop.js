@@ -278,9 +278,11 @@ const start = $('start'), menu = $('startmenu');
 function drawIcons() {
   icons.replaceChildren(...onDesktop().map((id) => {
     const b = document.createElement('button');
-    b.className = 'icon'; b.type = 'button';
+    b.className = 'icon'; b.type = 'button'; b.dataset.id = id;
     b.innerHTML = `${pic(APPS[id].icon)}<span>${APPS[id].title}</span>`;
+    iconDrag(b);
     b.addEventListener('click', (e) => {
+      if (b.dataset.dragged) { delete b.dataset.dragged; return; } // it was moved, not opened
       icons.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel'));
       b.classList.add('sel');
       if (touch.matches || e.detail === 0) openApp(id);        // a tap, or Enter on the keyboard, opens it
@@ -289,7 +291,86 @@ function drawIcons() {
     return b;
   }));
   $('startlist').innerHTML = onDesktop().map((id) => `<button type="button" data-app="${id}">${pic(APPS[id].icon)}${APPS[id].title}</button>`).join('');
+  placeIcons();
 }
+
+// Icons can be moved: drag them with the mouse, or press and hold then drag on a phone. They snap to a
+// grid, and their spots are remembered on this device (one layout for phones, one for big screens).
+const spotKey = () => `os.icons.${small.matches ? 's' : 'w'}`;
+const cellSize = () => (small.matches ? { w: icons.clientWidth / 3, h: 96 } : { w: 86, h: 84 });
+const loadSpots = () => { try { return JSON.parse(recall(localStorage, spotKey()) || 'null'); } catch (e) { return null; } };
+const saveSpots = (s) => keep(localStorage, spotKey(), JSON.stringify(s));
+function placeIcons() {
+  const spots = loadSpots(); const btns = [...icons.children];
+  icons.classList.toggle('free', !!spots);
+  if (!spots) { btns.forEach((b) => { b.style.left = b.style.top = b.style.width = b.style.height = ''; }); return; }
+  const { w, h } = cellSize();
+  const cols = Math.max(1, Math.floor(icons.clientWidth / w)); const rows = Math.max(1, Math.floor(icons.clientHeight / h));
+  const taken = new Set(); const later = [];
+  const put = (b, c, r) => { taken.add(`${c},${r}`); spots[b.dataset.id] = [c, r]; Object.assign(b.style, { left: `${c * w}px`, top: `${r * h}px`, width: `${w}px`, height: `${h}px` }); };
+  for (const b of btns) {
+    const p = spots[b.dataset.id];
+    const c = p ? Math.min(p[0], cols - 1) : -1; const r = p ? Math.min(p[1], rows - 1) : -1;
+    if (p && !taken.has(`${c},${r}`)) put(b, c, r); else later.push(b);
+  }
+  for (const b of later) { // new icons, or ones pushed off a smaller screen: the first free spot
+    let done = false;
+    for (let i = 0; i < cols * rows && !done; i++) {
+      const c = small.matches ? i % cols : Math.floor(i / rows); const r = small.matches ? Math.floor(i / cols) : i % rows;
+      if (!taken.has(`${c},${r}`)) { put(b, c, r); done = true; }
+    }
+  }
+}
+function iconDrag(b) {
+  let from = null; let dragging = false; let timer = null;
+  const begin = () => {
+    if (!loadSpots()) { // first move: keep every icon where the grid put it
+      const { w, h } = cellSize(); const s = {};
+      for (const x of icons.children) s[x.dataset.id] = [Math.round(x.offsetLeft / w), Math.round(x.offsetTop / h)];
+      saveSpots(s); placeIcons();
+    }
+    dragging = true; b.classList.add('dragging');
+  };
+  // While pressed, follow the pointer over the whole page (a quick drag leaves the icon at once)
+  const watch = (on) => ['pointermove', 'pointerup', 'pointercancel'].forEach((t) => (on ? addEventListener : removeEventListener)(t, t === 'pointermove' ? move : end));
+  b.addEventListener('pointerdown', (e) => {
+    if (e.button) return;
+    from = { x: e.clientX, y: e.clientY, id: e.pointerId, mouse: e.pointerType === 'mouse' }; dragging = false;
+    if (!from.mouse) timer = setTimeout(() => { if (from) begin(); }, 350);
+    watch(true);
+  });
+  const move = (e) => {
+    if (!from || e.pointerId !== from.id) return;
+    const dx = e.clientX - from.x; const dy = e.clientY - from.y;
+    if (!dragging) {
+      if (from.mouse && Math.hypot(dx, dy) > 6) begin();
+      else if (!from.mouse && Math.hypot(dx, dy) > 10) { clearTimeout(timer); from = null; }
+      return;
+    }
+    b.style.transform = `translate(${dx}px, ${dy}px)`;
+  };
+  const end = (e) => {
+    if (from && e.pointerId !== from.id) return;
+    clearTimeout(timer); watch(false);
+    if (!from) return;
+    if (dragging && e.type === 'pointerup') {
+      const { w, h } = cellSize();
+      const cols = Math.max(1, Math.floor(icons.clientWidth / w)); const rows = Math.max(1, Math.floor(icons.clientHeight / h));
+      const c = Math.max(0, Math.min(cols - 1, Math.round((b.offsetLeft + e.clientX - from.x) / w)));
+      const r = Math.max(0, Math.min(rows - 1, Math.round((b.offsetTop + e.clientY - from.y) / h)));
+      const s = loadSpots() || {}; const mine = s[b.dataset.id];
+      const other = Object.keys(s).find((k) => k !== b.dataset.id && s[k][0] === c && s[k][1] === r);
+      if (other && mine) s[other] = mine; // swap with the icon already there
+      s[b.dataset.id] = [c, r]; saveSpots(s);
+      b.dataset.dragged = '1'; setTimeout(() => { delete b.dataset.dragged; }, 400);
+    }
+    b.style.transform = ''; b.classList.remove('dragging');
+    from = null; dragging = false; placeIcons();
+  };
+  b.addEventListener('contextmenu', (e) => { if (!from || !from.mouse) e.preventDefault(); }); // no phone menu on a long press
+}
+small.addEventListener('change', placeIcons);
+addEventListener('resize', () => { clearTimeout(placeIcons.t); placeIcons.t = setTimeout(placeIcons, 150); });
 drawIcons();
 desktop.addEventListener('pointerdown', (e) => {
   if (!e.target.closest('.icon')) icons.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel'));
@@ -301,6 +382,7 @@ start.addEventListener('click', () => { menu.hidden = !menu.hidden; start.setAtt
 menu.addEventListener('click', (e) => { const b = e.target.closest('[data-app]'); if (b) openApp(b.dataset.app); });
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#startmenu') && !e.target.closest('#start')) closeStart(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeStart(); });
+$('lineup').addEventListener('click', () => { try { localStorage.removeItem(spotKey()); } catch (e) {} placeIcons(); closeStart(); });
 $('restart').addEventListener('click', () => { try { sessionStorage.removeItem('os.on'); } catch (e) {} location.href = location.pathname; });
 
 const clock = $('clock');
@@ -335,7 +417,8 @@ async function load() {
       .filter((x) => x && typeof x.url === 'string' && x.url.startsWith('/'))
       .map((x, i) => ({ name: text(x.id) || `photo-${i + 1}.jpg`, src: EDGE + x.url, thumb: EDGE + x.url, note: text(x.date) }));
     online = true;
-    showWall(text(profile.wallpaper), profile.wallpaperUrl ? EDGE + profile.wallpaperUrl : '');
+    const own = (small.matches && profile.wallpaperSmallUrl) || profile.wallpaperUrl; // phones get the lighter copy
+    showWall(text(profile.wallpaper), own ? EDGE + own : '');
   } catch (e) {
     online = false;
   } finally {

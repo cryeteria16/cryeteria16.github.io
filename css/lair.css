@@ -572,3 +572,31 @@ body.person .owner-only { display: none !important; }
 body.no-photos .need-photos, body.no-movies .need-movies, body.no-documents .need-documents, body.no-music .need-music { display: none !important; }
 .lookonly { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; font-size: 12px; color: var(--soft); }
 body.person #tile-vault .tile-bar { display: none; }
+
+/* Music › Import playlists */
+textarea { width: 100%; padding: 8px 10px; border-radius: 2px; font: 16px/1.4 var(--ui); background: var(--paper); border: 1px solid var(--field); color: var(--ink); outline: none; resize: vertical; box-shadow: inset 1px 1px 2px rgba(0, 0, 0, .1); }
+textarea:focus { border-color: var(--sel); box-shadow: 0 0 0 1px var(--sel); }
+.imp-file { margin-bottom: 12px; gap: 8px; cursor: pointer; }
+.imp-how { font-size: 14px; color: var(--soft); margin: 14px 2px 4px; }
+.imp-how summary, .imp-miss summary { cursor: pointer; color: var(--blue); font-weight: 700; }
+.imp-how p { margin: 8px 0; }
+.imp-row { padding: 10px 14px; }
+.imp-row + .imp-row { border-top: 1px solid var(--rule); }
+.imp-pick { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.imp-pick input { width: 20px; height: 20px; flex: 0 0 auto; accent-color: var(--blue); }
+.imp-pick > span { display: flex; flex-direction: column; min-width: 0; }
+.imp-pick b { overflow-wrap: anywhere; }
+.imp-pick .soft { font-size: 13px; }
+.imp-miss { margin: 6px 0 0 32px; font-size: 13px; }
+.imp-miss ul { margin: 6px 0 0; padding-left: 18px; color: var(--soft); max-height: 220px; overflow-y: auto; }
+
+/* Vault › share links */
+.sh-btns { display: flex; gap: 8px; }
+.sh-btns .btn { flex: 1; gap: 8px; }
+.sh-row { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; }
+.sh-row + .sh-row { border-top: 1px solid var(--rule); }
+.sh-ic .ic { color: var(--blue); width: 20px; height: 20px; }
+.sh-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sh-text b { overflow-wrap: anywhere; font-size: 15px; }
+.sh-text .soft { font-size: 13px; }
+.sh-row .btn { flex: 0 0 auto; width: 40px; padding: 0; }

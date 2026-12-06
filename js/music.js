@@ -37,6 +37,18 @@ async function keepCover(cache, key) {
   if (r) kept.set(key, URL.createObjectURL(await r.blob()));
 }
 const current = () => S.byId.get(S.queue[S.pos]) || null;
+// Playlists kept on this phone: every song in them is saved, and songs added later are saved the next time Music opens
+const KEEP = 'lair.music.keep';
+const keptLists = () => { try { const a = JSON.parse(localStorage.getItem(KEEP) || '[]'); return new Set(Array.isArray(a) ? a : []); } catch { return new Set(); } };
+const setKept = (set) => { try { localStorage.setItem(KEEP, JSON.stringify([...set])); } catch {} };
+function keepUp() { // queue anything missing from kept playlists (only when the PC answered)
+  if (!canSave || S.pcOn !== true) return;
+  const keep = keptLists(); if (!keep.size) return;
+  const live = new Set(S.lists.map((l) => l.id));
+  const gone = [...keep].filter((id) => !live.has(id)); if (gone.length) { gone.forEach((id) => keep.delete(id)); setKept(keep); }
+  const want = S.lists.filter((l) => keep.has(l.id)).flatMap((l) => l.tracks).filter((id) => S.byId.has(id) && !S.saved.has(id));
+  if (want.length) saveTracks([...new Set(want)]);
+}
 const store = async () => caches.open(CACHE);
 
 // ---------- loading the library ----------
@@ -73,7 +85,7 @@ function load(fresh = false) {
     try {
       const data = await L.api(`/api/music/library${fresh ? '?fresh=1' : ''}`);
       apply(data); S.pcOn = true; S.problem = '';
-      remember(data);
+      remember(data); keepUp();
       clearTimeout(pollTimer);
       if (data.scanning && visible()) pollTimer = setTimeout(() => load(), 3000);
     } catch (e) {
@@ -126,7 +138,11 @@ function rows(items) {
 function actions(items, extra = '') {
   if (!items.length) return extra ? `<div class="m-actions">${extra}</div>` : '';
   const unsaved = items.filter((t) => !S.saved.has(t.id)).length;
-  const save = !canSave ? '' : unsaved
+  const listId = S.detail && S.detail.type === 'list' ? S.detail.id : '';
+  const keepOn = listId && keptLists().has(listId);
+  const save = !canSave ? '' : listId
+    ? `<button class="btn${keepOn ? ' on' : ''}" data-act="keep" aria-pressed="${keepOn}"${S.pcOn === false && !keepOn ? ' disabled' : ''}>${L.icon(keepOn ? 'check' : 'save')}${keepOn ? (unsaved ? `Keeping on this phone (${unsaved} to go)` : 'Kept on this phone') : 'Keep on this phone'}</button>`
+    : unsaved
     ? `<button class="btn" data-act="save-all"${S.pcOn === false ? ' disabled' : ''}>${L.icon('save')}Save on this phone</button>`
     : `<button class="btn" data-act="unsave-all">${L.icon('check')}Saved</button>`;
   return `<div class="m-actions"><button class="btn btn-primary" data-act="play-all">${L.icon('playf', 'fill')}Play</button><button class="btn" data-act="shuffle-all">${L.icon('shuffle')}Shuffle</button>${S.seg === 'saved' && !S.detail ? '' : save}${extra}</div>`;
@@ -193,11 +209,12 @@ function render() {
   // playlists
   sub.textContent = S.lists.length ? plural(S.lists.length, 'playlist') : '';
   S.shown = [];
-  const lists = [...S.lists].sort((a, b) => byText(a.name, b.name));
-  body.innerHTML = note + (L.lookOnly ? '' : `<div class="m-actions"><button class="btn btn-primary" data-act="new-list"${asleep ? ' disabled' : ''}>${L.icon('plus')}New playlist</button></div>`)
+  const lists = [...S.lists].sort((a, b) => byText(a.name, b.name)); const keep = keptLists();
+  body.innerHTML = note + (L.lookOnly ? '' : `<div class="m-actions"><button class="btn btn-primary" data-act="new-list"${asleep ? ' disabled' : ''}>${L.icon('plus')}New playlist</button><button class="btn" data-act="import"${asleep ? ' disabled' : ''}>${L.icon('upload')}Import</button></div>`)
     + (lists.length ? `<div class="drive list m-list">${lists.map((l) => {
       const have = l.tracks.filter((id) => S.byId.has(id)); const saved = have.filter((id) => S.saved.has(id)).length;
-      return `<div class="item"><button class="item-main" data-list="${L.esc(l.id)}"><span class="thumb m-listicon">${L.icon('list')}</span><span class="item-text"><span class="item-name">${L.esc(l.name)}</span><span class="item-meta">${plural(have.length, 'song')}${saved ? ` · ${saved} on this phone` : ''}</span></span></button><span class="item-more">${L.icon('chev')}</span></div>`;
+      const isKept = keep.has(l.id);
+      return `<div class="item"><button class="item-main" data-list="${L.esc(l.id)}"><span class="thumb m-listicon">${L.icon('list')}</span><span class="item-text"><span class="item-name">${L.esc(l.name)}</span><span class="item-meta">${isKept ? `<span class="m-saved" title="Kept on this phone">${L.icon('check')}</span>` : ''}${plural(have.length, 'song')}${isKept ? ' · kept on this phone' : saved ? ` · ${saved} on this phone` : ''}</span></span></button><span class="item-more">${L.icon('chev')}</span></div>`;
     }).join('')}</div>` : empty('list', 'blue', 'No playlists yet', 'Make one, then add songs to it from Songs.'));
 }
 
@@ -427,11 +444,22 @@ function addToList(trackId) {
     if (b.dataset.new) return newList(trackId);
     const l = S.lists.find((x) => x.id === b.dataset.id); if (!l) return;
     if (l.tracks.includes(trackId)) return L.showToast(`Already in ${l.name}`);
-    try { await listCall('PUT', `/api/music/lists/${l.id}`, { tracks: [...l.tracks, trackId] }); L.showToast(`Added to ${l.name}`, 'success'); render(); } catch (e) { pcNeeded(e); }
+    try { await listCall('PUT', `/api/music/lists/${l.id}`, { tracks: [...l.tracks, trackId] }); L.showToast(`Added to ${l.name}`, 'success'); keepUp(); render(); } catch (e) { pcNeeded(e); }
   }));
 }
 async function changeList(list, tracks) {
   try { await listCall('PUT', `/api/music/lists/${list.id}`, { tracks }); render(); } catch (e) { pcNeeded(e); }
+}
+// Import playlists from Spotify, YouTube Music and others: only songs already on the PC are added
+async function importLists() {
+  try {
+    const m = await import('./music-import.js?v=1');
+    m.open({
+      L, tracks: S.tracks, lists: S.lists,
+      create: (name, tracks) => listCall('POST', '/api/music/lists', { name, tracks }),
+      done: () => render(),
+    });
+  } catch (e) { L.showToast(navigator.onLine === false ? 'No connection.' : 'Could not open Import. Try again.', 'error'); }
 }
 function listMenu(list) {
   L.actionSheet(list.name, [
@@ -488,9 +516,19 @@ function bind() {
     else if (act === 'play-all') playList(S.shown, S.shown[0]);
     else if (act === 'shuffle-all') playList(S.shown, null, true);
     else if (act === 'save-all') saveTracks(S.shown);
+    else if (act === 'keep') {
+      const keep = keptLists(); const id = S.detail && S.detail.id; if (!id) return;
+      if (keep.has(id)) {
+        L.actionSheet('Kept on this phone', [
+          { label: 'Stop keeping it up to date', icon: 'x', run: () => { keep.delete(id); setKept(keep); render(); L.showToast('Songs already saved stay on this phone'); } },
+          { label: 'Stop, and remove its songs from this phone', icon: 'phone', danger: true, run: () => { keep.delete(id); setKept(keep); unsave([...S.shown]); } },
+        ]);
+      } else { keep.add(id); setKept(keep); render(); keepUp(); L.showToast('New songs in this playlist will be saved too'); }
+    }
     else if (act === 'unsave-all') L.showConfirm('Remove these from this phone?', 'They stay on your PC and in your playlists.', 'Remove').then((ok) => { if (ok) unsave([...S.shown]); });
-    else if (act === 'unsave-everything') L.showConfirm('Remove all saved songs from this phone?', 'They stay on your PC and in your playlists.', 'Remove').then((ok) => { if (ok) unsave([...S.saved]); });
+    else if (act === 'unsave-everything') L.showConfirm('Remove all saved songs from this phone?', 'They stay on your PC and in your playlists. Kept playlists stop being kept.', 'Remove').then((ok) => { if (ok) { setKept(new Set()); unsave([...S.saved]); } });
     else if (act === 'new-list') newList();
+    else if (act === 'import') importLists();
   });
   // a cover that cannot load (PC asleep, not saved) just shows the note icon underneath
   document.addEventListener('error', (e) => { if (e.target && e.target.classList && e.target.classList.contains('m-art')) e.target.remove(); }, true);

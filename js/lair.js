@@ -399,10 +399,12 @@ function initDrive() {
         { label: 'Open Photos to upload', icon: 'image', run: () => loadDrive('Photos') },
       ]);
     }
-    actionSheet(`Add to ${drivePath.split('/').pop()}`, [
+    const here = { type: 'folder', path: drivePath, name: drivePath.split('/').pop() };
+    actionSheet(`Add to ${here.name}`, [
       { label: 'Upload files', icon: 'upload', run: () => $('drive-file-input').click() },
       { label: 'Take a photo or video', icon: 'camera', run: () => $('drive-camera-input').click() },
       { label: 'New folder', icon: 'newfolder', run: newFolder },
+      ...(isPerson() ? [] : [{ label: 'Drop-box link: let someone send files here', icon: 'cloudup', run: () => makeShare(here, 'drop') }]),
     ]);
   });
   $('drive-file-input').addEventListener('change', (e) => { queueUploads([...e.target.files], drivePath); e.target.value = ''; });
@@ -495,6 +497,12 @@ function renderDrive() {
     el.querySelector('img')?.addEventListener('error', (e) => { e.target.parentElement.className = `thumb k-${item.kind || 'image'}`; e.target.replaceWith(Object.assign(document.createElement('span'), { innerHTML: icon('image') }).firstChild); });
     frag.appendChild(el);
   });
+  if (!drivePath && !isPerson() && !driveQuery) {
+    const el = document.createElement('div'); el.className = 'item';
+    el.innerHTML = `<button class="item-main"><span class="thumb k-other">${icon('link')}</span><span class="item-text"><span class="item-name">Shared links</span><span class="item-meta">Links you sent, and drop boxes</span></span></button>${grid ? '' : `<span class="item-more" aria-hidden="true">${icon('chev', 'chev')}</span>`}`;
+    el.querySelector('.item-main').addEventListener('click', sharesSheet);
+    frag.appendChild(el);
+  }
   list.appendChild(frag);
 }
 
@@ -515,6 +523,10 @@ const inPhotosRoot = (item) => item.path.startsWith('Photos/') && item.kind === 
 function showActions(item) {
   const acts = [{ label: 'Open', icon: item.type === 'folder' ? 'folder' : 'image', run: () => openItem(item) }];
   if (item.type === 'file') acts.push({ label: 'Download original', icon: 'upload', run: () => downloadItem(item) });
+  if (!isPerson()) {
+    acts.push({ label: item.type === 'folder' ? 'Share link (download)' : 'Share link', icon: 'link', run: () => makeShare(item, item.type === 'folder' ? 'folder' : 'file') });
+    if (item.type === 'folder') acts.push({ label: 'Drop-box link (others send files here)', icon: 'cloudup', run: () => makeShare(item, 'drop') });
+  }
   if (!driveReadOnly) {
     acts.push({ label: 'Rename', icon: 'doc', run: () => renameItem(item) });
     acts.push({ label: 'Delete', icon: 'x', danger: true, run: () => deleteItem(item) });
@@ -531,6 +543,62 @@ async function deleteItem(item, after = () => loadDrive()) {
   if (!(await showConfirm(`Delete ${item.name}?`, `This moves ${what} to the recycle bin on your PC. It is emptied after 30 days.`, 'Delete'))) return false;
   try { await postJSON('/api/drive/delete', { path: item.path }); showToast('Moved to the recycle bin', 'success'); after(); return true; }
   catch (e) { showToast(e.message, 'error'); return false; }
+}
+
+// ---- share links and drop-box links (owner only; the PC keeps them, ibadhasan.com/share opens them) ----
+const shareUrl = (id) => `${location.origin}/share#${id}`;
+const SHARE_WHAT = {
+  file: 'Anyone with the link can download this file.',
+  folder: 'Anyone with the link can see what is in this folder and download it.',
+  drop: "Anyone with the link can send files into this folder. They can't see what is in it. Files count toward your 300 GB.",
+};
+const runsOut = (s) => (s.expires ? `until ${new Date(s.expires).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : 'with no end date');
+function makeShare(item, kind) {
+  const body = openSheet(kind === 'drop' ? `Drop box: ${item.name}` : `Share ${item.name}`, `<p class="sheet-note">${SHARE_WHAT[kind]}</p>
+    <label class="field"><span>Link works for</span><select id="sh-days"><option value="1">1 day</option><option value="7" selected>7 days</option><option value="30">30 days</option><option value="0">Until I remove it</option></select></label>
+    <label class="field"><span>Password (optional)</span><input type="text" id="sh-pass" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="No password"></label>
+    <button class="btn btn-primary btn-block" id="sh-make">${icon('link')}Make the link</button>`);
+  body.querySelector('#sh-make').addEventListener('click', async (e) => {
+    const b = e.currentTarget; b.disabled = true;
+    const password = body.querySelector('#sh-pass').value.trim();
+    try {
+      const { share } = await postJSON('/api/shares', { kind, path: item.path, days: Number(body.querySelector('#sh-days').value), password });
+      showShare(share, password);
+    } catch (err) { b.disabled = false; showToast(err.message, 'error'); }
+  });
+}
+function showShare(s, password) {
+  const url = shareUrl(s.id);
+  const body = openSheet(s.kind === 'drop' ? 'Drop-box link ready' : 'Link ready', `<p class="sheet-note">${SHARE_WHAT[s.kind]} It works ${runsOut(s)}${password ? ', with the password' : ''}, and only while your PC is on.</p>
+    <label class="field"><span>Link</span><input type="text" id="sh-url" readonly value="${esc(url)}"></label>
+    ${password ? `<p class="sheet-note">Send the password separately: <b>${esc(password)}</b></p>` : ''}
+    <div class="sh-btns">${navigator.share ? `<button class="btn btn-primary" id="sh-send">${icon('upload')}Send</button>` : ''}<button class="btn${navigator.share ? '' : ' btn-primary'}" id="sh-copy">${icon('link')}Copy link</button></div>`);
+  body.querySelector('#sh-url').addEventListener('focus', (e) => e.target.select());
+  body.querySelector('#sh-copy').addEventListener('click', () => copyText(url));
+  body.querySelector('#sh-send')?.addEventListener('click', () => navigator.share({ title: s.name, url }).catch(() => {}));
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); showToast('Link copied', 'success'); }
+  catch { const i = $('sh-url'); if (i) { i.focus(); i.select(); } showToast('Select the link and copy it', 'error'); }
+}
+async function sharesSheet() {
+  const body = openSheet('Shared links', '<p class="sheet-note">Loading…</p>');
+  let list;
+  try { list = (await api('/api/shares')).shares; } catch (e) { body.innerHTML = `<p class="sheet-note">${esc(e.message)}</p>`; return; }
+  if (!list.length) { body.innerHTML = '<p class="sheet-note">No links yet. In the Vault, tap ⋯ next to a file or folder and choose Share link or Drop-box link.</p>'; return; }
+  body.innerHTML = `<p class="sheet-note">Removing a link stops it at once. The files stay on your PC.</p><div class="sheet-group">${list.map((s, i) => `<div class="sh-row">
+      <span class="sh-ic">${icon(s.kind === 'drop' ? 'cloudup' : 'link')}</span>
+      <span class="sh-text"><b>${esc(s.name)}</b><span class="soft">${s.kind === 'drop' ? `Drop box · ${s.uploads} received` : `${s.kind === 'folder' ? 'Folder' : 'File'} · ${s.downloads} download${s.downloads === 1 ? '' : 's'}`} · ${runsOut(s)}${s.hasPassword ? ' · password' : ''}</span></span>
+      <button class="btn" data-copy="${i}" aria-label="Copy link for ${esc(s.name)}">${icon('link')}</button>
+      <button class="btn danger-text" data-del="${i}" aria-label="Remove link for ${esc(s.name)}">${icon('x')}</button>
+    </div>`).join('')}</div>`;
+  body.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => copyText(shareUrl(list[b.dataset.copy].id))));
+  body.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
+    const s = list[b.dataset.del];
+    if (!(await showConfirm(`Remove the link for ${s.name}?`, 'It stops working at once. The files stay on your PC.', 'Remove'))) return sharesSheet();
+    try { await api(`/api/shares/${encodeURIComponent(s.id)}`, { method: 'DELETE' }); showToast('Link removed', 'success'); } catch (e) { showToast(e.message, 'error'); }
+    sharesSheet();
+  }));
 }
 
 // ---- photo viewer: shows a phone-sized preview; the original only on request ----
@@ -1460,7 +1528,7 @@ function closeVideo() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=3';
+const MUSIC_JS = './music.js?v=4';
 let music = null;
 function initMusic() {
   import(MUSIC_JS).then((m) => {
