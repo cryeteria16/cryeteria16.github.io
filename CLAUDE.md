@@ -41,7 +41,7 @@ Inside The Lair only (Home > Music), never on the public desktop. Only music fil
 - iPhone (Dec 2026): Safari's picker gets every chosen video ready (and downloads iCloud originals) before the page sees anything; with ~50 videos it gave up silently. The page now says when nothing came through or the page was reloaded mid-pick, and tells iPhone users to pick ~10 videos at a time. iPhone photos arrive as JPEG copies (not HEIC originals, Live Photos lose motion); true originals go by cable ("Keep Originals").
 
 ## What works with the PC off
-Works: homepage, sign-in, settings, visitor radar, PC status, exhibition photo previews, songs saved on the phone.
+Works: homepage, sign-in, settings, visitor radar, PC status, exhibition photo previews, songs and videos saved on that device (The Lair itself opens with no signal once it has been opened before).
 Needs the PC: Vault files, videos, picking homepage photos from the Library, the rest of the music and changing playlists.
 Homepage photos can be added and removed with the PC off: The Lair > Photos > Homepage > Add from this phone (shrunk in the browser, stored in the helper).
 
@@ -49,6 +49,7 @@ Homepage photos can be added and removed with the PC off: The Lair > Photos > Ho
 Home > Videos (tab `videos`; old `#theater` links still land there). Lists every video in `D:\IbadPC\Backups\Movies` and folders inside it (`/api/videos` on the PC, newest first), tidies names ("Inception.2010.1080p….mp4" -> "Inception (2010)"). He wanted only his own videos and the device's own player, nothing laggy:
 - A plain `<video controls>` with no extra player script. No `playsinline`, so on iPhone it opens in the iPhone's own full-screen player. Seeking works (the PC answers range requests).
 - MP4/MOV/WebM play everywhere; MKV/AVI are marked "may not play on iPhone" and give a clear message with Download.
+- Save on this device (his ask, like Spotify/YouTube downloads): ••• › Save on this device keeps the video in the browser on that device (Cache Storage `lair-videos-v1`, 8 MB pieces fetched with range requests, so a dropped download carries on; keeps the screen awake while saving; The Lair must stay open). `sw.js` plays saved videos from `/_video/<id>/play`, answering range requests from the pieces. With the PC asleep or no signal, Videos shows only what is saved there. Each person sees only what they saved (`by` in each video's meta). Space: the browser allows a big share of the phone's free space; on iPhone use the Home Screen app so iOS does not clear it.
 - Where you stopped is kept on that device (`localStorage 'lair.videoPos'`); Home shows "Continue watching".
 - Owner adds with + (uploads to Movies) and deletes from the ••• menu. People with the Videos area can watch and download only.
 - Gone on purpose: Artplayer, YouTube links, the watchlist and TMDB movie search (the helper still holds the old watchlist table, unused; the Settings switch is still stored as `features.theater`).

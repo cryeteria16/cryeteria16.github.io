@@ -1,10 +1,14 @@
 // The Lair's helper for bad signal. One small job, nothing else:
 // keep The Lair's own page, styles and scripts on this device (the same files anyone can load),
 // so the app still opens when there is no connection. The newest copy from the internet always wins.
-// It never touches sign-in, private files, or anything going to the always-on helper or the PC.
+// It never touches sign-in, or anything going to the always-on helper or the PC.
 // Songs saved on the phone are kept and played by js/music.js ("lair-music-v1"), not by this file.
+// Second job: play videos that were saved on this device (lair.js keeps them in "lair-videos-v1" in
+// 8 MB pieces). The video player asks /_video/<id>/play for bits of the file; this answers from the pieces.
 
-const SHELL = 'lair-os-v17';
+const SHELL = 'lair-os-v18';
+const VIDEOS = 'lair-videos-v1';
+const VIDEO_PATH = /^\/_video\/([a-f0-9]{32})\/play$/;
 const SHELL_PATHS = /^\/(lair(\.html)?|manifest\.json|(css|js|icons)\/[^?]+)$/;
 const WAIT_MS = 3500; // on a weak signal, fall back to the saved copy after this long
 
@@ -49,9 +53,48 @@ async function shell(request) {
   try { return (await Promise.race([fresh, late])) || saved; } catch { return saved; }
 }
 
+// A saved video, read from its pieces. Players ask for a byte range (Safari always does), so answer 206.
+async function savedVideo(request, id) {
+  const cache = await caches.open(VIDEOS);
+  const metaRes = await cache.match(`/_video/${id}/meta`);
+  const m = metaRes && (await metaRes.json().catch(() => null));
+  if (!m || !m.done) return new Response('Not saved on this device', { status: 404 });
+  const size = m.size;
+  const head = { 'Content-Type': m.type || 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' };
+  let start = 0; let end = size - 1; let partial = false;
+  const range = request.headers.get('range');
+  if (range) {
+    const r = /^bytes=(\d*)-(\d*)/.exec(range);
+    if (r && r[1] === '' && r[2] !== '') { start = Math.max(0, size - Number(r[2])); }
+    else if (r) { start = Number(r[1] || 0); if (r[2] !== '') end = Math.min(Number(r[2]), size - 1); }
+    if (!r || start >= size || start > end) return new Response(null, { status: 416, headers: { ...head, 'Content-Range': `bytes */${size}` } });
+    partial = true;
+  }
+  // hand the bytes over one piece at a time, so a whole film never sits in memory
+  let pos = start;
+  const body = new ReadableStream({
+    async pull(ctrl) {
+      if (pos > end) { ctrl.close(); return; }
+      const n = Math.floor(pos / m.chunk);
+      const piece = await cache.match(`/_video/${id}/${n}`);
+      if (!piece) { ctrl.error(new Error('A piece of this video is missing.')); return; }
+      const buf = await piece.arrayBuffer();
+      const from = pos - n * m.chunk; const to = Math.min(buf.byteLength, end - n * m.chunk + 1);
+      ctrl.enqueue(new Uint8Array(buf, from, to - from));
+      pos = n * m.chunk + to;
+    },
+  });
+  const headers = { ...head, 'Content-Length': String(end - start + 1) };
+  if (partial) headers['Content-Range'] = `bytes ${start}-${end}/${size}`;
+  return new Response(body, { status: partial ? 206 : 200, headers });
+}
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  if (url.origin === self.location.origin && SHELL_PATHS.test(url.pathname)) event.respondWith(shell(request));
+  if (url.origin !== self.location.origin) return;
+  const v = VIDEO_PATH.exec(url.pathname);
+  if (v) { event.respondWith(savedVideo(request, v[1])); return; }
+  if (SHELL_PATHS.test(url.pathname)) event.respondWith(shell(request));
 });

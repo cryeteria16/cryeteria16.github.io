@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
 <script src="/js/light.js?v=1"></script>
-<link rel="stylesheet" href="/css/lair.css?v=17">
+<link rel="stylesheet" href="/css/lair.css?v=18">
 </head>
 <body class="auth-pending signed-out">
 
@@ -293,8 +293,10 @@
       <span class="sr">Search videos</span>
       <input type="search" id="videos-search" placeholder="Search videos" autocomplete="off">
     </label>
+    <div class="card notice" id="videos-asleep" hidden><span class="tile-icon violet"><svg class="ic"><use href="#i-moon"/></svg></span><div class="notice-text"><strong>Your PC is asleep</strong><span>Showing what's saved on this device. It all still plays.</span></div></div>
     <div id="video-list" class="drive list"><p class="empty">Loading…</p></div>
-    <p class="soft videos-note">Videos play in your phone's or computer's own player. MP4 and MOV play everywhere; MKV and AVI may not play on iPhone or iPad.</p>
+    <p class="soft videos-note" id="videos-space"></p>
+    <p class="soft videos-note">Videos play in your phone's or computer's own player. MP4 and MOV play everywhere; MKV and AVI may not play on iPhone or iPad. To watch with no signal, tap ••• › Save on this device.</p>
     <input type="file" id="videos-input" accept="video/*,.mkv,.avi" multiple hidden>
   </section>
 
@@ -467,6 +469,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=16"></script>
+<script type="module" src="/js/lair.js?v=17"></script>
 </body>
 </html>

@@ -1228,9 +1228,122 @@ async function saveScan() {
 // Every video in the Movies folder on the PC (and folders inside it). They play in the device's own
 // player, nothing extra to download: on iPhone it opens full screen, elsewhere it plays here with the
 // browser's own controls. Where you stopped is remembered on this device.
+// "Save on this device" keeps a video on the phone (Cache Storage "lair-videos-v1", in 8 MB pieces so a
+// broken download carries on where it stopped). sw.js plays saved ones from there, with the PC off or no
+// signal. Each person only sees what they saved themselves.
 const POS_KEY = 'lair.videoPos';
 const NATIVE_OK = /\.(mp4|m4v|mov|webm)$/i; // what every phone and computer can play
-let videos = null; let videoQuery = ''; let playing = null; let lastSave = 0;
+let videos = null; let videoQuery = ''; let playing = null; let lastSave = 0; let videosOffline = false;
+
+// ---- videos saved on this device ----
+const VCACHE = 'lair-videos-v1';
+const VCHUNK = 8 * 1024 * 1024;
+const canKeep = typeof caches !== 'undefined' && !!(window.crypto && crypto.subtle);
+const MIME = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mkv: 'video/x-matroska', avi: 'video/x-msvideo' };
+const whoKey = () => (isPerson() ? `p:${who.username}` : 'owner');
+let kept = new Map(); // path -> what this person saved on this device
+const vdl = { queue: [], active: null, stop: false, lock: null };
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+async function keepId(path, size) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${whoKey()}|${path}|${size}`));
+  return [...new Uint8Array(d)].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function readKept() {
+  kept = new Map(); if (!canKeep) return;
+  try {
+    const cache = await caches.open(VCACHE);
+    for (const r of await cache.keys()) {
+      if (!new URL(r.url).pathname.endsWith('/meta')) continue;
+      const m = await (await cache.match(r)).json().catch(() => null);
+      if (m && m.by === whoKey()) kept.set(m.path, m);
+    }
+  } catch {}
+}
+// The address a saved video plays from: sw.js answers it from the device. Without sw.js (rare), the pieces are joined here.
+async function keptSrc(m) {
+  if (navigator.serviceWorker && navigator.serviceWorker.controller) return `/_video/${m.id}/play`;
+  const cache = await caches.open(VCACHE); const parts = [];
+  for (let n = 0; n < m.chunks; n++) parts.push(await (await cache.match(`/_video/${m.id}/${n}`)).blob());
+  return URL.createObjectURL(new Blob(parts, { type: m.type }));
+}
+function saveOnDevice(v) {
+  if (!canKeep) return showToast("This browser can't keep videos.", 'error');
+  if (vdl.queue.some(q => q.path === v.path) || vdl.active?.path === v.path) return;
+  try { navigator.storage?.persist?.().catch(() => {}); } catch {}
+  vdl.queue.push(v); showToast(`Saving ${videoTitle(v.name)} on this device. Keep The Lair open until it's done.`);
+  runSaves();
+}
+async function runSaves() {
+  if (vdl.active) return;
+  try { vdl.lock = await navigator.wakeLock?.request('screen'); } catch {} // keeps the screen on while saving
+  while (vdl.queue.length) {
+    const v = vdl.queue.shift(); vdl.active = { path: v.path, done: 0, total: 1 }; vdl.stop = false;
+    try { await saveOne(v); showToast(`${videoTitle(v.name)} is on this device`, 'success'); }
+    catch (e) {
+      if (!e.stopped) showToast(e.name === 'QuotaExceededError' ? 'Not enough space on this device. Remove something saved first.' : e.offline ? 'Lost the connection. Tap Save again to carry on where it stopped.' : (e.message || 'Saving stopped.'), 'error');
+    }
+    vdl.active = null; renderVideos(); showKeptSpace();
+  }
+  try { await vdl.lock?.release(); } catch {} vdl.lock = null;
+}
+async function saveOne(v) {
+  const id = await keepId(v.path, v.size); const cache = await caches.open(VCACHE);
+  const chunks = Math.max(1, Math.ceil(v.size / VCHUNK));
+  const ext = (v.name.split('.').pop() || '').toLowerCase();
+  const m = { id, path: v.path, name: v.name, folder: v.folder || '', size: v.size, chunk: VCHUNK, chunks, type: MIME[ext] || 'video/mp4', by: whoKey(), savedAt: Date.now(), done: false };
+  await cache.put(`/_video/${id}/meta`, new Response(JSON.stringify(m), { headers: { 'Content-Type': 'application/json' } }));
+  kept.set(v.path, m);
+  const have = new Set((await cache.keys()).map(r => new URL(r.url).pathname));
+  vdl.active.total = chunks;
+  for (let n = 0; n < chunks; n++) {
+    if (vdl.stop) throw Object.assign(new Error('Stopped'), { stopped: true });
+    const key = `/_video/${id}/${n}`;
+    if (!have.has(key)) {
+      const from = n * VCHUNK, to = Math.min(v.size, from + VCHUNK) - 1;
+      for (let tries = 0; ; tries++) {
+        try {
+          let r;
+          try { r = await fetch(TUNNEL_URL + v.url, { headers: { Range: `bytes=${from}-${to}` } }); }
+          catch { throw Object.assign(new Error('offline'), { offline: true }); }
+          if (r.status !== 206) { r.body?.cancel?.(); throw new Error(r.status === 403 ? 'The link ran out. Open Videos again and tap Save.' : `The PC said no (${r.status}).`); }
+          const b = await r.blob();
+          if (b.size !== to - from + 1) throw Object.assign(new Error('offline'), { offline: true });
+          await cache.put(key, new Response(b));
+          break;
+        } catch (e) {
+          if (!e.offline || tries >= 5) throw e;
+          await sleep(2000 * (tries + 1));
+        }
+      }
+    }
+    vdl.active.done = n + 1; showSaving(v.path);
+  }
+  m.done = true;
+  await cache.put(`/_video/${id}/meta`, new Response(JSON.stringify(m), { headers: { 'Content-Type': 'application/json' } }));
+}
+async function removeFromDevice(path) {
+  const m = kept.get(path); if (!m) return;
+  if (vdl.active?.path === path) vdl.stop = true;
+  vdl.queue = vdl.queue.filter(q => q.path !== path);
+  const cache = await caches.open(VCACHE);
+  for (const r of await cache.keys()) if (new URL(r.url).pathname.startsWith(`/_video/${m.id}/`)) await cache.delete(r);
+  kept.delete(path); if (videosOffline) loadVideos(); else renderVideos(); showKeptSpace();
+  showToast('Removed from this device. It is still on your PC.', 'success');
+}
+// the row of a video being saved shows how far it has got, without redrawing the list
+function showSaving(path) {
+  const row = [...document.querySelectorAll('#video-list .item')].find(r => r.dataset.path === path);
+  const meta = row?.querySelector('.item-meta'); if (!meta || !vdl.active) return;
+  meta.textContent = `Saving on this device… ${Math.floor((vdl.active.done / vdl.active.total) * 100)}%`;
+}
+async function showKeptSpace() {
+  const box = $('videos-space'); const done = [...kept.values()].filter(m => m.done);
+  if (!canKeep || !done.length) { box.textContent = ''; return; }
+  const used = done.reduce((a, m) => a + m.size, 0);
+  let left = '';
+  try { const e = await navigator.storage.estimate(); if (e.quota) left = ` Room for about ${fmtBytes(Math.max(0, e.quota - e.usage))} more.`; } catch {}
+  box.textContent = `On this device: ${done.length} video${done.length === 1 ? '' : 's'}, ${fmtBytes(used)}.${left}`;
+}
 // "Inception.2010.1080p.WEB-DL.x264.mp4" -> "Inception (2010)"
 function videoTitle(name) {
   const base = String(name || '').replace(/\.[^.]+$/, '');
@@ -1260,7 +1373,7 @@ function showContinue() {
     if (!last) return;
     if (!videos) await loadVideos();
     const v = (videos || []).find(x => x.path === last.path);
-    if (v) playVideo(v, false); else showToast('That video is no longer there.');
+    if (v) playVideo(v, false); else showToast(videosOffline ? 'That video needs your PC, and it is asleep.' : 'That video is no longer there.');
   };
 }
 
@@ -1272,7 +1385,7 @@ function initVideos() {
   el.addEventListener('ended', () => { if (playing) savePos(playing.path, 0, 0); renderVideos(); showContinue(); });
   el.addEventListener('error', () => {
     if (!playing || !el.getAttribute('src')) return;
-    showToast(NATIVE_OK.test(playing.path) ? "Couldn't play this video. Is your PC on?" : "This phone or computer can't play this kind of file. Use Download instead, or save it as MP4.", 'error');
+    showToast(NATIVE_OK.test(playing.path) ? (kept.get(playing.path)?.done ? "Couldn't play the copy on this device. Remove it and save it again." : "Couldn't play this video. Is your PC on?") : "This phone or computer can't play this kind of file. Use Download instead, or save it as MP4.", 'error');
   });
   $('video-close').addEventListener('click', closeVideo);
   $('videos-search').addEventListener('input', (e) => { videoQuery = e.target.value.trim().toLowerCase(); renderVideos(); });
@@ -1284,21 +1397,30 @@ function initVideos() {
 async function loadVideos() {
   const list = $('video-list');
   if (!videos) list.innerHTML = '<p class="empty">Loading…</p>';
-  try { videos = (await api('/api/videos')).items || []; }
+  await readKept();
+  try { videos = (await api('/api/videos')).items || []; videosOffline = false; }
   catch (e) {
     $('videos-add').disabled = !!e.offline;
+    const mine = [...kept.values()].filter(m => m.done);
+    if (e.offline && mine.length) { // PC asleep or no signal: what is saved here still plays
+      videosOffline = true;
+      videos = mine.map(m => ({ name: m.name, path: m.path, size: m.size, folder: m.folder, modified: m.savedAt }));
+      renderVideos(); showKeptSpace(); return;
+    }
+    videos = null;
     list.innerHTML = e.offline
-      ? `<div class="offline"><span class="tile-icon violet">${icon('moon')}</span><strong>Your PC is asleep</strong><p>Videos live on it, so they come back when it's on.</p><button class="btn btn-glass" id="btn-retry-videos">Try again</button></div>`
+      ? `<div class="offline"><span class="tile-icon violet">${icon('moon')}</span><strong>Your PC is asleep</strong><p>Videos live on it, so they come back when it's on. Videos you save on this device play any time.</p><button class="btn btn-glass" id="btn-retry-videos">Try again</button></div>`
       : `<p class="empty">${esc(e.message)}</p>`;
     $('btn-retry-videos')?.addEventListener('click', loadVideos);
     return;
   }
   $('videos-add').disabled = false;
-  renderVideos();
+  renderVideos(); showKeptSpace();
 }
 function renderVideos() {
   const list = $('video-list'); if (!videos) return;
   const pos = positions();
+  $('videos-asleep').hidden = !videosOffline;
   const shown = videos.map(v => ({ ...v, title: videoTitle(v.name) }))
     .filter(v => !videoQuery || `${v.title} ${v.name} ${v.folder}`.toLowerCase().includes(videoQuery));
   if (!shown.length) {
@@ -1309,14 +1431,20 @@ function renderVideos() {
   const frag = document.createDocumentFragment();
   shown.forEach(v => {
     const p = pos[v.path];
-    const meta = [p ? fmtLeft(p.d - p.t) : '', fmtBytes(v.size), v.folder, NATIVE_OK.test(v.name) ? '' : 'may not play on iPhone'].filter(Boolean).join(' · ');
-    const row = document.createElement('div'); row.className = `item${playing && playing.path === v.path ? ' now' : ''}`;
-    row.innerHTML = `<button class="item-main" title="${esc(v.name)}"><span class="thumb k-video">${icon('film')}</span><span class="item-text"><span class="item-name">${esc(v.title)}</span><span class="item-meta">${esc(meta)}</span></span></button>
+    const k = kept.get(v.path); const here = !!k?.done; const saving = vdl.active?.path === v.path || vdl.queue.some(q => q.path === v.path);
+    const meta = saving ? `Saving on this device… ${vdl.active?.path === v.path ? Math.floor((vdl.active.done / vdl.active.total) * 100) : 0}%`
+      : [p ? fmtLeft(p.d - p.t) : '', fmtBytes(v.size), v.folder, NATIVE_OK.test(v.name) ? '' : 'may not play on iPhone', k && !k.done ? 'part saved' : ''].filter(Boolean).join(' · ');
+    const row = document.createElement('div'); row.className = `item${playing && playing.path === v.path ? ' now' : ''}`; row.dataset.path = v.path;
+    row.innerHTML = `<button class="item-main" title="${esc(v.name)}"><span class="thumb k-video">${icon('film')}</span><span class="item-text"><span class="item-name">${esc(v.title)}</span><span class="item-meta">${here ? `<span class="m-saved" title="On this device">${icon('check')}</span>` : ''}${esc(meta)}</span></span></button>
       <button class="item-more" aria-label="More for ${esc(v.title)}">${icon('more')}</button>`;
     row.querySelector('.item-main').addEventListener('click', () => playVideo(v));
     row.querySelector('.item-more').addEventListener('click', () => {
-      const acts = [{ label: 'Play', icon: 'play', run: () => playVideo(v) }, { label: 'Download', icon: 'upload', run: () => downloadItem(v) }];
-      if (!isPerson()) acts.push({ label: 'Delete', icon: 'x', danger: true, run: () => deleteItem(v, loadVideos) });
+      const acts = [{ label: 'Play', icon: 'play', run: () => playVideo(v) }];
+      if (canKeep && saving) acts.push({ label: 'Stop saving', icon: 'x', run: () => removeFromDevice(v.path) });
+      else if (canKeep && here) acts.push({ label: 'Remove from this device', icon: 'x', run: () => removeFromDevice(v.path) });
+      else if (canKeep && v.url) acts.push({ label: k ? 'Finish saving on this device' : 'Save on this device', icon: 'phone', run: () => saveOnDevice(v) });
+      if (v.url) acts.push({ label: 'Download the file', icon: 'save', run: () => downloadItem(v) });
+      if (!isPerson() && v.url) acts.push({ label: 'Delete from your PC', icon: 'x', danger: true, run: () => deleteItem(v, loadVideos) });
       actionSheet(v.title, acts);
     });
     frag.appendChild(row);
@@ -1332,7 +1460,11 @@ function playVideo(v, autoplay = true) {
   $('video-title').textContent = playing.title;
   $('video-card').hidden = false;
   el.dataset.resume = positions()[v.path]?.t || '';
-  el.src = TUNNEL_URL + v.url;
+  const k = kept.get(v.path);
+  if (k?.done && navigator.serviceWorker?.controller) el.src = `/_video/${k.id}/play`; // straight away, so the tap still counts
+  else if (k?.done) { keptSrc(k).then((src) => { el.src = src; if (autoplay) el.play().catch(() => {}); }); autoplay = false; }
+  else if (v.url) el.src = TUNNEL_URL + v.url;
+  else { showToast('That video needs your PC, and it is asleep.', 'error'); return; }
   if (autoplay) el.play().catch(() => {});
   renderVideos();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1340,7 +1472,7 @@ function playVideo(v, autoplay = true) {
 function closeVideo() {
   const el = $('video-el');
   el.pause(); savePlaying();
-  playing = null; el.removeAttribute('src'); el.load();
+  playing = null; if (el.src.startsWith('blob:')) URL.revokeObjectURL(el.src); el.removeAttribute('src'); el.load();
   $('video-card').hidden = true;
   renderVideos(); showContinue();
 }
