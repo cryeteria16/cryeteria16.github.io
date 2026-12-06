@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
 <script src="/js/light.js?v=1"></script>
-<link rel="stylesheet" href="/css/lair.css?v=16">
+<link rel="stylesheet" href="/css/lair.css?v=17">
 </head>
 <body class="auth-pending signed-out">
 
@@ -149,12 +149,12 @@
         <span class="tile-body"><span class="tile-big" id="tile-pc-big">--</span><span class="tile-label" id="tile-pc-label">PC</span></span>
       </button>
 
-      <div class="card wide upnext need-movies" id="tile-upnext">
-        <div class="poster-sm" id="upnext-poster" aria-hidden="true"></div>
-        <button class="upnext-text" data-go="theater">
-          <span class="tile-label">Up next</span>
-          <span class="upnext-title" id="upnext-title">Your watchlist</span>
-          <span class="tile-label soft" id="upnext-sub">Loading…</span>
+      <div class="card wide upnext need-movies" id="tile-videos">
+        <div class="poster-sm vid-poster" aria-hidden="true"><svg class="ic"><use href="#i-film"/></svg></div>
+        <button class="upnext-text" data-go="videos">
+          <span class="tile-label" id="upnext-kicker">Videos</span>
+          <span class="upnext-title" id="upnext-title">Your videos</span>
+          <span class="tile-label soft" id="upnext-sub">Films and clips from your PC</span>
         </button>
         <button class="play-btn" id="upnext-play" aria-label="Play"><svg class="ic fill" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></button>
       </div>
@@ -275,31 +275,27 @@
     <div id="drive-drop-hint" class="drop-hint">Drop files to upload here</div>
   </section>
 
-  <!-- ================= THEATER ================= -->
-  <section id="view-theater" class="view" aria-label="Theater">
-    <div class="page-head"><h1 class="page-title">Theater</h1></div>
-    <div class="card player-card">
-      <div class="player" id="theater-frame-box">
-        <div id="theater-player-slot" class="player-slot"><span class="soft">Pick something from your watchlist or the Vault</span></div>
-        <div id="yt-container" class="player-slot" hidden><div id="yt-player-slot"></div></div>
-      </div>
-      <form class="inline-form" id="cowatch-form">
-        <label class="sr" for="cowatch-url-input">Video link</label>
-        <input type="url" id="cowatch-url-input" placeholder="Paste a video link (.mp4 or YouTube)">
-        <button class="btn btn-primary" type="submit">Play</button>
-      </form>
+  <!-- ================= VIDEOS ================= -->
+  <section id="view-videos" class="view" aria-label="Videos">
+    <div class="page-head">
+      <div class="page-title-wrap"><h1 class="page-title">Videos</h1></div>
+      <div class="head-actions"><button class="round accent owner-only" id="videos-add" aria-label="Add videos"><svg class="ic"><use href="#i-plus"/></svg></button></div>
     </div>
-
-    <h2 class="section-title">Watchlist</h2>
-    <div class="posters" id="shared-watchlist"><p class="soft">Loading…</p></div>
-
-    <h2 class="section-title owner-only">Add to watchlist</h2>
-    <form class="inline-form owner-only" id="tmdb-form">
-      <label class="sr" for="tmdb-search-input">Search movies and shows</label>
-      <input type="search" id="tmdb-search-input" placeholder="Search movies and shows">
-      <button class="btn btn-glass" type="submit">Search</button>
-    </form>
-    <div class="posters owner-only" id="tmdb-results"></div>
+    <div class="card player-card" id="video-card" hidden>
+      <video id="video-el" class="video-el" controls preload="metadata"></video>
+      <div class="video-now">
+        <span class="video-now-title" id="video-title"></span>
+        <button class="round" id="video-close" aria-label="Close the player"><svg class="ic"><use href="#i-x"/></svg></button>
+      </div>
+    </div>
+    <label class="search card">
+      <svg class="ic"><use href="#i-search"/></svg>
+      <span class="sr">Search videos</span>
+      <input type="search" id="videos-search" placeholder="Search videos" autocomplete="off">
+    </label>
+    <div id="video-list" class="drive list"><p class="empty">Loading…</p></div>
+    <p class="soft videos-note">Videos play in your phone's or computer's own player. MP4 and MOV play everywhere; MKV and AVI may not play on iPhone or iPad.</p>
+    <input type="file" id="videos-input" accept="video/*,.mkv,.avi" multiple hidden>
   </section>
 
   <!-- ================= DOCUMENTS ================= -->
@@ -368,7 +364,7 @@
     <button class="tab active" data-target="home" id="tab-home"><svg class="ic"><use href="#i-home"/></svg><span>Home</span></button>
     <button class="tab need-photos" data-target="photos" id="tab-photos"><svg class="ic"><use href="#i-photos"/></svg><span>Photos</span></button>
     <button class="tab" data-target="vault" id="tab-vault"><svg class="ic"><use href="#i-folder"/></svg><span>Vault</span></button>
-    <button class="tab need-movies" data-target="theater" id="tab-theater"><svg class="ic"><use href="#i-play"/></svg><span>Theater</span></button>
+    <button class="tab need-movies" data-target="videos" id="tab-videos"><svg class="ic"><use href="#i-play"/></svg><span>Videos</span></button>
     <a class="tab owner-only" href="/admin" id="tab-settings"><svg class="ic"><use href="#i-settings"/></svg><span>Settings</span></a>
   </div>
   <div class="tray"><button type="button" data-lamp aria-label="Switch between day and night"><svg aria-hidden="true"><use href="#i-bulb"/></svg></button></div>
@@ -471,6 +467,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=15"></script>
+<script type="module" src="/js/lair.js?v=16"></script>
 </body>
 </html>

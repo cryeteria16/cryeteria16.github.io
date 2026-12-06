@@ -263,23 +263,16 @@ a.row-tile { color: inherit; text-decoration: none; }
 .up-row.error .up-text span:last-child { color: var(--err); }
 .up-row.done .bar-fill { background: var(--ok); }
 
-/* Theater */
-.player-card { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
-.player { aspect-ratio: 16 / 9; border: 1px solid #000; overflow: hidden; background: #0e0c0b; position: relative; }
-.player-slot { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; font-size: 13.5px; color: #cfc8b8; }
-.player-slot .soft { color: #a79f8c; }
-#yt-player-slot, #yt-player-slot iframe { width: 100%; height: 100%; }
-.posters { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 16px; padding: 2px 16px 8px; margin: 0 -14px; scrollbar-width: none; }
-.posters::-webkit-scrollbar { display: none; }
-.posters > .soft { padding: 8px 0; }
-.poster-card { position: relative; width: 124px; flex-shrink: 0; scroll-snap-align: start; display: flex; flex-direction: column; gap: 5px; text-align: left; }
-.poster { width: 124px; height: 184px; border-radius: 2px; background: linear-gradient(160deg, #6d8fc4, #2b4a86) center / cover; border: 1px solid var(--line); box-shadow: 1px 2px 4px rgba(0, 0, 0, .25); position: relative; }
-.poster-title { font-size: 13.5px; font-weight: 700; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.poster-sub { font-size: 12px; color: var(--soft); }
-.poster-sub.ready { color: var(--link); font-weight: 700; }
-.poster-remove { position: absolute; top: 5px; right: 5px; width: 30px; height: 30px; border-radius: 3px; background: rgba(20, 17, 15, .65); color: #fff; display: flex; align-items: center; justify-content: center; }
-.poster-remove .ic { width: 16px; height: 16px; }
-#tmdb-form { margin-bottom: 12px; }
+/* Videos */
+.vid-poster { display: flex; align-items: center; justify-content: center; color: #fff; }
+.vid-poster .ic { width: 26px; height: 26px; }
+.player-card { padding: 0; overflow: hidden; margin-bottom: 12px; }
+.video-el { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 70vh; background: #000; }
+.video-now { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; }
+.video-now-title { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#video-list { margin-top: 10px; }
+#video-list .item.now .item-name { color: var(--link); font-weight: 700; }
+.videos-note { margin: 10px 1px 0; font-size: 12.5px; }
 
 /* Radar */
 .group { overflow: hidden; }

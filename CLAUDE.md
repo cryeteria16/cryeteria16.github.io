@@ -10,8 +10,8 @@ Personal site of Ibad Hasan. The owner is not a developer: keep explanations pla
 
 ## How it fits together
 - Website (this repo): static pages. `/` homepage, `/lair` The Lair (his private hub), `admin.html` settings.
-- `lair-edge` (private repo `cryeteria16/lair-edge`): Cloudflare Worker + D1 at `api.ibadhasan.com`. Always on. Sign-in, watchlist, settings, visitor radar, homepage photo previews, PC status. Pushing to its `main` deploys it by GitHub Actions (tests first). Secrets live in that repo's Actions secrets, never in chat.
-- `lair-server` (private repo `cryeteria16/admin-dashboard`, folder `lair-server/`): Node server on his home PC at `vault.ibadhasan.com` (Cloudflare tunnel, port 3005). Vault drive, music, phone backups, movies, TMDB search, exhibition previews. Pushing `lair-server/` to that repo's `main` deploys it: the PC updates itself within ~2 minutes. Test first.
+- `lair-edge` (private repo `cryeteria16/lair-edge`): Cloudflare Worker + D1 at `api.ibadhasan.com`. Always on. Sign-in, settings, visitor radar, homepage photo previews, PC status. Pushing to its `main` deploys it by GitHub Actions (tests first). Secrets live in that repo's Actions secrets, never in chat.
+- `lair-server` (private repo `cryeteria16/admin-dashboard`, folder `lair-server/`): Node server on his home PC at `vault.ibadhasan.com` (Cloudflare tunnel, port 3005). Vault drive, music, phone backups, videos, exhibition previews. Pushing `lair-server/` to that repo's `main` deploys it: the PC updates itself within ~2 minutes. Test first.
 - Firebase is retired and nothing uses `serviceAccountKey.json` any more. Fridge Door and Fridge Magnet were removed on purpose.
 - Homepage (rebuilt Dec 2026, "IbadOS"): the site dressed as an early-2000s home PC. `index.html`, `css/desktop.css`, `js/desktop.js`. Boot screen (once per visit), a Kleve film photo as wallpaper, desktop icons, windows that move, taskbar, start menu, and a hanging light bulb that switches to a night look (indigo and amber, stars). No Microsoft logos. On phones every window is full screen.
   - Welcome.txt (shows the About text from Settings), Film (his Kleve roll, files in `img/film/`), Photos (whatever is picked in The Lair > Photos > Homepage; the icon hides when there are none), Videos (his YouTube films, listed by hand in `js/desktop.js`; nothing from YouTube loads until the window is opened), The Lair (a link to `/lair`), Hub (a shortcut that opens his work web app, the DD Variable Works hub, in a new tab; no window), Say Hello (email and socials from Settings, anything blank is hidden, plus YouTube).
@@ -23,7 +23,7 @@ Personal site of Ibad Hasan. The owner is not a developer: keep explanations pla
   - The "Accent colour" setting now only colours progress bars.
 
 ## Where everything is kept on the PC (one folder since Dec 2026, his ask)
-One home folder, `D:\IbadPC\Backups`, with a subfolder per area: `Files`, `Photos`, `Movies`, `Music`, `Phones` (phone backups). One shared limit of 200 GB for all of it (`LAIR_QUOTA_GB`), shown as one status on Home, in the Vault and on the Phone backup page; the Vault's top level shows each folder's size. The server's own hidden notes (`.lair-cache`, `.lair-trash`, `.lair-edge.json`, `.lair-music.json`) sit in the same folder.
+One home folder, `D:\IbadPC\Backups`, with a subfolder per area: `Files`, `Photos`, `Movies`, `Music`, `Phones` (phone backups). One shared limit of 300 GB for all of it (the default in `server.js`; `LAIR_QUOTA_GB` in .env overrides it; raised from 200 in Dec 2026, his ask), shown as one status on Home, in the Vault and on the Phone backup page; the Vault's top level shows each folder's size. The server's own hidden notes (`.lair-cache`, `.lair-trash`, `.lair-edge.json`, `.lair-music.json`) sit in the same folder.
 - `LAIR_DATA_DIR` in `C:\Lair\lair-server\.env` points at it. To move it: stop the server, move the folder, change that one line, start the server.
 - The old folder `D:\The Lair\Lair-Vault` no longer holds his files, but do not delete it: the Cloudflare tunnel service runs `cloudflared.exe` from there, and it also has the old site's leftovers.
 
@@ -41,9 +41,17 @@ Inside The Lair only (Home > Music), never on the public desktop. Only music fil
 - iPhone (Dec 2026): Safari's picker gets every chosen video ready (and downloads iCloud originals) before the page sees anything; with ~50 videos it gave up silently. The page now says when nothing came through or the page was reloaded mid-pick, and tells iPhone users to pick ~10 videos at a time. iPhone photos arrive as JPEG copies (not HEIC originals, Live Photos lose motion); true originals go by cable ("Keep Originals").
 
 ## What works with the PC off
-Works: homepage, sign-in, watchlist, settings, visitor radar, PC status, exhibition photo previews, songs saved on the phone.
-Needs the PC: Vault files, movies, TMDB search, picking homepage photos from the Library, the rest of the music and changing playlists.
+Works: homepage, sign-in, settings, visitor radar, PC status, exhibition photo previews, songs saved on the phone.
+Needs the PC: Vault files, videos, picking homepage photos from the Library, the rest of the music and changing playlists.
 Homepage photos can be added and removed with the PC off: The Lair > Photos > Homepage > Add from this phone (shrunk in the browser, stored in the helper).
+
+## Videos (Dec 2026, replaced Theater)
+Home > Videos (tab `videos`; old `#theater` links still land there). Lists every video in `D:\IbadPC\Backups\Movies` and folders inside it (`/api/videos` on the PC, newest first), tidies names ("Inception.2010.1080p….mp4" -> "Inception (2010)"). He wanted only his own videos and the device's own player, nothing laggy:
+- A plain `<video controls>` with no extra player script. No `playsinline`, so on iPhone it opens in the iPhone's own full-screen player. Seeking works (the PC answers range requests).
+- MP4/MOV/WebM play everywhere; MKV/AVI are marked "may not play on iPhone" and give a clear message with Download.
+- Where you stopped is kept on that device (`localStorage 'lair.videoPos'`); Home shows "Continue watching".
+- Owner adds with + (uploads to Movies) and deletes from the ••• menu. People with the Videos area can watch and download only.
+- Gone on purpose: Artplayer, YouTube links, the watchlist and TMDB movie search (the helper still holds the old watchlist table, unused; the Settings switch is still stored as `features.theater`).
 
 ## Sign-in
 Password only. The owner's password is the `LAIR_PASSWORD` secret in `lair-edge`; changing it means updating that secret and re-running the deploy. Sessions last 60 days, can be signed out from settings.
@@ -51,13 +59,13 @@ Password only. The owner's password is the `LAIR_PASSWORD` secret in `lair-edge`
 
 ## People (Dec 2026, his choices)
 Other people can sign in to The Lair. He adds them in Settings › People and sets their password himself (8+ characters; a new password signs them out). Stored in the helper (D1 tables `people`, `people_sessions`; PBKDF2 with a salt per person, not the pepper, which changes every deploy).
-- Each person gets a private Vault folder, `People/<username>` in the home folder, and can back up their phone into it (`Phone backups` inside). Counts toward the same 200 GB. Only the owner sees `People` (when it isn't empty).
-- In the owner's areas he ticks for them (photos, files, movies + watchlist, documents, music) they can only look and play, always: no delete, rename, upload, playlists, favourites or albums. Music is off unless he ticks it.
-- Owner only, always: Settings, Radar, important dates, PC status details, TMDB, homepage photos, scanning documents, Shortcut keys.
+- Each person gets a private Vault folder, `People/<username>` in the home folder, and can back up their phone into it (`Phone backups` inside). Counts toward the same 300 GB. Only the owner sees `People` (when it isn't empty).
+- In the owner's areas he ticks for them (photos, files, videos, documents, music) they can only look and play, always: no delete, rename, upload, playlists, favourites or albums. Music is off unless he ticks it.
+- Owner only, always: Settings, Radar, important dates, PC status details, adding or deleting videos, homepage photos, scanning documents, Shortcut keys.
 - `/auth/check` on the helper returns `role` (owner/person) and the person's areas; the PC server caches it 5 minutes. The PC server must understand roles before the helper sends them (deploy PC first).
 
 ## Not built, on purpose
-- Downloading videos from YouTube or similar sites into the Vault (Dec 2026 ask): against YouTube's terms and others' copyright, like the music rule. His own YouTube films can be downloaded from YouTube Studio and uploaded; other videos can go on the watchlist, which plays them embedded.
+- Downloading videos from YouTube or similar sites into the Vault (Dec 2026 ask): against YouTube's terms and others' copyright, like the music rule. His own YouTube films can be downloaded from YouTube Studio and uploaded; videos from other sites are not added at all.
 
 ## Installing on the PC
 `lair-server/setup.cmd` (first time), `boot-start.cmd` (start at Windows boot, needs his Windows password), `stop-lair.cmd`.
@@ -68,6 +76,6 @@ Other people can sign in to The Lair. He adds them in Settings › People and se
    Phone backup, on demand only (never automatic): (A) "Back up" button with the photo picker, (B) a one-tap iPhone Shortcut with an upload-only key that can be revoked in Settings. Skip duplicates; keep originals; folders Photos/iPhone/YYYY-MM.
 3. Documents (DONE, live Oct 2026): camera scanner to PDF, search inside PDFs and scans (text read on the PC), important dates (Emirates ID, passport, visa, car) shown on Home.
 4. Safety: app-style install, nightly cloud backup of chosen Vault folders (Cloudflare R2, he sets up the bucket), sign-in activity log in Settings.
-5. Share links (expiry, optional password) and a drop-box link; Movies & TV library with continue watching.
+5. Share links (expiry, optional password) and a drop-box link. (Videos with continue watching: done Dec 2026.)
 6. Everyday: notes and lists, search everything, Dubai weather on Home, read-later, trackers.
 Not wanted (don't build): notifications (later), photo map, PC controls, storage cleanup, Fridge Door/Magnet.

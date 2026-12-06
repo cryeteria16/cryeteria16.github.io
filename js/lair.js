@@ -1,6 +1,6 @@
 // The Lair talks to two places:
-//   EDGE: the always-on helper (sign-in, watchlist, settings, visitors, PC status). Works when the PC is off.
-//   TUNNEL_URL: the home PC itself (Vault files, movies, movie search). Only when the PC is on.
+//   EDGE: the always-on helper (sign-in, settings, visitors, PC status). Works when the PC is off.
+//   TUNNEL_URL: the home PC itself (Vault files, videos, music). Only when the PC is on.
 import { passkeySupported, registerPasskey, loginWithPasskey } from './passkey.js?v=1';
 
 const EDGE = "https://api.ibadhasan.com";
@@ -127,7 +127,7 @@ const WHO_KEY = 'lair.who';
 let who = store.get(WHO_KEY) || { role: 'owner' };
 const isPerson = () => who.role === 'person';
 const may = (area) => !isPerson() || (who.areas || []).includes(area);
-const VIEW_AREA = { photos: 'photos', theater: 'movies', documents: 'documents', music: 'music' };
+const VIEW_AREA = { photos: 'photos', videos: 'movies', documents: 'documents', music: 'music' };
 const viewAllowed = (v) => (v === 'radar' ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
 function applyWho() {
   document.body.classList.toggle('person', isPerson());
@@ -155,7 +155,7 @@ async function checkWho() {
 }
 
 // ================= navigation =================
-const VIEWS = ['home', 'photos', 'vault', 'theater', 'radar', 'documents', 'music'];
+const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music'];
 const onOpen = {}; // view -> run once when first shown
 let current = 'home';
 function openView(target) {
@@ -253,9 +253,9 @@ $('btn-signout').addEventListener('click', async () => {
 function boot() {
   if (!isPerson()) { initConfig(); loadRadar(); }
   pollStatus();
-  if (may('movies')) loadWatchlist();
+  if (may('movies')) showContinue();
   onOpen.vault = initDrive;
-  onOpen.theater = initTheater;
+  onOpen.videos = initVideos;
   onOpen.photos = initPhotos;
   onOpen.documents = initDocuments;
   onOpen.music = initMusic;
@@ -263,7 +263,7 @@ function boot() {
   bindLightbox();
   if (may('photos')) loadMemories();
   const params = new URLSearchParams(location.search);
-  const want = location.hash.replace('#', '');
+  const want = location.hash.replace('#', '').replace(/^theater$/, 'videos'); // old links to Theater
   if (params.get('share') === 'true') { history.replaceState({}, '', location.pathname); openView('vault'); }
   else if (VIEWS.includes(want)) openView(want);
 }
@@ -276,12 +276,12 @@ async function initConfig() {
   banner.textContent = d.broadcast || ''; banner.style.display = d.broadcast ? 'block' : 'none';
   if (d.accentColor && /^#[0-9a-f]{6}$/i.test(d.accentColor)) document.documentElement.style.setProperty('--accent', d.accentColor);
   const f = d.features || {};
-  const hide = { vault: f.drop === false, theater: f.theater === false, radar: f.radar === false };
+  const hide = { vault: f.drop === false, videos: f.theater === false, radar: f.radar === false }; // the Videos switch is still called theater
   for (const [v, off] of Object.entries(hide)) {
     const tab = $(`tab-${v}`); if (tab) tab.hidden = off;
     if (v === 'vault') $('tile-vault').hidden = off;
     if (v === 'radar') $('tile-radar').hidden = off;
-    if (v === 'theater') $('tile-upnext').hidden = off;
+    if (v === 'videos') $('tile-videos').hidden = off;
     if (off && current === v) openView('home');
   }
 }
@@ -465,7 +465,7 @@ async function loadDrive(path = drivePath) {
     $('drive-add').disabled = !!e.offline;
     if (e.offline) { $('drive-title').textContent = 'Vault'; $('drive-crumbs').textContent = ''; $('drive-back').hidden = true; $('drive-usage-text').textContent = 'PC asleep'; }
     list.innerHTML = e.offline
-      ? `<div class="offline"><span class="tile-icon violet">${icon('moon')}</span><strong>Your PC is asleep</strong><p>Your files live on it, so they come back when it's on. Watchlist and settings still work.</p><button class="btn btn-glass" id="btn-retry-vault">Try again</button></div>`
+      ? `<div class="offline"><span class="tile-icon violet">${icon('moon')}</span><strong>Your PC is asleep</strong><p>Your files live on it, so they come back when it's on. Settings still work.</p><button class="btn btn-glass" id="btn-retry-vault">Try again</button></div>`
       : `<p class="empty">${esc(e.message)}</p>`;
     $('btn-retry-vault')?.addEventListener('click', () => loadDrive(path));
   }
@@ -519,7 +519,8 @@ function renderDrive() {
 function openItem(item) {
   if (item.type === 'folder') return loadDrive(item.path);
   if (item.preview) return openLightbox(item);
-  if (item.kind === 'video' || item.kind === 'audio') { openView('theater'); return playInTheater(TUNNEL_URL + item.url, item.name); }
+  if (item.kind === 'video') return playVideo(item);
+  if (item.kind === 'audio') return window.open(TUNNEL_URL + item.url, '_blank', 'noopener');
   if (item.kind === 'pdf' || item.kind === 'text' || item.kind === 'image') return window.open(TUNNEL_URL + item.url, '_blank', 'noopener');
   downloadItem(item);
 }
@@ -652,6 +653,7 @@ async function runUploads() {
     await uploadOne(next);
     renderQueue();
     if (next.state === 'done' && next.dir === drivePath) loadDrive();
+    if (next.state === 'done' && next.dir === 'Movies' && videos) loadVideos();
   }
   uploading = false;
   backupFinished();
@@ -804,7 +806,7 @@ function photoTile(it) {
     + `<span class="ph-check" aria-hidden="true">${icon('check')}</span>`;
   b.addEventListener('click', () => {
     if (selecting) { toggleSelect(it.path, b); return; }
-    if (it.kind === 'video') { openView('theater'); playInTheater(TUNNEL_URL + it.url, it.name); return; }
+    if (it.kind === 'video') { playVideo(it); return; }
     openLightbox(it, phItems, 'photos');
   });
   return b;
@@ -1222,116 +1224,125 @@ async function saveScan() {
   } finally { scanBusy = false; }
 }
 
-// ================= THEATER =================
-let art = null; let ytPlayer = null; let ytLoading = null; let artLoading = null;
-function loadScript(src) {
-  return new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = src; s.onload = resolve; s.onerror = reject; document.head.appendChild(s); });
+// ================= VIDEOS =================
+// Every video in the Movies folder on the PC (and folders inside it). They play in the device's own
+// player, nothing extra to download: on iPhone it opens full screen, elsewhere it plays here with the
+// browser's own controls. Where you stopped is remembered on this device.
+const POS_KEY = 'lair.videoPos';
+const NATIVE_OK = /\.(mp4|m4v|mov|webm)$/i; // what every phone and computer can play
+let videos = null; let videoQuery = ''; let playing = null; let lastSave = 0;
+// "Inception.2010.1080p.WEB-DL.x264.mp4" -> "Inception (2010)"
+function videoTitle(name) {
+  const base = String(name || '').replace(/\.[^.]+$/, '');
+  const y = base.match(/^(.+?)[ ._\-([]+((?:19|20)\d{2})(?=[ ._\-)\]]|$)/);
+  const t = (y ? y[1] : base.replace(/[ ._-]+(\d{3,4}p|web|webrip|bluray|brrip|hdrip|x26[45]|h26[45]|hevc|\[).*$/i, '')).replace(/[._]+/g, ' ').replace(/\s+/g, ' ').trim() || base;
+  return y ? `${t} (${y[2]})` : t;
 }
-// The video player is only downloaded when you first play something
-const ensureArtplayer = () => (window.Artplayer ? Promise.resolve() : (artLoading ||= loadScript('https://cdn.jsdelivr.net/npm/artplayer@5.4.0/dist/artplayer.js')));
-const ensureYouTube = () => (window.YT && window.YT.Player ? Promise.resolve() : (ytLoading ||= new Promise((resolve) => { window.onYouTubeIframeAPIReady = resolve; loadScript('https://www.youtube.com/iframe_api'); })));
+const positions = () => store.get(POS_KEY) || {};
+function savePos(path, t, d, title) {
+  const all = positions();
+  if (!d || !isFinite(d) || t < 20 || t > d - 90) delete all[path]; // not started, or as good as finished
+  else all[path] = { t: Math.floor(t), d: Math.floor(d), at: Date.now(), title };
+  store.set(POS_KEY, Object.fromEntries(Object.entries(all).sort((a, b) => b[1].at - a[1].at).slice(0, 50)));
+}
+function savePlaying() { const el = $('video-el'); if (playing && el.duration) savePos(playing.path, el.currentTime, el.duration, playing.title); lastSave = Date.now(); }
+const fmtLeft = (s) => { const m = Math.max(1, Math.round(s / 60)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min left` : `${m} min left`; };
+const lastWatched = () => { const e = Object.entries(positions()).sort((a, b) => b[1].at - a[1].at)[0]; return e ? { path: e[0], ...e[1] } : null; };
 
-async function playInTheater(rawUrl, title = '') {
-  const slot = $('theater-player-slot'); const yt = $('yt-container');
-  const ytMatch = rawUrl.match(/(?:youtube\.com\/(?:[^/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?/\s]{11})/);
-  if (ytMatch) {
-    if (art) { art.destroy(); art = null; }
-    slot.hidden = true; yt.hidden = false;
-    await ensureYouTube();
-    if (ytPlayer && ytPlayer.loadVideoById) ytPlayer.loadVideoById(ytMatch[1]);
-    else ytPlayer = new YT.Player('yt-player-slot', { videoId: ytMatch[1], playerVars: { autoplay: 1, controls: 1, playsinline: 1 } });
+// Home tile: carry on with the last video, or just open Videos
+function showContinue() {
+  const last = lastWatched();
+  $('upnext-kicker').textContent = last ? 'Continue watching' : 'Videos';
+  $('upnext-title').textContent = last ? (last.title || videoTitle(last.path.split('/').pop())) : 'Your videos';
+  $('upnext-sub').textContent = last ? fmtLeft(last.d - last.t) : isPerson() ? 'Films and clips to watch' : 'Films and clips from your PC';
+  $('upnext-play').onclick = async () => {
+    openView('videos');
+    if (!last) return;
+    if (!videos) await loadVideos();
+    const v = (videos || []).find(x => x.path === last.path);
+    if (v) playVideo(v, false); else showToast('That video is no longer there.');
+  };
+}
+
+function initVideos() {
+  const el = $('video-el');
+  el.addEventListener('loadedmetadata', () => { const t = Number(el.dataset.resume); el.dataset.resume = ''; if (t && t < el.duration - 30) el.currentTime = t; });
+  el.addEventListener('timeupdate', () => { if (Date.now() - lastSave > 5000) savePlaying(); });
+  el.addEventListener('pause', savePlaying);
+  el.addEventListener('ended', () => { if (playing) savePos(playing.path, 0, 0); renderVideos(); showContinue(); });
+  el.addEventListener('error', () => {
+    if (!playing || !el.getAttribute('src')) return;
+    showToast(NATIVE_OK.test(playing.path) ? "Couldn't play this video. Is your PC on?" : "This phone or computer can't play this kind of file. Use Download instead, or save it as MP4.", 'error');
+  });
+  $('video-close').addEventListener('click', closeVideo);
+  $('videos-search').addEventListener('input', (e) => { videoQuery = e.target.value.trim().toLowerCase(); renderVideos(); });
+  $('videos-add').addEventListener('click', () => $('videos-input').click());
+  $('videos-input').addEventListener('change', (e) => { queueUploads([...e.target.files], 'Movies'); e.target.value = ''; });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') savePlaying(); });
+  loadVideos();
+}
+async function loadVideos() {
+  const list = $('video-list');
+  if (!videos) list.innerHTML = '<p class="empty">Loading…</p>';
+  try { videos = (await api('/api/videos')).items || []; }
+  catch (e) {
+    $('videos-add').disabled = !!e.offline;
+    list.innerHTML = e.offline
+      ? `<div class="offline"><span class="tile-icon violet">${icon('moon')}</span><strong>Your PC is asleep</strong><p>Videos live on it, so they come back when it's on.</p><button class="btn btn-glass" id="btn-retry-videos">Try again</button></div>`
+      : `<p class="empty">${esc(e.message)}</p>`;
+    $('btn-retry-videos')?.addEventListener('click', loadVideos);
     return;
   }
-  if (ytPlayer && ytPlayer.stopVideo) ytPlayer.stopVideo();
-  yt.hidden = true; slot.hidden = false;
-  let url = rawUrl;
-  // Older watchlist links to vault.ibadhasan.com/stream/... need a fresh pass
-  if (rawUrl.startsWith(`${TUNNEL_URL}/stream/`)) {
-    try {
-      const filename = decodeURIComponent(rawUrl.split('/').pop().split('?')[0]);
-      const { token } = await postJSON('/api/stream-token', { filename });
-      url = `${rawUrl.split('?')[0]}?stream_token=${token}`;
-    } catch (e) { showToast(e.message, 'error'); return; }
-  }
-  try { await ensureArtplayer(); } catch { showToast('Could not load the video player.', 'error'); return; }
-  if (art) art.destroy();
-  slot.innerHTML = '';
-  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#7cc4ff';
-  art = new Artplayer({ container: '#theater-player-slot', url, title, theme: accent, fullscreen: true, setting: true, playbackRate: true, aspectRatio: true, fastForward: true, miniProgressBar: true, pip: true, playsInline: true, autoOrientation: true, autoplay: true });
-  art.on('fullscreen', (on) => { if (/iPhone/.test(navigator.userAgent) && on && art.video.webkitEnterFullscreen) { art.video.webkitEnterFullscreen(); art.fullscreen = false; } });
+  $('videos-add').disabled = false;
+  renderVideos();
 }
-
-let watchlist = [];
-async function loadWatchlist() {
-  const listEl = $('shared-watchlist');
-  try { watchlist = (await edge('/watchlist')).items || []; }
-  catch (e) { listEl.innerHTML = `<p class="soft">${esc(e.message)}</p>`; $('upnext-sub').textContent = 'Could not load'; return; }
-  // Home tile: the first thing you can play, otherwise the first on the list
-  const next = watchlist.find(m => m.streamUrl) || watchlist[0];
-  const okPoster = (p) => p && /^https:\/\/image\.tmdb\.org\//.test(p);
-  if (next) {
-    $('upnext-title').textContent = next.title;
-    $('upnext-sub').textContent = `${watchlist.length} on your watchlist`;
-    $('upnext-poster').style.backgroundImage = okPoster(next.poster) ? `url("${next.poster}")` : '';
-    $('upnext-play').disabled = !next.streamUrl;
-    $('upnext-play').onclick = () => { openView('theater'); playInTheater(next.streamUrl, next.title); };
-  } else {
-    $('upnext-title').textContent = 'Nothing to watch yet';
-    $('upnext-sub').textContent = 'Add films in Theater';
-    $('upnext-play').disabled = true;
+function renderVideos() {
+  const list = $('video-list'); if (!videos) return;
+  const pos = positions();
+  const shown = videos.map(v => ({ ...v, title: videoTitle(v.name) }))
+    .filter(v => !videoQuery || `${v.title} ${v.name} ${v.folder}`.toLowerCase().includes(videoQuery));
+  if (!shown.length) {
+    list.innerHTML = `<p class="empty">${videoQuery ? 'Nothing matches that search.' : isPerson() ? 'No videos yet.' : 'No videos yet. Tap + to add some, or put them in the Movies folder on your PC.'}</p>`;
+    return;
   }
-
-  if (!watchlist.length) { listEl.innerHTML = `<p class="soft">${isPerson() ? 'The watchlist is empty.' : 'Your watchlist is empty. Search below to add something.'}</p>`; return; }
-  listEl.innerHTML = '';
-  watchlist.forEach(m => {
-    const card = document.createElement('div'); card.className = 'poster-card';
-    card.innerHTML = `
-      <button class="poster" aria-label="${m.streamUrl ? 'Play' : 'Link a video for'} ${esc(m.title)}" ${okPoster(m.poster) ? `style="background-image:url('${esc(m.poster)}')"` : ''}></button>
-      <span class="poster-title">${esc(m.title)}</span>
-      <span class="poster-sub ${m.streamUrl ? 'ready' : ''}">${m.streamUrl ? 'Play' : isPerson() ? 'Not yet' : 'Link a video'}</span>`;
-    const rm = document.createElement('button'); rm.className = 'poster-remove'; rm.setAttribute('aria-label', `Remove ${m.title}`); rm.innerHTML = icon('x');
-    if (!isPerson()) card.appendChild(rm);
-    card.querySelector('.poster').addEventListener('click', async () => {
-      if (m.streamUrl) { window.scrollTo({ top: 0, behavior: 'smooth' }); return playInTheater(m.streamUrl, m.title); }
-      if (isPerson()) return showToast('Nothing to play for this one yet.');
-      const url = await askText(`Video for ${m.title}`, '', 'Save', 'YouTube or video link');
-      if (url) { try { await edgeJSON('PATCH', `/watchlist/${m.id}`, { streamUrl: url }); showToast('Video linked', 'success'); loadWatchlist(); } catch (err) { showToast(err.message, 'error'); } }
+  list.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  shown.forEach(v => {
+    const p = pos[v.path];
+    const meta = [p ? fmtLeft(p.d - p.t) : '', fmtBytes(v.size), v.folder, NATIVE_OK.test(v.name) ? '' : 'may not play on iPhone'].filter(Boolean).join(' · ');
+    const row = document.createElement('div'); row.className = `item${playing && playing.path === v.path ? ' now' : ''}`;
+    row.innerHTML = `<button class="item-main" title="${esc(v.name)}"><span class="thumb k-video">${icon('film')}</span><span class="item-text"><span class="item-name">${esc(v.title)}</span><span class="item-meta">${esc(meta)}</span></span></button>
+      <button class="item-more" aria-label="More for ${esc(v.title)}">${icon('more')}</button>`;
+    row.querySelector('.item-main').addEventListener('click', () => playVideo(v));
+    row.querySelector('.item-more').addEventListener('click', () => {
+      const acts = [{ label: 'Play', icon: 'play', run: () => playVideo(v) }, { label: 'Download', icon: 'upload', run: () => downloadItem(v) }];
+      if (!isPerson()) acts.push({ label: 'Delete', icon: 'x', danger: true, run: () => deleteItem(v, loadVideos) });
+      actionSheet(v.title, acts);
     });
-    rm.addEventListener('click', async () => {
-      if (await showConfirm(`Remove ${m.title}?`, 'It will be taken off your watchlist.', 'Remove')) { await edge(`/watchlist/${m.id}`, { method: 'DELETE' }).catch(() => {}); loadWatchlist(); }
-    });
-    listEl.appendChild(card);
+    frag.appendChild(row);
   });
+  list.appendChild(frag);
 }
-
-function initTheater() {
-  $('cowatch-form').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const url = $('cowatch-url-input').value.trim(); if (!url) return;
-    $('cowatch-url-input').value = ''; playInTheater(url);
-  });
-  const resultsEl = $('tmdb-results'); const input = $('tmdb-search-input');
-  $('tmdb-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const q = input.value.trim(); if (!q) return;
-    input.blur();
-    resultsEl.innerHTML = '<p class="soft">Searching…</p>';
-    try {
-      const data = await api(`/api/tmdb/search?q=${encodeURIComponent(q)}`);
-      if (!data.results.length) { resultsEl.innerHTML = '<p class="soft">No results.</p>'; return; }
-      resultsEl.innerHTML = '';
-      data.results.forEach(r => {
-        const card = document.createElement('div'); card.className = 'poster-card';
-        card.innerHTML = `<div class="poster" ${r.poster ? `style="background-image:url('${esc(r.poster)}')"` : ''}></div><span class="poster-title">${esc(r.title)}${r.year ? ` (${esc(r.year)})` : ''}</span><button class="btn btn-glass">${icon('plus')}Add</button>`;
-        card.querySelector('button').addEventListener('click', async (ev) => {
-          const b = ev.currentTarget; b.disabled = true;
-          try { await edgeJSON('POST', '/watchlist', { title: r.title, poster: r.poster, type: r.type }); b.textContent = 'Added'; showToast(`Added ${r.title}`, 'success'); loadWatchlist(); }
-          catch (err) { b.disabled = false; showToast(err.message, 'error'); }
-        });
-        resultsEl.appendChild(card);
-      });
-    } catch (err) { resultsEl.innerHTML = `<p class="soft">${esc(err.offline ? 'Search needs your PC to be on.' : err.message)}</p>`; }
-  });
+// Called straight from a tap, so the phone lets it start playing (and go full screen on iPhone)
+function playVideo(v, autoplay = true) {
+  if (current !== 'videos') openView('videos');
+  const el = $('video-el');
+  if (playing && playing.path !== v.path) savePlaying();
+  playing = { path: v.path, title: v.title || videoTitle(v.name || v.path.split('/').pop()) };
+  $('video-title').textContent = playing.title;
+  $('video-card').hidden = false;
+  el.dataset.resume = positions()[v.path]?.t || '';
+  el.src = TUNNEL_URL + v.url;
+  if (autoplay) el.play().catch(() => {});
+  renderVideos();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function closeVideo() {
+  const el = $('video-el');
+  el.pause(); savePlaying();
+  playing = null; el.removeAttribute('src'); el.load();
+  $('video-card').hidden = true;
+  renderVideos(); showContinue();
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
