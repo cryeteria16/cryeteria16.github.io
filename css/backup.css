@@ -9,6 +9,11 @@
 .bar-fill { height: 100%; width: 0; background: var(--accent); transition: width .3s;
   -webkit-mask: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 10px); mask: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 10px); }
 .row.space, .row.progress { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px; }
+.row.lane { gap: 9px; padding: 9px 12px; }
+.row.lane small { color: var(--soft); font-size: 12.5px; line-height: 1.35; }
+.lane-dot { width: 8px; height: 8px; border-radius: 50%; background: #b9b5a3; flex-shrink: 0; }
+.lane.on .lane-dot { background: #3fc44f; box-shadow: 0 0 5px #3fc44f; }
+.lane.on small { color: var(--ink); }
 .row.space small, .row.progress small { color: var(--soft); font-size: 12.5px; }
 
 .big { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }

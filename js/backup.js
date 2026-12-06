@@ -10,6 +10,9 @@
 // - Dropped connection, PC restarting, phone switching networks: it waits and carries on from the
 //   last piece the PC has. After a reload, choosing the same files again resumes them.
 // - The screen is kept on while it runs (phones pause pages when the screen turns off).
+// - Home Wi-Fi fast lane: when the PC offers one and it answers, files go straight to the PC over
+//   the home network instead of out to the internet and back. Leave home and it carries on over
+//   the internet from the last piece the PC has (lair-server/lan.js).
 
 const DEFAULT_PC = 'https://vault.ibadhasan.com';
 const $ = (id) => document.getElementById(id);
@@ -39,10 +42,15 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 // ---------- talking to the PC ----------
 class PCError extends Error {}
+let BASE = PC;        // where requests go: the internet address, or the home fast lane
+let laneUrl = null;   // the fast lane the PC offers (only used when it answers)
 async function pc(path, options = {}) {
   let res;
-  try { res = await fetch(PC + path, { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token || ''}` } }); }
-  catch { throw Object.assign(new PCError('Your PC is not answering.'), { offline: true }); }
+  try { res = await fetch(BASE + path, { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token || ''}` } }); }
+  catch {
+    if (BASE !== PC) { leaveLane(); return pc(path, options); } // left home: same request over the internet
+    throw Object.assign(new PCError('Your PC is not answering.'), { offline: true });
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new PCError(data.error || `The PC answered ${res.status}`), { status: res.status, data });
   return data;
@@ -71,6 +79,7 @@ async function loadInfo() {
     const last = i.last?.at ? `Last backup ${new Date(i.last.at).toLocaleString('en-GB', { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · ` : '';
     setPC('on', 'PC is on and ready', `${last}${i.files.toLocaleString()} files backed up`);
     showSpace(i);
+    offerLane(i.fastLane);
     $('pick').hidden = running;
     return true;
   } catch (e) {
@@ -84,6 +93,35 @@ async function loadInfo() {
   }
 }
 $('btn-retry').addEventListener('click', loadInfo);
+
+// ---------- home Wi-Fi fast lane ----------
+// The token is only ever sent to the PC's own addresses: its internet one, or home.ibadhasan.com
+const laneOk = (u) => typeof u === 'string' && (/^https:\/\/[a-z0-9-]+\.ibadhasan\.com(:\d{2,5})?$/.test(u)
+  || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(u))); // local testing
+let probing = null;
+function showLane() {
+  const on = BASE !== PC;
+  $('lane').hidden = !laneUrl;
+  $('lane').classList.toggle('on', on);
+  $('lane-text').textContent = on ? 'Home Wi-Fi fast lane: on. Files go straight to the PC.' : 'Over the internet. On your home Wi-Fi this switches to the fast lane by itself.';
+}
+function offerLane(url) {
+  laneUrl = laneOk(url) ? url : null;
+  if (!laneUrl) { if (BASE !== PC) BASE = PC; return showLane(); }
+  if (BASE === laneUrl || probing) return showLane();
+  probing = (async () => {
+    try {
+      const r = await fetch(`${laneUrl}/api/health`, { signal: AbortSignal.timeout(2500), cache: 'no-store' });
+      if (r.ok && (await r.json()).ok) BASE = laneUrl;
+    } catch { /* not at home, or the browser said no: stay on the internet */ }
+    probing = null; showLane();
+  })();
+  return probing;
+}
+function leaveLane() { if (BASE !== PC) { BASE = PC; showLane(); } }
+// While sending over the internet, look for the home network again now and then
+setInterval(() => { if (running && laneUrl && BASE === PC) offerLane(laneUrl); }, 60000);
+window.addEventListener('online', () => { if (laneUrl && BASE === PC) offerLane(laneUrl); });
 
 // ---------- phone name ----------
 const guessName = () => (/SM-|Samsung/i.test(navigator.userAgent) ? 'Samsung' : /iPhone/.test(navigator.userAgent) ? 'iPhone' : 'Phone');
@@ -187,13 +225,14 @@ async function sendOne(j) {
       let res; let data;
       try {
         const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 120000);
-        res = await fetch(`${PC}/api/backup/upload?${qsBase}&offset=${j.sent}`, {
+        res = await fetch(`${BASE}/api/backup/upload?${qsBase}&offset=${j.sent}`, {
           method: 'POST', body: buf, signal: ctl.signal,
           headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream', 'X-Piece-Sha256': fp },
         }).finally(() => clearTimeout(timer));
         data = await res.json().catch(() => ({}));
       } catch {
         res = null; // network: no answer at all
+        if (BASE !== PC) { leaveLane(); continue; } // left home: carry on over the internet straight away
       }
       if (res && res.ok) {
         const ms = performance.now() - t0;
