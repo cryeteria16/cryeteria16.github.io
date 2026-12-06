@@ -3,8 +3,8 @@
   "short_name": "Lair",
   "start_url": "/lair",
   "display": "standalone",
-  "background_color": "#081325",
-  "theme_color": "#081325",
+  "background_color": "#ece9d8",
+  "theme_color": "#0f55d0",
   "icons": [
     {
       "src": "/icons/icon-192.png",
