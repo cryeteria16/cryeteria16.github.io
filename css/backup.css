@@ -1,0 +1,32 @@
+/* Phone backup: adds to admin.css (same Night Glass look as Settings) */
+[hidden] { display: none !important; }
+.btn:not(.btn-glass) + .btn, .btn + .btn { margin-top: 10px; }
+a.btn { text-decoration: none; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: #8ea4bf; flex-shrink: 0; }
+.dot.on { background: #5be3a0; box-shadow: 0 0 0 4px rgba(91, 227, 160, .18); }
+.dot.off { background: var(--err); }
+
+.bar { width: 100%; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.bar-fill { height: 100%; width: 0; border-radius: 4px; background: var(--accent); transition: width .3s; }
+.row.space, .row.progress { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 16px; }
+.row.space small, .row.progress small { color: var(--soft); font-size: 13px; }
+
+.big { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.big span { font-size: 34px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+#run-detail { font-variant-numeric: tabular-nums; }
+
+.row.counts { justify-content: space-around; text-align: center; padding: 12px 8px; }
+.counts span { display: flex; flex-direction: column; min-width: 0; }
+.counts b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.counts small { font-size: 12px; color: var(--soft); }
+
+.note.safe { color: #5be3a0; font-size: 15px; font-weight: 600; }
+.note.safe.warn { color: #ffd27a; }
+
+#file-list .row { min-height: 44px; font-size: 14px; }
+#file-list .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#file-list .st { flex-shrink: 0; font-size: 13px; color: var(--soft); }
+#file-list .st.ok { color: #5be3a0; }
+#file-list .st.err { color: var(--err); white-space: normal; text-align: right; max-width: 55%; }
+#file-list .more { color: var(--soft); font-size: 13px; justify-content: center; }
+.howto .group { margin-top: 6px; }

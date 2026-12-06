@@ -16,6 +16,9 @@ Personal site of Ibad Hasan. The owner is not a developer: keep explanations pla
 - Homepage (rebuilt Nov 2026): Night Glass like The Lair, photos first in columns, tap a photo for the full-screen viewer. Anything left blank in Settings (about, email, socials) is hidden, not shown as "Loading". The older `redesign` branch was never published; only the Lair half of `claude/homepage-floating-photos` (Photos > Homepage) was brought in.
 - Look: "Night Glass" (dark, Apple-style glass, a hint of Frutiger). Real blur only on the tab bar, top buttons, sheets and dialogs; cards fake it.
 
+## Phone backup (Dec 2026)
+`/backup` (backup.html, js/backup.js): Ibad's Samsung sends photos, videos and files to the PC's `D:\IbadPC\Backups` (100 GB, its own limit, shown in the Vault as Backups) so he can free up the phone. On demand only. Checked piece by piece and read back on the PC; "Safe to delete" only after that. Server side: `lair-server/backups.js`. Needs the PC on.
+
 ## What works with the PC off
 Works: homepage, sign-in, watchlist, settings, visitor radar, PC status, exhibition photo previews.
 Needs the PC: Vault files, movies, TMDB search, picking homepage photos from the Library.
