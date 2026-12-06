@@ -301,7 +301,8 @@ function showPcSheet() {
   const rows = [
     ['Status', r.online ? 'Online' : `Asleep · seen ${ago(st?.lastSeen || Date.now())}`],
     ...(r.online && st ? [['CPU', `${st.cpu ?? '--'}%`], ['Memory', `${st.ram ?? '--'}%`], ['Running for', up]] : []),
-    ...(st?.usage ? [['Vault', `${fmtBytes(st.usage.used)} of ${fmtBytes(st.usage.quota)}`]] : []),
+    ...(st?.usage ? [['Storage', `${fmtBytes(st.usage.used)} of ${fmtBytes(st.usage.quota)}`]] : []),
+    ...(st?.usage?.parts ? Object.entries(st.usage.parts).map(([name, n]) => [`· ${name === 'Backups' ? 'Phone backups' : name}`, fmtBytes(n)]) : []),
     ...(st?.usage?.diskFree != null ? [['Free on PC', fmtBytes(st.usage.diskFree)]] : []),
     ['Server version', st?.version || 'unknown'],
   ];
@@ -458,7 +459,7 @@ function renderDrive() {
     const thumb = item.thumb
       ? `<span class="thumb"><img src="${esc(TUNNEL_URL + item.thumb)}" alt="" loading="lazy" decoding="async"></span>`
       : `<span class="thumb ${folder ? 'folder' : `k-${esc(item.kind || 'other')}`}">${icon(folder ? 'folder' : KIND_ICON[item.kind] || 'box')}</span>`;
-    const meta = folder ? (item.count != null ? `${item.count} items` : 'Folder') : [fmtBytes(item.size), item.modified ? new Date(item.modified).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''].filter(Boolean).join(' · ');
+    const meta = folder ? (item.used != null ? fmtBytes(item.used) : item.count != null ? `${item.count} items` : 'Folder') : [fmtBytes(item.size), item.modified ? new Date(item.modified).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''].filter(Boolean).join(' · ');
     el.innerHTML = `
       <button class="item-main" title="${esc(item.name)}">${thumb}<span class="item-text"><span class="item-name">${esc(item.name)}</span><span class="item-meta">${esc(meta)}</span></span></button>
       ${!drivePath ? (grid ? '' : `<span class="item-more" aria-hidden="true">${icon('chev', 'chev')}</span>`) : `<button class="item-more" aria-label="More for ${esc(item.name)}">${icon('more')}</button>`}`;

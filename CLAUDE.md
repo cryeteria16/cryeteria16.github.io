@@ -11,7 +11,7 @@ Personal site of Ibad Hasan. The owner is not a developer: keep explanations pla
 ## How it fits together
 - Website (this repo): static pages. `/` homepage, `/lair` The Lair (his private hub), `admin.html` settings.
 - `lair-edge` (private repo `cryeteria16/lair-edge`): Cloudflare Worker + D1 at `api.ibadhasan.com`. Always on. Sign-in, watchlist, settings, visitor radar, homepage photo previews, PC status. Pushing to its `main` deploys it by GitHub Actions (tests first). Secrets live in that repo's Actions secrets, never in chat.
-- `lair-server` (private repo `cryeteria16/admin-dashboard`, folder `lair-server/`): Node server on his home PC at `vault.ibadhasan.com` (Cloudflare tunnel, port 3005). Vault drive (100 GB), movies, TMDB search, exhibition previews. Pushing `lair-server/` to that repo's `main` deploys it: the PC updates itself within ~2 minutes. Test first.
+- `lair-server` (private repo `cryeteria16/admin-dashboard`, folder `lair-server/`): Node server on his home PC at `vault.ibadhasan.com` (Cloudflare tunnel, port 3005). Vault drive, music, phone backups, movies, TMDB search, exhibition previews. Pushing `lair-server/` to that repo's `main` deploys it: the PC updates itself within ~2 minutes. Test first.
 - Firebase is retired and nothing uses `serviceAccountKey.json` any more. Fridge Door and Fridge Magnet were removed on purpose.
 - Homepage (rebuilt Dec 2026, "IbadOS"): the site dressed as an early-2000s home PC. `index.html`, `css/desktop.css`, `js/desktop.js`. Boot screen (once per visit), a Kleve film photo as wallpaper, desktop icons, windows that move, taskbar, start menu, and a hanging light bulb that switches to a night look (indigo and amber, stars). No Microsoft logos. On phones every window is full screen.
   - Welcome.txt (shows the About text from Settings), Film (his Kleve roll, files in `img/film/`), Photos (whatever is picked in The Lair > Photos > Homepage; the icon hides when there are none), Videos (his YouTube films, listed by hand in `js/desktop.js`; nothing from YouTube loads until the window is opened), The Lair (a link to `/lair`), Say Hello (email and socials from Settings, anything blank is hidden, plus YouTube).
@@ -21,16 +21,21 @@ Personal site of Ibad Hasan. The owner is not a developer: keep explanations pla
   - Day/night is shared with the homepage through `localStorage 'os.light'`; `js/light.js` (loaded in the head of lair, admin and backup) applies it and wires any `[data-lamp]` button.
   - The "Accent colour" setting now only colours progress bars.
 
+## Where everything is kept on the PC (one folder since Dec 2026, his ask)
+One home folder, `D:\IbadPC\Backups`, with a subfolder per area: `Files`, `Photos`, `Movies`, `Music`, `Phones` (phone backups). One shared limit of 200 GB for all of it (`LAIR_QUOTA_GB`), shown as one status on Home, in the Vault and on the Phone backup page; the Vault's top level shows each folder's size. The server's own hidden notes (`.lair-cache`, `.lair-trash`, `.lair-edge.json`, `.lair-music.json`) sit in the same folder.
+- `LAIR_DATA_DIR` in `C:\Lair\lair-server\.env` points at it. To move it: stop the server, move the folder, change that one line, start the server.
+- The old folder `D:\The Lair\Lair-Vault` no longer holds his files, but do not delete it: the Cloudflare tunnel service runs `cloudflared.exe` from there, and it also has the old site's leftovers.
+
 ## Music (Dec 2026)
 Inside The Lair only (Home > Music), never on the public desktop. Only music files he already owns: no ripping or downloading from anywhere.
-- The songs live on the PC in `D:\The Lair\Lair-Vault\Music` (shown in the Vault as Music, inside the Vault's 100 GB). Server side: `lair-server/music.js` reads title, artist, album, length and cover from each song and keeps the playlists (`.lair-music.json` in the data folder).
+- The songs live on the PC in `D:\IbadPC\Backups\Music` (shown in the Vault as Music). Server side: `lair-server/music.js` reads title, artist, album, length and cover from each song and keeps the playlists (`.lair-music.json` in the data folder).
 - `js/music.js` is loaded by `lair.js` the first time Music is opened: Songs, Albums, Playlists, Saved; a small player above the taskbar; a Now Playing window; lock-screen controls (Media Session).
 - "Save on this phone" keeps songs, their covers and the last library list in the browser's storage on that device (Cache Storage `lair-music-v1`). Saved songs play with the PC off and with no signal. Playlists can only be changed with the PC on.
 - `sw.js` is registered by `lair.js`. Its only job: keep The Lair's own page, styles and scripts on the device so the app opens with no signal (newest copy from the internet always wins). It never touches sign-in, the helper or the PC. Bump `lair-os-vNN` in it when old saved copies should be dropped; never delete `lair-music-*` there.
 - Song and cover links carry a signed pass from the PC (runs out after two days); `music.js` asks for a new one after 10 hours, because refused links count toward the PC's lock-out.
 
 ## Phone backup (Dec 2026)
-`/backup` (backup.html, js/backup.js): Ibad's Samsung sends photos, videos and files to the PC's `D:\IbadPC\Backups` (100 GB, its own limit, shown in the Vault as Backups) so he can free up the phone. On demand only. Checked piece by piece and read back on the PC; "Safe to delete" only after that. Server side: `lair-server/backups.js`. Needs the PC on.
+`/backup` (backup.html, js/backup.js): Ibad's Samsung sends photos, videos and files to the PC's `D:\IbadPC\Backups\Phones` (shown in the Vault as Backups) so he can free up the phone. On demand only. Checked piece by piece and read back on the PC; "Safe to delete" only after that. Server side: `lair-server/backups.js`. Needs the PC on.
 
 ## What works with the PC off
 Works: homepage, sign-in, watchlist, settings, visitor radar, PC status, exhibition photo previews, songs saved on the phone.

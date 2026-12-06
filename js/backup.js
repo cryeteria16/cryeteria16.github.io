@@ -55,7 +55,7 @@ function showSpace(i) {
   $('space-row').hidden = false;
   $('space-fill').style.width = `${pct.toFixed(1)}%`;
   $('space-fill').style.background = pct > 90 ? 'var(--err)' : pct > 75 ? '#ffd27a' : '';
-  $('space-text').textContent = `${fmtBytes(i.used)} of ${fmtBytes(i.quota)} used${i.counting ? ' (still counting)' : ''}${i.diskFree != null ? ` · ${fmtBytes(i.diskFree)} free on the PC's disk` : ''}`;
+  $('space-text').textContent = `${fmtBytes(i.used)} of ${fmtBytes(i.quota)} used${i.counting ? ' (still counting)' : ''}${i.own != null ? ` · ${fmtBytes(i.own)} of it from phones` : ''}${i.diskFree != null ? ` · ${fmtBytes(i.diskFree)} free on the PC's disk` : ''}`;
 }
 function setPC(state, title, sub = '') {
   $('pc-dot').className = `dot ${state}`;
