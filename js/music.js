@@ -19,6 +19,7 @@ const S = {
   saved: new Set(),
   seg: 'songs', detail: null, query: '', limit: PAGE, shown: [],
   source: [], queue: [], pos: -1, shuffle: false, repeat: false,
+  pick: null, // songs ticked in Select mode (a Set), or null
 };
 const dl = { queue: [], active: false, done: 0, failed: 0, total: 0, stop: false };
 
@@ -124,6 +125,12 @@ function row(t, i) {
   const playing = current() && current().id === t.id;
   const off = S.pcOn === false && !S.saved.has(t.id);
   const meta = [artistOf(t), t.dur ? fmtDur(t.dur) : ''].filter(Boolean).join(' · ');
+  if (S.pick) {
+    const on = S.pick.has(t.id);
+    return `<div class="item m-pickrow${on ? ' picked' : ''}">
+    <button class="item-main" data-play="${i}" role="checkbox" aria-checked="${on}"><span class="m-check">${L.icon('check')}</span>${art(t)}<span class="item-text"><span class="item-name">${L.esc(t.title)}</span><span class="item-meta">${L.esc(meta)}</span></span></button>
+  </div>`;
+  }
   return `<div class="item${playing ? ' playing' : ''}${off ? ' off' : ''}">
     <button class="item-main" data-play="${i}">${art(t)}<span class="item-text"><span class="item-name">${L.esc(t.title)}</span><span class="item-meta">${S.saved.has(t.id) ? `<span class="m-saved" title="Saved on this phone">${L.icon('check')}</span>` : ''}${L.esc(meta)}</span></span></button>
     <button class="item-more" data-more="${L.esc(t.id)}" aria-label="More for ${L.esc(t.title)}">${L.icon('more')}</button>
@@ -145,8 +152,11 @@ function actions(items, extra = '') {
     : unsaved
     ? `<button class="btn" data-act="save-all"${S.pcOn === false ? ' disabled' : ''}>${L.icon('save')}Save on this phone</button>`
     : `<button class="btn" data-act="unsave-all">${L.icon('check')}Saved</button>`;
-  return `<div class="m-actions"><button class="btn btn-primary" data-act="play-all">${L.icon('playf', 'fill')}Play</button><button class="btn" data-act="shuffle-all">${L.icon('shuffle')}Shuffle</button>${S.seg === 'saved' && !S.detail ? '' : save}${extra}</div>`;
+  return `<div class="m-actions"><button class="btn btn-primary" data-act="play-all">${L.icon('playf', 'fill')}Play</button><button class="btn" data-act="shuffle-all">${L.icon('shuffle')}Shuffle</button>${S.seg === 'saved' && !S.detail ? '' : save}${addSongsBtn()}<button class="btn" data-act="select">${L.icon('check')}Select</button>${extra}</div>`;
 }
+// "Add songs" in a playlist: the owner, with the PC on
+const canEditLists = () => !L.lookOnly && S.pcOn !== false;
+const addSongsBtn = () => (S.detail && S.detail.type === 'list' && canEditLists() ? `<button class="btn" data-act="add-songs">${L.icon('plus')}Add songs</button>` : '');
 const empty = (iconName, tone, title, text, button = '') => `<div class="ph-empty"><span class="tile-icon ${tone}">${L.icon(iconName)}</span><strong>${title}</strong>${text}${button ? `<br>${button}` : ''}</div>`;
 
 function render() {
@@ -180,7 +190,7 @@ function render() {
   if (d) {
     const items = listFor();
     sub.textContent = d.type === 'album' ? `${d.artist} · ${plural(items.length, 'song')}` : plural(items.length, 'song');
-    body.innerHTML = note + (items.length ? actions(items) + rows(items) : empty('list', 'blue', 'Nothing here yet', 'Open Songs, tap ⋯ next to a song and choose Add to playlist.'));
+    body.innerHTML = note + (items.length ? actions(items) + rows(items) : empty('list', 'blue', 'Nothing here yet', d.type === 'list' && canEditLists() ? 'Pick songs from your library to put in it.' : 'Open Songs, tap ⋯ next to a song and choose Add to playlist.', d.type === 'list' && canEditLists() ? `<button class="btn btn-primary" data-act="add-songs">${L.icon('plus')}Add songs</button>` : ''));
     return;
   }
   if (S.seg === 'songs' || S.seg === 'saved') {
@@ -193,7 +203,7 @@ function render() {
         : empty('phone', 'teal', 'Nothing saved yet', canSave ? 'Open a playlist or an album and choose Save on this phone. Saved songs play with the PC off, and with no signal.' : 'This browser cannot keep songs for offline.'));
     } else {
       sub.textContent = `${plural(S.tracks.length, 'song')}${reading}`;
-      body.innerHTML = note + (rows(items) || '<p class="ph-empty">No song matches.</p>');
+      body.innerHTML = note + (items.length ? `<div class="m-actions"><button class="btn" data-act="select">${L.icon('check')}Select</button></div>` : '') + (rows(items) || '<p class="ph-empty">No song matches.</p>');
     }
     return;
   }
@@ -431,21 +441,99 @@ async function listCall(method, path, body) {
   return data;
 }
 const pcNeeded = (e) => L.showToast(e.offline ? 'Your PC needs to be on to change playlists.' : e.message, 'error');
-async function newList(firstTrack) {
-  const name = await L.askText('New playlist', '', 'Create', 'Playlist name'); if (!name) return;
-  try { const r = await listCall('POST', '/api/music/lists', { name, tracks: firstTrack ? [firstTrack] : [] }); L.showToast(firstTrack ? `Added to ${name}` : 'Playlist created', 'success'); if (!firstTrack) { S.detail = { type: 'list', id: r.id }; S.limit = PAGE; } render(); }
-  catch (e) { pcNeeded(e); }
+async function newList(first = []) {
+  const name = await L.askText('New playlist', '', 'Create', 'Playlist name'); if (!name) return false;
+  try {
+    const r = await listCall('POST', '/api/music/lists', { name, tracks: first });
+    L.showToast(first.length ? `${first.length === 1 ? 'Added' : `${plural(first.length, 'song')} added`} to ${name}` : 'Playlist created', 'success');
+    if (!first.length) { S.detail = { type: 'list', id: r.id }; S.limit = PAGE; }
+    render(); return true;
+  } catch (e) { pcNeeded(e); return false; }
 }
-function addToList(trackId) {
+// Adds songs to the end of a playlist, skipping ones already in it. Returns true when it worked.
+async function addTracks(l, ids) {
+  const fresh = [...new Set(ids)].filter((id) => !l.tracks.includes(id));
+  if (!fresh.length) { L.showToast(ids.length === 1 ? `Already in ${l.name}` : `All of them are already in ${l.name}`); return true; }
+  if (l.tracks.length + fresh.length > 5000) { L.showToast('A playlist can hold up to 5,000 songs.', 'error'); return false; }
+  try {
+    await listCall('PUT', `/api/music/lists/${l.id}`, { tracks: [...l.tracks, ...fresh] });
+    const skipped = ids.length - fresh.length;
+    L.showToast(`${fresh.length === 1 && ids.length === 1 ? 'Added' : `${plural(fresh.length, 'song')} added`} to ${l.name}${skipped ? ` (${skipped} already there)` : ''}`, 'success');
+    keepUp(); render(); return true;
+  } catch (e) { pcNeeded(e); return false; }
+}
+function addToList(ids, after = () => {}) {
+  ids = Array.isArray(ids) ? ids : [ids];
   const lists = [...S.lists].sort((a, b) => byText(a.name, b.name));
-  const body = L.openSheet('Add to playlist', `<div class="sheet-group album-pick"><button class="sheet-btn" data-new="1">${L.icon('plus')}<span>New playlist…</span></button>${lists.map((l) => `<button class="sheet-btn" data-id="${L.esc(l.id)}">${L.icon('list')}<span>${L.esc(l.name)}</span><span class="soft" style="margin-left:auto">${l.tracks.length}</span></button>`).join('')}</div>`);
+  const body = L.openSheet(ids.length === 1 ? 'Add to playlist' : `Add ${plural(ids.length, 'song')} to`, `<div class="sheet-group album-pick"><button class="sheet-btn" data-new="1">${L.icon('plus')}<span>New playlist…</span></button>${lists.map((l) => `<button class="sheet-btn" data-id="${L.esc(l.id)}">${L.icon('list')}<span>${L.esc(l.name)}</span><span class="soft" style="margin-left:auto">${l.tracks.length}</span></button>`).join('')}</div>`);
   body.querySelectorAll('.sheet-btn').forEach((b) => b.addEventListener('click', async () => {
     L.closeSheet();
-    if (b.dataset.new) return newList(trackId);
+    if (b.dataset.new) { if (await newList(ids)) after(); return; }
     const l = S.lists.find((x) => x.id === b.dataset.id); if (!l) return;
-    if (l.tracks.includes(trackId)) return L.showToast(`Already in ${l.name}`);
-    try { await listCall('PUT', `/api/music/lists/${l.id}`, { tracks: [...l.tracks, trackId] }); L.showToast(`Added to ${l.name}`, 'success'); keepUp(); render(); } catch (e) { pcNeeded(e); }
+    if (await addTracks(l, ids)) after();
   }));
+}
+// "Add songs" inside a playlist: tick songs from the whole library, with a search
+function pickSongs(list) {
+  const chosen = new Set(); let q = '';
+  const body = L.openSheet(`Add songs to ${list.name}`, `<input type="search" id="pk-q" placeholder="Search your songs" autocomplete="off" aria-label="Search your songs">
+    <div class="sheet-group pk-list" id="pk-list"></div>
+    <div class="pk-go"><button class="btn btn-primary btn-block" id="pk-add" disabled>Add songs</button></div>`);
+  const box = body.querySelector('#pk-list'); const go = body.querySelector('#pk-add');
+  const have = new Set(list.tracks);
+  const all = S.tracks.filter((t) => !have.has(t.id)).sort((a, b) => byText(a.title, b.title) || byText(a.artist, b.artist));
+  const paint = () => {
+    const hits = q ? all.filter((t) => `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(q)) : all;
+    const part = hits.slice(0, 200);
+    box.innerHTML = part.length ? part.map((t) => `<label class="pk-row"><input type="checkbox" data-id="${L.esc(t.id)}"${chosen.has(t.id) ? ' checked' : ''}><span class="pk-text"><b>${L.esc(t.title)}</b><span class="soft">${L.esc([artistOf(t), t.album].filter(Boolean).join(' · '))}</span></span></label>`).join('')
+      + (hits.length > part.length ? `<p class="pk-more soft">${hits.length - part.length} more: search to find them</p>` : '')
+      : `<p class="pk-more soft">${all.length ? 'No song matches.' : 'Every song is already in this playlist.'}</p>`;
+  };
+  const count = () => { go.disabled = !chosen.size; go.textContent = chosen.size ? `Add ${plural(chosen.size, 'song')}` : 'Add songs'; };
+  box.addEventListener('change', (e) => { const c = e.target.closest('input[data-id]'); if (!c) return; if (c.checked) chosen.add(c.dataset.id); else chosen.delete(c.dataset.id); count(); });
+  body.querySelector('#pk-q').addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); paint(); });
+  go.addEventListener('click', async () => {
+    go.disabled = true; go.textContent = 'Adding…';
+    const l = S.lists.find((x) => x.id === list.id); if (!l) return L.closeSheet();
+    if (await addTracks(l, [...chosen])) L.closeSheet(); else count();
+  });
+  paint(); count();
+}
+
+// ---------- Select: tick several songs, then act on all of them ----------
+function startPick() { S.pick = new Set(); document.body.classList.add('m-picking'); render(); paintPick(); }
+function endPick() { if (!S.pick) return; S.pick = null; document.body.classList.remove('m-picking'); paintPick(); render(); }
+function paintPick() {
+  const bar = L.$('m-pickbar'); if (!bar) return;
+  bar.hidden = !S.pick; if (!S.pick) return;
+  const n = S.pick.size; const inList = S.detail && S.detail.type === 'list';
+  const everything = n > 0 && S.shown.every((id) => S.pick.has(id));
+  bar.innerHTML = `<span class="m-pick-n">${n ? `${n} selected` : 'Tap songs to select them'}</span>
+    <button class="btn" data-pick="all">${everything ? 'Clear' : 'Select all'}</button>
+    ${canEditLists() ? `<button class="btn btn-primary" data-pick="add"${n ? '' : ' disabled'}>${L.icon('list')}Add to playlist</button>` : ''}
+    ${canSave && S.pcOn !== false ? `<button class="btn" data-pick="save"${n ? '' : ' disabled'}>${L.icon('save')}Save</button>` : ''}
+    ${inList && canEditLists() ? `<button class="btn danger-text" data-pick="remove"${n ? '' : ' disabled'}>${L.icon('x')}Remove</button>` : ''}
+    <button class="btn" data-pick="done">Done</button>`;
+}
+function pickBar() {
+  const bar = document.createElement('div'); bar.id = 'm-pickbar'; bar.className = 'm-pickbar'; bar.hidden = true;
+  bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Selected songs');
+  document.body.appendChild(bar);
+  bar.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-pick]'); if (!b || !S.pick) return;
+    const what = b.dataset.pick; const ids = S.shown.filter((id) => S.pick.has(id));
+    if (what === 'done') return endPick();
+    if (what === 'all') { const everything = S.shown.length && S.shown.every((id) => S.pick.has(id)); S.pick = new Set(everything ? [] : S.shown); render(); return paintPick(); }
+    if (!ids.length) return;
+    if (what === 'add') addToList(ids, endPick);
+    else if (what === 'save') { saveTracks(ids); endPick(); }
+    else if (what === 'remove') {
+      const l = S.lists.find((x) => x.id === S.detail.id); if (!l) return endPick();
+      if (!(await L.showConfirm(`Remove ${plural(ids.length, 'song')} from ${l.name}?`, 'They stay in your library and on this phone.', 'Remove'))) return;
+      const gone = new Set(ids);
+      try { await listCall('PUT', `/api/music/lists/${l.id}`, { tracks: l.tracks.filter((id) => !gone.has(id)) }); L.showToast(`${plural(ids.length, 'song')} removed`, 'success'); endPick(); } catch (err) { pcNeeded(err); }
+    }
+  });
 }
 async function changeList(list, tracks) {
   try { await listCall('PUT', `/api/music/lists/${list.id}`, { tracks }); render(); } catch (e) { pcNeeded(e); }
@@ -491,7 +579,8 @@ function trackMenu(t) {
 // ---------- wiring ----------
 function bind() {
   const $ = L.$;
-  $('music-back').addEventListener('click', () => { if (S.detail) { S.detail = null; S.limit = PAGE; render(); window.scrollTo(0, 0); } else L.openView('home'); });
+  pickBar();
+  $('music-back').addEventListener('click', () => { if (S.pick) return endPick(); if (S.detail) { S.detail = null; S.limit = PAGE; render(); window.scrollTo(0, 0); } else L.openView('home'); });
   $('music-menu').addEventListener('click', () => { const l = S.detail && S.lists.find((x) => x.id === S.detail.id); if (l) listMenu(l); });
   $('music-add').addEventListener('click', () => $('music-input').click());
   $('music-input').addEventListener('change', (e) => {
@@ -499,12 +588,18 @@ function bind() {
     if (!files.length) { if (all) L.showToast('Those are not songs. Choose MP3, M4A, FLAC, OGG, OPUS or WAV files.', 'error'); return; }
     uploading = true; L.queueUploads(files, 'Music');
   });
-  $('music-seg').addEventListener('click', (e) => { const b = e.target.closest('.seg'); if (!b) return; S.seg = b.dataset.seg; S.limit = PAGE; render(); });
+  $('music-seg').addEventListener('click', (e) => { const b = e.target.closest('.seg'); if (!b) return; if (S.pick) { S.pick = null; document.body.classList.remove('m-picking'); paintPick(); } S.seg = b.dataset.seg; S.limit = PAGE; render(); });
   $('music-search').addEventListener('input', (e) => { S.query = e.target.value.trim().toLowerCase(); S.limit = PAGE; render(); });
   $('music-status-stop').addEventListener('click', () => { dl.stop = true; });
 
   $('music-body').addEventListener('click', (e) => {
     const el = e.target.closest('[data-play],[data-more],[data-album],[data-list],[data-act]'); if (!el) return;
+    if (el.dataset.play !== undefined && S.pick) { // Select: tap toggles the tick
+      const id = S.shown[Number(el.dataset.play)]; if (!id) return;
+      if (S.pick.has(id)) S.pick.delete(id); else S.pick.add(id);
+      const on = S.pick.has(id); el.closest('.item').classList.toggle('picked', on); el.setAttribute('aria-checked', String(on));
+      return paintPick();
+    }
     if (el.dataset.play !== undefined) return playList(S.shown, S.shown[Number(el.dataset.play)]);
     if (el.dataset.more) { const t = S.byId.get(el.dataset.more); if (t) trackMenu(t); return; }
     if (el.dataset.album !== undefined) { S.detail = { type: 'album', key: el.dataset.album, title: el.dataset.title, artist: el.dataset.artist }; S.limit = PAGE; render(); window.scrollTo(0, 0); return; }
@@ -528,6 +623,8 @@ function bind() {
     else if (act === 'unsave-all') L.showConfirm('Remove these from this phone?', 'They stay on your PC and in your playlists.', 'Remove').then((ok) => { if (ok) unsave([...S.shown]); });
     else if (act === 'unsave-everything') L.showConfirm('Remove all saved songs from this phone?', 'They stay on your PC and in your playlists. Kept playlists stop being kept.', 'Remove').then((ok) => { if (ok) { setKept(new Set()); unsave([...S.saved]); } });
     else if (act === 'new-list') newList();
+    else if (act === 'select') startPick();
+    else if (act === 'add-songs') { const l = S.detail && S.lists.find((x) => x.id === S.detail.id); if (l) pickSongs(l); }
     else if (act === 'import') importLists();
   });
   // a cover that cannot load (PC asleep, not saved) just shows the note icon underneath
