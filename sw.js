@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lair-os-v12';
+const CACHE_NAME = 'lair-os-v13';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/index.html',

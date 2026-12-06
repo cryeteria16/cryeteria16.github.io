@@ -1,10 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-light="day">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#081325">
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#245bcb">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="description" content="Ibad Hasan — visuals and archive. Exploring depth and digital spaces.">
@@ -17,75 +16,56 @@
 <meta name="twitter:card" content="summary">
 <title>Ibad Hasan — Visuals & Archive</title>
 <link rel="preconnect" href="https://api.ibadhasan.com" crossorigin>
-<link rel="stylesheet" href="css/index.css?v=12">
-<noscript><style>.hero-text { opacity: 1 !important; }</style></noscript>
+<link rel="stylesheet" href="css/desktop.css?v=13">
 </head>
-<body class="loading">
-<div class="wallpaper" aria-hidden="true"></div>
+<body>
+<noscript><div class="nojs"><p><b>Ibad Hasan</b><br>This site is built like a little desktop computer and needs JavaScript switched on to start.</p></div></noscript>
 
-<header class="top">
-  <div class="pill">
-    <a class="brand" href="#top" aria-label="Ibad Hasan, back to top">
-      <svg width="20" height="20" viewBox="0 0 26 26" aria-hidden="true"><circle cx="10" cy="13" r="8" fill="#7cc4ff"/><circle cx="16" cy="13" r="8" fill="#5b7cff" style="mix-blend-mode:screen"/></svg>
-      <span>Ibad Hasan</span>
-    </a>
-    <nav aria-label="Sections">
-      <a href="#photos">Photos</a>
-      <a href="#about" id="nav-about" hidden>About</a>
-      <a href="#contact" id="nav-contact" hidden>Contact</a>
-    </nav>
+<!-- Switching on -->
+<div class="boot" id="boot" role="button" tabindex="0" aria-label="Start IbadOS">
+  <div>
+    <div class="logo"><span id="boot-icon"></span><h1>Ibad<span>OS</span></h1></div>
+    <p class="edition">Home Edition</p>
+    <p class="go" id="boot-go">Click anywhere to start</p>
+    <div class="load" id="boot-load" hidden><i></i></div>
   </div>
-</header>
+</div>
 
-<main>
-  <section class="hero">
-    <div class="hero-text">
-      <h1 id="hero-title">Ibad Hasan</h1>
-      <p id="hero-sub">Exploring depth and digital spaces.</p>
-    </div>
-  </section>
+<!-- The desktop: a film photo as wallpaper, icons, windows -->
+<main class="desktop" id="desktop" aria-label="Ibad Hasan's desktop">
+  <div class="wall" aria-hidden="true"></div>
+  <div class="night" aria-hidden="true"><div class="stars" id="stars"></div></div>
 
-  <section id="photos" aria-label="Photos">
-    <div class="gallery" id="gallery"></div>
-    <p class="card note" id="gallery-note" hidden></p>
-  </section>
+  <button class="bulb" id="bulb" type="button" aria-label="Switch between day and night" aria-pressed="false">
+    <span class="cord"></span>
+    <svg viewBox="0 0 60 92" aria-hidden="true">
+      <rect x="22" y="0" width="16" height="19" rx="3" fill="#3b2a1c"/>
+      <path class="bulb-glass" d="M30 19c-18 2-26 22-16 38 6 9 8 13 8 19h16c0-6 2-10 8-19 10-16 2-36-16-38z"/>
+      <path class="filament" d="M24 62c0-12 3-16 6-22 3 6 6 10 6 22" fill="none" stroke-width="1.6"/>
+    </svg>
+    <span class="bulb-halo"></span>
+  </button>
 
-  <section id="about" hidden>
-    <h2 class="section-title">About</h2>
-    <div class="card text-card"><p id="bio"></p></div>
-  </section>
-
-  <section id="contact" hidden>
-    <h2 class="section-title">Contact</h2>
-    <div class="card contact-card">
-      <a class="email-row" id="email-row" hidden>
-        <span class="email-text"><span class="label">Email</span><span id="email-text"></span></span>
-        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
-      </a>
-      <div class="socials" id="socials" hidden></div>
-      <button class="btn btn-glass" id="vcard" type="button" hidden>Save to contacts</button>
-    </div>
-  </section>
+  <div class="icons" id="icons"></div>
+  <div id="windows"></div>
 </main>
 
-<footer class="foot">© <span id="year">2026</span> Ibad Hasan</footer>
+<nav class="startmenu" id="startmenu" hidden aria-label="Start menu">
+  <header><span id="start-face"></span><div><b>Guest</b><small>visiting IbadOS</small></div></header>
+  <div id="startlist"></div>
+  <footer><button class="restart" id="restart" type="button"><i>↻</i>Restart</button></footer>
+</nav>
 
-<dialog class="viewer" id="viewer" aria-label="Photo viewer">
-  <button class="round viewer-close" id="viewer-close" type="button" aria-label="Close">
-    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
-  </button>
-  <div class="viewer-stage" id="viewer-stage"><img id="viewer-img" alt="Photograph by Ibad Hasan"></div>
-  <div class="viewer-bar">
-    <button class="round" id="viewer-prev" type="button" aria-label="Previous photo">
-      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
-    </button>
-    <p class="viewer-cap" id="viewer-cap" aria-live="polite"></p>
-    <button class="round" id="viewer-next" type="button" aria-label="Next photo">
-      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
-    </button>
+<footer class="taskbar" aria-label="Taskbar">
+  <button class="start" id="start" type="button" aria-expanded="false"><span id="start-icon"></span>start</button>
+  <div class="tasks" id="tasks"></div>
+  <div class="tray">
+    <button id="lamp" type="button" aria-label="Switch between day and night"></button>
+    <span id="clock">00:00</span>
   </div>
-</dialog>
+</footer>
 
-<script type="module" src="js/index.js?v=12"></script>
+<div class="crt" aria-hidden="true"></div>
+<script type="module" src="js/desktop.js?v=13"></script>
 </body>
 </html>

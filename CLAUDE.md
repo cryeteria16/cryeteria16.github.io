@@ -3,7 +3,7 @@
 Personal site of Ibad Hasan. The owner is not a developer: keep explanations plain and short. Time zone: Asia/Dubai.
 
 ## Hard rules
-- This repo is PUBLIC. Never commit passwords, keys, tokens, `.env`, `serviceAccountKey.json` or any of his files (Drive/, Photography/, Movies/).
+- This repo is PUBLIC. Never commit passwords, keys, tokens, `.env`, `serviceAccountKey.json` or any of his files (Drive/, Photography/, Movies/). One exception he approved (Dec 2026): the small web copies in `img/` (homepage wallpaper and the Film folder's photos). Ask before adding more photos there; they stay in the public history.
 - Personal only. Nothing from his work (Al Ghurair) goes here, and personal work never touches the work hub repo's `hub/`, `receiver/` or workflows.
 - Pushing to `main` publishes the site within 1-2 minutes (GitHub Pages). No need to show him each change or ask first (his call, Nov 2026): push, then tell him plainly what changed so he can look at it live. Still test at phone, iPad and desktop widths, light and dark mode, before pushing.
 - Keep it light on data and battery (his iPhone runs hot): previews not originals, no heavy animation or blur on phones, no constant polling.
@@ -13,8 +13,12 @@ Personal site of Ibad Hasan. The owner is not a developer: keep explanations pla
 - `lair-edge` (private repo `cryeteria16/lair-edge`): Cloudflare Worker + D1 at `api.ibadhasan.com`. Always on. Sign-in, watchlist, settings, visitor radar, homepage photo previews, PC status. Pushing to its `main` deploys it by GitHub Actions (tests first). Secrets live in that repo's Actions secrets, never in chat.
 - `lair-server` (private repo `cryeteria16/admin-dashboard`, folder `lair-server/`): Node server on his home PC at `vault.ibadhasan.com` (Cloudflare tunnel, port 3005). Vault drive (100 GB), movies, TMDB search, exhibition previews. Pushing `lair-server/` to that repo's `main` deploys it: the PC updates itself within ~2 minutes. Test first.
 - Firebase is retired and nothing uses `serviceAccountKey.json` any more. Fridge Door and Fridge Magnet were removed on purpose.
-- Homepage (rebuilt Nov 2026): Night Glass like The Lair, photos first in columns, tap a photo for the full-screen viewer. Anything left blank in Settings (about, email, socials) is hidden, not shown as "Loading". The older `redesign` branch was never published; only the Lair half of `claude/homepage-floating-photos` (Photos > Homepage) was brought in.
-- Look: "Night Glass" (dark, Apple-style glass, a hint of Frutiger). Real blur only on the tab bar, top buttons, sheets and dialogs; cards fake it.
+- Homepage (rebuilt Dec 2026, "IbadOS"): the site dressed as an early-2000s home PC. `index.html`, `css/desktop.css`, `js/desktop.js`. Boot screen (once per visit), a Kleve film photo as wallpaper, desktop icons, windows that move, taskbar, start menu, and a hanging light bulb that switches to a night look (indigo and amber, stars). No Microsoft logos. On phones every window is full screen.
+  - Welcome.txt (shows the About text from Settings), Film (his Kleve roll, files in `img/film/`), Photos (whatever is picked in The Lair > Photos > Homepage; the icon hides when there are none), Videos (his YouTube films, listed by hand in `js/desktop.js`; nothing from YouTube loads until the window is opened), The Lair (a link to `/lair`), Say Hello (email and socials from Settings, anything blank is hidden, plus YouTube).
+  - Left out for now, on his say: My Story. Music will live inside The Lair, not on the public desktop.
+  - Still to do (agreed order): 2. The Lair in the same look (sign-in and security unchanged). 3. Music inside The Lair (playlists, save for offline, background play on his Samsung; only music files he already owns).
+  - Earlier tries are kept on the PC only, in `revamp-mockup/` (a desk scene, then the first IbadOS mock-up).
+- The Lair's look is still "Night Glass" (dark, Apple-style glass). Real blur only on the tab bar, top buttons, sheets and dialogs; cards fake it.
 
 ## Phone backup (Dec 2026)
 `/backup` (backup.html, js/backup.js): Ibad's Samsung sends photos, videos and files to the PC's `D:\IbadPC\Backups` (100 GB, its own limit, shown in the Vault as Backups) so he can free up the phone. On demand only. Checked piece by piece and read back on the PC; "Safe to delete" only after that. Server side: `lair-server/backups.js`. Needs the PC on.

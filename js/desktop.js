@@ -1,0 +1,353 @@
+// The homepage, "IbadOS": a boot screen, desktop icons, windows you can move, a taskbar, a start menu,
+// and a hanging bulb that switches day and night.
+// The profile and the Photos folder come from the always-on helper (api.ibadhasan.com), so they work
+// with the home PC off. No trackers, no fonts to download. Videos only talk to YouTube once opened.
+const query = new URLSearchParams(location.search);
+// (When trying the page on this computer, ?edge= can point it at a stand-in helper. Ignored on the real site.)
+const EDGE = (['localhost', '127.0.0.1'].includes(location.hostname) && query.get('edge')) || 'https://api.ibadhasan.com';
+const YOUTUBE = 'https://www.youtube.com/@cryeteria';
+const $ = (id) => document.getElementById(id);
+const root = document.documentElement;
+const desktop = $('desktop');
+const layer = $('windows');
+const tasks = $('tasks');
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const touch = matchMedia('(hover: none)');
+const small = matchMedia('(max-width: 640px), (max-height: 480px)');
+
+const recall = (store, key) => { try { return store.getItem(key); } catch (e) { return null; } };
+const keep = (store, key, value) => { try { store.setItem(key, value); } catch (e) {} };
+const text = (v) => (typeof v === 'string' ? v.trim() : '');
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Count a visit once per browser session (city and country come from Cloudflare; no IP is kept)
+if (!recall(sessionStorage, 'visited')) {
+  keep(sessionStorage, 'visited', '1');
+  fetch(`${EDGE}/public/visit`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'Portfolio View' }), keepalive: true }).catch(() => {});
+}
+
+/* ---------- little pictures ---------- */
+const O = '#3b2a1c', C = '#f8eed8', A = '#e9a94f', G = '#cfc6b4';
+const art = {
+  doc: `<path d="M7 3h13l6 6v20H7z" fill="${C}"/><path d="M20 3v6h6z" fill="${A}"/><path d="M11 14h11M11 18h11M11 22h7"/>`,
+  camera: `<rect x="3" y="10" width="26" height="17" rx="2" fill="#4a443d"/><path d="M11 10V5h10v5" fill="${G}"/><rect x="3" y="10" width="26" height="5" fill="${G}"/><circle cx="16" cy="20" r="6" fill="#26221e"/><circle cx="16" cy="20" r="2.4" fill="#7d9db0" stroke="none"/>`,
+  picture: `<rect x="3" y="6" width="26" height="21" fill="${C}"/><rect x="6.5" y="9.5" width="19" height="14" fill="#a9c8d6" stroke-width="1"/><path d="M6.5 23.5l6.5-8 5 5 3-3 4.500 6z" fill="#6f8c52" stroke-width="1"/><circle cx="21" cy="13.500" r="2" fill="${A}" stroke="none"/>`,
+  video: `<rect x="3" y="7" width="26" height="19" rx="2" fill="#2a2622"/><path d="M13 11.500v10l9-5z" fill="${A}"/>`,
+  lair: `<rect x="3" y="5" width="26" height="18" rx="2" fill="${G}"/><rect x="6" y="8" width="20" height="12" fill="#2a2542" stroke-width="1"/><circle cx="16" cy="12.500" r="2" fill="${A}" stroke="none"/><rect x="15.300" y="13.500" width="1.400" height="4.500" fill="${A}" stroke="none"/><path d="M12 23h8v3h-8zM8 26h16v3H8z" fill="${G}"/>`,
+  mail: `<rect x="3" y="8" width="26" height="17" fill="${C}"/><path d="M3 8l13 10 13-10" fill="none"/>`,
+  bulb: `<path d="M16 4c-6 0-9 6-6 11 2 3 3 4 3 6h6c0-2 1-3 3-6 3-5 0-11-6-11z" fill="${A}"/><rect x="13" y="21.500" width="6" height="5" fill="#6b5a48"/>`,
+};
+const pic = (name) => `<svg viewBox="0 0 32 32" aria-hidden="true" stroke="${O}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" fill="none">${art[name]}</svg>`;
+
+/* ---------- day and night ---------- */
+const bulb = $('bulb');
+$('lamp').innerHTML = $('start-icon').innerHTML = $('start-face').innerHTML = $('boot-icon').innerHTML = pic('bulb');
+if (touch.matches) $('boot-go').textContent = 'Tap anywhere to start';
+function setLight(mode) {
+  root.setAttribute('data-light', mode);
+  bulb.setAttribute('aria-pressed', String(mode === 'night'));
+  document.querySelector('meta[name="theme-color"]').content = mode === 'night' ? '#1b1638' : '#245bcb';
+}
+function flip() {
+  const next = root.getAttribute('data-light') === 'night' ? 'day' : 'night';
+  setLight(next);
+  keep(localStorage, 'os.light', next);
+  if (!calm) { bulb.classList.remove('tug'); void bulb.offsetWidth; bulb.classList.add('tug'); }
+}
+const light = query.get('light') || recall(localStorage, 'os.light');
+if (light === 'night' || light === 'day') setLight(light);
+bulb.addEventListener('click', flip);
+$('lamp').addEventListener('click', flip);
+
+// the same starry sky every visit
+let seed = 11;
+const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+$('stars').innerHTML = Array.from({ length: 80 }, (_, i) => {
+  const size = (1 + rnd() * 1.6).toFixed(1);
+  return `<span${i % 9 === 0 && !calm ? ' class="tw"' : ''} style="left:${(rnd() * 100).toFixed(2)}%;top:${(rnd() * rnd() * 70).toFixed(2)}%;width:${size}px;height:${size}px;opacity:${(0.35 + rnd() * 0.6).toFixed(2)}"></span>`;
+}).join('');
+
+/* ---------- what is on this computer ---------- */
+const FILM = Array.from({ length: 10 }, (_, i) => {
+  const n = String(i + 1).padStart(2, '0');
+  return { name: `kleve-${n}.jpg`, src: `img/film/kleve-${n}.webp`, thumb: `img/film/kleve-${n}-s.webp`, note: 'Praktica L2 · Kleve' };
+});
+const VIDEOS = [
+  { id: 'GqiW6sXDQOM', title: 'existence? existence.', length: '1:23' },
+  { id: 'ayHmK4uqiDU', title: 'You’re golden.', length: '2:33' },
+];
+let photos = [];      // the Photos folder: whatever is picked in The Lair > Photos > Homepage
+let profile = {};     // set in The Lair's Settings; anything left blank is simply not shown
+let online = null;    // null while loading, then true or false
+
+const folder = (list, emptyNote) => (list.length
+  ? `<div class="grid">${list.map((p, i) => `<button class="thumb" type="button" data-view="${i}"><img loading="lazy" decoding="async" src="${esc(p.thumb)}" alt=""><span>${esc(p.name)}</span></button>`).join('')}</div>`
+  : `<p class="empty">${emptyNote}</p>`);
+const pad = (lines) => `<div class="pad">${esc(lines.join('\n\n'))}</div>`;
+const openFrom = (list) => (el) => el.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-view]');
+  if (t) openApp('view', { list: list(), at: Number(t.dataset.view) });
+});
+
+// Only ever link to a normal web address, whatever was typed in Settings
+function webLink(v) {
+  let s = text(v);
+  if (!s) return '';
+  if (!/^https?:\/\//i.test(s)) s = `https://${s}`;
+  try {
+    const u = new URL(s);
+    return (u.protocol === 'https:' || u.protocol === 'http:') && u.hostname.includes('.') ? u.href : '';
+  } catch (e) { return ''; }
+}
+const emailOf = (p) => (/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(text(p.email)) ? text(p.email) : '');
+
+const APPS = {
+  welcome: { title: 'Welcome.txt', icon: 'doc', w: 430, h: 340, menu: true, status: () => ['Text document', 'Ln 1, Col 1'],
+    body: () => pad(['Hi, I’m Ibad.', text(profile.bio), 'This is my corner of the internet, built like the computer on my desk.', 'Open a folder. Look through some film photos. Pull the light bulb when it gets late.', 'Make yourself at home.'].filter(Boolean)) },
+  film: { title: 'Film', icon: 'camera', w: 620, h: 470, status: () => [`${FILM.length} photos`, 'Praktica L2'],
+    body: () => `<div class="bar"><b>Kleve · roll no. 1</b><span>click a photo to open it</span></div>${folder(FILM, '')}`,
+    mount: openFrom(() => FILM) },
+  photos: { title: 'Photos', icon: 'picture', w: 560, h: 420, status: () => [`${photos.length} photo${photos.length === 1 ? '' : 's'}`, ''],
+    body: () => `<div class="bar"><b>My Pictures</b><span>click a photo to open it</span></div>${folder(photos, 'Nothing here yet.')}`,
+    mount: openFrom(() => photos) },
+  view: { title: 'Photo', icon: 'picture', w: 660, h: 520, status: () => ['', ''],
+    body: () => '<div class="view"><div class="pic"><img alt="Photograph by Ibad Hasan"></div><div class="nav"><button class="btn" type="button" data-step="-1">◀ back</button><button class="btn" type="button" data-step="1">next ▶</button></div></div>',
+    mount(el, win) {
+      const step = (by) => { win.arg.at = (win.arg.at + by + win.arg.list.length) % win.arg.list.length; APPS.view.show(win); };
+      const frame = el.querySelector('.pic');
+      let x0 = null;      // swipe left or right on a photo to change it
+      frame.addEventListener('pointerdown', (e) => { x0 = e.clientX; });
+      frame.addEventListener('pointerup', (e) => { if (x0 !== null && Math.abs(e.clientX - x0) > 40) step(e.clientX < x0 ? 1 : -1); x0 = null; });
+      frame.addEventListener('pointercancel', () => { x0 = null; });
+      el.addEventListener('click', (e) => { const b = e.target.closest('[data-step]'); if (b) step(Number(b.dataset.step)); });
+      win.el.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
+    },
+    show(win) {
+      const { list, at } = win.arg, item = list[at];
+      win.el.querySelector('.pic img').src = item.src;
+      win.el.querySelector('.nav').hidden = list.length < 2;
+      setTitle(win, item.name);
+      win.el.querySelector('.status').innerHTML = `<span>${at + 1} of ${list.length}</span><span>${esc(item.note || '')}</span>`;
+      if (list.length > 1) new Image().src = list[(at + 1) % list.length].src;      // have the next one ready
+    } },
+  videos: { title: 'Videos', icon: 'video', w: 540, h: 470, status: () => [`${VIDEOS.length} films`, `<a href="${YOUTUBE}" target="_blank" rel="noopener">@cryeteria on YouTube</a>`],
+    body: () => `<div class="screen"></div><div class="rows">${VIDEOS.map((v, i) => `<button class="row${i ? '' : ' on'}" type="button" data-video="${i}"><span>${esc(v.title)}</span><small>${v.length}</small></button>`).join('')}</div>`,
+    mount(el) {
+      const screen = el.querySelector('.screen');
+      // Only a still picture until play is pressed, so nothing heavy loads by itself
+      const poster = (v) => { screen.innerHTML = `<button class="poster" type="button" aria-label="Play ${esc(v.title)}"><img src="https://i.ytimg.com/vi/${v.id}/hqdefault.jpg" alt=""><i></i></button>`; screen.dataset.id = v.id; screen.dataset.title = v.title; };
+      poster(VIDEOS[0]);
+      el.addEventListener('click', (e) => {
+        const row = e.target.closest('[data-video]');
+        if (row) { el.querySelectorAll('.row').forEach((r) => r.classList.toggle('on', r === row)); poster(VIDEOS[Number(row.dataset.video)]); }
+        if (e.target.closest('.poster')) screen.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${screen.dataset.id}?autoplay=1&rel=0" title="${esc(screen.dataset.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+      });
+    } },
+  lair: { title: 'The Lair', icon: 'lair', w: 350, h: 250, status: () => ['private', ''],
+    body: () => `<div class="banner">${pic('lair')}<div><b>The Lair</b><small>private · sign in</small></div></div><div class="pane"><p>This part of the computer is locked. It is only for Ibad.</p><div class="keys"><a class="btn" href="/lair">Sign in</a></div></div>` },
+  hello: { title: 'Say Hello', icon: 'mail', w: 400, h: 300, status: () => ['', ''],
+    body() {
+      const rows = [];
+      const email = emailOf(profile);
+      if (email) rows.push(`<a class="row" href="mailto:${esc(email)}"><span>Email</span><small>${esc(email)}</small></a>`);
+      for (const [key, name] of [['ig', 'Instagram'], ['x', 'X'], ['git', 'GitHub']]) {
+        const url = webLink(profile.socials?.[key]);
+        if (url) rows.push(`<a class="row" href="${esc(url)}" target="_blank" rel="me noopener noreferrer"><span>${name}</span><small>open</small></a>`);
+      }
+      rows.push(`<a class="row" href="${YOUTUBE}" target="_blank" rel="me noopener noreferrer"><span>YouTube</span><small>@cryeteria</small></a>`);
+      if (email || text(profile.vcardPhone)) rows.push('<button class="row" type="button" data-vcard><span>Save to contacts</span><small>contact card</small></button>');
+      return `<div class="rows top">${rows.join('')}</div>`;
+    },
+    mount: (el) => el.addEventListener('click', (e) => { if (e.target.closest('[data-vcard]')) saveContact(); }) },
+};
+const onDesktop = () => ['welcome', 'film', ...(photos.length ? ['photos'] : []), 'videos', 'lair', 'hello'];
+
+function saveContact() {
+  const oneLine = (v) => v.replace(/[\r\n]+/g, ' ');
+  const name = text(profile.vcardName) || 'Ibad Hasan';
+  const lines = ['BEGIN:VCARD', 'VERSION:3.0', `FN:${oneLine(name)}`];
+  if (text(profile.vcardPhone)) lines.push(`TEL;TYPE=CELL:${oneLine(text(profile.vcardPhone))}`);
+  if (emailOf(profile)) lines.push(`EMAIL:${emailOf(profile)}`);
+  lines.push('URL:https://ibadhasan.com', 'END:VCARD');
+  const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/vcard' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${name.replace(/[^a-zA-Z0-9]/g, '_')}.vcf`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+/* ---------- windows ---------- */
+const wins = {};
+let top = 10, opened = 0;
+function setTitle(win, title) {
+  win.el.querySelector('.tbar b').textContent = title;
+  win.task.querySelector('span').textContent = title;
+  win.el.setAttribute('aria-label', title);
+}
+function focus(id) {
+  for (const k of Object.keys(wins)) { wins[k].el.classList.toggle('active', k === id); wins[k].task.classList.toggle('active', k === id); }
+  if (id && wins[id]) { wins[id].el.hidden = false; wins[id].el.style.zIndex = ++top; }
+}
+function focusTop() {
+  let best = null;
+  for (const k of Object.keys(wins)) if (!wins[k].el.hidden && (!best || Number(wins[k].el.style.zIndex) > Number(wins[best].el.style.zIndex))) best = k;
+  focus(best);
+}
+function closeWin(id) {
+  const w = wins[id];
+  if (!w) return;
+  w.el.remove(); w.task.remove(); delete wins[id];
+  focusTop();
+}
+function statusOf(app) { const [a, b] = app.status(); return `<span>${a}</span><span>${b}</span>`; }
+// Fill a window again after the profile or photos arrive
+function refresh(id) {
+  const win = wins[id];
+  if (!win) return;
+  win.el.querySelector('.wbody').innerHTML = APPS[id].body();
+  win.el.querySelector('.status').innerHTML = statusOf(APPS[id]);
+}
+function openApp(id, arg) {
+  const app = APPS[id];
+  if (!app) return;
+  closeStart();
+  let win = wins[id];
+  if (!win) {
+    const el = document.createElement('section');
+    el.className = 'win'; el.setAttribute('role', 'dialog'); el.tabIndex = -1;
+    const room = desktop.getBoundingClientRect(), n = opened++ % 6;
+    const w = Math.min(app.w, room.width - 16), h = Math.min(app.h, room.height - 16);
+    el.style.width = `${w}px`; el.style.height = `${h}px`;
+    el.style.left = `${Math.max(8, Math.min(room.width - w - 8, 150 + n * 34))}px`;
+    el.style.top = `${Math.max(8, Math.min(room.height - h - 8, 30 + n * 30))}px`;
+    el.innerHTML = `<header class="tbar">${pic(app.icon)}<b></b><button class="tb min" type="button" aria-label="Minimize">_</button><button class="tb max" type="button" aria-label="Maximize">□</button><button class="tb x" type="button" aria-label="Close">×</button></header>`
+      + (app.menu ? '<div class="menu" aria-hidden="true"><span>File</span><span>Edit</span><span>View</span><span>Help</span></div>' : '')
+      + `<div class="wbody">${app.body()}</div><div class="status">${statusOf(app)}</div>`;
+    const task = document.createElement('button');
+    task.className = 'task'; task.type = 'button'; task.innerHTML = `${pic(app.icon)}<span></span>`;
+    win = wins[id] = { el, task, arg };
+    setTitle(win, app.title);
+    layer.appendChild(el); tasks.appendChild(task);
+    if (app.mount) app.mount(el.querySelector('.wbody'), win);
+
+    el.addEventListener('pointerdown', () => focus(id));
+    el.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeWin(id); });
+    el.querySelector('.x').addEventListener('click', () => closeWin(id));
+    el.querySelector('.min').addEventListener('click', () => { el.hidden = true; focusTop(); });
+    el.querySelector('.max').addEventListener('click', () => el.classList.toggle('maxed'));
+    task.addEventListener('click', () => {
+      if (el.hidden || !el.classList.contains('active')) focus(id); else { el.hidden = true; focusTop(); }
+    });
+    drag(el);
+  }
+  win.arg = arg || win.arg;
+  if (app.show) app.show(win);
+  focus(id);
+  win.el.focus({ preventScroll: true });
+}
+// move a window by its title bar
+function drag(el) {
+  const bar = el.querySelector('.tbar');
+  let from = null;
+  bar.addEventListener('dblclick', (e) => { if (!e.target.closest('.tb')) el.classList.toggle('maxed'); });
+  bar.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.tb') || el.classList.contains('maxed') || small.matches) return;
+    from = { x: e.clientX - el.offsetLeft, y: e.clientY - el.offsetTop };
+    bar.setPointerCapture(e.pointerId);
+  });
+  bar.addEventListener('pointermove', (e) => {
+    if (!from) return;
+    const room = desktop.getBoundingClientRect();
+    el.style.left = `${Math.max(60 - el.offsetWidth, Math.min(room.width - 60, e.clientX - from.x))}px`;
+    el.style.top = `${Math.max(0, Math.min(room.height - 30, e.clientY - from.y))}px`;
+  });
+  const drop = () => { from = null; };
+  bar.addEventListener('pointerup', drop);
+  bar.addEventListener('pointercancel', drop);
+}
+
+/* ---------- desktop icons and the start menu ---------- */
+const icons = $('icons');
+const start = $('start'), menu = $('startmenu');
+function drawIcons() {
+  icons.replaceChildren(...onDesktop().map((id) => {
+    const b = document.createElement('button');
+    b.className = 'icon'; b.type = 'button';
+    b.innerHTML = `${pic(APPS[id].icon)}<span>${APPS[id].title}</span>`;
+    b.addEventListener('click', (e) => {
+      icons.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel'));
+      b.classList.add('sel');
+      if (touch.matches || e.detail === 0) openApp(id);        // a tap, or Enter on the keyboard, opens it
+    });
+    b.addEventListener('dblclick', () => openApp(id));
+    return b;
+  }));
+  $('startlist').innerHTML = onDesktop().map((id) => `<button type="button" data-app="${id}">${pic(APPS[id].icon)}${APPS[id].title}</button>`).join('');
+}
+drawIcons();
+desktop.addEventListener('pointerdown', (e) => {
+  if (!e.target.closest('.icon')) icons.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel'));
+  if (!e.target.closest('.win')) focus(null);
+});
+
+function closeStart() { menu.hidden = true; start.setAttribute('aria-expanded', 'false'); }
+start.addEventListener('click', () => { menu.hidden = !menu.hidden; start.setAttribute('aria-expanded', String(!menu.hidden)); });
+menu.addEventListener('click', (e) => { const b = e.target.closest('[data-app]'); if (b) openApp(b.dataset.app); });
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#startmenu') && !e.target.closest('#start')) closeStart(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeStart(); });
+$('restart').addEventListener('click', () => { try { sessionStorage.removeItem('os.on'); } catch (e) {} location.href = location.pathname; });
+
+const clock = $('clock');
+const tick = () => { const d = new Date(); clock.textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+tick();
+setInterval(tick, 15000);
+
+/* ---------- profile and the Photos folder, from the helper ---------- */
+async function load() {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 10000);
+  try {
+    const res = await fetch(`${EDGE}/public/site`, { signal: stop.signal });
+    if (!res.ok) throw new Error(`site ${res.status}`);
+    const data = await res.json();
+    profile = data.profile || {};
+    photos = (Array.isArray(data.exhibition) ? data.exhibition : [])
+      .filter((x) => x && typeof x.url === 'string' && x.url.startsWith('/'))
+      .map((x, i) => ({ name: text(x.id) || `photo-${i + 1}.jpg`, src: EDGE + x.url, thumb: EDGE + x.url, note: text(x.date) }));
+    online = true;
+  } catch (e) {
+    online = false;
+  } finally {
+    clearTimeout(timer);
+  }
+  drawIcons();
+  ['welcome', 'photos', 'hello'].forEach(refresh);
+}
+load();
+
+/* ---------- switching on ---------- */
+const boot = $('boot');
+function arrive() {
+  boot.classList.add('off');
+  setTimeout(() => { boot.hidden = true; }, 700);
+  keep(sessionStorage, 'os.on', '1');
+  const want = query.get('open');
+  if (want) want.split(',').forEach((id) => openApp(id, id === 'view' ? { list: FILM, at: 0 } : null));
+  else openApp('welcome');
+}
+function switchOn() {
+  if (boot.classList.contains('going')) return;
+  boot.classList.add('going');
+  $('boot-go').hidden = true;
+  $('boot-load').hidden = false;
+  setTimeout(arrive, calm ? 200 : 1500);
+}
+if (recall(sessionStorage, 'os.on') || query.get('boot') === '0') arrive();
+else {
+  boot.addEventListener('click', switchOn);
+  boot.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') switchOn(); });
+  boot.focus();
+}
