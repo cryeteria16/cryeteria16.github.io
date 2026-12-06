@@ -120,7 +120,7 @@ function tickClock() {
 tickClock();
 
 // ================= navigation =================
-const VIEWS = ['home', 'photos', 'vault', 'theater', 'radar', 'documents'];
+const VIEWS = ['home', 'photos', 'vault', 'theater', 'radar', 'documents', 'music'];
 const onOpen = {}; // view -> run once when first shown
 let current = 'home';
 function openView(target) {
@@ -132,6 +132,7 @@ function openView(target) {
   if (target === 'home') pollStatus();
   if (target === 'radar') loadRadar();
   if (target === 'documents' && docsReady) { renderDates(); loadDocs(); }
+  if (target === 'music' && music) music.shown();
   history.replaceState(null, '', target === 'home' ? location.pathname : `#${target}`);
   window.scrollTo(0, 0);
 }
@@ -221,6 +222,7 @@ function boot() {
   onOpen.theater = initTheater;
   onOpen.photos = initPhotos;
   onOpen.documents = initDocuments;
+  onOpen.music = initMusic;
   loadDates();
   bindLightbox();
   loadMemories();
@@ -1278,6 +1280,25 @@ function initTheater() {
       });
     } catch (err) { resultsEl.innerHTML = `<p class="soft">${esc(err.offline ? 'Search needs your PC to be on.' : err.message)}</p>`; }
   });
+}
+
+// ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
+const MUSIC_JS = './music.js?v=1';
+let music = null;
+function initMusic() {
+  import(MUSIC_JS).then((m) => {
+    music = m;
+    return m.init({ $, esc, icon, fmtBytes, api, postJSON, fetchWithAuth, PC: TUNNEL_URL, showToast, showConfirm, askText, openSheet, closeSheet, actionSheet, openView, queueUploads });
+  }).catch(() => { onOpen.music = initMusic; showToast('Could not open Music. Check your connection.', 'error'); });
+}
+
+// Keeps The Lair's own page, styles and scripts on this device, so it still opens with no signal
+// (for songs saved on the phone). Nothing private is kept by it: only the files anyone can load.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
+    const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, new URL(MUSIC_JS, import.meta.url).href, ...mine] });
+  }).catch(() => {});
 }
 
 // ================= start (last, so everything above is ready) =================

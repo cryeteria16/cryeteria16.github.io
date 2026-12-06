@@ -15,19 +15,26 @@ Personal site of Ibad Hasan. The owner is not a developer: keep explanations pla
 - Firebase is retired and nothing uses `serviceAccountKey.json` any more. Fridge Door and Fridge Magnet were removed on purpose.
 - Homepage (rebuilt Dec 2026, "IbadOS"): the site dressed as an early-2000s home PC. `index.html`, `css/desktop.css`, `js/desktop.js`. Boot screen (once per visit), a Kleve film photo as wallpaper, desktop icons, windows that move, taskbar, start menu, and a hanging light bulb that switches to a night look (indigo and amber, stars). No Microsoft logos. On phones every window is full screen.
   - Welcome.txt (shows the About text from Settings), Film (his Kleve roll, files in `img/film/`), Photos (whatever is picked in The Lair > Photos > Homepage; the icon hides when there are none), Videos (his YouTube films, listed by hand in `js/desktop.js`; nothing from YouTube loads until the window is opened), The Lair (a link to `/lair`), Say Hello (email and socials from Settings, anything blank is hidden, plus YouTube).
-  - Left out for now, on his say: My Story. Music will live inside The Lair, not on the public desktop.
-  - Still to do: Music inside The Lair (playlists, save for offline, background play on his Samsung; only music files he already owns).
+  - Left out for now, on his say: My Story. Music lives inside The Lair, not on the public desktop.
   - Earlier tries are kept on the PC only, in `revamp-mockup/` (a desk scene, then the first IbadOS mock-up).
 - The Lair, Settings and Phone backup wear the same IbadOS look since Dec 2026 (it replaced "Night Glass"). It is a re-skin: `css/lair.css`, `css/admin.css`, `css/backup.css` and small markup changes; `js/lair.js`, sign-in and security were not touched. The Lair is one full-screen window: blue title bar (PC status, red lock button), beige body, and a taskbar at the bottom (start = back to the homepage, the tabs, the light switch). Sign-in is a log-on box over the wallpaper. Sheets and dialogs are small windows. No blur anywhere.
   - Day/night is shared with the homepage through `localStorage 'os.light'`; `js/light.js` (loaded in the head of lair, admin and backup) applies it and wires any `[data-lamp]` button.
   - The "Accent colour" setting now only colours progress bars.
 
+## Music (Dec 2026)
+Inside The Lair only (Home > Music), never on the public desktop. Only music files he already owns: no ripping or downloading from anywhere.
+- The songs live on the PC in `D:\The Lair\Lair-Vault\Music` (shown in the Vault as Music, inside the Vault's 100 GB). Server side: `lair-server/music.js` reads title, artist, album, length and cover from each song and keeps the playlists (`.lair-music.json` in the data folder).
+- `js/music.js` is loaded by `lair.js` the first time Music is opened: Songs, Albums, Playlists, Saved; a small player above the taskbar; a Now Playing window; lock-screen controls (Media Session).
+- "Save on this phone" keeps songs, their covers and the last library list in the browser's storage on that device (Cache Storage `lair-music-v1`). Saved songs play with the PC off and with no signal. Playlists can only be changed with the PC on.
+- `sw.js` is registered by `lair.js`. Its only job: keep The Lair's own page, styles and scripts on the device so the app opens with no signal (newest copy from the internet always wins). It never touches sign-in, the helper or the PC. Bump `lair-os-vNN` in it when old saved copies should be dropped; never delete `lair-music-*` there.
+- Song and cover links carry a signed pass from the PC (runs out after two days); `music.js` asks for a new one after 10 hours, because refused links count toward the PC's lock-out.
+
 ## Phone backup (Dec 2026)
 `/backup` (backup.html, js/backup.js): Ibad's Samsung sends photos, videos and files to the PC's `D:\IbadPC\Backups` (100 GB, its own limit, shown in the Vault as Backups) so he can free up the phone. On demand only. Checked piece by piece and read back on the PC; "Safe to delete" only after that. Server side: `lair-server/backups.js`. Needs the PC on.
 
 ## What works with the PC off
-Works: homepage, sign-in, watchlist, settings, visitor radar, PC status, exhibition photo previews.
-Needs the PC: Vault files, movies, TMDB search, picking homepage photos from the Library.
+Works: homepage, sign-in, watchlist, settings, visitor radar, PC status, exhibition photo previews, songs saved on the phone.
+Needs the PC: Vault files, movies, TMDB search, picking homepage photos from the Library, the rest of the music and changing playlists.
 Homepage photos can be added and removed with the PC off: The Lair > Photos > Homepage > Add from this phone (shrunk in the browser, stored in the helper).
 
 ## Sign-in

@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
 <script src="/js/light.js?v=1"></script>
-<link rel="stylesheet" href="/css/lair.css?v=14">
+<link rel="stylesheet" href="/css/lair.css?v=15">
 </head>
 <body class="auth-pending signed-out">
 
@@ -51,6 +51,18 @@
     <symbol id="i-photos" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 12a4 4 0 1 0-8 0 4 4 0 0 0 8 0zM12 12a4 4 0 1 0 8 0 4 4 0 0 0-8 0z"/></symbol>
     <symbol id="i-cloudup" viewBox="0 0 24 24"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18"/><path d="M12 12v8M9 15l3-3 3 3"/></symbol>
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5v14"/><path d="M19 5 9 12l10 7z"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M18 5v14"/><path d="M5 5l10 7-10 7z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-playf" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 7h3c5 0 7 10 12 10h3M18 14l3 3-3 3"/><path d="M3 17h3c1.8 0 3.2-1.3 4.4-3M13.6 10c1.2-1.7 2.6-3 4.4-3h3M18 4l3 3-3 3"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 12V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3"/><path d="M20 12v3a3 3 0 0 1-3 3H4M7 21l-3-3 3-3"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M19 9v8"/><circle cx="17" cy="17" r="2"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
     <symbol id="i-bulb" viewBox="0 0 32 32"><g stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M16 4c-6 0-9 6-6 11 2 3 3 4 3 6h6c0-2 1-3 3-6 3-5 0-11-6-11z" fill="#e9a94f"/><rect x="13" y="21.5" width="6" height="5" fill="#6b5a48"/></g></symbol>
     <symbol id="i-lair" viewBox="0 0 32 32"><g stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="5" width="26" height="18" rx="2" fill="#cfc6b4"/><rect x="6" y="8" width="20" height="12" fill="#2a2542" stroke-width="1"/><circle cx="16" cy="12.5" r="2" fill="#e9a94f" stroke="none"/><rect x="15.3" y="13.5" width="1.4" height="4.5" fill="#e9a94f" stroke="none"/><path d="M12 23h8v3h-8zM8 26h16v3H8z" fill="#cfc6b4"/></g></symbol>
   </defs>
@@ -145,6 +157,12 @@
         </button>
         <button class="play-btn" id="upnext-play" aria-label="Play"><svg class="ic fill" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></button>
       </div>
+
+      <button class="card wide row-tile" data-go="music" id="tile-music">
+        <span class="tile-icon rose"><svg class="ic"><use href="#i-music"/></svg></span>
+        <span class="row-text"><span class="row-title">Music</span><span class="tile-label soft">Your songs and playlists, on the phone too</span></span>
+        <svg class="ic chev"><use href="#i-chev"/></svg>
+      </button>
 
       <button class="card wide row-tile" data-go="documents" id="tile-docs">
         <span class="tile-icon amber"><svg class="ic"><use href="#i-doc"/></svg></span>
@@ -311,6 +329,35 @@
     <p class="soft page-sub">Who visited ibadhasan.com. City and country only.</p>
     <div class="card group" id="radar-feed"><p class="soft pad">Loading…</p></div>
   </section>
+
+  <!-- ================= MUSIC ================= -->
+  <section id="view-music" class="view" aria-label="Music">
+    <div class="page-head">
+      <div class="page-title-wrap"><button class="round" id="music-back" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title" id="music-title">Music</h1></div>
+      <div class="head-actions">
+        <button class="round" id="music-menu" aria-label="Playlist options" hidden><svg class="ic"><use href="#i-more"/></svg></button>
+        <button class="round accent" id="music-add" aria-label="Add songs from this device"><svg class="ic"><use href="#i-plus"/></svg></button>
+      </div>
+    </div>
+    <div class="segmented" role="tablist" id="music-seg">
+      <button role="tab" class="seg active" data-seg="songs" aria-selected="true">Songs</button>
+      <button role="tab" class="seg" data-seg="albums" aria-selected="false">Albums</button>
+      <button role="tab" class="seg" data-seg="lists" aria-selected="false">Playlists</button>
+      <button role="tab" class="seg" data-seg="saved" aria-selected="false">Saved</button>
+    </div>
+    <label class="search card" id="music-search-box" hidden>
+      <svg class="ic"><use href="#i-search"/></svg>
+      <span class="sr">Search songs</span>
+      <input type="search" id="music-search" placeholder="Search songs" autocomplete="off">
+    </label>
+    <p class="soft page-sub" id="music-sub"></p>
+    <div class="card notice m-saving" id="music-status" hidden>
+      <div class="notice-text"><span id="music-status-text"></span><span class="bar"><span class="bar-fill" id="music-status-fill"></span></span></div>
+      <button class="btn" id="music-status-stop">Stop</button>
+    </div>
+    <div id="music-body"></div>
+    <input type="file" id="music-input" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus" multiple hidden>
+  </section>
 </main>
 
 <!-- Taskbar: start goes back to the desktop (the homepage), then the tabs, then the light switch -->
@@ -325,6 +372,33 @@
   </div>
   <div class="tray"><button type="button" data-lamp aria-label="Switch between day and night"><svg aria-hidden="true"><use href="#i-bulb"/></svg></button></div>
 </nav>
+
+<!-- Music: the small player above the taskbar, and the Now Playing window -->
+<div id="player-bar" class="player-bar app-only" hidden>
+  <button class="pb-main" id="pb-open" aria-label="Open Now Playing">
+    <span class="pb-art" id="pb-art"></span>
+    <span class="pb-text"><span class="pb-title" id="pb-title"></span><span class="pb-artist" id="pb-artist"></span></span>
+  </button>
+  <button class="pb-btn" id="pb-play" aria-label="Play"></button>
+  <button class="pb-btn" id="pb-next" aria-label="Next song"><svg class="ic"><use href="#i-next"/></svg></button>
+  <span class="pb-line" aria-hidden="true"><span id="pb-fill"></span></span>
+</div>
+<div id="now-playing" class="overlay" aria-hidden="true">
+  <div class="dialog np" role="dialog" aria-modal="true" aria-labelledby="np-head">
+    <h2 id="np-head"><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg><span>Now Playing</span><button class="tb" id="np-close" aria-label="Close">×</button></h2>
+    <div class="np-art" id="np-art"></div>
+    <div class="np-lcd"><span class="np-title" id="np-title"></span><span id="np-artist"></span><span class="np-dim" id="np-album"></span></div>
+    <input type="range" id="np-seek" min="0" max="1000" value="0" aria-label="Position in the song">
+    <div class="np-times"><span id="np-cur">0:00</span><span id="np-count"></span><span id="np-dur">0:00</span></div>
+    <div class="np-keys">
+      <button class="round np-toggle" id="np-shuffle" aria-label="Shuffle" aria-pressed="false"><svg class="ic"><use href="#i-shuffle"/></svg></button>
+      <button class="round" id="np-prev" aria-label="Previous song"><svg class="ic"><use href="#i-prev"/></svg></button>
+      <button class="play-btn np-play" id="np-play" aria-label="Play"></button>
+      <button class="round" id="np-next" aria-label="Next song"><svg class="ic"><use href="#i-next"/></svg></button>
+      <button class="round np-toggle" id="np-repeat" aria-label="Repeat" aria-pressed="false"><svg class="ic"><use href="#i-repeat"/></svg></button>
+    </div>
+  </div>
+</div>
 
 <!-- Photo selection -->
 <div id="select-bar" class="select-bar app-only" hidden>
@@ -396,6 +470,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=12"></script>
+<script type="module" src="/js/lair.js?v=13"></script>
 </body>
 </html>
