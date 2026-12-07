@@ -51,6 +51,7 @@ Inside The Lair only (Home > Music), never on the public desktop. Only music fil
 ## What works with the PC off
 Works: homepage, sign-in, settings, visitor radar, PC status, exhibition photo previews, songs and videos saved on that device (The Lair itself opens with no signal once it has been opened before).
 Needs the PC: Vault files, videos, picking homepage photos from the Library, the rest of the music, changing or importing playlists, share links and drop boxes.
+Calendar and Journal also work with the PC off (they live in the helper); saving a Whiteboard drawing to the PC needs it on.
 Homepage photos can be added and removed with the PC off: The Lair > Photos > Homepage > Add from this phone (shrunk in the browser, stored in the helper).
 
 ## Videos (Dec 2026, replaced Theater)
@@ -69,6 +70,13 @@ Owner only, made in the Vault: ⋯ on a file or folder › Share link, ⋯ on a 
 
 ## Clipboard (Dec 2026, his ask)
 Home › Clipboard, owner only: text and links passed between his devices (add on the phone, copy on the PC). Kept in the helper as the owner doc `clipboard` (`/data/clipboard`, newest first, last 40, under 100 KB), so it works with the PC off. The device re-reads it before every change, so two devices don't overwrite each other.
+
+## Calendar, Journal, Whiteboard (Dec 2026, his ask)
+Three buttons in one row on Home, owner only. All in `js/desk.js` (loaded by `lair.js` a moment after Home opens, so the Calendar button can show what is next); views `calendar`, `journal`, `board`.
+- Calendar: a month grid (weeks start Monday), the chosen day's list, and Coming up (next two months). An entry has a name, date, optional time and note, and can repeat every week, month or year; "Birthday" repeats yearly and shows the age. Important dates from Documents show too (amber, read-only). Kept in the helper as the owner doc `calendar` (`/data/calendar`, up to 500 entries), with a copy on the device (`localStorage 'lair.cal'`) so it paints at once. No notifications (he said later).
+- Journal: one entry a day (up to 6,000 characters), today or any day gone by, plus one small photo a day. Kept in the helper by month: owner docs `journal-YYYY-MM` (`/data/journal-YYYY-MM`, a month with nothing left is dropped), `/journal/months` lists them, photos in the D1 table `journal_photos` (`/journal/photo/YYYY-MM-DD`, shrunk in the browser to under 550 KB, fetched only when that day is opened). Words not saved yet wait on the device (`lair.journal.draft`).
+- Whiteboard: pens (6 colours, 3 widths), eraser, undo/redo, New. The drawing is strokes on a white board, kept on that device only (`localStorage 'lair.board'`); the board takes the shape of the screen it was started on. Save makes a PNG: to the PC (`Files/Whiteboard`, needs the PC on) or to the device (share sheet on phones, download on computers).
+- Calendar and Journal work with the PC off; both re-read the helper before every change so two devices don't overwrite each other.
 
 ## Photos extras (Dec 2026)
 Library has Jump to: pick a month (`/api/photos/months`, then `/api/photos/list?from=YYYY-MM`) and the timeline starts there, with "Back to the newest" on top. The viewer shows the date taken.

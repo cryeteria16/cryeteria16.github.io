@@ -128,7 +128,8 @@ let who = store.get(WHO_KEY) || { role: 'owner' };
 const isPerson = () => who.role === 'person';
 const may = (area) => !isPerson() || (who.areas || []).includes(area);
 const VIEW_AREA = { photos: 'photos', videos: 'movies', documents: 'documents', music: 'music' };
-const viewAllowed = (v) => (v === 'radar' ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
+const DESK_VIEWS = ['calendar', 'journal', 'board']; // his own desk things (js/desk.js), owner only
+const viewAllowed = (v) => (v === 'radar' || DESK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
 function applyWho() {
   document.body.classList.toggle('person', isPerson());
   for (const a of ['photos', 'files', 'movies', 'documents', 'music']) document.body.classList.toggle(`no-${a}`, !may(a));
@@ -155,7 +156,7 @@ async function checkWho() {
 }
 
 // ================= navigation =================
-const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music'];
+const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', ...DESK_VIEWS];
 const onOpen = {}; // view -> run once when first shown
 let current = 'home';
 function openView(target) {
@@ -168,6 +169,7 @@ function openView(target) {
   if (target === 'radar') loadRadar();
   if (target === 'documents' && docsReady) { renderDates(); loadDocs(); }
   if (target === 'music' && music) music.shown();
+  if (DESK_VIEWS.includes(target)) loadDesk().then((m) => { if (current === target) m.show(target); }).catch(() => showToast('Could not open that. Check your connection.', 'error'));
   history.replaceState(null, '', target === 'home' ? location.pathname : `#${target}`);
   window.scrollTo(0, 0);
 }
@@ -261,6 +263,7 @@ function boot() {
   onOpen.music = initMusic;
   $('tile-clip').addEventListener('click', clipSheet);
   if (!isPerson()) loadDates();
+  if (!isPerson()) setTimeout(() => loadDesk().catch(() => {}), 1200); // fills in the Calendar button on Home
   bindLightbox();
   if (may('photos')) loadMemories();
   const params = new URLSearchParams(location.search);
@@ -1717,12 +1720,31 @@ function initMusic() {
   }).catch(() => { onOpen.music = initMusic; showToast('Could not open Music. Check your connection.', 'error'); });
 }
 
+// ================= Calendar, Journal, Whiteboard (their own file, js/desk.js) =================
+const DESK_JS = './desk.js?v=1';
+let deskReady = null;
+// one picture or file straight to a folder on the PC, without the upload list
+async function sendFile(file, dir) {
+  const u = { file, dir, sent: 0, state: 'waiting' };
+  await uploadOne(u);
+  if (u.state !== 'done') { store.del(fileKey(file, dir)); throw Object.assign(new Error(u.error || 'Could not save.'), { offline: /asleep/.test(u.error || '') }); }
+  if (dir === drivePath) loadDrive();
+}
+function loadDesk() {
+  deskReady ||= import(DESK_JS).then((m) => {
+    m.init({ $, esc, icon, ago, store, newId, dayKey, EDGE, edge, edgeJSON, fetchWithAuth, postJSON, sendFile, showToast, showConfirm, openSheet, closeSheet, actionSheet, openView, dates: () => dateItems });
+    return m;
+  });
+  deskReady.catch(() => { deskReady = null; });
+  return deskReady;
+}
+
 // Keeps The Lair's own page, styles and scripts on this device, so it still opens with no signal
 // (for songs saved on the phone). Nothing private is kept by it: only the files anyone can load.
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, new URL(MUSIC_JS, import.meta.url).href, ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, ...mine] });
   }).catch(() => {});
 }
 
