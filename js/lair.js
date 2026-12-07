@@ -128,7 +128,7 @@ let who = store.get(WHO_KEY) || { role: 'owner' };
 const isPerson = () => who.role === 'person';
 const may = (area) => !isPerson() || (who.areas || []).includes(area);
 const VIEW_AREA = { photos: 'photos', videos: 'movies', documents: 'documents', music: 'music' };
-const DESK_VIEWS = ['calendar', 'journal', 'board']; // his own desk things (js/desk.js), owner only
+const DESK_VIEWS = ['calendar', 'journal', 'board', 'wishlist']; // his own desk things (js/desk.js), owner only
 const viewAllowed = (v) => (v === 'radar' || DESK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
 function applyWho() {
   document.body.classList.toggle('person', isPerson());
@@ -1720,8 +1720,8 @@ function initMusic() {
   }).catch(() => { onOpen.music = initMusic; showToast('Could not open Music. Check your connection.', 'error'); });
 }
 
-// ================= Calendar, Journal, Whiteboard (their own file, js/desk.js) =================
-const DESK_JS = './desk.js?v=1';
+// ================= Calendar, Journal, Whiteboard, Wishlist (their own file, js/desk.js) =================
+const DESK_JS = './desk.js?v=2';
 let deskReady = null;
 // one picture or file straight to a folder on the PC, without the upload list
 async function sendFile(file, dir) {

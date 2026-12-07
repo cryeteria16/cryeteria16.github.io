@@ -681,7 +681,7 @@ body.m-picking #view-music { padding-bottom: 120px; }
 .q-main .thumb, .ed-art { position: relative; }
 
 /* Home: Calendar, Journal, Whiteboard side by side */
-.desk-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.desk-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .desk-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 12px 12px 11px; text-align: left; min-width: 0; }
 .desk-btn + .desk-btn { border-left: 1px solid var(--rule); }
 .desk-btn:active { background: var(--hover); }
@@ -716,6 +716,25 @@ body.m-picking #view-music { padding-bottom: 120px; }
 .r-flag.rose { background: var(--rose-bg); color: var(--rose); }
 .r-flag.amber { background: var(--amber-bg); color: var(--amber); }
 .ev-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 560px) {
+  .desk-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .desk-btn:nth-child(odd) { border-left: 0; }
+  .desk-btn:nth-child(n+3) { border-top: 1px solid var(--rule); }
+}
+/* wishlist */
+.wl-col { max-width: 720px; }
+.wl-col #wl-got-title { margin-top: 18px; }
+.group > .wl-row { padding: 6px 10px 6px 8px; gap: 6px; }
+.wl-tick { position: relative; width: 40px; height: 40px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+.wl-tick::before { content: ""; position: absolute; width: 22px; height: 22px; border: 2px solid var(--btnedge); border-radius: 50%; background: var(--paper); }
+.wl-tick .ic { position: relative; width: 14px; height: 14px; color: transparent; }
+.wl-row.got .wl-tick::before { background: var(--teal); border-color: var(--teal); }
+.wl-row.got .wl-tick .ic { color: #fff; }
+.wl-main { flex: 1; min-width: 0; min-height: 40px; display: flex; align-items: center; text-align: left; }
+.wl-main:active { background: var(--hover); }
+.wl-row .r-when { white-space: normal; }
+.wl-row.got .r-place { text-decoration: line-through; color: var(--soft); font-weight: 400; }
+.wl-link { flex-shrink: 0; }
 .ev-hint { font-size: 13px; margin: -4px 2px 12px; }
 @media (min-width: 900px) {
   .cal-cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }

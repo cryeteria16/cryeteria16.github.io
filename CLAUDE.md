@@ -78,6 +78,9 @@ Three buttons in one row on Home, owner only. All in `js/desk.js` (loaded by `la
 - Whiteboard: pens (6 colours, 3 widths), eraser, undo/redo, New. The drawing is strokes on a white board, kept on that device only (`localStorage 'lair.board'`); the board takes the shape of the screen it was started on. Save makes a PNG: to the PC (`Files/Whiteboard`, needs the PC on) or to the device (share sheet on phones, download on computers).
 - Calendar and Journal work with the PC off; both re-read the helper before every change so two devices don't overwrite each other.
 
+## Wishlist (Dec 2026, his ask)
+A fourth button in that Home row (the row is 2 by 2 on phones), owner only, view `wishlist`, also in `js/desk.js`. Things he wants to buy: a name, optional price with currency (AED first), optional link (only http/https links are made clickable) and note. The round tick moves a thing to "Got it" and back. The Home button shows how many are wanted and what they add up to. Kept in the helper as the owner doc `wishlist` (`/data/wishlist`, up to 300), copy on the device in `localStorage 'lair.wish'`; works with the PC off.
+
 ## Photos extras (Dec 2026)
 Library has Jump to: pick a month (`/api/photos/months`, then `/api/photos/list?from=YYYY-MM`) and the timeline starts there, with "Back to the newest" on top. The viewer shows the date taken.
 

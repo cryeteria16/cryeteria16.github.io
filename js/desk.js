@@ -1,5 +1,5 @@
-// Three small things for the desk, owner only: Calendar, Journal, Whiteboard.
-// Loaded by lair.js. Calendar and Journal are kept in the always-on helper, so they work with the PC off.
+// Small things for the desk, owner only: Calendar, Journal, Whiteboard, Wishlist.
+// Loaded by lair.js. Calendar, Journal and Wishlist are kept in the always-on helper, so they work with the PC off.
 // The Whiteboard's drawing stays on this device until he saves it as a picture (to the PC, or to the device).
 let D; // what lair.js hands over
 
@@ -17,8 +17,10 @@ const rel = (day) => { const n = diffDays(day, today()); return n === 0 ? 'Today
 export function init(deps) {
   D = deps;
   events = clean(D.store.get(CAL_CACHE));
+  wishes = cleanWish(D.store.get(WISH_CACHE));
   paintHome();
   loadCal().then(paintHome).catch(() => {});
+  loadWish().then(paintHome).catch(() => {});
 }
 const bound = {};
 export function show(view) {
@@ -26,6 +28,7 @@ export function show(view) {
   if (view === 'calendar') showCalendar(first);
   if (view === 'journal') showJournal(first);
   if (view === 'board') showBoard(first);
+  if (view === 'wishlist') showWishlist(first);
 }
 
 // ================= Calendar =================
@@ -90,6 +93,8 @@ function paintHome() {
   D.$('leaf-day').textContent = String(Number(t.slice(8)));
   const next = upcoming(14, 1)[0];
   D.$('cal-sub').textContent = next ? `${rel(next.day)}: ${next.title}` : 'Nothing coming up';
+  const want = wanted();
+  D.$('wl-sub').textContent = want.length ? [things(want.length), wishTotal(want)].filter(Boolean).join(' · ') : 'Things to buy';
 }
 function showCalendar(first) {
   if (first) {
@@ -296,6 +301,104 @@ async function shrink(file) {
   }
   img.close?.();
   throw new Error('That photo is too big for the journal.');
+}
+
+// ================= Wishlist =================
+// One list in the helper: { items: [{ id, name, price, cur, link, note, added, got }] }; got = when he bought it (0 while he still wants it)
+const WISH_CACHE = 'lair.wish';
+const CURS = ['AED', 'USD', 'EUR', 'GBP', 'SAR'];
+let wishes = [];
+const cleanWish = (list) => (Array.isArray(list) ? list.filter((w) => w && typeof w.name === 'string' && w.name && typeof w.id === 'string') : []);
+async function loadWish() {
+  const d = await D.edge('/data/wishlist');
+  wishes = cleanWish(d.value?.items); D.store.set(WISH_CACHE, wishes);
+}
+async function changeWish(change) {
+  await loadWish();
+  wishes = change(wishes).slice(0, 300);
+  await D.edgeJSON('PUT', '/data/wishlist', { value: { items: wishes } });
+  D.store.set(WISH_CACHE, wishes);
+  paintWish(); paintHome();
+}
+const money = (n, cur) => `${cur} ${Number(n).toLocaleString('en-GB', { minimumFractionDigits: Number.isInteger(Number(n)) ? 0 : 2, maximumFractionDigits: 2 })}`;
+function wishTotal(list) {
+  const by = {};
+  for (const w of list) if (w.price > 0) by[w.cur || 'AED'] = (by[w.cur || 'AED'] || 0) + w.price;
+  return Object.entries(by).map(([c, n]) => money(n, c)).join(' + ');
+}
+const things = (n) => `${n} thing${n === 1 ? '' : 's'}`;
+// only ordinary web links are ever made clickable
+function webLink(s) {
+  let t = String(s || '').trim(); if (!t) return '';
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(t)) t = 'https://' + t;
+  try { const u = new URL(t); return /^https?:$/.test(u.protocol) && u.hostname.includes('.') ? u.href : ''; } catch { return ''; }
+}
+const wanted = () => wishes.filter((w) => !w.got).sort((a, b) => (b.added || 0) - (a.added || 0));
+const bought = () => wishes.filter((w) => w.got).sort((a, b) => b.got - a.got);
+function wishRow(w) {
+  const link = webLink(w.link);
+  const sub = [w.price > 0 ? money(w.price, w.cur || 'AED') : '', w.got ? `Got it ${D.ago(w.got)}` : '', w.note].filter(Boolean).join(' · ');
+  return `<div class="r-row wl-row${w.got ? ' got' : ''}" data-id="${D.esc(w.id)}">
+    <button class="wl-tick" data-tick aria-pressed="${w.got ? 'true' : 'false'}" aria-label="${w.got ? 'Put back on the list' : 'Got it'}: ${D.esc(w.name)}">${D.icon('check')}</button>
+    <button class="wl-main" data-open><span class="r-text"><span class="r-place">${D.esc(w.name)}</span>${sub ? `<span class="r-when">${D.esc(sub)}</span>` : ''}</span></button>
+    ${link ? `<a class="round wl-link" href="${D.esc(link)}" target="_blank" rel="noopener noreferrer" aria-label="Open the link for ${D.esc(w.name)}">${D.icon('link')}</a>` : ''}
+  </div>`;
+}
+function showWishlist(first) {
+  if (first) {
+    D.$('wl-add').addEventListener('click', () => wishSheet(null));
+    for (const id of ['wl-want', 'wl-got']) D.$(id).addEventListener('click', async (e) => {
+      const row = e.target.closest('.wl-row'); if (!row || e.target.closest('a')) return;
+      const w = wishes.find((x) => x.id === row.dataset.id); if (!w) return;
+      if (e.target.closest('[data-tick]')) {
+        try { await changeWish((list) => list.map((x) => (x.id === w.id ? { ...x, got: x.got ? 0 : Date.now() } : x))); if (!w.got) D.showToast('Nice. Moved to Got it.', 'success'); }
+        catch (err) { D.showToast(err.message, 'error'); }
+      } else if (e.target.closest('[data-open]')) wishSheet(w);
+    });
+  }
+  paintWish();
+  loadWish().then(() => { paintWish(); paintHome(); }).catch((e) => { if (!wishes.length) D.showToast(e.message, 'error'); });
+}
+function paintWish() {
+  if (!bound.wishlist) return;
+  const want = wanted(); const got = bought(); const sum = wishTotal(want);
+  D.$('wl-sum').textContent = want.length ? [things(want.length), sum ? `${sum} in all` : ''].filter(Boolean).join(' · ') : '';
+  D.$('wl-want').innerHTML = want.length ? want.map(wishRow).join('') : '<p class="soft pad">Nothing on the list. Press + to add something you want.</p>';
+  D.$('wl-got-title').hidden = D.$('wl-got').hidden = !got.length;
+  D.$('wl-got').innerHTML = got.map(wishRow).join('');
+}
+function wishSheet(existing) {
+  const it = existing || {};
+  const body = D.openSheet(existing ? 'Change this' : 'Add to the wishlist', `
+    <label class="field"><span>What</span><input id="wl-name" type="text" maxlength="80" placeholder="Headphones, a book, a jacket…" value="${D.esc(it.name || '')}"></label>
+    <div class="ev-two">
+      <label class="field"><span>Price (if you know it)</span><input id="wl-price" type="text" inputmode="decimal" maxlength="12" value="${it.price > 0 ? D.esc(it.price) : ''}"></label>
+      <label class="field"><span>In</span><select id="wl-cur">${CURS.map((c) => `<option${c === (it.cur || 'AED') ? ' selected' : ''}>${c}</option>`).join('')}</select></label>
+    </div>
+    <label class="field"><span>Link to it (if any)</span><input id="wl-link" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="600" placeholder="Paste the page it is on" value="${D.esc(it.link || '')}"></label>
+    <label class="field"><span>Note (if any)</span><input id="wl-note" type="text" maxlength="200" placeholder="Size, colour, where to get it…" value="${D.esc(it.note || '')}"></label>
+    <button class="btn btn-primary btn-block" id="wl-save">Save</button>
+    ${existing ? '<button class="btn btn-glass btn-block danger-text" id="wl-del">Remove</button>' : ''}`);
+  const q = (id) => body.querySelector(`#${id}`);
+  if (!existing) setTimeout(() => q('wl-name').focus(), 80);
+  q('wl-save').addEventListener('click', async (e) => {
+    const name = q('wl-name').value.trim(); const raw = q('wl-price').value.replace(/[,\s]/g, ''); const typed = q('wl-link').value.trim();
+    if (!name) return D.showToast('Say what it is.', 'error');
+    const price = raw ? Number(raw) : 0;
+    if (!Number.isFinite(price) || price < 0 || price > 1e9) return D.showToast('The price should be a number, like 249 or 249.50.', 'error');
+    const link = webLink(typed);
+    if (typed && !link) return D.showToast("That link doesn't look right. Paste it again, or leave it empty.", 'error');
+    const w = { id: it.id || D.newId().slice(0, 12), name, price: Math.round(price * 100) / 100, cur: q('wl-cur').value, link, note: q('wl-note').value.trim(), added: it.added || Date.now(), got: it.got || 0 };
+    e.currentTarget.disabled = true;
+    try {
+      await changeWish((list) => (existing ? list.map((x) => (x.id === w.id ? w : x)) : [...list, w]));
+      D.closeSheet(); D.showToast('Saved', 'success');
+    } catch (err) { e.currentTarget.disabled = false; D.showToast(err.message, 'error'); }
+  });
+  q('wl-del')?.addEventListener('click', async () => {
+    if (!(await D.showConfirm(`Remove ${existing.name}?`, 'It goes from the wishlist on all your devices.', 'Remove'))) return;
+    try { await changeWish((list) => list.filter((x) => x.id !== existing.id)); D.closeSheet(); } catch (err) { D.showToast(err.message, 'error'); }
+  });
 }
 
 // ================= Whiteboard =================
