@@ -259,6 +259,7 @@ function boot() {
   onOpen.photos = initPhotos;
   onOpen.documents = initDocuments;
   onOpen.music = initMusic;
+  $('tile-clip').addEventListener('click', clipSheet);
   if (!isPerson()) loadDates();
   bindLightbox();
   if (may('photos')) loadMemories();
@@ -635,7 +636,7 @@ function showLightboxItem() {
   const item = lbList[lbIndex]; if (!item) return closeLightbox();
   $('lightbox-img').src = TUNNEL_URL + item.preview;
   $('lightbox-img').alt = item.name;
-  $('lightbox-name').textContent = `${item.name} · ${fmtBytes(item.size)}`;
+  $('lightbox-name').textContent = [lbSource === 'photos' && item.taken ? takenLabel(item.taken) : '', item.name, fmtBytes(item.size)].filter(Boolean).join(' · ');
   $('lb-prev').style.visibility = $('lb-next').style.visibility = lbList.length > 1 ? 'visible' : 'hidden';
   $('lb-original').onclick = () => window.open(TUNNEL_URL + item.url, '_blank', 'noopener');
   $('lb-delete').hidden = isPerson() && (lbSource === 'photos' || driveReadOnly);
@@ -755,6 +756,7 @@ let phSeg = 'all';           // which tab of the switch: all | albums | favs | s
 let phItems = [];            // what's shown, in order
 let phNext = null; let phLoading = false; let phTotal = 0;
 let phAlbum = null;          // { id, name } when an album is open
+let phFrom = '';             // "2023-07" after Jump to: the Library starts at that month
 let selecting = false; const selected = new Set();
 const monthName = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }); };
 const takenLabel = (t) => { if (!t) return ''; const [y, m, d] = t.slice(0, 10).split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); };
@@ -765,6 +767,7 @@ function initPhotos() {
   $('album-back').addEventListener('click', () => setSeg('albums'));
   $('album-menu').addEventListener('click', albumMenu);
   $('photos-backup').addEventListener('click', () => $('backup-input').click());
+  $('photos-jump').addEventListener('click', jumpSheet);
   $('backup-input').addEventListener('change', (e) => { startBackup([...e.target.files]); e.target.value = ''; });
   $('sel-fav').addEventListener('click', async () => { const items = selItems(); if (!items.length) return; const on = !items.every(i => i.fav); try { await setFavourite(items, on); showToast(on ? 'Added to Favourites' : 'Removed from Favourites', 'success'); setSelecting(false); } catch (e) { showToast(e.message, 'error'); } });
   $('sel-album').addEventListener('click', () => { const items = selItems(); if (items.length) pickAlbum(items, () => setSelecting(false)); });
@@ -778,7 +781,8 @@ function initPhotos() {
 }
 
 function setSeg(seg) {
-  phSeg = seg; phAlbum = null;
+  phSeg = seg; phAlbum = null; phFrom = '';
+  $('photos-jump').hidden = seg !== 'all';
   document.querySelectorAll('#photos-seg .seg').forEach(b => { const on = b.dataset.seg === seg; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
   $('photos-seg').hidden = false; $('album-back').hidden = true; $('album-menu').hidden = true;
   $('photos-title').textContent = 'Photos';
@@ -792,7 +796,7 @@ function setSeg(seg) {
 }
 
 function openAlbum(a) {
-  phSeg = 'albums'; phAlbum = { id: a.id, name: a.name }; phView = `album:${a.id}`;
+  phSeg = 'albums'; phAlbum = { id: a.id, name: a.name }; phView = `album:${a.id}`; phFrom = ''; $('photos-jump').hidden = true;
   $('photos-seg').hidden = true; $('album-back').hidden = false; $('album-menu').hidden = false; $('photos-select').hidden = false;
   $('photos-title').textContent = a.name;
   $('photos-grid').hidden = false; $('albums-grid').hidden = true; $('photos-memories').hidden = true; $('site-photos').hidden = true;
@@ -804,11 +808,16 @@ async function loadPhotos(more) {
   if (!more) { phItems = []; phNext = null; grid.innerHTML = '<p class="ph-empty">Loading…</p>'; }
   phLoading = true;
   try {
-    const q = new URLSearchParams({ view: phView, limit: '120' }); if (more && phNext) q.set('before', phNext);
+    const q = new URLSearchParams({ view: phView, limit: '120' }); if (more && phNext) q.set('before', phNext); else if (phFrom) q.set('from', phFrom);
     const data = await api(`/api/photos/list?${q}`);
     if (!Array.isArray(data.items)) data.items = [];
     phNext = data.next || null; phTotal = Number(data.total) || 0;
     if (!more) grid.innerHTML = '';
+    if (!more && phFrom) { // jumped back in time: a way up to the newest again
+      const up = document.createElement('button'); up.className = 'btn ph-newest'; up.innerHTML = `${icon('up')}Back to the newest`;
+      up.addEventListener('click', () => { phFrom = ''; loadPhotos(false); window.scrollTo(0, 0); });
+      grid.appendChild(up);
+    }
     appendPhotos(data.items);
     phItems.push(...data.items);
     const count = `${phTotal.toLocaleString()} ${phTotal === 1 ? 'item' : 'items'}`;
@@ -873,6 +882,27 @@ function photosRemoved(paths) {
   phTotal = Math.max(0, phTotal - paths.length);
   $('photos-sub').textContent = phTotal ? `${phTotal.toLocaleString()} items` : '';
   if (!phItems.length) $('photos-grid').innerHTML = emptyPhotos();
+}
+
+// ---- Jump to: pick a month and the Library starts there (a big library is a long scroll) ----
+async function jumpSheet() {
+  const body = openSheet('Jump to', '<div id="jump-box"><p class="pk-more soft">Loading…</p></div>');
+  const box = body.querySelector('#jump-box');
+  let months;
+  try { months = (await api('/api/photos/months')).months || []; }
+  catch (e) { box.innerHTML = `<p class="pk-more soft">${esc(e.offline ? 'Your PC is asleep. Photos come back when it is on.' : e.message)}</p>`; return; }
+  if (!months.length) { box.innerHTML = '<p class="pk-more soft">No photos yet.</p>'; return; }
+  const years = new Map();
+  for (const m of months) { const y = m.ym.slice(0, 4) || 'Undated'; if (!years.has(y)) years.set(y, []); years.get(y).push(m); }
+  const short = (ym) => new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1)).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' });
+  box.innerHTML = [...years.entries()].map(([y, list]) => `<p class="q-head">${esc(y)}<span class="soft">${list.reduce((n, m) => n + m.n, 0).toLocaleString()}</span></p>
+    <div class="jump-months">${list.map(m => `<button class="btn" data-ym="${esc(m.ym)}">${/^\d{4}-\d{2}$/.test(m.ym) ? esc(short(m.ym)) : 'Undated'}<small>${m.n.toLocaleString()}</small></button>`).join('')}</div>`).join('');
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ym]'); if (!b) return;
+    closeSheet(); phFrom = /^\d{4}-\d{2}$/.test(b.dataset.ym) ? b.dataset.ym : '0000-00';
+    if (phFrom === months[0].ym) phFrom = ''; // the newest month is simply the top
+    loadPhotos(false); window.scrollTo(0, 0);
+  });
 }
 
 // ---- selecting several ----
@@ -1088,6 +1118,60 @@ function backupFinished() {
   for (let i = uploads.length - 1; i >= 0; i--) if (uploads[i].dir === BACKUP && uploads[i].state !== 'error') uploads.splice(i, 1);
   backupRun = null;
   if (current === 'photos' && phSeg === 'all') loadPhotos(false);
+}
+
+// ================= CLIPBOARD =================
+// Text and links he passes between his devices: put it in on the phone, pick it up on the PC.
+// Kept in the always-on helper (owner only), so it works with the PC off. Newest first, the last 40.
+let clips = [];
+async function loadClips() { const d = await edge('/data/clipboard'); clips = Array.isArray(d.value?.items) ? d.value.items.filter(c => c && typeof c.text === 'string') : []; }
+async function saveClips() {
+  clips = clips.slice(0, 40);
+  while (clips.length > 1 && new Blob([JSON.stringify(clips)]).size > 90_000) clips.pop(); // the helper takes up to 100 KB
+  await edgeJSON('PUT', '/data/clipboard', { value: { items: clips } });
+}
+const linkify = (text) => esc(text).replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
+function clipSheet() {
+  const body = openSheet('Clipboard', `<p class="soft clip-note">Put text or a link here on one device, and it is here on your others.</p>
+    <textarea id="clip-text" rows="3" maxlength="20000" placeholder="Type or paste here" aria-label="Text to keep"></textarea>
+    <div class="clip-actions">${navigator.clipboard?.readText ? `<button class="btn" id="clip-paste">${icon('doc')}Paste</button>` : ''}<button class="btn btn-primary" id="clip-add">${icon('plus')}Add</button></div>
+    <div class="clip-list" id="clip-list"><p class="pk-more soft">Loading…</p></div>`);
+  const box = body.querySelector('#clip-list'); const input = body.querySelector('#clip-text'); const add = body.querySelector('#clip-add');
+  const paint = () => {
+    box.innerHTML = clips.length ? clips.map((c, i) => `<div class="clip">
+        <div class="clip-text">${linkify(c.text.length > 600 ? `${c.text.slice(0, 600)}…` : c.text)}</div>
+        <div class="clip-foot"><span class="soft">${esc(ago(c.at || 0))}${c.text.length > 600 ? ` · ${c.text.length.toLocaleString()} characters` : ''}</span>
+          <button class="btn" data-copy="${i}">Copy</button><button class="btn danger-text" data-drop="${i}" aria-label="Remove">${icon('x')}</button></div>
+      </div>`).join('') + (clips.length > 1 ? '<button class="link-btn" data-clear="1">Remove everything</button>' : '')
+      : '<p class="pk-more soft">Nothing here yet.</p>';
+  };
+  const fail = (e) => showToast(e.message, 'error');
+  loadClips().then(paint).catch((e) => { box.innerHTML = `<p class="pk-more soft">${esc(e.message)}</p>`; });
+  body.querySelector('#clip-paste')?.addEventListener('click', async () => {
+    try { const t = await navigator.clipboard.readText(); if (t) input.value = t; else showToast('Nothing to paste.'); }
+    catch { showToast('This browser did not allow it. Press and hold in the box, then Paste.'); input.focus(); }
+  });
+  add.addEventListener('click', async () => {
+    const text = input.value.trim().slice(0, 20000); if (!text) return input.focus();
+    add.disabled = true;
+    try {
+      await loadClips(); // pick up anything another device added a moment ago
+      clips = [{ id: newId().slice(0, 12), text, at: Date.now() }, ...clips.filter(c => c.text !== text)];
+      await saveClips(); input.value = ''; paint(); showToast('Kept. Open Clipboard on your other device.', 'success');
+    } catch (e) { fail(e); }
+    add.disabled = false;
+  });
+  box.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-copy],[data-drop],[data-clear]'); if (!b) return;
+    if (b.dataset.copy !== undefined) { const c = clips[Number(b.dataset.copy)]; if (c) { try { await navigator.clipboard.writeText(c.text); showToast('Copied', 'success'); } catch { showToast('Press and hold the text to copy it.'); } } return; }
+    if (b.dataset.clear && !(await showConfirm('Remove everything from the Clipboard?', 'It goes from all your devices.', 'Remove'))) return;
+    try {
+      const gone = b.dataset.clear ? null : clips[Number(b.dataset.drop)];
+      await loadClips();
+      clips = gone ? clips.filter(c => c.id !== gone.id) : [];
+      await saveClips(); paint();
+    } catch (err) { fail(err); }
+  });
 }
 
 // ================= DOCUMENTS =================
@@ -1341,6 +1425,10 @@ async function saveOne(v) {
   const chunks = Math.max(1, Math.ceil(v.size / VCHUNK));
   const ext = (v.name.split('.').pop() || '').toLowerCase();
   const m = { id, path: v.path, name: v.name, folder: v.folder || '', size: v.size, chunk: VCHUNK, chunks, type: MIME[ext] || 'video/mp4', by: whoKey(), savedAt: Date.now(), done: false };
+  if (v.subs?.length) { // its subtitles come along (as text, they are tiny)
+    m.subs = [];
+    for (const s of v.subs.slice(0, 4)) { try { m.subs.push({ label: s.label, lang: s.lang, vtt: await subText(s) }); } catch {} }
+  }
   await cache.put(`/_video/${id}/meta`, new Response(JSON.stringify(m), { headers: { 'Content-Type': 'application/json' } }));
   kept.set(v.path, m);
   const have = new Set((await cache.keys()).map(r => new URL(r.url).pathname));
@@ -1432,7 +1520,15 @@ function initVideos() {
   el.addEventListener('loadedmetadata', () => { const t = Number(el.dataset.resume); el.dataset.resume = ''; if (t && t < el.duration - 30) el.currentTime = t; });
   el.addEventListener('timeupdate', () => { if (Date.now() - lastSave > 5000) savePlaying(); });
   el.addEventListener('pause', savePlaying);
-  el.addEventListener('ended', () => { if (playing) savePos(playing.path, 0, 0); renderVideos(); showContinue(); });
+  el.addEventListener('ended', () => {
+    const next = playing ? nextEpisode(playing.path) : null;
+    if (playing) savePos(playing.path, 0, 0);
+    if (next) { showToast(`Next: ${videoTitle(next.name)}`); playVideo(next); } // the next one of the show starts by itself
+    else renderVideos();
+    showContinue();
+  });
+  // subtitles switched off (or back on) in the player stay that way for the next video
+  el.textTracks.addEventListener?.('change', () => { if (!el.querySelector('track')) return; store.set(SUBS_KEY, [...el.textTracks].some(t => t.mode === 'showing') ? 'on' : 'off'); });
   el.addEventListener('error', () => {
     if (!playing || !el.getAttribute('src')) return;
     showToast(NATIVE_OK.test(playing.path) ? (kept.get(playing.path)?.done ? "Couldn't play the copy on this device. Remove it and save it again." : "Couldn't play this video. Is your PC on?") : "This phone or computer can't play this kind of file. Use Download instead, or save it as MP4.", 'error');
@@ -1454,7 +1550,7 @@ async function loadVideos() {
     const mine = [...kept.values()].filter(m => m.done);
     if (e.offline && mine.length) { // PC asleep or no signal: what is saved here still plays
       videosOffline = true;
-      videos = mine.map(m => ({ name: m.name, path: m.path, size: m.size, folder: m.folder, modified: m.savedAt }));
+      videos = mine.map(m => ({ name: m.name, path: m.path, size: m.size, folder: m.folder, modified: m.savedAt, subs: m.subs }));
       renderVideos(); showKeptSpace(); return;
     }
     videos = null;
@@ -1467,39 +1563,122 @@ async function loadVideos() {
   $('videos-add').disabled = false;
   renderVideos(); showKeptSpace();
 }
+// A folder inside Movies is a show: its videos are the episodes, in name order ("S01E02" before "S01E10").
+const showOf = (v) => (v.folder || '').split('/')[0];
+const byName = (a, b) => `${a.folder}/${a.name}`.localeCompare(`${b.folder}/${b.name}`, undefined, { numeric: true, sensitivity: 'base' });
+const episodes = (show) => (videos || []).filter(v => showOf(v) === show).sort(byName);
+function nextEpisode(path) {
+  const v = (videos || []).find(x => x.path === path); if (!v || !showOf(v)) return null;
+  const eps = episodes(showOf(v)); const i = eps.findIndex(x => x.path === path);
+  return i >= 0 && i < eps.length - 1 ? eps[i + 1] : null;
+}
+let videoShow = ''; // the show that is open, '' for the top list
+
+function videoRow(v, { progress = false } = {}) {
+  const pos = positions(); const p = pos[v.path];
+  const title = v.title || videoTitle(v.name);
+  const k = kept.get(v.path); const here = !!k?.done; const saving = vdl.active?.path === v.path || vdl.queue.some(q => q.path === v.path);
+  const sub = v.folder && v.folder !== videoShow ? (videoShow && v.folder.startsWith(`${videoShow}/`) ? v.folder.slice(videoShow.length + 1) : v.folder) : '';
+  const meta = saving ? `Saving on this device… ${vdl.active?.path === v.path ? Math.floor((vdl.active.done / vdl.active.total) * 100) : 0}%`
+    : [p ? fmtLeft(p.d - p.t) : '', fmtBytes(v.size), sub, v.subs?.length ? 'subtitles' : '', NATIVE_OK.test(v.name) ? '' : 'may not play on iPhone', k && !k.done ? 'part saved' : ''].filter(Boolean).join(' · ');
+  const row = document.createElement('div'); row.className = `item${playing && playing.path === v.path ? ' now' : ''}`; row.dataset.path = v.path;
+  row.innerHTML = `<button class="item-main" title="${esc(v.name)}"><span class="thumb k-video">${icon('film')}</span><span class="item-text"><span class="item-name">${esc(title)}</span><span class="item-meta">${here ? `<span class="m-saved" title="On this device">${icon('check')}</span>` : ''}${esc(meta)}</span>${progress && p ? `<span class="v-bar"><span style="width:${Math.min(100, Math.round((p.t / p.d) * 100))}%"></span></span>` : ''}</span></button>
+    <button class="item-more" aria-label="More for ${esc(title)}">${icon('more')}</button>`;
+  row.querySelector('.item-main').addEventListener('click', () => playVideo(v));
+  row.querySelector('.item-more').addEventListener('click', () => {
+    const acts = [{ label: p ? 'Carry on watching' : 'Play', icon: 'play', run: () => playVideo(v) }];
+    if (p) acts.push({ label: 'Play from the start', icon: 'prev', run: () => { savePos(v.path, 0, 0); playVideo(v); } });
+    if (canKeep && saving) acts.push({ label: 'Stop saving', icon: 'x', run: () => removeFromDevice(v.path) });
+    else if (canKeep && here) acts.push({ label: 'Remove from this device', icon: 'x', run: () => removeFromDevice(v.path) });
+    else if (canKeep && v.url) acts.push({ label: k ? 'Finish saving on this device' : 'Save on this device', icon: 'phone', run: () => saveOnDevice(v) });
+    if (v.url) acts.push({ label: 'Download the file', icon: 'save', run: () => downloadItem(v) });
+    if (!isPerson() && v.url) acts.push({ label: 'Delete from your PC', icon: 'x', danger: true, run: () => deleteItem(v, loadVideos) });
+    actionSheet(title, acts);
+  });
+  return row;
+}
 function renderVideos() {
   const list = $('video-list'); if (!videos) return;
-  const pos = positions();
   $('videos-asleep').hidden = !videosOffline;
-  const shown = videos.map(v => ({ ...v, title: videoTitle(v.name) }))
-    .filter(v => !videoQuery || `${v.title} ${v.name} ${v.folder}`.toLowerCase().includes(videoQuery));
-  if (!shown.length) {
-    list.innerHTML = `<p class="empty">${videoQuery ? 'Nothing matches that search.' : isPerson() ? 'No videos yet.' : 'No videos yet. Tap + to add some, or put them in the Movies folder on your PC.'}</p>`;
-    return;
-  }
+  const head = (text) => { const h = document.createElement('h2'); h.className = 'section-title tight v-head'; h.textContent = text; return h; };
   list.innerHTML = '';
   const frag = document.createDocumentFragment();
-  shown.forEach(v => {
-    const p = pos[v.path];
-    const k = kept.get(v.path); const here = !!k?.done; const saving = vdl.active?.path === v.path || vdl.queue.some(q => q.path === v.path);
-    const meta = saving ? `Saving on this device… ${vdl.active?.path === v.path ? Math.floor((vdl.active.done / vdl.active.total) * 100) : 0}%`
-      : [p ? fmtLeft(p.d - p.t) : '', fmtBytes(v.size), v.folder, NATIVE_OK.test(v.name) ? '' : 'may not play on iPhone', k && !k.done ? 'part saved' : ''].filter(Boolean).join(' · ');
-    const row = document.createElement('div'); row.className = `item${playing && playing.path === v.path ? ' now' : ''}`; row.dataset.path = v.path;
-    row.innerHTML = `<button class="item-main" title="${esc(v.name)}"><span class="thumb k-video">${icon('film')}</span><span class="item-text"><span class="item-name">${esc(v.title)}</span><span class="item-meta">${here ? `<span class="m-saved" title="On this device">${icon('check')}</span>` : ''}${esc(meta)}</span></span></button>
-      <button class="item-more" aria-label="More for ${esc(v.title)}">${icon('more')}</button>`;
-    row.querySelector('.item-main').addEventListener('click', () => playVideo(v));
-    row.querySelector('.item-more').addEventListener('click', () => {
-      const acts = [{ label: 'Play', icon: 'play', run: () => playVideo(v) }];
-      if (canKeep && saving) acts.push({ label: 'Stop saving', icon: 'x', run: () => removeFromDevice(v.path) });
-      else if (canKeep && here) acts.push({ label: 'Remove from this device', icon: 'x', run: () => removeFromDevice(v.path) });
-      else if (canKeep && v.url) acts.push({ label: k ? 'Finish saving on this device' : 'Save on this device', icon: 'phone', run: () => saveOnDevice(v) });
-      if (v.url) acts.push({ label: 'Download the file', icon: 'save', run: () => downloadItem(v) });
-      if (!isPerson() && v.url) acts.push({ label: 'Delete from your PC', icon: 'x', danger: true, run: () => deleteItem(v, loadVideos) });
-      actionSheet(v.title, acts);
-    });
+
+  if (videoQuery) { // a search looks through everything, shows included
+    const hits = videos.filter(v => `${videoTitle(v.name)} ${v.name} ${v.folder}`.toLowerCase().includes(videoQuery));
+    if (!hits.length) { list.innerHTML = '<p class="empty">Nothing matches that search.</p>'; return; }
+    hits.forEach(v => frag.appendChild(videoRow(v)));
+    list.appendChild(frag); return;
+  }
+  if (videoShow && !episodes(videoShow).length) videoShow = '';
+  if (videoShow) { // inside a show: its episodes in order
+    const eps = episodes(videoShow);
+    const back = document.createElement('div'); back.className = 'item v-show-head';
+    back.innerHTML = `<button class="item-main"><span class="thumb">${icon('back')}</span><span class="item-text"><span class="item-name">${esc(videoShow)}</span><span class="item-meta">${eps.length} ${eps.length === 1 ? 'video' : 'videos'} · back to all videos</span></span></button>`;
+    back.querySelector('button').addEventListener('click', () => { videoShow = ''; renderVideos(); });
+    frag.appendChild(back);
+    eps.forEach(v => frag.appendChild(videoRow(v, { progress: true })));
+    list.appendChild(frag); return;
+  }
+  if (!videos.length) {
+    list.innerHTML = `<p class="empty">${isPerson() ? 'No videos yet.' : 'No videos yet. Tap + to add some, or put them in the Movies folder on your PC.'}</p>`;
+    return;
+  }
+  // Continue watching: what was started and not finished, latest first
+  const pos = positions();
+  const going = videos.filter(v => pos[v.path]).sort((a, b) => pos[b.path].at - pos[a.path].at).slice(0, 5);
+  if (going.length) { frag.appendChild(head('Continue watching')); going.forEach(v => frag.appendChild(videoRow(v, { progress: true }))); frag.appendChild(head('All videos')); }
+  // shows (folders) and single videos together, newest first
+  const shows = new Map();
+  for (const v of videos) { const s = showOf(v); if (!s) continue; const g = shows.get(s) || { show: s, n: 0, size: 0, modified: 0 }; g.n++; g.size += v.size || 0; g.modified = Math.max(g.modified, v.modified || 0); shows.set(s, g); }
+  const top = [...shows.values(), ...videos.filter(v => !showOf(v))].sort((a, b) => (b.modified || 0) - (a.modified || 0));
+  for (const it of top) {
+    if (!it.show) { frag.appendChild(videoRow(it)); continue; }
+    const started = episodes(it.show).filter(v => pos[v.path]).length;
+    const row = document.createElement('div'); row.className = 'item';
+    row.innerHTML = `<button class="item-main"><span class="thumb k-folder">${icon('folder')}</span><span class="item-text"><span class="item-name">${esc(it.show)}</span><span class="item-meta">${it.n} ${it.n === 1 ? 'video' : 'videos'} · ${esc(fmtBytes(it.size))}${started ? ' · watching' : ''}</span></span></button><span class="item-more">${icon('chev')}</span>`;
+    row.querySelector('button').addEventListener('click', () => { videoShow = it.show; renderVideos(); });
     frag.appendChild(row);
-  });
+  }
   list.appendChild(frag);
+}
+
+// ---- subtitles: a .srt or .vtt file beside the video on the PC ----
+// They are fetched as text, turned into the kind browsers read (WebVTT), and handed to the player.
+const SUBS_KEY = 'lair.videoSubs'; // 'off' once he switches them off, so they stay off
+let subUrls = [];
+function toVtt(buf) {
+  let text;
+  try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { text = new TextDecoder('windows-1252').decode(buf); }
+  text = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+  if (/^WEBVTT/.test(text)) return text;
+  return `WEBVTT\n\n${text.replace(/(\d{1,2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2').replace(/\{\\[^}]*\}/g, '')}`;
+}
+async function subText(s) {
+  if (s.vtt) return s.vtt;
+  const r = await fetch(TUNNEL_URL + s.url); if (!r.ok) throw new Error('no subtitles');
+  const buf = await r.arrayBuffer(); if (buf.byteLength > 3_000_000) throw new Error('too big');
+  return toVtt(buf);
+}
+function clearSubs() {
+  const el = $('video-el'); el.querySelectorAll('track').forEach(t => t.remove());
+  subUrls.forEach(u => URL.revokeObjectURL(u)); subUrls = [];
+}
+async function loadSubs(v) {
+  clearSubs();
+  const list = v.subs?.length ? v.subs : kept.get(v.path)?.subs;
+  if (!list?.length) return;
+  const el = $('video-el'); const want = store.get(SUBS_KEY) !== 'off';
+  for (const [i, s] of list.entries()) {
+    try {
+      const vtt = await subText(s);
+      if (!playing || playing.path !== v.path) return; // another video was opened meanwhile
+      const url = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' })); subUrls.push(url);
+      const t = document.createElement('track'); t.kind = 'subtitles'; t.label = s.label || 'Subtitles'; t.srclang = s.lang || 'en'; t.src = url;
+      if (i === 0 && want) t.default = true;
+      el.appendChild(t);
+    } catch { /* a subtitle file that cannot be read is just left out */ }
+  }
 }
 // Called straight from a tap, so the phone lets it start playing (and go full screen on iPhone)
 function playVideo(v, autoplay = true) {
@@ -1516,19 +1695,20 @@ function playVideo(v, autoplay = true) {
   else if (v.url) el.src = TUNNEL_URL + v.url;
   else { showToast('That video needs your PC, and it is asleep.', 'error'); return; }
   if (autoplay) el.play().catch(() => {});
+  loadSubs(v);
   renderVideos();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 function closeVideo() {
   const el = $('video-el');
   el.pause(); savePlaying();
-  playing = null; if (el.src.startsWith('blob:')) URL.revokeObjectURL(el.src); el.removeAttribute('src'); el.load();
+  playing = null; clearSubs(); if (el.src.startsWith('blob:')) URL.revokeObjectURL(el.src); el.removeAttribute('src'); el.load();
   $('video-card').hidden = true;
   renderVideos(); showContinue();
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=6';
+const MUSIC_JS = './music.js?v=7';
 let music = null;
 function initMusic() {
   import(MUSIC_JS).then((m) => {

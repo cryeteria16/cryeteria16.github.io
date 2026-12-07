@@ -38,6 +38,9 @@ Inside The Lair only (Home > Music), never on the public desktop. Only music fil
 - Several songs at once (Dec 2026, his ask): Select on any song list (Songs, an album, Saved, a playlist) ticks songs; a bar above the taskbar then offers Add to playlist, Save on this phone, and in a playlist Remove. Inside a playlist, Add songs opens a searchable tick list of the whole library. Adding skips songs already there.
 - Keep on this phone (Dec 2026, his ask): on a playlist, saves every song and keeps it up to date: songs added later are saved the next time Music opens (only while the PC answers). Which playlists: `localStorage 'lair.music.keep'` on that device.
 - Import playlists (Dec 2026, his ask): Music › Playlists › Import (owner only), `js/music-import.js`, loaded only when tapped. Reads Spotify account data (Playlist1.json, YourLibrary.json = Liked Songs), CSV from Exportify/TuneMyMusic/Soundiiz, Apple Music text exports, or a pasted list ("Artist - Song"). It only matches songs he already owns (title + artist, ignoring "(feat. …)", "Remastered" and the like) and lists the missing ones; nothing is downloaded. YouTube's own Takeout CSV has only video codes, so the page says to use TuneMyMusic for YouTube Music.
+- Up next and sleep timer (Dec 2026, his ask): both in the Now Playing window. Up next lists what plays after this song (move up/down, take out, clear, tap to jump); ⋯ on a song has Play next and Add to Up next. The sleep timer stops the music after 15-90 minutes or when the song ends (checked while the song plays, because phones slow timers down with the screen off).
+- Play counts (Dec 2026, his ask): a play counts once 30 seconds (or half a short song) was heard. The owner's counts live on the PC (`plays` in `.lair-music.json`, `POST /api/music/played`), so all his devices agree; plays made with the PC off wait in `localStorage 'lair.music.played'` and go up later. Other people's counts stay on their phone (`lair.music.myplays`). Playlists shows two automatic lists, Recently played and Most played (with the count), top 100 each.
+- Fix song details (Dec 2026, his ask): ⋯ on a song (owner, PC on): song name, artist, album and a new cover (optionally for the whole album). Kept as `edits` in `.lair-music.json` and laid over what the file says; the song file is never changed. "Go back to what the song file says" removes the fix. Play counts and fixes follow a renamed song.
 - Song and cover links carry a signed pass from the PC (runs out after two days); `music.js` asks for a new one after 10 hours, because refused links count toward the PC's lock-out.
 
 ## Phone backup (Dec 2026)
@@ -55,12 +58,20 @@ Home > Videos (tab `videos`; old `#theater` links still land there). Lists every
 - A plain `<video controls>` with no extra player script. No `playsinline`, so on iPhone it opens in the iPhone's own full-screen player. Seeking works (the PC answers range requests).
 - MP4/MOV/WebM play everywhere; MKV/AVI are marked "may not play on iPhone" and give a clear message with Download.
 - Save on this device (his ask, like Spotify/YouTube downloads): ••• › Save on this device keeps the video in the browser on that device (Cache Storage `lair-videos-v1`, 8 MB pieces fetched with range requests, so a dropped download carries on; keeps the screen awake while saving; The Lair must stay open). `sw.js` plays saved videos from `/_video/<id>/play`, answering range requests from the pieces. With the PC asleep or no signal, Videos shows only what is saved there. Each person sees only what they saved (`by` in each video's meta). Space: the browser allows a big share of the phone's free space; on iPhone use the Home Screen app so iOS does not clear it.
-- Where you stopped is kept on that device (`localStorage 'lair.videoPos'`); Home shows "Continue watching".
+- Where you stopped is kept on that device (`localStorage 'lair.videoPos'`); Home shows "Continue watching", and Videos has a Continue watching list at the top (up to 5, with a progress line).
+- Shows (Dec 2026, his ask): a folder inside Movies is shown as one row; opening it lists its videos in name order (season folders inside it too), and when one ends the next starts by itself. Search looks through everything.
+- Subtitles (Dec 2026, his ask): a `.srt` or `.vtt` beside the video with the same name ("Film.srt", "Film.en.srt"). `/api/videos` lists them as `subs`; `lair.js` fetches the text, turns SRT into WebVTT and adds it as a `<track>` (so the device's own player shows it). Saved with the video for offline. Switching them off in the player is remembered (`lair.videoSubs`).
 - Owner adds with + (uploads to Movies) and deletes from the ••• menu. People with the Videos area can watch and download only.
 - Gone on purpose: Artplayer, YouTube links, the watchlist and TMDB movie search (the helper still holds the old watchlist table, unused; the Settings switch is still stored as `features.theater`).
 
 ## Share links and drop boxes (Dec 2026, his ask)
 Owner only, made in the Vault: ⋯ on a file or folder › Share link, ⋯ on a folder › Drop-box link (or + inside a folder). Each link works 1, 7 or 30 days or until removed, with an optional password. The Vault's top level has Shared links: copy or remove (stops at once). Server side `lair-server/shares.js` (kept in `.lair-shares.json` in the home folder); public routes `/api/s/<id>` on the PC (30 wrong tries per 15 minutes per address, then a wait). Visitors open `ibadhasan.com/share#<id>` (`share.html`, `js/share.js`, no sign-in): a file downloads; a folder lists its files and offers a .zip (up to 3.9 GB); a drop box takes files in 8 MB pieces that resume, never shows what is in the folder, and counts toward the 300 GB. Links follow a renamed folder and stop when it is deleted. Needs the PC on.
+
+## Clipboard (Dec 2026, his ask)
+Home › Clipboard, owner only: text and links passed between his devices (add on the phone, copy on the PC). Kept in the helper as the owner doc `clipboard` (`/data/clipboard`, newest first, last 40, under 100 KB), so it works with the PC off. The device re-reads it before every change, so two devices don't overwrite each other.
+
+## Photos extras (Dec 2026)
+Library has Jump to: pick a month (`/api/photos/months`, then `/api/photos/list?from=YYYY-MM`) and the timeline starts there, with "Back to the newest" on top. The viewer shows the date taken.
 
 ## Sign-in
 Password only. The owner's password is the `LAIR_PASSWORD` secret in `lair-edge`; changing it means updating that secret and re-running the deploy. Sessions last 60 days, can be signed out from settings.
@@ -86,5 +97,5 @@ Other people can sign in to The Lair. He adds them in Settings › People and se
 3. Documents (DONE, live Oct 2026): camera scanner to PDF, search inside PDFs and scans (text read on the PC), important dates (Emirates ID, passport, visa, car) shown on Home.
 4. Safety: app-style install, nightly cloud backup of chosen Vault folders (Cloudflare R2, he sets up the bucket), sign-in activity log in Settings.
 5. Share links (expiry, optional password) and a drop-box link: done Dec 2026. (Videos with continue watching: done Dec 2026.)
-6. Everyday: notes and lists, search everything, Dubai weather on Home, read-later, trackers.
-Not wanted (don't build): notifications (later), photo map, PC controls, storage cleanup, Fridge Door/Magnet.
+6. Everyday: notes and lists, search everything, Dubai weather on Home, read-later, trackers. (Clipboard: done Dec 2026.)
+Not wanted (don't build): notifications (later), photo map, PC controls, storage cleanup, Fridge Door/Magnet, a recycle-bin screen (Dec 2026: "not needed").

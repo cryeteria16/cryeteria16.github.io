@@ -624,3 +624,58 @@ body.m-picking #view-music { padding-bottom: 120px; }
 .pk-more { padding: 10px 14px; margin: 0; font-size: 13px; }
 .pk-go { position: sticky; bottom: calc(-12px - var(--safe-b)); background: var(--face); padding: 8px 0 12px; margin-bottom: -12px; }
 @media (min-width: 900px) { .m-pickbar { left: auto; right: 12px; width: 520px; bottom: calc(var(--tb) + var(--safe-b) + 10px); border: 2px solid var(--winedge); border-radius: 4px; } .m-pick-n { flex: 0 0 100%; } }
+
+/* Music › Up next, sleep timer, the two automatic lists, Fix song details */
+.np-extra { display: flex; gap: 8px; margin-top: 12px; }
+.np-extra .btn { flex: 1 1 0; min-width: 0; min-height: 38px; padding: 0 8px; gap: 6px; font-size: 13.5px; }
+.np-extra .btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-extra .btn.on { background: var(--sel); color: var(--seltext); box-shadow: inset 1px 1px 3px rgba(0, 0, 0, .4); }
+.m-list .thumb.m-autoicon { color: var(--rose); background: var(--paper); }
+.m-auto { margin-bottom: 10px; }
+.q-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 2px 6px; font-size: 13px; font-weight: 700; color: var(--headink); }
+.q-head:first-child { margin-top: 0; }
+.q-head .link-btn { margin: 0; min-height: 30px; padding: 0 4px; font-weight: 400; }
+.q-head .soft { font-weight: 400; }
+.q-row { display: flex; align-items: center; gap: 2px; border: 1px solid var(--rule); border-bottom: 0; background: var(--paper); }
+.q-row:last-of-type, .q-row.q-now { border-bottom: 1px solid var(--rule); }
+.q-main { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 6px 8px; text-align: left; }
+.q-main:disabled { opacity: 1; cursor: default; }
+.q-now .item-name { color: var(--link); font-weight: 700; }
+.q-btn { flex: 0 0 auto; width: 38px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--soft); }
+.q-btn:disabled { opacity: .3; }
+.q-btn .ic { width: 18px; height: 18px; }
+.ed-top { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.ed-art { flex: 0 0 auto; width: 84px; height: 84px; overflow: hidden; display: flex; align-items: center; justify-content: center; border: 1px solid var(--field); background: var(--paper); color: var(--rose); }
+.ed-art img { width: 100%; height: 100%; object-fit: cover; }
+.ed-art img + .ic { display: none; }
+.ed-coverbox { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ed-tick { display: flex; align-items: center; gap: 8px; font-size: 13.5px; cursor: pointer; }
+.ed-tick input { width: 18px; height: 18px; accent-color: var(--sel); }
+.ed-form .field input { width: 100%; }
+.ed-note { font-size: 12.5px; margin: 10px 2px 0; }
+
+/* Videos › Continue watching and shows */
+.v-head { margin: 14px 1px 8px; }
+.v-head:first-child { margin-top: 0; }
+.v-bar { display: block; height: 4px; margin-top: 5px; border: 1px solid var(--field); background: var(--paper); max-width: 220px; }
+.v-bar span { display: block; height: 100%; background: var(--accent); }
+.v-show-head { background: var(--hover); }
+.thumb.k-folder { color: var(--amber, #b7791f); }
+
+/* Photos › Jump to */
+.ph-newest { margin: 0 0 6px; gap: 6px; }
+.jump-months { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+.jump-months .btn { flex-direction: column; gap: 0; min-height: 46px; padding: 4px 2px; line-height: 1.2; }
+.jump-months small { font-size: 11.5px; color: var(--soft); }
+
+/* Clipboard */
+.clip-note { font-size: 13px; margin: 0 2px 8px; }
+.clip-actions { display: flex; justify-content: flex-end; gap: 8px; margin: 8px 0 14px; }
+.clip-actions .btn { gap: 6px; }
+.clip { border: 1px solid var(--rule); background: var(--paper); padding: 9px 11px; margin-bottom: 8px; }
+.clip-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14.5px; line-height: 1.4; max-height: 9.8em; overflow: auto; -webkit-user-select: text; user-select: text; }
+.clip-text a { color: var(--link); }
+.clip-foot { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.clip-foot .soft { flex: 1; font-size: 12.5px; }
+.clip-foot .btn { min-height: 34px; padding: 0 12px; }
+.q-main .thumb, .ed-art { position: relative; }
