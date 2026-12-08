@@ -93,6 +93,35 @@ function autoList(key) {
   return all.slice(0, 100).map((x) => x.t);
 }
 
+// ---------- sorting: one choice for songs, one for albums, kept on this device ----------
+const SORT_KEY = 'lair.music.sort';
+const SORTS = { title: 'Song name (A to Z)', added: 'Recently added', artist: 'Artist', album: 'Album', year: 'Year (newest first)', top: 'Most played', heard: 'Recently played' };
+const ALBUM_SORTS = { title: 'Album name (A to Z)', added: 'Recently added', artist: 'Artist', year: 'Year (newest first)' };
+const sorts = readStore(SORT_KEY, {});
+const songSort = () => (SORTS[sorts.songs] ? sorts.songs : 'title');
+const albumSort = () => (ALBUM_SORTS[sorts.albums] ? sorts.albums : 'title');
+const addedAt = (t) => t.added || t.v || 0; // an older saved list has no 'added', so the file's date stands in
+const byTitle = (a, b) => byText(a.title, b.title) || byText(a.artist, b.artist);
+const inAlbum = (a, b) => (a.disc - b.disc) || (a.no - b.no) || byTitle(a, b);
+function sortSongs(items) {
+  const k = songSort();
+  if (k === 'added') return items.sort((a, b) => addedAt(b) - addedAt(a) || byTitle(a, b));
+  if (k === 'artist') return items.sort((a, b) => byText(artistOf(a), artistOf(b)) || byText(a.album, b.album) || inAlbum(a, b));
+  if (k === 'album') return items.sort((a, b) => (!a.album - !b.album) || byText(a.album, b.album) || inAlbum(a, b));
+  if (k === 'year') return items.sort((a, b) => (b.year || 0) - (a.year || 0) || byText(a.album, b.album) || inAlbum(a, b));
+  if (k === 'top' || k === 'heard') {
+    const p = new Map(items.map((t) => [t.id, playsOf(t.id)]));
+    return items.sort((a, b) => { const x = p.get(a.id); const y = p.get(b.id); return (k === 'top' ? y.n - x.n : 0) || y.last - x.last || byTitle(a, b); });
+  }
+  return items.sort(byTitle);
+}
+const dayOf = (ms) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const sortBtn = (albums) => `<button class="btn" data-act="${albums ? 'sort-albums' : 'sort'}">${L.icon('list')}Sort: ${albums ? ALBUM_SORTS[albumSort()] : SORTS[songSort()]}</button>`;
+function sortMenu(albums) {
+  const all = albums ? ALBUM_SORTS : SORTS; const now = albums ? albumSort() : songSort();
+  L.actionSheet(albums ? 'Sort albums by' : 'Sort songs by', Object.keys(all).map((k) => ({ label: all[k], icon: k === now ? 'check' : albums ? 'list' : 'music', run: () => { sorts[albums ? 'albums' : 'songs'] = k; writeStore(SORT_KEY, sorts); S.limit = PAGE; render(); } })));
+}
+
 // ---------- loading the library ----------
 function apply(data) {
   S.tracks = Array.isArray(data.tracks) ? data.tracks : [];
@@ -158,18 +187,28 @@ function listFor() {
   let items = S.seg === 'saved' ? S.tracks.filter((t) => S.saved.has(t.id)) : [...S.tracks];
   const q = S.query;
   if (q) items = items.filter((t) => `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(q));
-  return items.sort((a, b) => byText(a.title, b.title) || byText(a.artist, b.artist));
+  return sortSongs(items);
 }
 
 function art(t, cls = 'thumb') {
   const url = coverUrl(t);
   return `<span class="${cls}">${url ? `<img class="m-art" src="${L.esc(url)}" alt="" loading="lazy" decoding="async">` : ''}${L.icon('music')}</span>`;
 }
+// on Songs and Saved, show what the list is sorted by when the row does not already say it
+function sortNote(t) {
+  if (S.detail) return '';
+  const k = songSort();
+  if (k === 'added') return addedAt(t) ? `added ${dayOf(addedAt(t))}` : '';
+  if (k === 'album') return t.album || '';
+  if (k === 'year') return t.year ? String(t.year) : '';
+  if (k === 'top' || k === 'heard') { const p = playsOf(t.id); return p.n ? (k === 'top' ? plural(p.n, 'play') : ago(p.last)) : 'not played yet'; }
+  return '';
+}
 function row(t, i) {
   const playing = current() && current().id === t.id;
   const off = S.pcOn === false && !S.saved.has(t.id);
   const auto = S.detail && S.detail.type === 'auto' ? playsOf(t.id) : null; // these two lists show the count
-  const meta = [artistOf(t), auto ? '' : t.dur ? fmtDur(t.dur) : '', auto ? plural(auto.n, 'play') : '', auto && S.detail.key === 'recent' ? ago(auto.last) : ''].filter(Boolean).join(' · ');
+  const meta = [artistOf(t), auto ? '' : t.dur ? fmtDur(t.dur) : '', auto ? plural(auto.n, 'play') : '', auto && S.detail.key === 'recent' ? ago(auto.last) : '', sortNote(t)].filter(Boolean).join(' · ');
   if (S.pick) {
     const on = S.pick.has(t.id);
     return `<div class="item m-pickrow${on ? ' picked' : ''}">
@@ -245,21 +284,22 @@ function render() {
       const all = S.tracks.filter((t) => S.saved.has(t.id));
       sub.textContent = all.length ? `${plural(all.length, 'song')} · ${L.fmtBytes(all.reduce((n, t) => n + (t.size || 0), 0))} on this phone` : '';
       body.innerHTML = note + (all.length
-        ? actions(items, '<button class="btn danger-text" data-act="unsave-everything">Remove all</button>') + (rows(items) || '<p class="ph-empty">No saved song matches.</p>')
+        ? actions(items, sortBtn() + '<button class="btn danger-text" data-act="unsave-everything">Remove all</button>') + (rows(items) || '<p class="ph-empty">No saved song matches.</p>')
         : empty('phone', 'teal', 'Nothing saved yet', canSave ? 'Open a playlist or an album and choose Save on this phone. Saved songs play with the PC off, and with no signal.' : 'This browser cannot keep songs for offline.'));
     } else {
       sub.textContent = `${plural(S.tracks.length, 'song')}${reading}`;
-      body.innerHTML = note + (items.length ? `<div class="m-actions"><button class="btn" data-act="select">${L.icon('check')}Select</button></div>` : '') + (rows(items) || '<p class="ph-empty">No song matches.</p>');
+      body.innerHTML = note + (items.length ? `<div class="m-actions"><button class="btn" data-act="select">${L.icon('check')}Select</button>${sortBtn()}</div>` : '') + (rows(items) || '<p class="ph-empty">No song matches.</p>');
     }
     return;
   }
   if (S.seg === 'albums') {
     const groups = new Map();
-    for (const t of S.tracks) { const k = albumKey(t); if (!groups.has(k)) groups.set(k, { key: k, title: t.album || 'Other songs', artist: t.aa || t.artist || 'Various', cover: t, n: 0 }); const g = groups.get(k); g.n++; if (!g.cover.art && t.art) g.cover = t; }
-    const albums = [...groups.values()].sort((a, b) => byText(a.title, b.title));
+    for (const t of S.tracks) { const k = albumKey(t); if (!groups.has(k)) groups.set(k, { key: k, title: t.album || 'Other songs', artist: t.aa || t.artist || 'Various', cover: t, n: 0, added: 0, year: 0 }); const g = groups.get(k); g.n++; g.added = Math.max(g.added, addedAt(t)); g.year = Math.max(g.year, t.year || 0); if (!g.cover.art && t.art) g.cover = t; }
+    const how = albumSort(); const byName = (a, b) => byText(a.title, b.title);
+    const albums = [...groups.values()].sort(how === 'added' ? (a, b) => b.added - a.added || byName(a, b) : how === 'artist' ? (a, b) => byText(a.artist, b.artist) || byName(a, b) : how === 'year' ? (a, b) => b.year - a.year || byName(a, b) : byName);
     sub.textContent = plural(albums.length, 'album');
     S.shown = [];
-    body.innerHTML = note + `<div class="albums">${albums.map((a) => `<button class="album" data-album="${L.esc(a.key)}" data-title="${L.esc(a.title)}" data-artist="${L.esc(a.artist)}">${art(a.cover, 'album-cover')}<span class="album-name">${L.esc(a.title)}</span><span class="album-count">${L.esc(a.artist)} · ${a.n}</span></button>`).join('')}</div>`;
+    body.innerHTML = note + `<div class="m-actions">${sortBtn(true)}</div><div class="albums">${albums.map((a) => `<button class="album" data-album="${L.esc(a.key)}" data-title="${L.esc(a.title)}" data-artist="${L.esc(a.artist)}">${art(a.cover, 'album-cover')}<span class="album-name">${L.esc(a.title)}</span><span class="album-count">${L.esc(a.artist)} · ${how === 'year' && a.year ? a.year : a.n}</span></button>`).join('')}</div>`;
     return;
   }
   // playlists
@@ -836,6 +876,8 @@ function bind() {
     else if (act === 'unsave-everything') L.showConfirm('Remove all saved songs from this phone?', 'They stay on your PC and in your playlists. Kept playlists stop being kept.', 'Remove').then((ok) => { if (ok) { setKept(new Set()); unsave([...S.saved]); } });
     else if (act === 'new-list') newList();
     else if (act === 'select') startPick();
+    else if (act === 'sort') sortMenu(false);
+    else if (act === 'sort-albums') sortMenu(true);
     else if (act === 'add-songs') { const l = S.detail && S.lists.find((x) => x.id === S.detail.id); if (l) pickSongs(l); }
     else if (act === 'import') importLists();
   });
