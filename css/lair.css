@@ -721,6 +721,46 @@ body.m-picking #view-music { padding-bottom: 120px; }
   .desk-btn:nth-child(odd) { border-left: 0; }
   .desk-btn:nth-child(n+3) { border-top: 1px solid var(--rule); }
 }
+/* books: the shelf and the reader */
+.bk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 18px 14px; margin-top: 8px; }
+.bk { min-width: 0; }
+.bk-cover { display: block; width: 100%; aspect-ratio: 2 / 3; position: relative; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; background: hsl(var(--bk-h) 34% 36%); box-shadow: 2px 2px 0 rgba(0, 0, 0, .18); }
+.bk-cover:active { filter: brightness(.9); }
+.bk-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bk-drawn { position: absolute; inset: 0; padding: 14px 10px 10px 12px; display: flex; flex-direction: column; gap: 8px; color: #fff; text-align: left; border-left: 6px solid rgba(0, 0, 0, .22); }
+.bk-drawn b { font: 700 15px/1.25 Georgia, 'Times New Roman', serif; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; }
+.bk-drawn i { font-size: 12px; font-style: normal; opacity: .85; }
+.bk-pct { position: absolute; right: 6px; bottom: 6px; padding: 1px 6px; border-radius: 3px; background: rgba(0, 0, 0, .72); color: #fff; font-size: 12px; }
+.bk-meta { display: flex; align-items: flex-start; gap: 2px; margin-top: 6px; }
+.bk-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.bk-title { font-weight: 700; font-size: 13.5px; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.bk-sub { font-size: 12px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk-more { width: 32px; height: 32px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; margin: -5px -6px 0 0; color: var(--soft); }
+.bk-more .ic { width: 18px; height: 18px; }
+.rd-title { font-size: 19px; }
+.rd-a { font: 700 18px/1 Georgia, 'Times New Roman', serif; }
+.rd-a.small { font-size: 13px; }
+.rd-page { max-width: 720px; margin: 8px auto 0; padding: 24px 22px 30px; background: var(--paper); font-family: Georgia, 'Times New Roman', serif; font-size: 19px; line-height: 1.65; overflow-wrap: break-word; min-height: 40vh; }
+.rd-page p { margin: 0 0 .9em; }
+.rd-page h1, .rd-page h2, .rd-page h3, .rd-page h4, .rd-page h5, .rd-page h6 { font-family: inherit; line-height: 1.25; margin: 1.2em 0 .6em; color: var(--ink); }
+.rd-page h1 { font-size: 1.5em; } .rd-page h2 { font-size: 1.3em; } .rd-page h3 { font-size: 1.15em; } .rd-page h4, .rd-page h5, .rd-page h6 { font-size: 1em; }
+.rd-page > :first-child, .rd-page > div:first-child > :first-child { margin-top: 0; }
+.rd-page img { max-width: 100%; height: auto; display: block; margin: 1em auto; }
+.rd-page blockquote { margin: 1em 0; padding-left: 14px; border-left: 3px solid var(--line); color: var(--soft); }
+.rd-page ul, .rd-page ol { margin: 0 0 .9em 1.4em; }
+.rd-page a[href] { color: var(--blue); text-decoration: underline; }
+.rd-page hr { border: 0; border-top: 1px solid var(--line); margin: 1.4em 20%; }
+.rd-page pre { overflow-x: auto; font-size: .8em; }
+.rd-page table { border-collapse: collapse; max-width: 100%; display: block; overflow-x: auto; font-size: .85em; }
+.rd-page td, .rd-page th { border: 1px solid var(--line); padding: 4px 8px; }
+.rd-bar { max-width: 720px; margin: 12px auto 0; display: flex; align-items: center; gap: 10px; }
+.rd-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; text-align: center; font-size: 13px; color: var(--soft); }
+#rd-where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rd-mid .bar { display: block; }
+.rd-mid .bar-fill { display: block; }
+.rd-toc .sheet-btn { text-align: left; }
+.rd-toc .sheet-btn.on { font-weight: 700; }
+@media (max-width: 420px) { .bk-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; } .rd-page { padding: 18px 16px 24px; } .rd-title { font-size: 16px; } }
 /* wishlist */
 .wl-col { max-width: 720px; }
 .wl-col #wl-got-title { margin-top: 18px; }

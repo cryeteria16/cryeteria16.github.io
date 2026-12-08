@@ -51,7 +51,7 @@ Inside The Lair only (Home > Music), never on the public desktop. Only music fil
 ## What works with the PC off
 Works: homepage, sign-in, settings, visitor radar, PC status, exhibition photo previews, songs and videos saved on that device (The Lair itself opens with no signal once it has been opened before).
 Needs the PC: Vault files, videos, picking homepage photos from the Library, the rest of the music, changing or importing playlists, share links and drop boxes.
-Calendar and Journal also work with the PC off (they live in the helper); saving a Whiteboard drawing to the PC needs it on.
+Books already opened on that device also open with the PC off. Calendar and Journal also work with the PC off (they live in the helper); saving a Whiteboard drawing to the PC needs it on.
 Homepage photos can be added and removed with the PC off: The Lair > Photos > Homepage > Add from this phone (shrunk in the browser, stored in the helper).
 
 ## Videos (Dec 2026, replaced Theater)
@@ -80,6 +80,15 @@ Three buttons in one row on Home, owner only. All in `js/desk.js` (loaded by `la
 
 ## Wishlist (Dec 2026, his ask)
 A fourth button in that Home row (the row is 2 by 2 on phones), owner only, view `wishlist`, also in `js/desk.js`. Things he wants to buy: a name, optional price with currency (AED first), optional link (only http/https links are made clickable) and note. The round tick moves a thing to "Got it" and back. The Home button shows how many are wanted and what they add up to. Kept in the helper as the owner doc `wishlist` (`/data/wishlist`, up to 300), copy on the device in `localStorage 'lair.wish'`; works with the PC off.
+
+## Books (Dec 2026, his ask: "like music, an ebook reader")
+Home › Books, owner only, views `books` (the shelf) and `reader`; all in `js/books.js`, loaded the first time Books is opened. Only ebooks he already owns: nothing is downloaded from anywhere.
+- No change on the PC: the books are ordinary files in `Files/Books` (EPUB and PDF, added with +), covers beside them in `Files/Books/Covers/<book file name>.jpg`. On adding an EPUB the browser reads its title, writer and cover and sends the cover (480px JPEG) up, so every device shows it.
+- The reader is our own, no library: it unzips the EPUB in the browser (`DecompressionStream`), reads the book's contents list and shows one part at a time as plain scrolling text (Back / Next, Contents, text size, left/right arrow keys). Only plain reading matter is copied onto the page (a fixed list of tags; no scripts, styles, forms or SVG), and the book's own ids get a `bk-` prefix. The book's own styling is dropped on purpose so day and night look right.
+- PDFs open in the device's own PDF viewer in a new tab (needs the PC on); no place is kept for them.
+- Where he stopped (part + how far down) is kept per book in the helper as the owner doc `books` (`/data/books`, the newer of two devices wins book by book, up to 300), copy on the device in `localStorage 'lair.books'`; Home shows "Carry on: <title>".
+- An EPUB that has been opened is kept on that device (Cache Storage `lair-books-v1`; `sw.js` never deletes it), so it opens with the PC off; ⋯ › Take off this device removes it. With the PC asleep the shelf shows only those.
+- Locked (DRM) books from shops cannot be opened; the reader says so.
 
 ## Photos extras (Dec 2026)
 Library has Jump to: pick a month (`/api/photos/months`, then `/api/photos/list?from=YYYY-MM`) and the timeline starts there, with "Back to the newest" on top. The viewer shows the date taken.

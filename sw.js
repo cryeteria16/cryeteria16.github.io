@@ -3,10 +3,11 @@
 // so the app still opens when there is no connection. The newest copy from the internet always wins.
 // It never touches sign-in, or anything going to the always-on helper or the PC.
 // Songs saved on the phone are kept and played by js/music.js ("lair-music-v1"), not by this file.
+// Books opened on this device are kept by js/books.js ("lair-books-v1"), not by this file.
 // Second job: play videos that were saved on this device (lair.js keeps them in "lair-videos-v1" in
 // 8 MB pieces). The video player asks /_video/<id>/play for bits of the file; this answers from the pieces.
 
-const SHELL = 'lair-os-v25';
+const SHELL = 'lair-os-v26';
 const VIDEOS = 'lair-videos-v1';
 const VIDEO_PATH = /^\/_video\/([a-f0-9]{32})\/play$/;
 const SHELL_PATHS = /^\/(lair(\.html)?|manifest\.json|(css|js|icons)\/[^?]+)$/;

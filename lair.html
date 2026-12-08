@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
 <script src="/js/light.js?v=1"></script>
-<link rel="stylesheet" href="/css/lair.css?v=23">
+<link rel="stylesheet" href="/css/lair.css?v=24">
 </head>
 <body class="auth-pending signed-out">
 
@@ -168,6 +168,12 @@
       <button class="card wide row-tile need-music" data-go="music" id="tile-music">
         <span class="tile-icon rose"><svg class="ic"><use href="#i-music"/></svg></span>
         <span class="row-text"><span class="row-title">Music</span><span class="tile-label soft">Your songs and playlists, on the phone too</span></span>
+        <svg class="ic chev"><use href="#i-chev"/></svg>
+      </button>
+
+      <button class="card wide row-tile owner-only" data-go="books" id="tile-books">
+        <span class="tile-icon violet"><svg class="ic"><use href="#i-book"/></svg></span>
+        <span class="row-text"><span class="row-title">Books</span><span class="tile-label soft" id="books-sub">Your ebooks, with a reader</span></span>
         <svg class="ic chev"><use href="#i-chev"/></svg>
       </button>
 
@@ -398,6 +404,34 @@
     <div id="jr-list" class="jr-list"></div>
   </section>
 
+  <!-- ================= BOOKS ================= -->
+  <section id="view-books" class="view" aria-label="Books">
+    <div class="page-head">
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Books</h1></div>
+      <div class="head-actions"><button class="round accent" id="books-add" aria-label="Add books"><svg class="ic"><use href="#i-plus"/></svg></button></div>
+    </div>
+    <input type="file" id="books-input" accept=".epub,.pdf,application/epub+zip,application/pdf" multiple hidden>
+    <p class="empty" id="books-note" hidden></p>
+    <div class="bk-grid" id="books-grid"></div>
+  </section>
+
+  <section id="view-reader" class="view" aria-label="Reading">
+    <div class="page-head">
+      <div class="page-title-wrap"><button class="round" id="rd-back" aria-label="Back to Books"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title rd-title" id="rd-title"></h1></div>
+      <div class="head-actions">
+        <button class="round" id="rd-smaller" aria-label="Smaller text"><span class="rd-a small" aria-hidden="true">A</span></button>
+        <button class="round" id="rd-bigger" aria-label="Bigger text"><span class="rd-a" aria-hidden="true">A</span></button>
+        <button class="round" id="rd-toc" aria-label="Contents"><svg class="ic"><use href="#i-list"/></svg></button>
+      </div>
+    </div>
+    <article class="card rd-page" id="rd-page"></article>
+    <div class="rd-bar">
+      <button class="btn" id="rd-prev">Back</button>
+      <span class="rd-mid"><span id="rd-where" aria-live="polite"></span><span class="bar"><span class="bar-fill" id="rd-fill"></span></span></span>
+      <button class="btn btn-primary" id="rd-next">Next</button>
+    </div>
+  </section>
+
   <!-- ================= WISHLIST ================= -->
   <section id="view-wishlist" class="view" aria-label="Wishlist">
     <div class="page-head">
@@ -577,6 +611,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=24"></script>
+<script type="module" src="/js/lair.js?v=25"></script>
 </body>
 </html>

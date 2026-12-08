@@ -129,7 +129,8 @@ const isPerson = () => who.role === 'person';
 const may = (area) => !isPerson() || (who.areas || []).includes(area);
 const VIEW_AREA = { photos: 'photos', videos: 'movies', documents: 'documents', music: 'music' };
 const DESK_VIEWS = ['calendar', 'journal', 'board', 'wishlist']; // his own desk things (js/desk.js), owner only
-const viewAllowed = (v) => (v === 'radar' || DESK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
+const BOOK_VIEWS = ['books', 'reader']; // his ebooks (js/books.js), owner only
+const viewAllowed = (v) => (v === 'radar' || DESK_VIEWS.includes(v) || BOOK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
 function applyWho() {
   document.body.classList.toggle('person', isPerson());
   for (const a of ['photos', 'files', 'movies', 'documents', 'music']) document.body.classList.toggle(`no-${a}`, !may(a));
@@ -156,20 +157,22 @@ async function checkWho() {
 }
 
 // ================= navigation =================
-const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', ...DESK_VIEWS];
+const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', ...DESK_VIEWS, ...BOOK_VIEWS];
 const onOpen = {}; // view -> run once when first shown
 let current = 'home';
 function openView(target) {
   if (!VIEWS.includes(target) || !viewAllowed(target)) target = 'home';
+  if (current === 'reader' && target !== 'reader') booksMod?.leave(); // keep the place in the book
   current = target;
   document.querySelectorAll('.tab[data-target]').forEach(t => { const on = t.dataset.target === target; t.classList.toggle('active', on); if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === `view-${target}`));
   if (onOpen[target]) { const fn = onOpen[target]; delete onOpen[target]; fn(); }
-  if (target === 'home') pollStatus();
+  if (target === 'home') { pollStatus(); paintBooksTile(); }
   if (target === 'radar') loadRadar();
   if (target === 'documents' && docsReady) { renderDates(); loadDocs(); }
   if (target === 'music' && music) music.shown();
   if (DESK_VIEWS.includes(target)) loadDesk().then((m) => { if (current === target) m.show(target); }).catch(() => showToast('Could not open that. Check your connection.', 'error'));
+  if (BOOK_VIEWS.includes(target)) loadBooks().then((m) => { if (current === target) m.show(target); }).catch(() => showToast('Could not open Books. Check your connection.', 'error'));
   history.replaceState(null, '', target === 'home' ? location.pathname : `#${target}`);
   window.scrollTo(0, 0);
 }
@@ -1739,12 +1742,31 @@ function loadDesk() {
   return deskReady;
 }
 
+// ================= Books (their own file, js/books.js, loaded the first time Books is opened) =================
+const BOOKS_JS = './books.js?v=1';
+let booksReady = null; let booksMod = null;
+function loadBooks() {
+  booksReady ||= import(BOOKS_JS).then((m) => {
+    m.init({ $, esc, icon, store, api, postJSON, fetchWithAuth, PC: TUNNEL_URL, edge, edgeJSON, sendFile, showToast, showConfirm, openSheet, closeSheet, actionSheet, openView });
+    booksMod = m; return m;
+  });
+  booksReady.catch(() => { booksReady = null; });
+  return booksReady;
+}
+// Home shows the book he read last
+function paintBooksTile() {
+  const marks = store.get('lair.books') || {};
+  const last = Object.values(marks).filter((m) => m && m.title && m.pct > 0 && m.pct < 0.995).sort((a, b) => (b.at || 0) - (a.at || 0))[0];
+  $('books-sub').textContent = last ? `Carry on: ${last.title} · ${Math.max(1, Math.round(last.pct * 100))}%` : 'Your ebooks, with a reader';
+}
+paintBooksTile();
+
 // Keeps The Lair's own page, styles and scripts on this device, so it still opens with no signal
 // (for songs saved on the phone). Nothing private is kept by it: only the files anyone can load.
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, ...mine] });
   }).catch(() => {});
 }
 
