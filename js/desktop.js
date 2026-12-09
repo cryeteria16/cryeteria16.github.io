@@ -149,20 +149,38 @@ const APPS = {
     body: () => `<div class="banner">${pic('lair')}<div><b>The Lair</b><small>private · sign in</small></div></div><div class="pane"><p>This part of the computer is locked. It is only for Ibad.</p><div class="keys"><a class="btn" href="/lair">Sign in</a></div></div>` },
   pdf: { title: 'PDF Tool', icon: 'pdf', link: '/pdf.html' }, // a shortcut: the PDF compiler page (pdf.html), opens in a new tab, no window
   hub: { title: 'Hub', icon: 'hub', link: 'https://script.google.com/macros/s/AKfycbzDN2HIu0VYA1UJBJ_1YKBCj8MSAF0sUC-WGwuRYzAQ6vlJIWVU3-307tbiemi9KIMRiQ/exec' }, // a shortcut: opens the web app in a new tab, no window
-  hello: { title: 'Say Hello', icon: 'mail', w: 400, h: 300, status: () => ['', ''],
+  hello: { title: 'Say Hello', icon: 'mail', w: 420, h: 440, status: () => ['', ''],
     body() {
       const rows = [];
       const email = emailOf(profile);
-      if (email) rows.push(`<a class="row" href="mailto:${esc(email)}"><span>Email</span><small>${esc(email)}</small></a>`);
       for (const [key, name] of [['ig', 'Instagram'], ['x', 'X'], ['git', 'GitHub']]) {
         const url = webLink(profile.socials?.[key]);
         if (url) rows.push(`<a class="row" href="${esc(url)}" target="_blank" rel="me noopener noreferrer"><span>${name}</span><small>open</small></a>`);
       }
-      rows.push(`<a class="row" href="${YOUTUBE}" target="_blank" rel="me noopener noreferrer"><span>YouTube</span><small>@cryeteria</small></a>`);
       if (email || text(profile.vcardPhone)) rows.push('<button class="row" type="button" data-vcard><span>Save to contacts</span><small>contact card</small></button>');
-      return `<div class="rows top">${rows.join('')}</div>`;
+      // a message to his email (his ask, Dec 2026): Send opens the visitor's own email app with the message filled in. Nothing is sent from this page.
+      const form = email ? `<form class="hello" data-hello novalidate>
+        <p>Write me a message. Send opens your email app with it filled in.</p>
+        <label>Your name<input name="name" type="text" maxlength="80" autocomplete="name"></label>
+        <label>Message<textarea name="msg" rows="5" maxlength="4000"></textarea></label>
+        <div class="hello-foot"><small data-hello-note>${esc(email)}</small><button type="submit">Send</button></div>
+      </form>` : '';
+      if (!form && !rows.length) return '<p class="hello-none">Nothing here just now. Please try again in a moment.</p>';
+      return form + (rows.length ? `<div class="rows${email ? '' : ' top'}">${rows.join('')}</div>` : '');
     },
-    mount: (el) => el.addEventListener('click', (e) => { if (e.target.closest('[data-vcard]')) saveContact(); }) },
+    mount: (el) => {
+      el.addEventListener('click', (e) => { if (e.target.closest('[data-vcard]')) saveContact(); });
+      el.addEventListener('submit', (e) => {
+        const f = e.target.closest('[data-hello]'); if (!f) return;
+        e.preventDefault();
+        const email = emailOf(profile), msg = f.elements.msg.value.trim(), name = f.elements.name.value.trim().replace(/\s+/g, ' ');
+        const note = f.querySelector('[data-hello-note]');
+        if (!msg) { note.textContent = 'Write a message first.'; f.elements.msg.focus(); return; }
+        if (!email) return;
+        location.href = `mailto:${email}?subject=${encodeURIComponent(name ? 'Hello from ' + name : 'Hello')}&body=${encodeURIComponent(msg + (name ? '\n\n' + name : ''))}`;
+        note.textContent = 'Your email app should open now. If it does not, write to ' + email;
+      });
+    } },
 };
 const onDesktop = () => ['welcome', 'film', ...(photos.length ? ['photos'] : []), 'videos', 'lair', 'hub', 'pdf', 'hello'];
 

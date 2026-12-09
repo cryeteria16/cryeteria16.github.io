@@ -142,6 +142,16 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .row { display: flex; justify-content: space-between; gap: 12px; width: 100%; text-align: left; padding: 7px 9px; color: inherit; text-decoration: none; }
 a.row:hover, a.row:focus-visible, button.row:hover { background: var(--sel); color: var(--seltext); outline: 0; }
 .rows.top { margin-top: 10px; }
+.hello { margin: 10px; display: grid; gap: 8px; }
+.hello p { margin: 0; }
+.hello-none { margin: 14px 12px; }
+.hello label { display: grid; gap: 3px; }
+.hello input, .hello textarea { font: inherit; font-size: 16px; color: inherit; background: var(--paper); border: 1px solid var(--line); padding: 6px 8px; width: 100%; box-sizing: border-box; border-radius: 0; }
+.hello textarea { resize: vertical; min-height: 96px; }
+.hello input:focus-visible, .hello textarea:focus-visible { outline: 2px solid var(--sel); outline-offset: 0; }
+.hello-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.hello-foot small { opacity: .75; overflow-wrap: anywhere; }
+.hello-foot button { font: inherit; padding: 6px 18px; min-height: 34px; background: var(--sel); color: var(--seltext); border: 1px solid var(--line); cursor: pointer; flex-shrink: 0; }
 .status a { color: inherit; }
 .row.on { background: var(--sel); color: var(--seltext); }
 .row small { opacity: .75; white-space: nowrap; }
