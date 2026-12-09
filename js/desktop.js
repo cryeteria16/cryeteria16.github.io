@@ -34,6 +34,7 @@ const art = {
   picture: `<rect x="3" y="6" width="26" height="21" fill="${C}"/><rect x="6.5" y="9.5" width="19" height="14" fill="#a9c8d6" stroke-width="1"/><path d="M6.5 23.5l6.5-8 5 5 3-3 4.500 6z" fill="#6f8c52" stroke-width="1"/><circle cx="21" cy="13.500" r="2" fill="${A}" stroke="none"/>`,
   video: `<rect x="3" y="7" width="26" height="19" rx="2" fill="#2a2622"/><path d="M13 11.500v10l9-5z" fill="${A}"/>`,
   lair: `<rect x="3" y="5" width="26" height="18" rx="2" fill="${G}"/><rect x="6" y="8" width="20" height="12" fill="#2a2542" stroke-width="1"/><circle cx="16" cy="12.500" r="2" fill="${A}" stroke="none"/><rect x="15.300" y="13.500" width="1.400" height="4.500" fill="${A}" stroke="none"/><path d="M12 23h8v3h-8zM8 26h16v3H8z" fill="${G}"/>`,
+  pdf: `<path d="M7 3h13l6 6v20H7z" fill="${C}"/><path d="M20 3v6h6z" fill="${G}"/><rect x="3" y="15" width="20" height="9" rx="1.500" fill="#c0392b"/><path d="M6.500 21.500v-4h1.300a1.200 1.200 0 0 1 0 2.400H6.500M11.500 17.500v4h1a2 2 0 0 0 0-4zM17 21.500v-4h2.500M17 19.600h2" stroke="#fff" stroke-width="1.100" fill="none"/>`,
   hub: `<rect x="3" y="5" width="26" height="22" rx="1.500" fill="${C}"/><path d="M3 10h26"/><rect x="3.800" y="5.800" width="24.400" height="3.400" fill="#5b3d8f" stroke="none"/><path d="M9 23v-5M14 23v-9M19 23v-6M24 23v-11" stroke-width="3" stroke="${A}"/><path d="M7 23.500h19" stroke-width="1.200"/>`,
   mail: `<rect x="3" y="8" width="26" height="17" fill="${C}"/><path d="M3 8l13 10 13-10" fill="none"/>`,
   bulb: `<path d="M16 4c-6 0-9 6-6 11 2 3 3 4 3 6h6c0-2 1-3 3-6 3-5 0-11-6-11z" fill="${A}"/><rect x="13" y="21.500" width="6" height="5" fill="#6b5a48"/>`,
@@ -146,6 +147,7 @@ const APPS = {
     } },
   lair: { title: 'The Lair', icon: 'lair', w: 350, h: 250, status: () => ['private', ''],
     body: () => `<div class="banner">${pic('lair')}<div><b>The Lair</b><small>private · sign in</small></div></div><div class="pane"><p>This part of the computer is locked. It is only for Ibad.</p><div class="keys"><a class="btn" href="/lair">Sign in</a></div></div>` },
+  pdf: { title: 'PDF Tool', icon: 'pdf', link: '/pdf.html' }, // a shortcut: the PDF compiler page (pdf.html), opens in a new tab, no window
   hub: { title: 'Hub', icon: 'hub', link: 'https://script.google.com/macros/s/AKfycbzDN2HIu0VYA1UJBJ_1YKBCj8MSAF0sUC-WGwuRYzAQ6vlJIWVU3-307tbiemi9KIMRiQ/exec' }, // a shortcut: opens the web app in a new tab, no window
   hello: { title: 'Say Hello', icon: 'mail', w: 400, h: 300, status: () => ['', ''],
     body() {
@@ -162,7 +164,7 @@ const APPS = {
     },
     mount: (el) => el.addEventListener('click', (e) => { if (e.target.closest('[data-vcard]')) saveContact(); }) },
 };
-const onDesktop = () => ['welcome', 'film', ...(photos.length ? ['photos'] : []), 'videos', 'lair', 'hub', 'hello'];
+const onDesktop = () => ['welcome', 'film', ...(photos.length ? ['photos'] : []), 'videos', 'lair', 'hub', 'pdf', 'hello'];
 
 function saveContact() {
   const oneLine = (v) => v.replace(/[\r\n]+/g, ' ');
