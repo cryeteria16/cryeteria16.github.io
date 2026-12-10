@@ -396,7 +396,11 @@
   var COLORS = ['#111111', '#D62828', '#1D4ED8', '#15803D'], COLOR_NAMES = ['Black', 'Red', 'Blue', 'Green'];
   var TEXT_PT = [10, 14, 20], PEN_PT = [1.5, 3, 5];
   function norm(d) { return ((d % 360) + 360) % 360; }
-  function copy(m) { return { k: m.k, p: m.p.map(function (q) { return [q[0], q[1]]; }), c: m.c, z: m.z, t: m.t, a: m.a }; }
+  // website copy: words changed with Edit text keep the look of the words they replace (f: sans/serif/mono, b: bold, i: italic),
+  // and a cover (box) can take the colour of the page behind it (c)
+  function copy(m) { return { k: m.k, p: m.p.map(function (q) { return [q[0], q[1]]; }), c: m.c, z: m.z, t: m.t, a: m.a, f: m.f, b: m.b, i: m.i }; }
+  function famCss(m) { return m.f === 'serif' ? '"Times New Roman", Times, serif' : m.f === 'mono' ? '"Courier New", Courier, monospace' : 'Helvetica, Arial, sans-serif'; }
+  function fontCss(m, px) { return (m.i ? 'italic ' : '') + (m.b ? 'bold ' : '') + px + 'px ' + famCss(m); }
 
   // where a page of size W x H (as seen), turned by rot, lands on a sheet SW x SH: the same rule as the merge
   function frame(W, H, rot, SW, SH, margin, rotateLandscape) {
@@ -420,7 +424,7 @@
       if (m.k === 'box' || m.k === 'hl') {
         var a = F.toSheet(m.p[0]), b = F.toSheet(m.p[1]);
         cx.save();
-        if (m.k === 'hl') { cx.globalAlpha = 0.4; cx.globalCompositeOperation = 'multiply'; cx.fillStyle = '#FFE600'; } else cx.fillStyle = '#ffffff';
+        if (m.k === 'hl') { cx.globalAlpha = 0.4; cx.globalCompositeOperation = 'multiply'; cx.fillStyle = '#FFE600'; } else cx.fillStyle = m.c || '#ffffff';
         cx.fillRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
         cx.restore();
       } else if (m.k === 'pen') {
@@ -432,7 +436,7 @@
       } else if (m.k === 'text') {
         var o = F.toSheet(m.p[0]), size = F.len(m.z);
         cx.save(); cx.translate(o[0], o[1]); cx.rotate(norm(m.a + F.tot) * Math.PI / 180);
-        cx.fillStyle = m.c; cx.font = size + 'px Helvetica, Arial, sans-serif'; cx.textBaseline = 'alphabetic';
+        cx.fillStyle = m.c; cx.font = fontCss(m, size); cx.textBaseline = 'alphabetic';
         String(m.t).split('\n').forEach(function (l, n) { cx.fillText(l, 0, n * size * LH); });
         cx.restore();
       }
@@ -444,10 +448,10 @@
   // words with letters the PDF's built-in font does not have (Arabic and others) are added as a sharp picture of the words
   function textPicture(m, size) {
     var K = 4, px = size * K, lines = String(m.t).split('\n');
-    var probe = document.createElement('canvas').getContext('2d'); probe.font = px + 'px Helvetica, Arial, sans-serif';
+    var probe = document.createElement('canvas').getContext('2d'); probe.font = fontCss(m, px);
     var w = 1; lines.forEach(function (l) { w = Math.max(w, probe.measureText(l).width); });
     var cv = document.createElement('canvas'); cv.width = Math.ceil(w + px * 0.3); cv.height = Math.ceil((lines.length - 1) * px * LH + px * 1.4);
-    var cx = cv.getContext('2d'); cx.font = px + 'px Helvetica, Arial, sans-serif'; cx.fillStyle = m.c; cx.textBaseline = 'alphabetic';
+    var cx = cv.getContext('2d'); cx.font = fontCss(m, px); cx.fillStyle = m.c; cx.textBaseline = 'alphabetic';
     lines.forEach(function (l, n) { cx.fillText(l, 0, px + n * px * LH); });
     return { url: cv.toDataURL('image/png'), w: cv.width / K, h: cv.height / K, up: size };   // up: from the first line's baseline to the picture's top
   }
@@ -461,7 +465,7 @@
         if (m.k === 'box' || m.k === 'hl') {
           var a = F.toSheet(m.p[0]), b = F.toSheet(m.p[1]);
           var o = { x: Math.min(a[0], b[0]), y: A4H - Math.max(a[1], b[1]), width: Math.abs(a[0] - b[0]), height: Math.abs(a[1] - b[1]) };
-          if (m.k === 'hl') { o.color = L.rgb(1, 0.9, 0); o.opacity = 0.4; if (L.BlendMode && L.BlendMode.Multiply) o.blendMode = L.BlendMode.Multiply; } else o.color = L.rgb(1, 1, 1);
+          if (m.k === 'hl') { o.color = L.rgb(1, 0.9, 0); o.opacity = 0.4; if (L.BlendMode && L.BlendMode.Multiply) o.blendMode = L.BlendMode.Multiply; } else o.color = m.c ? hex(L, m.c) : L.rgb(1, 1, 1);
           pg.drawRectangle(o); return;
         }
         if (m.k === 'pen') {
@@ -474,8 +478,11 @@
         }
         if (m.k !== 'text' || !String(m.t).trim()) return;
         var o2 = F.toSheet(m.p[0]), size = F.len(m.z), th = norm(m.a + F.tot), rad = th * Math.PI / 180, sin = Math.sin(rad), cos = Math.cos(rad);
-        if (/^[\x20-\x7E\n]*$/.test(m.t)) {
-          var fp = out.__pteFont || (out.__pteFont = out.embedFont(L.StandardFonts.Helvetica));
+        // the PDF's built-in fonts also have accented letters, curly quotes, dashes, bullets and the euro sign
+        if (/^[\x20-\x7E\n -ÿ–—‘’“”•…€]*$/.test(m.t)) {
+          var base = m.f === 'serif' ? 'TimesRoman' : m.f === 'mono' ? 'Courier' : 'Helvetica', slant = base === 'TimesRoman' ? 'Italic' : 'Oblique';
+          var sf = base + (m.b ? 'Bold' : '') + (m.i ? slant : ''), fonts = out.__pteFonts || (out.__pteFonts = {});
+          var fp = fonts[sf] || (fonts[sf] = out.embedFont(L.StandardFonts[sf]));
           return fp.then(function (font) {
             String(m.t).split('\n').forEach(function (line, n) {
               var d = n * size * LH;
@@ -498,6 +505,7 @@
   var E = null;
   var TOOLS = [
     { k: 'move', label: 'Move', hint: 'Tap something you added to pick it, then drag to move it. Delete removes it.', ic: '<path d="M5 3l14 8-6 2-2 6z"/>' },
+    { k: 'edit', label: 'Edit text', hint: 'Tap words already on the page (they have a dotted outline) to change them. The old words are covered and yours go in their place. Empty the box to remove the words.', ic: '<path d="M4 7V5h10v2"/><path d="M9 5v12"/><path d="M7 17h4"/><path d="M14.5 19.5l5.8-5.8a1.4 1.4 0 0 0-2-2l-5.8 5.8-.5 2.5z"/>' },
     { k: 'text', label: 'Text', hint: 'Tap where the words should go, then type. Tap words you added to change them.', ic: '<path d="M5 6V4h14v2"/><path d="M12 4v16"/><path d="M9 20h6"/>' },
     { k: 'pen', label: 'Draw', hint: 'Draw with your finger or the mouse, for example a signature or a tick.', ic: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>' },
     { k: 'hl', label: 'Highlight', hint: 'Drag over the part you want to highlight in yellow.', ic: '<path d="M9 11l-5 5v4h4l5-5"/><path d="M13 7l4 4"/><path d="M15 5l4 4-8 8-4-4z"/>' },
@@ -617,6 +625,11 @@
       cx.drawImage(E.big, -F.W * F.s / 2, -F.H * F.s / 2, F.W * F.s, F.H * F.s); cx.restore();
     }
     paint(cx, E.marks, F, E.editing);
+    if (E.tool === 'edit' && E.lines && E.editing < 0) {                // the words that can be changed: a dotted outline
+      cx.save(); cx.strokeStyle = 'rgba(42,107,224,.6)'; cx.lineWidth = 1; cx.setLineDash([3, 3]);
+      E.lines.forEach(function (s) { if (covered(s)) return; var r = lineBox(s); cx.strokeRect(r[0], r[1], r[2] - r[0], r[3] - r[1]); });
+      cx.restore();
+    }
     var d = E.drag;
     if (d && d.cur) paint(cx, [d.cur], F);
     if (E.sel > -1 && E.sel !== E.editing && E.marks[E.sel]) {
@@ -630,7 +643,7 @@
     var F = E.F, xs = [], ys = [];
     if (m.k === 'text') {
       var cx = E.cv.getContext('2d'), size = F.len(m.z), lines = String(m.t || ' ').split('\n'), w = size;
-      cx.save(); cx.font = size + 'px Helvetica, Arial, sans-serif';
+      cx.save(); cx.font = fontCss(m, size);
       lines.forEach(function (l) { w = Math.max(w, cx.measureText(l).width); }); cx.restore();
       var o = F.toSheet(m.p[0]), th = norm(m.a + F.tot) * Math.PI / 180, cos = Math.cos(th), sin = Math.sin(th);
       [[0, -size * 0.9], [w, -size * 0.9], [w, (lines.length - 1) * size * LH + size * 0.3], [0, (lines.length - 1) * size * LH + size * 0.3]].forEach(function (c) {
@@ -668,6 +681,12 @@
     E.el.querySelector('[data-pte="del"]').disabled = !m;
     E.el.querySelector('.pte-hint').textContent = TOOLS.filter(function (x) { return x.k === E.tool; })[0].hint;
     E.cv.style.cursor = E.tool === 'move' ? 'default' : E.tool === 'text' ? 'text' : 'crosshair';
+    if (E.tool === 'edit') {
+      loadLines();
+      var note = E.lineNote || (E.lineMiss ? 'Tap right on the words with a dotted outline.' : '');
+      if (note) E.el.querySelector('.pte-hint').textContent = note;
+      E.cv.style.cursor = 'text';
+    } else E.lineMiss = false;
   }
 
   function onClick(e) {
@@ -708,6 +727,8 @@
     if (E.tool === 'move') {
       h = hit(p[0], p[1]); E.sel = h;
       if (h > -1) E.drag = { k: 'move', last: p, moved: false };
+    } else if (E.tool === 'edit') {
+      editLine(p); return;
     } else if (E.tool === 'text') {
       h = hit(p[0], p[1]);
       if (h > -1 && E.marks[h].k === 'text') { editText(h); return; }
@@ -758,6 +779,7 @@
     var left = Math.max(0, Math.min(E.dw - 40, o[0])), top = Math.max(0, o[1] - size * 0.95);
     ta.style.left = left + 'px'; ta.style.top = top + 'px';
     ta.style.fontSize = size + 'px'; ta.style.lineHeight = LH; ta.style.color = m.c;
+    ta.style.fontFamily = famCss(m); ta.style.fontWeight = m.b ? '700' : '400'; ta.style.fontStyle = m.i ? 'italic' : 'normal';
     ta.style.width = Math.max(60, E.dw - left - 2) + 'px';
     sizeTa();
   }
@@ -772,6 +794,13 @@
     if (!E || E.editing < 0) return;
     var i = E.editing, m = E.marks[i], val = E.ta.value.replace(/\s+$/, ''), fresh = E.fresh;
     E.editing = -1; E.fresh = false; E.ta.hidden = true;
+    if (E.pend && E.pend.m === m) {                                   // words picked with Edit text
+      var pd = E.pend; E.pend = null;
+      if (val === pd.orig) { E.marks = E.undo.pop(); E.dirty = pd.dirty; E.sel = -1; }   // not changed: take the cover off again
+      else if (!val) { E.marks.splice(i, 1); E.sel = -1; }                               // emptied: the words stay covered
+      else m.t = val;
+      bar(); draw(); return;
+    }
     if (fresh) {
       E.marks.splice(i, 1); E.sel = -1;
       if (val) { keep(); m.t = val; E.marks.push(m); E.sel = E.marks.length - 1; }
@@ -780,7 +809,390 @@
     bar(); draw();
   }
 
+  /* ---- Edit text: change words already on the page. They are covered (in the colour of the page behind them) and the
+     new words are written in the same place, size, colour and nearest font. PTW.read (word.js) finds the words. ---- */
+  function loadLines() {
+    if (!E || E.lines || E.lineBusy) return;
+    var me = E, it = E.t.it;
+    if (it.kind === 'image' || !window.PTW) {
+      E.lines = []; E.lineNote = 'This page is a picture, so its words cannot be picked. Use Cover to hide words and Text to write new ones.';
+      return;
+    }
+    E.lineBusy = true; E.lineNote = 'Finding the words on this page...';
+    window.PTE.host.pjs().then(function (lib) {
+      if (!it.pjs) it.pjs = lib.getDocument({ data: new Uint8Array(it.bytes) }).promise;
+      return it.pjs.then(function (doc) { return doc.getPage(me.t.n + 1); }).then(function (page) { return window.PTW.read(lib, page); });
+    }).then(function (r) {
+      if (E !== me) return;
+      var L = [];
+      r.lines.forEach(function (l) {
+        l.segs.forEach(function (s) {
+          L.push({ x0: s.x0 / r.w, x1: s.x1 / r.w, y: s.y / r.h, top: s.top / r.h, bottom: s.bottom / r.h, z: s.size / r.w, pw: r.w, ph: r.h, text: s.text, fam: s.fam, b: s.b, i: s.i });
+        });
+      });
+      E.lineBusy = false; E.lines = L;
+      E.lineNote = L.length ? '' : 'No words that can be changed were found on this page (it may be a scan). Use Cover to hide words and Text to write new ones.';
+      bar(); draw();
+    }).catch(function () {
+      if (E !== me) return;
+      E.lineBusy = false; E.lines = []; E.lineNote = 'Could not read the words on this page. Use Cover and Text instead.'; bar();
+    });
+  }
+  function lineBox(s) {
+    var a = E.F.toSheet([s.x0, s.top]), b = E.F.toSheet([s.x1, s.bottom]);
+    return [Math.min(a[0], b[0]) - 2, Math.min(a[1], b[1]) - 2, Math.max(a[0], b[0]) + 2, Math.max(a[1], b[1]) + 2];
+  }
+  function covered(s) {
+    var cx = (s.x0 + s.x1) / 2, cy = (s.top + s.bottom) / 2;
+    return E.marks.some(function (m) {
+      return m.k === 'box' && cx >= Math.min(m.p[0][0], m.p[1][0]) && cx <= Math.max(m.p[0][0], m.p[1][0]) && cy >= Math.min(m.p[0][1], m.p[1][1]) && cy <= Math.max(m.p[0][1], m.p[1][1]);
+    });
+  }
+  // the colour of the words and of the page right around them, read from the sharp page picture
+  function sample(s) {
+    var src = E.big, out = { c: COLORS[0], bg: '' };
+    if (!src) return out;
+    try {
+      var W = src.naturalWidth || src.width, H = src.naturalHeight || src.height, pad = 3;
+      var x0 = Math.max(0, Math.floor(s.x0 * W) - pad), y0 = Math.max(0, Math.floor(s.top * H) - pad);
+      var w = Math.min(W, Math.ceil(s.x1 * W) + pad) - x0, h = Math.min(H, Math.ceil(s.bottom * H) + pad) - y0;
+      if (w < 4 || h < 4) return out;
+      var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      var cx = cv.getContext('2d'); cx.drawImage(src, x0, y0, w, h, 0, 0, w, h);
+      var d = cx.getImageData(0, 0, w, h).data, ring = [[], [], []], x, y, k;
+      for (y = 0; y < h; y++) for (x = 0; x < w; x++) if (x < 2 || y < 2 || x >= w - 2 || y >= h - 2) { k = (y * w + x) * 4; ring[0].push(d[k]); ring[1].push(d[k + 1]); ring[2].push(d[k + 2]); }
+      var bg = ring.map(function (a) { a.sort(function (p, q) { return p - q; }); return a[a.length >> 1]; }), best = -1, col = null;
+      for (k = 0; k < d.length; k += 4) {
+        var dist = Math.abs(d[k] - bg[0]) + Math.abs(d[k + 1] - bg[1]) + Math.abs(d[k + 2] - bg[2]);
+        if (dist > best) { best = dist; col = [d[k], d[k + 1], d[k + 2]]; }
+      }
+      var hx = function (c) { return '#' + c.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join(''); };
+      if (bg[0] < 245 || bg[1] < 245 || bg[2] < 245) out.bg = hx(bg);
+      if (col && best > 90) out.c = hx(col);
+    } catch (e) {}
+    return out;
+  }
+  function editLine(p) {
+    var h = hit(p[0], p[1]);
+    if (h > -1 && E.marks[h].k === 'text') { editText(h); return; }
+    if (!E.lines) { bar(); return; }
+    var best = null;
+    E.lines.forEach(function (s) {
+      if (covered(s)) return;
+      var r = lineBox(s);
+      if (p[0] >= r[0] - 4 && p[0] <= r[2] + 4 && p[1] >= r[1] - 3 && p[1] <= r[3] + 3) {
+        var ar = (r[2] - r[0]) * (r[3] - r[1]);
+        if (!best || ar < best.ar) best = { s: s, ar: ar };
+      }
+    });
+    if (!best) { E.lineMiss = true; bar(); draw(); return; }
+    E.lineMiss = false;
+    var s = best.s, col = sample(s), dx = 1 / s.pw, dy = 1 / s.ph, dirty = E.dirty;
+    keep();
+    var box = { k: 'box', p: [[s.x0 - dx, s.top - dy], [s.x1 + dx, s.bottom + dy]] };
+    if (col.bg) box.c = col.bg;
+    var m = { k: 'text', p: [[s.x0, s.y]], c: col.c, z: s.z, t: s.text, a: 0, f: s.fam, b: s.b, i: s.i };
+    E.marks.push(box, m);
+    E.pend = { m: m, orig: s.text, dirty: dirty };
+    editText(E.marks.length - 1);
+  }
   window.PTE = { frame: frame, paint: paint, stamp: stamp, open: open, host: null };
+})();
+
+/* Website copy only: Save as Word, and the reading of a page's words that Edit text in editor.js uses.
+   Everything happens in the visitor's browser with pdf.js; nothing is uploaded.
+   PTW.read(lib, page)      the page's words as lines (pieces split where there is a wide gap), in points of the page as seen
+   PTW.make(tiles, pjs)     a .docx of the pages in their order: the words as paragraphs with their size, bold and italic.
+                            It reads each page's own file, so words covered in this tool are left out and words written
+                            in it are added. A page with no words of its own (a scan, a photo) goes in as a picture. */
+(function () {
+  'use strict';
+  var RTL = /[֐-ࣿיִ-﷿ﹰ-﻿]/;
+
+  function family(name, generic) {
+    var n = String(name || '').replace(/^[A-Z]{6}\+/, '');
+    if (/courier|mono|consol/i.test(n)) return 'mono';
+    if (/times|serif|georgia|garamond|cambria|minion|palatino|book ?antiqua|bodoni|caslon/i.test(n) && !/sans/i.test(n)) return 'serif';
+    if (/arial|helvetica|calibri|verdana|tahoma|segoe|roboto|open ?sans|lato|gill|futura|sans/i.test(n)) return 'sans';
+    if (generic === 'monospace') return 'mono';
+    if (generic === 'serif') return 'serif';
+    return 'sans';
+  }
+  // the font's name as Word knows it (only common ones; others fall back to the family's usual font)
+  function wordFont(name, fam) {
+    var n = String(name || '').replace(/^[A-Z]{6}\+/, '').replace(/[-,].*$/, '').replace(/(PS)?MT$|PSMT$|PS$/, '');
+    var known = { Arial: 'Arial', Helvetica: 'Arial', Calibri: 'Calibri', Cambria: 'Cambria', Georgia: 'Georgia', Verdana: 'Verdana', Tahoma: 'Tahoma',
+      TimesNewRoman: 'Times New Roman', Times: 'Times New Roman', CourierNew: 'Courier New', Courier: 'Courier New', SegoeUI: 'Segoe UI', Garamond: 'Garamond', Aptos: 'Aptos' };
+    var k = n.replace(/\s+/g, '');
+    if (known[k]) return known[k];
+    return fam === 'serif' ? 'Times New Roman' : fam === 'mono' ? 'Courier New' : 'Calibri';
+  }
+
+  /* ---------- a page's words as lines ---------- */
+  // opts (Save as Word): covers = boxes (0..1 of the page) whose words are hidden on the page, so left out;
+  // extra = words written on the page in this tool, in points, as { t, x, y, size, f, b, i }
+  function read(lib, page, opts) {
+    var vp = page.getViewport({ scale: 1 }), fonts = {}, covers = (opts && opts.covers) || [], had = 0;
+    return page.getOperatorList().catch(function () {}).then(function () { return page.getTextContent(); }).then(function (tc) {
+      var items = [];
+      (opts && opts.extra || []).forEach(function (e) {
+        var nm = e.f === 'serif' ? 'Times New Roman' : e.f === 'mono' ? 'Courier New' : 'Arial', fam = e.f || 'sans';
+        var probe = document.createElement('canvas').getContext('2d');
+        probe.font = (e.i ? 'italic ' : '') + (e.b ? 'bold ' : '') + e.size + 'px ' + (fam === 'serif' ? 'Times New Roman, serif' : fam === 'mono' ? 'Courier New, monospace' : 'Arial, sans-serif');
+        items.push({ t: e.t, x: e.x, y: e.y, w: probe.measureText(e.t).width, size: e.size, f: { name: nm, fam: fam, b: !!e.b, i: !!e.i, asc: 0.8, desc: 0.22 }, rtl: RTL.test(e.t) });
+      });
+      tc.items.forEach(function (it) {
+        if (!it.str || !it.str.trim()) return;
+        var tx = lib.Util.transform(vp.transform, it.transform), size = Math.hypot(tx[2], tx[3]);
+        if (size < 2 || Math.abs(tx[1]) > size * 0.05 || tx[0] <= 0) return;           // level words only
+        var f = fonts[it.fontName];
+        if (!f) {
+          var o = null; try { o = page.commonObjs.get(it.fontName); } catch (e) {}
+          var st = (tc.styles && tc.styles[it.fontName]) || {}, nm = (o && o.name) || '';
+          f = fonts[it.fontName] = {
+            name: nm, fam: family(nm, st.fontFamily),
+            b: !!(o && (o.bold || o.black)) || /bold|black|heavy|semibold|demi/i.test(nm),
+            i: !!(o && o.italic) || /italic|oblique/i.test(nm),
+            asc: st.ascent > 0.3 && st.ascent < 1.3 ? st.ascent : 0.8, desc: st.descent < 0 && st.descent > -0.6 ? -st.descent : 0.22
+          };
+        }
+        var w = it.width * vp.scale;
+        if (!(w > 0)) w = it.str.length * size * 0.5;
+        had++;
+        var mx = (tx[4] + w / 2) / vp.width, my = (tx[5] - size * 0.35) / vp.height;
+        if (covers.some(function (c) { return mx >= c[0] && mx <= c[2] && my >= c[1] && my <= c[3]; })) return;
+        items.push({ t: it.str, x: tx[4], y: tx[5], w: w, size: size, f: f, rtl: it.dir === 'rtl' || RTL.test(it.str) });
+      });
+      items.sort(function (a, b) { return a.y - b.y || a.x - b.x; });
+      var rows = [];
+      items.forEach(function (it) {
+        var r = rows[rows.length - 1];
+        if (r && Math.abs(it.y - r.y) < Math.min(it.size, r.size) * 0.4) { r.items.push(it); r.size = Math.max(r.size, it.size); }
+        else rows.push({ y: it.y, size: it.size, items: [it] });
+      });
+      var lines = rows.map(function (r) {
+        r.items.sort(function (a, b) { return a.x - b.x; });
+        var segs = [], cur = null;
+        r.items.forEach(function (it) {
+          var gap = cur ? it.x - cur.x1 : 0;
+          if (!cur || gap > Math.max(cur.size, it.size) * 1.6) { cur = { x0: it.x, x1: it.x + it.w, y: r.y, size: it.size, runs: [], items: [] }; segs.push(cur); }
+          else if (gap > it.size * 0.15 && !/\s$/.test(cur.items[cur.items.length - 1].t) && !/^\s/.test(it.t)) cur.items.push({ t: ' ', f: it.f, size: it.size, sp: 1 });
+          cur.items.push(it); cur.x1 = Math.max(cur.x1, it.x + it.w); cur.size = Math.max(cur.size, it.size);
+        });
+        segs.forEach(function (s) {
+          var real = s.items.filter(function (x) { return !x.sp; }), nr = real.filter(function (x) { return x.rtl; }).length;
+          s.rtl = nr > real.length / 2;
+          if (s.rtl) s.items.reverse();                       // right-to-left words: read from the right
+          s.text = s.items.map(function (x) { return x.t; }).join('').replace(/\s+/g, ' ').trim();
+          // the look of the piece: the font that carries the most letters
+          var by = {};
+          real.forEach(function (x) { var k = x.f.name + '|' + x.f.b + '|' + x.f.i; by[k] = by[k] || { f: x.f, n: 0 }; by[k].n += x.t.length; });
+          var main = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.n - a.n; })[0].f;
+          s.fam = main.fam; s.b = main.b; s.i = main.i; s.font = wordFont(main.name, main.fam);
+          s.top = s.y - s.size * main.asc; s.bottom = s.y + s.size * main.desc;
+          s.items.forEach(function (x) {
+            var last = s.runs[s.runs.length - 1], sz = Math.round(x.size * 2) / 2, ff = wordFont(x.f.name, x.f.fam);
+            if (last && last.b === x.f.b && last.i === x.f.i && last.size === sz && last.font === ff) last.t += x.t;
+            else s.runs.push({ t: x.t, b: x.f.b, i: x.f.i, size: sz, font: ff });
+          });
+        });
+        segs = segs.filter(function (s) { return s.text; });
+        return { y: r.y, size: r.size, segs: segs };
+      }).filter(function (l) { return l.segs.length; });
+      return { w: vp.width, h: vp.height, lines: lines, had: had };
+    });
+  }
+
+  /* ---------- a tiny .docx writer (zip, stored) ---------- */
+  var CRC = (function () { var t = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(u) { var c = 0xFFFFFFFF; for (var i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function zip(files) {
+    var enc = new TextEncoder(), parts = [], dir = [], off = 0;
+    files.forEach(function (f) {
+      var name = enc.encode(f.name), data = typeof f.data === 'string' ? enc.encode(f.data) : f.data, crc = crc32(data);
+      var h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+      h.setUint16(10, 0, true); h.setUint16(12, 0x21, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true);
+      h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+      parts.push(new Uint8Array(h.buffer), name, data);
+      var d = new DataView(new ArrayBuffer(46));
+      d.setUint32(0, 0x02014b50, true); d.setUint16(4, 20, true); d.setUint16(6, 20, true); d.setUint16(8, 0x0800, true); d.setUint16(10, 0, true);
+      d.setUint16(12, 0, true); d.setUint16(14, 0x21, true); d.setUint32(16, crc, true); d.setUint32(20, data.length, true); d.setUint32(24, data.length, true);
+      d.setUint16(28, name.length, true); d.setUint32(42, off, true);
+      dir.push(new Uint8Array(d.buffer), name);
+      off += 30 + name.length + data.length;
+    });
+    var size = dir.reduce(function (s, x) { return s + x.length; }, 0), e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, size, true); e.setUint32(16, off, true);
+    return new Blob(parts.concat(dir, [new Uint8Array(e.buffer)]), { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  }
+  function x(s) { return String(s).replace(/[^\x09\x0A\x0D\x20-퟿-�\uD800-􏰀-\uDFFF]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function tw(pt) { return Math.max(0, Math.round(pt * 20)); }
+
+  function run(r, rtl) {
+    var p = '<w:rPr><w:rFonts w:ascii="' + x(r.font) + '" w:hAnsi="' + x(r.font) + '" w:cs="' + x(r.font) + '"/>' + (r.b ? '<w:b/><w:bCs/>' : '') + (r.i ? '<w:i/><w:iCs/>' : '') +
+      (rtl ? '<w:rtl/>' : '') + '<w:sz w:val="' + Math.max(2, Math.round(r.size * 2)) + '"/><w:szCs w:val="' + Math.max(2, Math.round(r.size * 2)) + '"/></w:rPr>';
+    return '<w:r>' + p + '<w:t xml:space="preserve">' + x(r.t) + '</w:t></w:r>';
+  }
+
+  // the lines of one page into Word paragraphs: lines that wrap (same size, close together, the line before ran to the
+  // right edge) are joined into one paragraph so the words flow again in Word
+  function paragraphs(pg, M, body) {
+    var out = [], prev = null, para = null, right = 0, left = Infinity;
+    pg.lines.forEach(function (l) { right = Math.max(right, l.segs[l.segs.length - 1].x1); left = Math.min(left, l.segs[0].x0); });
+    function flush() { if (para) out.push(para); para = null; }
+    pg.lines.forEach(function (l) {
+      var one = l.segs.length === 1, s0 = l.segs[0], last = l.segs[l.segs.length - 1];
+      var join = para && prev && one && prev.segs.length === 1 && !s0.rtl &&
+        Math.abs(l.size - prev.size) < prev.size * 0.12 && l.y - prev.y < prev.size * 1.7 && l.y > prev.y &&
+        prev.segs[0].x1 > right - prev.size * 5 && Math.abs(s0.x0 - para.x0) < prev.size * 2.5 && para.align === 'left';
+      if (join) {
+        var lr = para.runs[para.runs.length - 1];
+        if (lr && !/[\s-]$/.test(lr.t)) lr.t += ' ';
+        para.runs = para.runs.concat(s0.runs.map(function (r) { return { t: r.t, b: r.b, i: r.i, size: r.size, font: r.font }; }));
+      } else {
+        flush();
+        var mid = (s0.x0 + last.x1) / 2, align = 'left';
+        if (one && s0.x0 > left + l.size * 3 && Math.abs(mid - pg.w / 2) < l.size * 1.5) align = 'center';
+        else if (one && s0.x0 > pg.w * 0.45 && last.x1 > right - l.size) align = 'right';
+        var gap = prev ? l.y - prev.y - prev.size * 1.25 : 0;
+        para = { x0: s0.x0, align: align, rtl: s0.rtl, size: l.size, before: gap > l.size * 0.6 ? Math.min(gap, 48) : 0,
+          indent: align === 'left' && !s0.rtl ? Math.max(0, Math.min(s0.x0 - M, pg.w / 2)) : 0, runs: [] };
+        l.segs.forEach(function (s, n) {
+          if (n) para.runs.push({ tab: 1 });
+          s.runs.forEach(function (r) { para.runs.push({ t: r.t, b: r.b, i: r.i, size: r.size, font: r.font }); });
+        });
+      }
+      prev = l;
+    });
+    flush();
+    return out.map(function (p) {
+      var head = p.size >= body * 1.6 ? 'Heading1' : p.size >= body * 1.25 ? 'Heading2' : '';
+      var pp = '<w:pPr>' + (head ? '<w:pStyle w:val="' + head + '"/>' : '') + (p.rtl ? '<w:bidi/>' : '') +
+        '<w:spacing w:before="' + tw(p.before) + '" w:after="0"/>' + (p.indent > 4 ? '<w:ind w:left="' + tw(p.indent) + '"/>' : '') +
+        (p.align !== 'left' ? '<w:jc w:val="' + (p.align === 'center' ? 'center' : (p.rtl ? 'left' : 'right')) + '"/>' : '') + '</w:pPr>';
+      return '<w:p>' + pp + p.runs.map(function (r) { return r.tab ? '<w:r><w:tab/></w:r>' : run(r, p.rtl); }).join('') + '</w:p>';
+    }).join('');
+  }
+
+  // a picture of a page (a scan or a photo) for the Word file, with whatever was written or drawn on it in this tool
+  function picture(cv, n, wPt, hPt, W, H, M, marks) {
+    if (marks && marks.length && window.PTE) {
+      try { window.PTE.paint(cv.getContext('2d'), marks, window.PTE.frame(cv.width, cv.height, 0, cv.width, cv.height, 0, false)); } catch (e) {}
+    }
+    return new Promise(function (res) { cv.toBlob(res, 'image/jpeg', 0.85); }).then(function (b) { return b.arrayBuffer(); }).then(function (ab) {
+      var aw = W - 2 * M, ah = H - 2 * M - 10, s = Math.min(aw / wPt, ah / hPt), cx = Math.round(wPt * s * 12700), cy = Math.round(hPt * s * 12700);
+      var id = 'rIdP' + n;
+      cv.width = cv.height = 0;
+      return { file: { name: 'word/media/page' + n + '.jpeg', data: new Uint8Array(ab) }, rel: '<Relationship Id="' + id + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/page' + n + '.jpeg"/>',
+        xml: '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="' + cx + '" cy="' + cy + '"/><wp:docPr id="' + n + '" name="Page ' + n + '"/>' +
+          '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+          '<pic:nvPicPr><pic:cNvPr id="' + n + '" name="page' + n + '.jpeg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="' + id + '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>' +
+          '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>' };
+    });
+  }
+  function pageCanvas(page) {
+    var vp1 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: Math.min(3, 1500 / Math.max(vp1.width, vp1.height)) }), cv = document.createElement('canvas');
+    cv.width = Math.ceil(vp.width); cv.height = Math.ceil(vp.height);
+    return page.render({ canvasContext: cv.getContext('2d'), viewport: vp, background: '#ffffff' }).promise.then(function () { return cv; });
+  }
+  function imageCanvas(it) {
+    return new Promise(function (res, rej) {
+      var url = URL.createObjectURL(new Blob([it.bytes], { type: it.mime || 'image/jpeg' })), im = new Image();
+      im.onload = function () {
+        URL.revokeObjectURL(url);
+        var s = Math.min(1, 1500 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(im.naturalWidth * s)); cv.height = Math.max(1, Math.round(im.naturalHeight * s));
+        var cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(im, 0, 0, cv.width, cv.height);
+        res(cv);
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); rej(new Error(it.name + ' is not a picture this browser can read.')); };
+      im.src = url;
+    });
+  }
+  // what this tool did to a page: covered boxes hide the words under them; words written on it are added
+  function changes(marks, W, H) {
+    var o = { covers: [], extra: [] };
+    (marks || []).forEach(function (m) {
+      if (m.k === 'box') o.covers.push([Math.min(m.p[0][0], m.p[1][0]), Math.min(m.p[0][1], m.p[1][1]), Math.max(m.p[0][0], m.p[1][0]), Math.max(m.p[0][1], m.p[1][1])]);
+      if (m.k === 'text' && String(m.t || '').trim()) {
+        var size = m.z * W;
+        String(m.t).split('\n').forEach(function (l, n) { if (l.trim()) o.extra.push({ t: l, x: m.p[0][0] * W, y: m.p[0][1] * H + n * size * 1.25, size: size, f: m.f, b: m.b, i: m.i }); });
+      }
+    });
+    return o;
+  }
+
+  // tiles: the pages in their order ({ it, n, marks }), as the merge uses them
+  function make(tiles, pjs) {
+    var lib, pages = [];
+    return pjs().then(function (L) {
+      lib = L;
+      var chain = Promise.resolve();
+      tiles.forEach(function (t, k) {
+        chain = chain.then(function () {
+          var it = t.it;
+          if (it.kind === 'image') return imageCanvas(it).then(function (cv) { pages.push({ n: k + 1, lines: [], cv: cv, w: cv.width, h: cv.height, marks: t.marks }); });
+          if (!it.pjs) it.pjs = lib.getDocument({ data: new Uint8Array(it.bytes) }).promise;
+          return it.pjs.then(function (doc) { return doc.getPage(t.n + 1); }).then(function (page) {
+            var v = page.getViewport({ scale: 1 });
+            return read(lib, page, changes(t.marks, v.width, v.height)).then(function (r) {
+              r.n = k + 1; r.marks = t.marks;
+              if (r.had) { pages.push(r); return; }
+              return pageCanvas(page).then(function (cv) { r.lines = []; r.cv = cv; pages.push(r); });       // no words of its own: a scan
+            }).then(function () { try { page.cleanup(); } catch (e) {} });
+          });
+        });
+      });
+      return chain;
+    }).then(function () {
+      // the usual size of the words, to find headings
+      var sizes = [];
+      pages.forEach(function (p) { p.lines.forEach(function (l) { l.segs.forEach(function (s) { for (var k = 0; k < Math.min(s.text.length, 200); k += 10) sizes.push(s.size); }); }); });
+      sizes.sort(function (a, b) { return a - b; });
+      var body = sizes.length ? sizes[Math.floor(sizes.length / 2)] : 11;
+      var W = 595.28, H = 841.89, lefts = [];                // the Word pages are A4, like the merged PDF
+      pages.forEach(function (p) { p.lines.forEach(function (l) { lefts.push(l.segs[0].x0); }); });
+      lefts.sort(function (a, b) { return a - b; });
+      var M = Math.max(28, Math.min(90, lefts.length ? lefts[Math.floor(lefts.length * 0.1)] : 72));
+      var words = pages.filter(function (p) { return p.lines.length; }).length, files = [], rels = [], body2 = [], chain = Promise.resolve();
+      var MP = words ? M : Math.min(M, 36);                 // only pictures: smaller edges so the pages stay big
+      pages.forEach(function (p, k) {
+        chain = chain.then(function () {
+          var brk = k ? '<w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr><w:r><w:br w:type="page"/></w:r></w:p>' : '';
+          if (!p.cv) { body2.push(brk + paragraphs(p, M, body)); return; }
+          return picture(p.cv, p.n, p.w, p.h, W, H, MP, p.marks).then(function (pic) { files.push(pic.file); rels.push(pic.rel); body2.push(brk + pic.xml); });
+        });
+      });
+      return chain.then(function () {
+        var NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"';
+        var mg = tw(MP);
+        var docXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document ' + NS + '><w:body>' + body2.join('') +
+          '<w:sectPr><w:pgSz w:w="' + tw(W) + '" w:h="' + tw(H) + '"/><w:pgMar w:top="' + mg + '" w:right="' + mg + '" w:bottom="' + mg + '" w:left="' + mg + '" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr></w:body></w:document>';
+        var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+          '<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri" w:eastAsia="Calibri"/><w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr></w:rPrDefault>' +
+          '<w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="259" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>' +
+          '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>' +
+          '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:outlineLvl w:val="0"/></w:pPr></w:style>' +
+          '<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:outlineLvl w:val="1"/></w:pPr></w:style>' +
+          '</w:styles>';
+        var all = [
+          { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>' },
+          { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>' },
+          { name: 'word/document.xml', data: docXml },
+          { name: 'word/styles.xml', data: styles },
+          { name: 'word/_rels/document.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' + rels.join('') + '</Relationships>' }
+        ].concat(files);
+        var n = pages.length, pics = n - words;
+        var note = '';
+        if (!words) note = 'There are no words in it that can be copied (it looks scanned), so the Word file has pictures of the pages.';
+        else if (pics) note = pics + ' page' + (pics === 1 ? ' has' : 's have') + ' no words that can be copied (a scan or a photo), so ' + (pics === 1 ? 'it is' : 'they are') + ' in the Word file as a picture.';
+        return { blob: zip(all), text: 'Word file saved · ' + n + ' page' + (n === 1 ? '' : 's'), note: note };
+      });
+    });
+  }
+
+  window.PTW = { read: read, make: make };
 })();
   </script>
   <script>
@@ -1531,10 +1943,12 @@
       if (j.res.url) btns += '<a class="btn btn-ghost btn-sm" href="' + esc(j.res.url) + '" target="_blank" rel="noopener">Open in Drive</a>';
       if (j.res.url) btns += '<button type="button" class="btn btn-ghost btn-sm" data-rename="1"' + (plainName(j) === j.res.name || !plainName(j) ? ' disabled' : '') + ' title="Give the file in Drive the name typed above">' + ic('pen') + 'Rename in Drive</button>';
       btns += '<button type="button" class="btn btn-ghost btn-sm" data-again="1">Edit again</button>';
+      if (j.blob) btns += '<button type="button" class="btn btn-ghost btn-sm" data-word="1" title="Make a Word file of the words, to change them in Word">Save as Word</button>';
       if (j.blob) btns += '<button type="button" class="btn btn-primary btn-sm pc-dl" data-dl="1">' + ic('dl') + 'Download</button>';
     } else {
       btns += '<button type="button" class="btn btn-ghost btn-sm" data-preview="1"' + dis + '>Preview</button>';
       if (drive) btns += '<button type="button" class="btn btn-ghost btn-sm pc-b2" data-go="1"' + dis + '>Merge &amp; save to Drive</button>';
+      btns += '<button type="button" class="btn btn-ghost btn-sm" data-word="1"' + dis + ' title="Make a Word file of the words, to change them in Word">Save as Word</button>';
       btns += '<button type="button" class="btn btn-primary btn-sm pc-dl" data-local="1"' + dis + '>' + ic('dl') + 'Download</button>';
     }
     return '<div class="pc-info">' + info + '</div><div class="pc-btns">' + btns + '</div>';
@@ -1663,6 +2077,19 @@
     });
   }
 
+  function wordOf(j) {
+    if (j.busy || (!j.res && !jobCheck(j).ready)) return;
+    var list = j.tiles ? j.tiles.slice() : plainTiles(j);
+    j.busy = true; j.msg = 'Making the Word file...'; drawMeta(j);
+    window.PTW.make(list, pjs).then(function (x) {
+      var url = URL.createObjectURL(x.blob), a = document.createElement('a');
+      a.href = url; a.download = (clean(j.name).replace(/\.pdf$/i, '') || 'document') + '.docx';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      j.busy = false; if (j.res) j.res.text = x.text; drawMeta(j);
+      toast(x.note || x.text);
+    }).catch(function (e) { j.busy = false; drawMeta(j); toast('Could not make the Word file: ' + (e.message || e)); });
+  }
   function download(bytes, name) {
     var url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
     var a = document.createElement('a');
@@ -1800,6 +2227,7 @@
       return;
     }
     if (t.closest('[data-go]')) { run(j, 'drive'); return; }
+    if (t.closest('[data-word]')) { wordOf(j); return; }
     if (t.closest('[data-local]')) { run(j, 'local'); return; }
     if (t.closest('[data-preview]')) { run(j, 'preview'); return; }
     if (t.closest('[data-dl]')) { if (j.blob) download(j.blob, j.name); return; }
