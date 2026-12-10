@@ -1,0 +1,74 @@
+/* The Horizon look laid over the Hub's own page when it is shown at ibadhasan.com/hub (his ask, Dec 2026).
+   js/hub.js adds this inside the frame, after the page's own styles, and sets <html data-site="horizon">, the site's
+   day/night as data-theme, and data-palette="horizon" (so the page's colour-set rules use the values below). The Hub on
+   Google is not changed. This file is public: generic names only. */
+
+/* ---------- colours: night ---------- */
+html:root[data-site="horizon"][data-theme="dark"] {
+  color-scheme: dark;
+  --navy: #dbe9f5; --navy-mid: #5cc4ff; --navy-lt: #5cc4ff;
+  --accent: #ff5a3c; --accent-lt: rgba(255, 90, 60, .16);
+  --bg: #000; --bg-card: #05080e; --border: #1a3145; --border-dk: #24455f;
+  --text: #f2f7fb; --text-2: #b8c7d4; --text-3: #8ea3b6;
+  --solid: #ff5a3c; --solid-hover: #ff7357;
+  --glow-1: rgba(92, 196, 255, .08); --glow-2: rgba(255, 90, 60, .05);
+  --hover-row: rgba(92, 196, 255, .07); --head-2: #07101a; --title-end: #5cc4ff; --link-soft: #5cc4ff;
+  --shadow: 0 1px 0 rgba(84, 190, 255, .06), 0 14px 40px rgba(0, 0, 0, .55);
+  --edge: rgba(84, 190, 255, .32);
+}
+/* ---------- colours: day ---------- */
+html:root[data-site="horizon"][data-theme="light"] {
+  --navy: #0d1320; --navy-mid: #1b56a6; --navy-lt: #1b56a6;
+  --accent: #e0401f; --accent-lt: rgba(224, 64, 31, .12);
+  --bg: #f3f1ea; --bg-card: #fbfaf6; --border: #d5d9df; --border-dk: #b9c0ca;
+  --text: #0d1320; --text-2: #3a4656; --text-3: #5b6676;
+  --solid: #e0401f; --solid-hover: #c93518;
+  --glow-1: rgba(27, 86, 166, .05); --glow-2: rgba(224, 64, 31, .04);
+  --hover-row: rgba(27, 86, 166, .06); --head-2: #ece9df; --title-end: #1b56a6; --link-soft: #1b56a6;
+  --shadow: 0 1px 0 rgba(13, 19, 32, .04), 0 12px 32px rgba(13, 19, 32, .1);
+  --edge: rgba(22, 64, 124, .26);
+}
+html[data-site="horizon"] {
+  --script: "Imperial Script", "Snell Roundhand", "Apple Chancery", "Segoe Script", cursive;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, monospace;
+  --r: 12px; --r-lg: 18px;
+}
+
+/* the page is see-through: the site's grid shows behind it */
+@media screen {
+  html[data-site="horizon"], html[data-site="horizon"] body, html[data-site="horizon"] #appShell { background: transparent !important; }
+
+  /* bar and side menu: thin lines, no fills, no blur */
+  html[data-site="horizon"] .app-header { background: transparent !important; border-bottom: 1px solid var(--border) !important; box-shadow: none !important; color: var(--text) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  html[data-site="horizon"] .header-title { font: 600 11px/1.2 var(--mono) !important; letter-spacing: .2em; text-transform: uppercase; color: var(--text) !important; }
+  html[data-site="horizon"] .sidebar { background: transparent !important; border-right: 1px solid var(--border) !important; box-shadow: none; }
+  html[data-site="horizon"] #theme-btn { display: none !important; } /* day and night come from the site's own switch */
+  html[data-site="horizon"] .nav-item { border-radius: 999px; }
+  html[data-site="horizon"] .nav-item:hover { background: var(--hover-row); color: var(--text); }
+  html[data-site="horizon"] .nav-item.active { background: none !important; color: var(--accent) !important; box-shadow: inset 0 0 0 1px var(--accent) !important; }
+
+  /* big titles in the script font */
+  html[data-site="horizon"] .view-title { font: 400 clamp(38px, 5.4vw, 56px)/1.12 var(--script) !important; word-spacing: .18em; letter-spacing: 0 !important; background: none !important; -webkit-text-fill-color: currentColor !important; color: var(--text) !important; padding-right: .2em; }
+
+  /* panels: dark with a thin blue edge (pale in day), rounder */
+  html[data-site="horizon"] .card, html[data-site="horizon"] .act-card, html[data-site="horizon"] .kpi,
+  html[data-site="horizon"] .modal-box, html[data-site="horizon"] .drawer {
+    background-color: var(--bg-card) !important; border-color: var(--edge); box-shadow: var(--shadow) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  }
+  html[data-site="horizon"] .card, html[data-site="horizon"] .act-card, html[data-site="horizon"] .kpi, html[data-site="horizon"] .modal-box { border-radius: var(--r-lg); }
+  html[data-site="horizon"] .modal-header, html[data-site="horizon"] .drawer-head { background: var(--head-2) !important; color: var(--text) !important; }
+
+  /* buttons: pills; the main one in the accent colour */
+  html[data-site="horizon"] .btn { border-radius: 999px; }
+  html[data-site="horizon"] .btn-primary { background: var(--accent) !important; background-image: none !important; color: #fff !important; box-shadow: none !important; }
+  html[data-site="horizon"] .btn-primary:hover { background: var(--solid-hover) !important; }
+
+  html[data-site="horizon"] ::selection { background: var(--accent); color: #fff; }
+  html[data-site="horizon"] * { scrollbar-width: thin; scrollbar-color: var(--border-dk) transparent; }
+}
+
+/* phones: the side menu slides over the page, so it needs a solid floor */
+@media screen and (max-width: 768px) {
+  html[data-site="horizon"] .sidebar { background: var(--bg) !important; }
+  html[data-site="horizon"] .view-title { font-size: 40px !important; }
+}

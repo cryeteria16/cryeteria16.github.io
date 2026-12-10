@@ -96,7 +96,7 @@ const APPS = {
     } },
   lair: { title: 'The Lair', w: 420, h: 400,
     body: () => '<div class="locked reveal"><p class="eyebrow">Private</p><h3 class="display">The Lair</h3><p>This part is locked. It is only for Ibad.</p><a class="pill" href="/lair">Sign in</a></div>' },
-  hub: { title: 'Hub', link: 'https://script.google.com/macros/s/AKfycbzDN2HIu0VYA1UJBJ_1YKBCj8MSAF0sUC-WGwuRYzAQ6vlJIWVU3-307tbiemi9KIMRiQ/exec' }, // the same shortcut as in Classic
+  hub: { title: 'Hub', link: '/hub' }, // the same shortcut as in Classic: the Hub inside the site
   pdf: { title: 'PDF Tool', link: '/pdf' },
   hello: { title: 'Say Hello', w: 520, h: 640,
     body() {

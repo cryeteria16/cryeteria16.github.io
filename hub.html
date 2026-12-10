@@ -13,7 +13,7 @@
 (function () { try { if (localStorage.getItem('os.light') === 'day') document.documentElement.setAttribute('data-light', 'day'); } catch (e) {} })();
 </script>
 <link rel="preload" href="/fonts/imperial-script.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/hub.css?v=1">
+<link rel="stylesheet" href="/css/hub.css?v=2">
 </head>
 <body class="pending">
 
@@ -36,18 +36,23 @@
   </form>
 </main>
 
-<!-- Signed in. The screens themselves arrive from the helper after sign-in; nothing about them is kept in this public page. -->
+<!-- Signed in: the Hub's own page, handed over by the helper only after sign-in (nothing about it is kept in this public
+     page), shown in a locked-down frame. Its calls to its script come out here and go through the helper. -->
 <main class="app" id="app" hidden>
-  <p class="eyebrow" id="hello">Signed in</p>
-  <h1 class="display">The Hub</h1>
-  <section class="card note" id="status">
-    <p><b>Your sign-in works.</b> The Hub's screens are being moved here one by one.</p>
-    <p class="soft">Until they arrive, the Hub you use today is one tap away and works exactly as before.</p>
-    <a class="btn" id="old" target="_blank" rel="noopener">Open the current Hub</a>
-  </section>
-  <nav class="screens" id="screens" aria-label="Hub screens"></nav>
+  <div class="opening" id="opening">
+    <p class="eyebrow" id="open-step">Opening</p>
+    <h1 class="display">The Hub</h1>
+    <p class="soft" id="open-note">Asking Google for the Hub…</p>
+    <div class="open-actions" id="open-actions" hidden>
+      <button type="button" class="btn" id="retry">Try again</button>
+      <a class="btn" id="old" target="_blank" rel="noopener">Open the Hub on Google</a>
+    </div>
+  </div>
+  <iframe id="frame" title="The Hub" hidden
+    sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads allow-top-navigation-by-user-activation"
+    allow="clipboard-read; clipboard-write; fullscreen"></iframe>
 </main>
 
-<script type="module" src="/js/hub.js?v=1"></script>
+<script type="module" src="/js/hub.js?v=2"></script>
 </body>
 </html>
