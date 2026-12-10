@@ -5,14 +5,27 @@
   var root = document.documentElement;
   var KEY = 'os.light';
   function recall() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+  // Two looks (Dec 2026): Classic, and Horizon for a visitor who switched to it on the homepage (localStorage os.look).
+  // Horizon is a skin laid over the page's own styles, plus the grid and the bubble (js/horizon-fx.js).
+  var horizon = false;
+  try { horizon = localStorage.getItem('os.look') === 'horizon'; } catch (e) {}
+  if (horizon) {
+    root.setAttribute('data-look', 'horizon');
+    var skin = document.createElement('link'); skin.rel = 'stylesheet'; skin.href = '/css/horizon-skin.css?v=1';
+    document.head.appendChild(skin);
+    document.addEventListener('DOMContentLoaded', function () {
+      var fx = document.createElement('script'); fx.type = 'module'; fx.src = '/js/horizon-fx.js?v=1';
+      document.body.appendChild(fx);
+    });
+  }
   function set(mode) {
     root.setAttribute('data-light', mode);
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = mode === 'night' ? '#463b82' : '#0f55d0';
+    if (meta) meta.content = horizon ? (mode === 'night' ? '#000000' : '#f3f1ea') : mode === 'night' ? '#463b82' : '#0f55d0';
     var lamps = document.querySelectorAll('[data-lamp]');
     for (var i = 0; i < lamps.length; i++) lamps[i].setAttribute('aria-pressed', String(mode === 'night'));
   }
-  set(recall() === 'night' ? 'night' : 'day');
+  set(recall() === 'night' || (horizon && recall() !== 'day') ? 'night' : 'day'); // Horizon starts as the black room
   document.addEventListener('DOMContentLoaded', function () { set(root.getAttribute('data-light')); });
   document.addEventListener('click', function (e) {
     var lamp = e.target && e.target.closest ? e.target.closest('[data-lamp]') : null;
@@ -22,5 +35,5 @@
     try { localStorage.setItem(KEY, next); } catch (err) {}
   });
   // Another tab (or the homepage) flipped the switch
-  window.addEventListener('storage', function (e) { if (e.key === KEY) set(e.newValue === 'night' ? 'night' : 'day'); });
+  window.addEventListener('storage', function (e) { if (e.key === KEY) set(e.newValue === 'night' ? 'night' : 'day'); if (e.key === 'os.look') location.reload(); });
 })();

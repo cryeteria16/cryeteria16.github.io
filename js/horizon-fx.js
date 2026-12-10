@@ -1,0 +1,156 @@
+// The Horizon look's moving parts, shared by every page that wears it (horizon.html, and The Lair, Settings and
+// Phone backup when the visitor chose Horizon): a perspective grid with a horizon behind the page, and with a
+// mouse a bubble. On the homepage the bubble is a round lens that bends the grid; over anything clickable it
+// stretches around that button like a soap bubble, so the button sits inside it (his ask, Dec 2026).
+// Light on purpose: the grid is drawn once and only again while the bubble moves. Phones never run the bubble.
+const root = document.documentElement;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const small = matchMedia('(max-width: 640px), (max-height: 480px)');
+const fine = matchMedia('(hover: hover) and (pointer: fine)');
+const home = document.body.dataset.fx === 'home';      // the homepage: full grid, words on the left, a lens that is always there
+const layer = (z) => {
+  const c = document.createElement('canvas');
+  c.setAttribute('aria-hidden', 'true');
+  c.style.cssText = `position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:${z}`;
+  return c;
+};
+const cv = layer(-1); document.body.prepend(cv);        // the grid, behind everything
+const g = cv.getContext('2d');
+let over = null, og = null;                             // the bubble's outline, above everything (made on the first mouse move)
+
+let W = 0, H = 0, hy = 0, dpr = 1, lines = [];
+function build() {
+  dpr = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  for (const c of [cv, over]) { if (!c) continue; c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0); }
+  const phone = small.matches;
+  hy = Math.round(H * (phone ? 0.17 : 0.24));         // the floor's horizon
+  const top = hy - Math.round(H * 0.035);              // the ceiling stops a little above it
+  const vx = W * (phone || !home ? 0.5 : 0.6);         // where the lines run to
+  const step = 14; lines = [];
+  const add = (p) => { if (p.length < 4) return; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); } lines.push({ p, x0, x1, y0, y1 }); };
+  const row = (y) => { const p = []; for (let x = -20; x <= W + 20; x += step) p.push(x, y); add(p); };
+  for (let gap = 5, y = hy + 2; y < H + 40; gap *= 1.28, y += gap) row(y);       // across: closer together toward the horizon
+  for (let gap = 5, y = top - 2; y > -40; gap *= 1.28, y -= gap) row(y);
+  const spread = Math.max(W, 700) / 7;
+  for (let n = -44; n <= 44; n++) {                                               // toward the vanishing point
+    const ex = vx + (n + 0.5) * spread; const a = []; const b = [];
+    for (let y = hy + 2; y <= H + 20; y += step) { const x = vx + (ex - vx) * (y - hy) / (H - hy); a.push(x, y); if (x < -60 || x > W + 60) break; }
+    for (let y = top - 2; y >= -20; y -= step) { const x = vx + (ex - vx) * (top - y) / (H - hy); b.push(x, y); if (x < -60 || x > W + 60) break; }
+    add(a); add(b);
+  }
+}
+
+// The bubble: where it is (x, y), half its width and height (hw, hh, on springs so it wobbles as it settles),
+// how hard it bends the grid (k) and twists it (tw). el is the button it is wrapped around, if any.
+const b = { x: -400, y: -400, hw: 0, hh: 0, vw: 0, vh: 0, k: 0, tw: 0, mx: -400, my: -400, on: false, el: null };
+const IDLE = home ? 58 : 0;                             // away from buttons: a round lens on the homepage, nothing elsewhere
+const CLICKABLE = 'a[href], button, [role="button"], summary, label.btn, .handle';
+const wraps = (el) => { if (!el || el.disabled) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.width <= 640 && r.height > 0 && r.height <= 220; };
+let looping = false;
+
+function shape(c, grow) { // a pill (a circle when as wide as it is tall)
+  const w = Math.max(0, b.hw + grow), h = Math.max(0, b.hh + grow), r = Math.min(w, h);
+  c.beginPath();
+  c.moveTo(b.x - w + r, b.y - h);
+  c.arcTo(b.x + w, b.y - h, b.x + w, b.y + h, r); c.arcTo(b.x + w, b.y + h, b.x - w, b.y + h, r);
+  c.arcTo(b.x - w, b.y + h, b.x - w, b.y - h, r); c.arcTo(b.x - w, b.y - h, b.x + w, b.y - h, r);
+  c.closePath();
+}
+let px = 0, py = 0;
+function bend(x, y) { // inside the bubble: push outward (a bulge) and twist a little
+  const dx = (x - b.x) / b.hw, dy = (y - b.y) / b.hh, n = dx * dx * dx * dx + dy * dy * dy * dy;
+  if (n >= 1) { px = x; py = y; return; }
+  const q = 1 - n, s = 1 + b.k * q, a = b.tw * q * q, c = Math.cos(a), sn = Math.sin(a), ox = x - b.x, oy = y - b.y;
+  px = b.x + (ox * c - oy * sn) * s; py = b.y + (ox * sn + oy * c) * s;
+}
+function path(ox, warp) {
+  g.beginPath();
+  for (const l of lines) {
+    if (warp && (l.x1 < b.x - b.hw * 1.5 || l.x0 > b.x + b.hw * 1.5 || l.y1 < b.y - b.hh * 1.5 || l.y0 > b.y + b.hh * 1.5)) continue;
+    const p = l.p;
+    for (let i = 0; i < p.length; i += 2) {
+      let x = p[i], y = p[i + 1];
+      if (warp) { bend(x, y); x = px; y = py; }
+      if (i) g.lineTo(x + ox, y); else g.moveTo(x + ox, y);
+    }
+  }
+  g.stroke();
+}
+function draw() {
+  const night = root.getAttribute('data-light') !== 'day';
+  const rgb = night ? '64,176,240' : '27,86,166';
+  const dim = home ? 1 : 0.34;                             // behind The Lair's pages it stays faint
+  g.clearRect(0, 0, W, H);
+  const t = hy / H; const fade = g.createLinearGradient(0, 0, 0, H);     // brightest at the horizon
+  fade.addColorStop(0, `rgba(${rgb},${(night ? 0.5 : 0.3) * dim})`);
+  fade.addColorStop(Math.max(0, t - 0.05), `rgba(${rgb},${(night ? 0.95 : 0.62) * dim})`);
+  fade.addColorStop(Math.min(1, t + 0.03), `rgba(${rgb},${(night ? 0.95 : 0.62) * dim})`);
+  fade.addColorStop(1, `rgba(${rgb},${(night ? 0.36 : 0.24) * dim})`);
+  g.lineWidth = 1; g.strokeStyle = fade; path(0, false);
+  if (home) { // the grid steps back behind the words on the left, so they stay easy to read
+    const reach = small.matches ? W : Math.min(W * 0.62, 760); const veil = g.createLinearGradient(0, 0, reach, 0);
+    const bg = night ? '0,0,0' : '243,241,234';
+    veil.addColorStop(0, `rgba(${bg},.86)`); veil.addColorStop(0.55, `rgba(${bg},${small.matches ? 0.7 : 0.62})`); veil.addColorStop(1, `rgba(${bg},${small.matches ? 0.45 : 0})`);
+    g.fillStyle = veil; g.fillRect(0, hy + 14, reach, H);
+  }
+  if (og) og.clearRect(0, 0, W, H);
+  if (b.hw < 1 || b.hh < 1) return;
+  // inside the bubble the grid is redrawn bent, with its colours pulled apart
+  g.save();
+  shape(g, 0); g.clip();
+  g.fillStyle = night ? '#02050b' : '#fbfaf6'; g.fill();
+  const split = 2 + b.k * 9;
+  if (night) g.globalCompositeOperation = 'lighter';
+  g.lineWidth = 1.2;
+  g.strokeStyle = night ? 'rgba(255,72,48,.85)' : 'rgba(224,64,31,.6)'; path(-split, true);
+  g.strokeStyle = night ? 'rgba(40,255,214,.7)' : 'rgba(14,150,140,.55)'; path(split, true);
+  g.strokeStyle = night ? 'rgba(130,205,255,.95)' : 'rgba(27,86,166,.95)'; path(0, true);
+  g.restore();
+  if (!og) return;
+  // its skin, above the page: three thin rings that slide apart while it wobbles, and a small shine
+  const wob = Math.min(5, Math.abs(b.vw) + Math.abs(b.vh));
+  og.lineWidth = 1.1;
+  og.strokeStyle = night ? 'rgba(255,90,60,.8)' : 'rgba(224,64,31,.7)'; og.save(); og.translate(-1.2 - wob, 0); shape(og, 0.5); og.stroke(); og.restore();
+  og.strokeStyle = night ? 'rgba(40,255,214,.65)' : 'rgba(14,150,140,.6)'; og.save(); og.translate(1.2 + wob, 0); shape(og, 0.5); og.stroke(); og.restore();
+  og.strokeStyle = night ? 'rgba(150,215,255,.95)' : 'rgba(27,86,166,.9)'; shape(og, 0); og.stroke();
+  const shine = Math.min(b.hw, b.hh);
+  og.beginPath(); og.arc(b.x - b.hw + shine, b.y - b.hh + shine, shine * 0.72, Math.PI * 1.08, Math.PI * 1.42);
+  og.lineWidth = 2; og.lineCap = 'round'; og.strokeStyle = night ? 'rgba(255,255,255,.75)' : 'rgba(255,255,255,.95)'; og.stroke();
+}
+function frame() {
+  let tx = b.mx, ty = b.my, tw = b.on ? IDLE : 0, th = tw, hot = false;
+  if (b.el && !b.el.isConnected) b.el = null;
+  if (b.el) {
+    const r = b.el.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    tx = cx + (b.mx - cx) * 0.07; ty = cy + (b.my - cy) * 0.07;   // it leans toward the pointer a little
+    tw = r.width / 2 + 13; th = r.height / 2 + 9; hot = true;
+  }
+  b.x += (tx - b.x) * 0.22; b.y += (ty - b.y) * 0.22;
+  b.vw = (b.vw + (tw - b.hw) * 0.2) * 0.7; b.hw += b.vw;           // springs: it overshoots and settles, like a bubble
+  b.vh = (b.vh + (th - b.hh) * 0.2) * 0.7; b.hh += b.vh;
+  const tk = hot ? 0.3 : 0.18, tt = hot ? 0.22 : 0;
+  b.k += (tk - b.k) * 0.1; b.tw += (tt - b.tw) * 0.08;
+  draw();
+  const still = Math.abs(tx - b.x) < 0.3 && Math.abs(ty - b.y) < 0.3 && Math.abs(tw - b.hw) < 0.3 && Math.abs(th - b.hh) < 0.3
+    && Math.abs(b.vw) < 0.05 && Math.abs(b.vh) < 0.05 && Math.abs(tk - b.k) < 0.004 && Math.abs(tt - b.tw) < 0.004;
+  if (still) looping = false; else requestAnimationFrame(frame);
+}
+const wake = () => { if (!looping) { looping = true; requestAnimationFrame(frame); } };
+
+build(); draw();
+addEventListener('resize', () => { build(); draw(); });
+new MutationObserver(draw).observe(root, { attributes: true, attributeFilter: ['data-light'] });
+if (!calm) {
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || !fine.matches) return;
+    if (!over) { over = layer(2147483000); document.body.appendChild(over); og = over.getContext('2d'); build(); }
+    b.mx = e.clientX; b.my = e.clientY;
+    if (!b.on) { b.on = true; b.x = b.mx; b.y = b.my; }
+    const el = e.target.closest?.(CLICKABLE);
+    b.el = wraps(el) ? el : null;
+    wake();
+  }, { passive: true });
+  addEventListener('scroll', () => { if (b.el) wake(); }, { passive: true, capture: true });
+  root.addEventListener('pointerleave', () => { b.on = false; b.el = null; wake(); });
+}

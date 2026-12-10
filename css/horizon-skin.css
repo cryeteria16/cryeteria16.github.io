@@ -1,0 +1,117 @@
+/* The Horizon look for The Lair, Settings and Phone backup (his ask, Dec 2026: "extend Horizon to everything").
+   Only on for a visitor who chose Horizon: js/light.js sets <html data-look="horizon">, adds this file and
+   js/horizon-fx.js (the grid behind the page, the bubble around buttons). Classic is untouched without it.
+   It is a skin: the pages' own colour names get new values, then a few shapes are flattened and rounded.
+   Every rule starts with html[data-look="horizon"] so it wins over lair.css / admin.css wherever it is loaded. */
+@font-face { font-family: "Imperial Script"; font-style: normal; font-weight: 400; font-display: swap; src: url(../fonts/imperial-script.woff2) format("woff2"); }
+
+html[data-look="horizon"] {
+  color-scheme: dark;
+  --script: "Imperial Script", "Snell Roundhand", "Apple Chancery", "Segoe Script", cursive;
+  --ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --head: var(--ui);
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, monospace;
+  --hz-accent: #ff5a3c; --hz-blue: #5cc4ff; --hz-bg: #000; --hz-edge: rgba(84, 190, 255, .38);
+  --winedge: #1d4a66; --titletext: #f2f7fb; --titleshadow: transparent;
+  --title: linear-gradient(#03060b, #03060b);
+  --face: #05080e; --paper: #0a111b; --ink: #f2f7fb; --soft: #8ea3b6; --line: #1a3145; --field: #24506e;
+  --btn: linear-gradient(#0d1724, #0d1724); --btnedge: #2a6388; --ring: #5cc4ff;
+  --tabface: linear-gradient(#0d1724, #0d1724);
+  --tbtn: linear-gradient(#0d1724, #0d1724); --tbedge: #2a6388;
+  --sel: #ff5a3c; --seltext: #fff; --hover: #101d2c; --link: #5cc4ff; --headink: #f2f7fb; --orange: #ff5a3c;
+  --bar: linear-gradient(#03060b, #03060b);
+  --start: linear-gradient(#ff5a3c, #ff5a3c); --startedge: #ff5a3c;
+  --tray: linear-gradient(#03060b, #03060b); --trayedge: #1a3145;
+  --task: linear-gradient(transparent, transparent); --taskon: linear-gradient(#11202f, #11202f);
+  --tip: #0d1724; --tipink: #f2f7fb; --tipedge: #2a6388;
+  --well: rgba(120, 200, 255, .09); --rule: rgba(120, 200, 255, .13); --shade: 0 18px 50px rgba(0, 0, 0, .6);
+  --accent: #ff5a3c; --accent-ink: #fff;
+  --ok: #5fd98a; --warn: #ffc24d; --err: #ff8a80;
+  --ok-bg: rgba(95, 217, 138, .14); --warn-bg: rgba(255, 194, 77, .15); --err-bg: rgba(255, 138, 128, .15);
+  --blue: #7cc8ff; --blue-bg: rgba(92, 196, 255, .14); --teal: #6fe3d0; --teal-bg: rgba(80, 220, 200, .14); --violet: #c3b2ff; --violet-bg: rgba(170, 140, 255, .16);
+  --amber: #ffd27a; --amber-bg: rgba(255, 194, 77, .15); --rose: #ff9bab; --rose-bg: rgba(255, 120, 140, .15); --folder: #f1c24f; --folderedge: #7a5200; --folder-bg: rgba(247, 215, 116, .12);
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23f2f7fb' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background: var(--hz-bg);
+}
+html[data-look="horizon"][data-light="day"] {
+  color-scheme: light;
+  --hz-accent: #e0401f; --hz-blue: #1b56a6; --hz-bg: #f3f1ea; --hz-edge: rgba(22, 64, 124, .3);
+  --winedge: #b9c3d2; --titletext: #0d1320;
+  --title: linear-gradient(#f3f1ea, #f3f1ea);
+  --face: #f3f1ea; --paper: #fff; --ink: #0d1320; --soft: #5b6676; --line: #d5d9df; --field: #a9b8cd;
+  --btn: linear-gradient(#fff, #fff); --btnedge: #9fb2cc; --ring: #1b56a6;
+  --tabface: linear-gradient(#fff, #fff);
+  --tbtn: linear-gradient(#fff, #fff); --tbedge: #9fb2cc;
+  --sel: #e0401f; --hover: #e9edf3; --link: #1b56a6; --headink: #0d1320; --orange: #e0401f;
+  --bar: linear-gradient(#f3f1ea, #f3f1ea);
+  --start: linear-gradient(#e0401f, #e0401f); --startedge: #e0401f;
+  --tray: linear-gradient(#f3f1ea, #f3f1ea); --trayedge: #d5d9df;
+  --taskon: linear-gradient(#e2e7ee, #e2e7ee);
+  --tip: #fff; --tipink: #0d1320; --tipedge: #9fb2cc;
+  --well: rgba(13, 19, 32, .06); --rule: rgba(13, 19, 32, .1); --shade: 0 18px 44px rgba(13, 19, 32, .18);
+  --accent: #e0401f;
+  --ok: #1e8e3e; --warn: #a85f00; --err: #c62828;
+  --ok-bg: #dff3e3; --warn-bg: #fbecc8; --err-bg: #fbe0dd;
+  --blue: #1b56a6; --blue-bg: #e0e9f6; --teal: #0f8a7a; --teal-bg: #d9f1ec; --violet: #6a4fc4; --violet-bg: #e7e1f8;
+  --amber: #a85f00; --amber-bg: #fbecc8; --rose: #c2385a; --rose-bg: #fbdfe5; --folder: #f7d774; --folderedge: #a87400; --folder-bg: #fdf1c7;
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%230d1320' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+/* ---------- the page ---------- */
+html[data-look="horizon"] body { background: transparent; -webkit-font-smoothing: antialiased; }
+html[data-look="horizon"] .wallpaper { display: none !important; } /* the grid is the room now */
+html[data-look="horizon"] :focus-visible { outline: 2px solid var(--hz-accent); outline-offset: 3px; }
+
+/* ---------- soft shapes instead of bevels ---------- */
+html[data-look="horizon"] .card, html[data-look="horizon"] .group, html[data-look="horizon"] .sheet-group { border-radius: 14px; border-color: var(--line); box-shadow: none; }
+html[data-look="horizon"] .btn, html[data-look="horizon"] .chip, html[data-look="horizon"] .round, html[data-look="horizon"] .back { border-radius: 999px; box-shadow: none; text-shadow: none; }
+html[data-look="horizon"] .btn-primary, html[data-look="horizon"] .round.accent { background: var(--hz-accent); border-color: var(--hz-accent); color: #fff; box-shadow: none; }
+html[data-look="horizon"] .round.accent .ic { filter: none; }
+html[data-look="horizon"] .btn-danger { background: transparent; border-color: var(--err); color: var(--err); text-shadow: none; }
+html[data-look="horizon"] input[type=text], html[data-look="horizon"] input[type=password], html[data-look="horizon"] input[type=search], html[data-look="horizon"] input[type=url],
+html[data-look="horizon"] input[type=date], html[data-look="horizon"] input[type=time], html[data-look="horizon"] select, html[data-look="horizon"] textarea { border-radius: 12px; border-color: var(--line); box-shadow: none; }
+html[data-look="horizon"] input:focus, html[data-look="horizon"] select:focus, html[data-look="horizon"] textarea:focus { border-color: var(--hz-blue); box-shadow: 0 0 0 1px var(--hz-blue); }
+html[data-look="horizon"] .search { border-radius: 999px; border-color: var(--line); box-shadow: none; padding: 0 16px; }
+html[data-look="horizon"] .search:focus-within { border-color: var(--hz-blue); box-shadow: 0 0 0 1px var(--hz-blue); }
+html[data-look="horizon"] .tile-icon { border-radius: 12px; }
+html[data-look="horizon"] .tile-bar, html[data-look="horizon"] .bar { height: 6px; padding: 0; border: 0; border-radius: 3px; background: var(--well); }
+html[data-look="horizon"] .tile-bar-fill, html[data-look="horizon"] .bar-fill { border-radius: 3px; background: var(--hz-accent); box-shadow: none; }
+html[data-look="horizon"] .toast { border-radius: 14px; }
+html[data-look="horizon"] .dot.on { background: #5be36a; box-shadow: 0 0 8px #5be36a; }
+
+/* ---------- the title bar: one thin line, small capitals ---------- */
+html[data-look="horizon"] .topbar, html[data-look="horizon"] .top { border-bottom: 1px solid var(--line); min-height: calc(env(safe-area-inset-top, 0px) + 46px); padding-left: 14px; padding-right: 10px; }
+html[data-look="horizon"] .topbar-title, html[data-look="horizon"] .top-title { font: 600 11px/1 var(--mono); letter-spacing: .2em; text-transform: uppercase; text-shadow: none; }
+html[data-look="horizon"] .topbar .pill { color: var(--soft); background: transparent; border-color: var(--line); border-radius: 999px; }
+html[data-look="horizon"] .tb { width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 50%; background: transparent; color: var(--ink); box-shadow: none; }
+html[data-look="horizon"] .tb.tb-blue { background: transparent; }
+html[data-look="horizon"] #btn-signout { color: var(--hz-accent); border-color: var(--hz-accent); }
+html[data-look="horizon"] .back { height: 32px; padding: 0 14px 0 8px; color: var(--ink); }
+html[data-look="horizon"] .lamp svg, html[data-look="horizon"] .tray svg { stroke: currentColor; }
+html[data-look="horizon"] .lamp svg path, html[data-look="horizon"] .lamp svg rect { stroke: var(--ink); }
+
+/* ---------- windows: sign-in, sheets, dialogs ---------- */
+html[data-look="horizon"] .win-title, html[data-look="horizon"] .sheet h2, html[data-look="horizon"] .dialog h2 { min-height: 44px; padding: 8px 10px 8px 18px; font: 600 11px/1.3 var(--mono); letter-spacing: .18em; text-transform: uppercase; text-shadow: none; color: var(--soft); border-bottom: 1px solid var(--line); }
+html[data-look="horizon"] .sheet { border: 1px solid var(--hz-edge); border-bottom: 0; border-radius: 22px 22px 0 0; }
+html[data-look="horizon"] .dialog { border: 1px solid var(--hz-edge); border-radius: 22px; }
+html[data-look="horizon"] .signin-card { border: 1px solid var(--hz-edge); border-radius: 22px; box-shadow: var(--shade); background: var(--face); }
+html[data-look="horizon"] .signin-head { background: transparent; border: 0; padding: 22px 22px 4px; color: var(--ink); }
+html[data-look="horizon"] .signin-mark { display: none; }
+html[data-look="horizon"] .signin-card h1 { font: 400 58px/1.1 var(--script); word-spacing: .2em; text-shadow: none; color: var(--ink); }
+html[data-look="horizon"] .signin-sub { font: 600 11px/1.3 var(--mono); letter-spacing: .18em; text-transform: uppercase; color: var(--hz-accent); opacity: 1; }
+html[data-look="horizon"] .signin-body { padding: 14px 22px 20px; }
+
+/* ---------- headings: the script font for the big ones, small capitals for the rest ---------- */
+html[data-look="horizon"] .page-title { font: 400 46px/1.25 var(--script); word-spacing: .2em; overflow: visible; padding: 0 6px 0 2px; }
+html[data-look="horizon"] .section-title, html[data-look="horizon"] .group-title { font: 600 11px/1.3 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--hz-accent); border-bottom-color: var(--line); padding-bottom: 8px; }
+html[data-look="horizon"] .clock { font: 200 72px/1 var(--ui); letter-spacing: -.04em; }
+html[data-look="horizon"] .tile-big { font: 600 24px/1.2 var(--ui); letter-spacing: -.02em; }
+
+/* ---------- the bar at the bottom ---------- */
+html[data-look="horizon"] .tabbar { border-top: 1px solid var(--line); color: var(--ink); gap: 8px; padding-left: 8px; align-items: center; }
+html[data-look="horizon"] .start { height: 32px; padding: 0 14px; border-radius: 999px; background: transparent; border: 1px solid var(--hz-accent); color: var(--hz-accent); font: 600 11px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; text-shadow: none; box-shadow: none; }
+html[data-look="horizon"] .start svg { display: none; }
+html[data-look="horizon"] .tab { border-radius: 999px; color: var(--soft); text-shadow: none; box-shadow: none; }
+html[data-look="horizon"] .tab.active { color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+html[data-look="horizon"] .tab.active .ic { color: var(--hz-accent); }
+html[data-look="horizon"] .tray { border-left: 1px solid var(--line); box-shadow: none; color: var(--ink); align-self: stretch; }

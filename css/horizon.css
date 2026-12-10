@@ -1,12 +1,12 @@
 /* IbadOS Horizon: the modern look of the homepage (Classic is index.html + desktop.css).
    Minimal (his ask, Dec 2026): no icons. A drawn perspective grid with a horizon, the apps as large
-   italic words (Italianno, kept in fonts/), and with a mouse a round lens that bends the grid and grows
-   over anything clickable. One window at a time, a small floating bar. No blur anywhere. */
-@font-face { font-family: "Italianno"; font-style: normal; font-weight: 400; font-display: swap; src: url(../fonts/italianno.woff2) format("woff2"); }
+   words in a script font (Imperial Script, kept in fonts/), and with a mouse a bubble that bends the grid and
+   wraps around anything clickable (js/horizon-fx.js). One window at a time, a small floating bar. No blur anywhere. */
+@font-face { font-family: "Imperial Script"; font-style: normal; font-weight: 400; font-display: swap; src: url(../fonts/imperial-script.woff2) format("woff2"); }
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
   --ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --script: "Italianno", "Snell Roundhand", "Apple Chancery", "Segoe Script", cursive;
+  --script: "Imperial Script", "Snell Roundhand", "Apple Chancery", "Segoe Script", cursive;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, monospace;
   /* night: the black room with the blue grid */
   --bg: #000; --ink: #f2f7fb; --soft: rgba(242, 247, 251, .64); --panel: rgba(4, 7, 13, .9); --edge: rgba(84, 190, 255, .42);
@@ -20,7 +20,8 @@
   --card: rgba(22, 64, 124, .06); --line: rgba(22, 64, 124, .18); --field: #fff;
   --accent: #e0401f; --blue: #1b56a6;
 }
-html, body { height: 100%; overflow: hidden; background: var(--bg); }
+html, body { height: 100%; overflow: hidden; }
+html { background: var(--bg); } /* the grid is drawn between this and the page */
 body { font: 15px/1.5 var(--ui); color: var(--ink); -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
 button, input, textarea { font: inherit; color: inherit; }
 button { border: 0; background: none; cursor: pointer; }
@@ -30,9 +31,6 @@ svg { display: block; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .nojs { position: fixed; inset: 0; z-index: 99; display: grid; place-items: center; padding: 24px; text-align: center; color: #fff; background: #000; }
 
-/* ---------- the room: a grid drawn by js/horizon.js ---------- */
-.grid { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-
 /* ---------- home: the apps as words ---------- */
 .home { position: fixed; inset: 0; display: flex; flex-direction: column; padding: calc(var(--safe-t) + 26px) clamp(22px, 6vw, 84px) calc(var(--safe-b) + 96px); transition: opacity .3s, transform .45s var(--spring), visibility 0s; }
 .home.away { opacity: 0; transform: translateX(-18px); visibility: hidden; pointer-events: none; transition: opacity .22s, transform .3s, visibility 0s .3s; }
@@ -41,15 +39,13 @@ svg { display: block; }
 .now { font: 500 12px/1.2 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--soft); font-variant-numeric: tabular-nums; }
 .apps { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; min-height: 0; }
 .mark { margin-bottom: clamp(6px, 1.6vh, 16px); font: 600 11px/1 var(--mono); letter-spacing: .22em; text-transform: uppercase; color: var(--accent); }
-.app { position: relative; display: flex; align-items: baseline; gap: 14px; padding: 0 18px 0 0; text-decoration: none; color: var(--ink); touch-action: manipulation; transition: transform .45s var(--spring), color .25s; }
+.app { position: relative; display: flex; align-items: baseline; gap: 14px; padding: 0 14px 0 0; text-decoration: none; color: var(--ink); touch-action: manipulation; transition: transform .45s var(--spring), color .25s; }
 .app small { width: 22px; font: 500 11px/1 var(--mono); letter-spacing: .08em; color: var(--soft); transition: color .25s; }
-.app span { font: 400 clamp(40px, 8.400vh, 76px)/.98 var(--script); white-space: nowrap; }
-.app::after { content: ""; position: absolute; left: 36px; right: 14px; bottom: .16em; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: left; transition: transform .45s var(--spring); }
+.app span { font: 400 clamp(40px, 8.200vh, 74px)/1.06 var(--script); word-spacing: .22em; white-space: nowrap; }
 .app:active { transform: translateX(6px) scale(.98); }
 @media (hover: hover) and (pointer: fine) {
-  .app:hover { color: var(--accent); transform: translateX(16px) skewX(-7deg); }
+  .app:hover { color: var(--accent); transform: translateX(14px); }
   .app:hover small { color: var(--accent); }
-  .app:hover::after { transform: scaleX(1); }
 }
 .home.arrive .app, .home.arrive .mark { animation: in .7s var(--spring) both; animation-delay: calc(var(--i, 0) * 55ms + 80ms); }
 @keyframes in { from { opacity: 0; transform: translateX(-26px); } }
@@ -71,7 +67,7 @@ svg { display: block; }
 
 /* ---------- what is inside the windows ---------- */
 .eyebrow { font: 600 11px/1.2 var(--mono); letter-spacing: .18em; text-transform: uppercase; color: var(--accent); }
-.display { margin: 2px 0 12px; font: 400 clamp(52px, 8vw, 78px)/.95 var(--script); }
+.display { margin: 6px 0 14px; font: 400 clamp(46px, 7vw, 68px)/1.1 var(--script); word-spacing: .2em; }
 .lead { font-size: 18px; line-height: 1.45; margin-bottom: 14px; }
 .copy p { color: var(--soft); margin-bottom: 10px; user-select: text; -webkit-user-select: text; }
 .copy .lead { color: var(--ink); }
@@ -150,7 +146,7 @@ svg { display: block; }
   .handle { display: none; }
   .bento { grid-template-columns: repeat(2, 1fr); }
   .home { padding-top: calc(var(--safe-t) + 20px); }
-  .app span { font-size: clamp(40px, 7.400vh, 64px); }
+  .app span { font-size: clamp(38px, 7.200vh, 60px); }
   .hint { flex-direction: column; align-items: stretch; text-align: center; padding: 16px; }
 }
 @media (max-height: 480px) {

@@ -1,7 +1,9 @@
 // IbadOS Horizon: the modern look of the homepage (his ask, Dec 2026). Classic (index.html, js/desktop.js) stays the default.
-// Minimal: no icons. A drawn grid with a horizon, the apps as large italic words, and a lens that bends the grid under the mouse.
+// Minimal: no icons. A drawn grid with a horizon, the apps as large words in a script font, and a bubble that bends the grid and wraps around buttons (js/horizon-fx.js).
 // The same content as Classic: the profile and the Photos folder come from the always-on helper, Film is in img/film/,
-// Videos only talk to YouTube once play is pressed. No trackers, no blur; the one font (Italianno) is kept on this site.
+// Videos only talk to YouTube once play is pressed. No trackers, no blur; the one font (Imperial Script) is kept on this site.
+import './horizon-fx.js?v=1'; // the grid behind the page and the bubble around buttons (it redraws itself when the light changes)
+
 const query = new URLSearchParams(location.search);
 // (When trying the page on this computer, ?edge= can point it at a stand-in helper. Ignored on the real site.)
 const EDGE = (['localhost', '127.0.0.1'].includes(location.hostname) && query.get('edge')) || 'https://api.ibadhasan.com';
@@ -34,9 +36,8 @@ $('light').addEventListener('click', () => {
   const next = root.getAttribute('data-light') === 'night' ? 'day' : 'night';
   setLight(next);
   keep(localStorage, 'os.light', next);
-  draw();
 });
-addEventListener('storage', (e) => { if (e.key === 'os.light' && (e.newValue === 'night' || e.newValue === 'day')) { setLight(e.newValue); draw(); } });
+addEventListener('storage', (e) => { if (e.key === 'os.light' && (e.newValue === 'night' || e.newValue === 'day')) setLight(e.newValue); });
 
 /* ---------- what is on this computer ---------- */
 const FILM = Array.from({ length: 10 }, (_, i) => {
@@ -167,106 +168,6 @@ apps.addEventListener('click', (e) => {
   if (b && !APPS[b.dataset.id].link) openApp(b.dataset.id, b);
 });
 
-/* ---------- the room: a grid with a horizon, and with a mouse a lens that bends it ----------
-   Drawn once and then left alone; it is only drawn again while the lens is moving. Phones never run the lens. */
-const cv = $('grid');
-const g = cv.getContext('2d');
-let W = 0, H = 0, hy = 0, lines = [];
-const lens = { x: -400, y: -400, r: 0, k: 0, tw: 0, tx: -400, ty: -400, hot: false, on: false };
-let looping = false;
-function build() {
-  const dpr = Math.min(devicePixelRatio || 1, 2);
-  W = innerWidth; H = innerHeight;
-  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const phone = small.matches;
-  hy = Math.round(H * (phone ? 0.17 : 0.24));        // the floor's horizon
-  const top = hy - Math.round(H * 0.035);             // the ceiling stops a little above it
-  const vx = W * (phone ? 0.5 : 0.6);                 // where the lines run to
-  const step = 14; lines = [];
-  const add = (p) => { if (p.length < 4) return; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); } lines.push({ p, x0, x1, y0, y1 }); };
-  const row = (y) => { const p = []; for (let x = -20; x <= W + 20; x += step) p.push(x, y); add(p); };
-  for (let gap = 5, y = hy + 2; y < H + 40; gap *= 1.28, y += gap) row(y);       // across: closer together toward the horizon
-  for (let gap = 5, y = top - 2; y > -40; gap *= 1.28, y -= gap) row(y);
-  const spread = Math.max(W, 700) / 7;
-  for (let n = -44; n <= 44; n++) {                                               // toward the vanishing point
-    const bx = vx + (n + 0.5) * spread; const a = []; const b = [];
-    for (let y = hy + 2; y <= H + 20; y += step) { const x = vx + (bx - vx) * (y - hy) / (H - hy); a.push(x, y); if (x < -60 || x > W + 60) break; }
-    for (let y = top - 2; y >= -20; y -= step) { const x = vx + (bx - vx) * (top - y) / (H - hy); b.push(x, y); if (x < -60 || x > W + 60) break; }
-    add(a); add(b);
-  }
-}
-let bx = 0, by = 0;
-function bend(x, y) { // inside the lens: push outward (a bulge) and, over something clickable, twist
-  const dx = x - lens.x, dy = y - lens.y, R2 = lens.r * lens.r, d2 = dx * dx + dy * dy;
-  if (d2 >= R2) { bx = x; by = y; return; }
-  const q = 1 - d2 / R2, s = 1 + lens.k * q, a = lens.tw * q * q, c = Math.cos(a), sn = Math.sin(a);
-  bx = lens.x + (dx * c - dy * sn) * s; by = lens.y + (dx * sn + dy * c) * s;
-}
-function path(ox, warp) {
-  g.beginPath();
-  for (const l of lines) {
-    if (warp && (l.x1 < lens.x - lens.r * 1.6 || l.x0 > lens.x + lens.r * 1.6 || l.y1 < lens.y - lens.r * 1.6 || l.y0 > lens.y + lens.r * 1.6)) continue;
-    const p = l.p;
-    for (let i = 0; i < p.length; i += 2) {
-      let x = p[i], y = p[i + 1];
-      if (warp) { bend(x, y); x = bx; y = by; }
-      if (i) g.lineTo(x + ox, y); else g.moveTo(x + ox, y);
-    }
-  }
-  g.stroke();
-}
-function draw() {
-  const night = root.getAttribute('data-light') !== 'day';
-  const rgb = night ? '64,176,240' : '27,86,166';
-  g.clearRect(0, 0, W, H);
-  const t = hy / H; const fade = g.createLinearGradient(0, 0, 0, H);     // brightest at the horizon
-  fade.addColorStop(0, `rgba(${rgb},${night ? 0.5 : 0.3})`);
-  fade.addColorStop(Math.max(0, t - 0.05), `rgba(${rgb},${night ? 0.95 : 0.62})`);
-  fade.addColorStop(Math.min(1, t + 0.03), `rgba(${rgb},${night ? 0.95 : 0.62})`);
-  fade.addColorStop(1, `rgba(${rgb},${night ? 0.36 : 0.24})`);
-  g.lineWidth = 1; g.strokeStyle = fade; path(0, false);
-  // the grid steps back behind the words on the left, so they stay easy to read
-  const reach = small.matches ? W : Math.min(W * 0.62, 760); const veil = g.createLinearGradient(0, 0, reach, 0);
-  const bg = night ? '0,0,0' : '243,241,234';
-  veil.addColorStop(0, `rgba(${bg},.86)`); veil.addColorStop(0.55, `rgba(${bg},${small.matches ? 0.7 : 0.62})`); veil.addColorStop(1, `rgba(${bg},${small.matches ? 0.45 : 0})`);
-  g.fillStyle = veil; g.fillRect(0, hy + 14, reach, H);
-  if (lens.r < 1) return;
-  g.save();
-  g.beginPath(); g.arc(lens.x, lens.y, lens.r, 0, Math.PI * 2); g.clip();
-  g.fillStyle = night ? '#02050b' : '#fbfaf6'; g.fill();
-  const split = 2 + lens.k * 9;                                           // the colours pull apart as it bends harder
-  if (night) g.globalCompositeOperation = 'lighter';
-  g.lineWidth = 1.2;
-  g.strokeStyle = night ? 'rgba(255,72,48,.85)' : 'rgba(224,64,31,.6)'; path(-split, true);
-  g.strokeStyle = night ? 'rgba(40,255,214,.7)' : 'rgba(14,150,140,.55)'; path(split, true);
-  g.strokeStyle = night ? 'rgba(130,205,255,.95)' : 'rgba(27,86,166,.95)'; path(0, true);
-  g.restore();
-  const ring = g.createLinearGradient(lens.x - lens.r, lens.y - lens.r, lens.x + lens.r, lens.y + lens.r);
-  ring.addColorStop(0, night ? 'rgba(255,90,60,.9)' : 'rgba(224,64,31,.8)'); ring.addColorStop(1, night ? 'rgba(92,196,255,.9)' : 'rgba(27,86,166,.8)');
-  g.beginPath(); g.arc(lens.x, lens.y, lens.r, 0, Math.PI * 2); g.lineWidth = 1.2; g.strokeStyle = ring; g.stroke();
-}
-function frame() {
-  const tr = lens.on ? (lens.hot ? 124 : 62) : 0, tk = lens.hot ? 0.45 : 0.18, tt = lens.hot ? 0.6 : 0;
-  lens.x += (lens.tx - lens.x) * 0.17; lens.y += (lens.ty - lens.y) * 0.17;
-  lens.r += (tr - lens.r) * 0.13; lens.k += (tk - lens.k) * 0.1; lens.tw += (tt - lens.tw) * 0.08;
-  draw();
-  const still = Math.abs(lens.tx - lens.x) < 0.3 && Math.abs(lens.ty - lens.y) < 0.3 && Math.abs(tr - lens.r) < 0.4 && Math.abs(tk - lens.k) < 0.004 && Math.abs(tt - lens.tw) < 0.004;
-  if (still) looping = false; else requestAnimationFrame(frame);
-}
-const wake = () => { if (!looping) { looping = true; requestAnimationFrame(frame); } };
-build(); draw();
-if (!calm) {
-  addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse' || !fine.matches) return;
-    lens.tx = e.clientX; lens.ty = e.clientY;
-    if (!lens.on) { lens.on = true; lens.x = lens.tx; lens.y = lens.ty; }
-    lens.hot = !!e.target.closest?.('a, button, .handle');     // it grows and twists over anything clickable
-    wake();
-  }, { passive: true });
-  root.addEventListener('pointerleave', () => { lens.on = false; lens.hot = false; wake(); });
-}
-
 const tick = () => {
   const d = new Date();
   $('now').textContent = `${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -382,7 +283,6 @@ addEventListener('keydown', (e) => {
 
 /* ---------- the floating bar, the first-visit note, the way back to Classic ---------- */
 addEventListener('resize', () => {
-  build(); draw();
   if (openId) { if (!small.matches) fit(APPS[openId]); else { win.style.width = ''; win.style.height = ''; } place(); }
 });
 if (!recall(localStorage, 'os.horizon.seen')) $('hint').hidden = false;
