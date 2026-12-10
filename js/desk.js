@@ -23,12 +23,17 @@ export function init(deps) {
   loadWish().then(paintHome).catch(() => {});
 }
 const bound = {};
+const askedDay = {}; // a day Search asked for: the next time that view is shown, it opens there
+export function wantDay(view, day) { if (isDay(day)) askedDay[view] = day; }
 export function show(view) {
   const first = !bound[view]; bound[view] = true;
   if (view === 'calendar') showCalendar(first);
   if (view === 'journal') showJournal(first);
   if (view === 'board') showBoard(first);
   if (view === 'wishlist') showWishlist(first);
+  const day = askedDay[view]; delete askedDay[view];
+  if (day && view === 'calendar') { calSel = day; calYm = day.slice(0, 7); paintCal(); }
+  if (day && view === 'journal' && day <= today()) openDay(day);
 }
 
 // ================= Calendar =================

@@ -231,3 +231,30 @@ a.btn { text-decoration: none; }
 @media (prefers-reduced-motion: reduce) { .bulb, .stars .tw, .boot .go, .win { animation: none !important; } }
 
 .nojs { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 24px; background: #000; color: #fff; font: 16px/1.6 Tahoma, Verdana, sans-serif; text-align: center; }
+
+/* ---------- right-click menu, the little "balloon" note, System Properties ---------- */
+.ctx { position: fixed; z-index: 95; min-width: 200px; padding: 3px; background: var(--paper); color: var(--ink); border: 1px solid #8a8a8a; box-shadow: 2px 3px 8px rgba(0, 0, 0, .38); font: 13px/1.2 var(--ui); }
+[data-light="night"] .ctx { border-color: #6257a6; }
+.ctx button { display: flex; align-items: center; justify-content: space-between; gap: 18px; width: 100%; min-height: 26px; padding: 4px 16px 4px 24px; text-align: left; color: inherit; }
+.ctx button.main span { font-weight: 700; }
+.ctx button small { font-size: 11px; color: var(--soft); }
+.ctx button:hover:not(:disabled), .ctx button:focus-visible { background: var(--sel); color: var(--seltext); outline: 0; }
+.ctx button:hover:not(:disabled) small, .ctx button:focus-visible small { color: inherit; opacity: .85; }
+.ctx button:disabled { color: var(--soft); opacity: .7; }
+.ctx hr { border: 0; border-top: 1px solid var(--line); margin: 3px 2px; }
+.balloon { position: fixed; right: 8px; bottom: calc(var(--tb) + var(--safe) + 10px); z-index: 96; padding: 8px 12px; background: #ffffe1; color: #1b1b1b; border: 1px solid #8a8566; border-radius: 8px; box-shadow: 2px 3px 8px rgba(0, 0, 0, .3); font-size: 13px; }
+[data-light="night"] .balloon { background: #3b345f; color: #f3e6cf; border-color: #6257a6; }
+.about { min-height: 100%; padding: 14px 16px 18px; background: var(--face); }
+.about-top { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
+.about-top svg { width: 44px; height: 44px; flex: 0 0 auto; }
+.about-top b { display: block; font: 700 20px/1.1 var(--head); color: var(--ink); }
+.about-top small { color: var(--soft); }
+.about dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; margin: 0; }
+.about dt { color: var(--soft); }
+.about dd { margin: 0; overflow-wrap: anywhere; }
+.about .keys { display: flex; justify-content: flex-end; margin-top: 16px; }
+@media (max-width: 640px), (max-height: 480px) {
+  .ctx { min-width: 230px; font-size: 15px; }
+  .ctx button { min-height: 44px; padding: 8px 18px 8px 20px; }
+  .about { padding: 18px 18px 24px; font-size: 14.5px; }
+}

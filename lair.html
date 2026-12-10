@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
 <script src="/js/light.js?v=1"></script>
-<link rel="stylesheet" href="/css/lair.css?v=24">
+<link rel="stylesheet" href="/css/lair.css?v=25">
 </head>
 <body class="auth-pending signed-out">
 
@@ -115,6 +115,7 @@
   <button class="pill" id="pc-pill" aria-label="PC status">
     <span class="dot" id="pc-dot"></span><span id="pc-pill-text">Checking PC…</span>
   </button>
+  <button class="tb tb-blue" id="btn-search" data-go="search" aria-label="Search everything" title="Search everything (Ctrl+K)"><svg class="ic"><use href="#i-search"/></svg></button>
   <button class="tb" id="btn-signout" aria-label="Lock The Lair"><svg class="ic"><use href="#i-lock"/></svg></button>
 </header>
 
@@ -126,6 +127,10 @@
       <div class="clock" id="clock-dxb">--:--</div>
       <div class="hero-sub"><span id="today-date"></span> · Dubai <span class="hero-alt">· Pakistan <span id="clock-pkt">--:--</span></span></div>
     </div>
+
+    <button type="button" class="search card home-search" data-go="search" aria-label="Search everything">
+      <svg class="ic"><use href="#i-search"/></svg><span class="home-search-text">Search everything</span><kbd class="key-hint">Ctrl K</kbd>
+    </button>
 
     <div id="connect-pc-card" class="card notice" hidden>
       <div class="notice-text">
@@ -231,6 +236,23 @@
       <a class="chip" href="https://dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare</a>
       <a class="chip" href="/" target="_blank" rel="noopener">ibadhasan.com</a>
     </div>
+  </section>
+
+  <!-- ================= SEARCH (js/search.js) ================= -->
+  <section id="view-search" class="view" aria-label="Search">
+    <div class="page-head">
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Search</h1></div>
+    </div>
+    <form class="search card sx-box" id="sx-form" role="search" autocomplete="off">
+      <svg class="ic"><use href="#i-search"/></svg>
+      <input type="search" id="sx-q" placeholder="Search everything" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search everything" role="combobox" aria-controls="sx-results" aria-expanded="true" aria-autocomplete="list">
+      <button type="button" class="sx-clear" id="sx-clear" aria-label="Clear the search" hidden><svg class="ic"><use href="#i-x"/></svg></button>
+    </form>
+    <div class="sx-filters" id="sx-filters" role="group" aria-label="Look in"></div>
+    <div class="sx-chips" id="sx-chips" hidden></div>
+    <p class="sx-status soft" id="sx-status" aria-live="polite"></p>
+    <div id="sx-results"></div>
+    <div id="sx-empty" hidden></div>
   </section>
 
   <!-- ================= PHOTOS ================= -->
@@ -611,6 +633,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=26"></script>
+<script type="module" src="/js/lair.js?v=27"></script>
 </body>
 </html>

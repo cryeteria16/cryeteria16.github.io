@@ -182,6 +182,29 @@ const APPS = {
       });
     } },
 };
+// System Properties: opened from the desktop's right-click menu (not an icon)
+const bornAt = Date.now();
+function wallName() {
+  const mine = visitorWall(); if (mine) return `Kleve no. ${Number(mine.slice(5))} (your pick)`;
+  let c = ''; try { c = JSON.parse(recall(localStorage, 'os.wall') || 'null')?.choice || ''; } catch (e) {}
+  if (/^film-\d{2}$/.test(c)) return `Kleve no. ${Number(c.slice(5))}, on film`;
+  if (c.startsWith('photo:')) return 'One of his photos';
+  if (c.startsWith('color:')) return 'A plain colour';
+  if (c === 'custom') return 'His own photo';
+  return 'Kleve, on film';
+}
+APPS.about = { title: 'System Properties', icon: 'lair', w: 380, h: 340, status: () => ['', ''],
+  body() {
+    const mins = Math.max(1, Math.round((Date.now() - bornAt) / 60000));
+    const dxb = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Dubai', hour: '2-digit', minute: '2-digit' });
+    const rows = [['Registered to', 'Guest'], ['Made by', 'Ibad Hasan, in Dubai'], ['Wallpaper', wallName()], ['Camera', 'Praktica L2, 35 mm film'],
+      ['Your screen', `${innerWidth} × ${innerHeight}`], ['Time in Dubai', dxb], ['Switched on', `${mins} min ago`]];
+    return `<div class="about"><div class="about-top">${pic('bulb')}<div><b>IbadOS</b><small>Home Edition · version 12.2026</small></div></div>`
+      + `<dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><div class="keys"><button class="btn" type="button" data-ok>OK</button></div></div>`;
+  },
+  mount: (el) => el.addEventListener('click', (e) => { if (e.target.closest('[data-ok]')) closeWin('about'); }),
+  show: () => refresh('about'),
+};
 const onDesktop = () => ['welcome', 'film', ...(photos.length ? ['photos'] : []), 'videos', 'lair', 'hub', 'pdf', 'hello'];
 
 function saveContact() {
@@ -402,8 +425,114 @@ start.addEventListener('click', () => { menu.hidden = !menu.hidden; start.setAtt
 menu.addEventListener('click', (e) => { const b = e.target.closest('[data-app]'); if (b) openApp(b.dataset.app); });
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#startmenu') && !e.target.closest('#start')) closeStart(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeStart(); });
-$('lineup').addEventListener('click', () => { try { localStorage.removeItem(spotKey()); } catch (e) {} placeIcons(); closeStart(); });
+function lineUp() { try { localStorage.removeItem(spotKey()); } catch (e) {} placeIcons(); closeStart(); }
+$('lineup').addEventListener('click', lineUp);
 $('restart').addEventListener('click', () => { try { sessionStorage.removeItem('os.on'); } catch (e) {} location.href = location.pathname; });
+
+/* ---------- right-click menus (his ask, Dec 2026): on the desktop, on an icon, on a window's title bar ----------
+   A right-click with the mouse, the keyboard's Menu key (or Shift+F10), or a long press on an empty spot on a phone.
+   Inside a window the browser's own menu stays (to copy text or open a link). */
+const ctx = document.createElement('div');
+ctx.className = 'ctx'; ctx.id = 'ctx'; ctx.setAttribute('role', 'menu'); ctx.hidden = true;
+document.body.appendChild(ctx);
+let ctxItems = [];
+const SEP = { sep: true };
+function closeCtx() { if (!ctx.hidden) { ctx.hidden = true; ctxItems = []; } }
+function showCtx(items, x, y) {
+  closeStart();
+  ctxItems = items.filter(Boolean);
+  ctx.innerHTML = ctxItems.map((it, i) => (it.sep ? '<hr>' : `<button type="button" role="menuitem" data-i="${i}"${it.main ? ' class="main"' : ''}${it.off ? ' disabled' : ''}><span>${esc(it.label)}</span>${it.hint ? `<small>${esc(it.hint)}</small>` : ''}</button>`)).join('');
+  ctx.hidden = false;
+  ctx.style.left = `${Math.max(4, Math.min(innerWidth - ctx.offsetWidth - 4, x))}px`;
+  ctx.style.top = `${Math.max(4, Math.min(innerHeight - ctx.offsetHeight - 4, y))}px`;
+  ctx.querySelector('button:not([disabled])')?.focus({ preventScroll: true });
+}
+ctx.addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (!b) return; const it = ctxItems[b.dataset.i]; closeCtx(); it.run(); });
+ctx.addEventListener('keydown', (e) => {
+  const list = [...ctx.querySelectorAll('button:not([disabled])')]; const i = list.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); list[(i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length]?.focus(); }
+  if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); closeCtx(); }
+});
+ctx.addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#ctx')) closeCtx(); }, true);
+addEventListener('resize', closeCtx);
+addEventListener('blur', closeCtx);
+
+// A small yellow note above the clock, like the old "balloon" tips
+function balloon(msg) {
+  let b = $('balloon');
+  if (!b) { b = document.createElement('div'); b.id = 'balloon'; b.className = 'balloon'; b.setAttribute('role', 'status'); document.body.appendChild(b); }
+  b.textContent = msg; b.hidden = false;
+  clearTimeout(balloon.t); balloon.t = setTimeout(() => { b.hidden = true; }, 2600);
+}
+const linkTo = (id) => (APPS[id].link ? new URL(APPS[id].link, location.href).href : `${location.origin}/?open=${id}`);
+async function copyLink(url) {
+  try { await navigator.clipboard.writeText(url); balloon('Link copied'); return; } catch (e) {}
+  const t = document.createElement('textarea'); t.value = url; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;opacity:0;left:0;top:0';
+  document.body.appendChild(t); t.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+  t.remove();
+  if (ok) balloon('Link copied'); else window.prompt('Copy this link:', url);
+}
+function refreshDesk() { // like the old Refresh: the icons blink, and the profile and photos are read again
+  icons.style.visibility = 'hidden';
+  setTimeout(() => { icons.style.visibility = ''; }, 160);
+  load();
+}
+const deskMenu = () => [
+  { label: 'Refresh', run: refreshDesk },
+  { label: 'Line up icons', run: lineUp },
+  SEP,
+  { label: 'Next wallpaper', hint: 'only for you', run: nextWall },
+  visitorWall() ? { label: "Ibad's wallpaper", run: () => setVisitorWall('') } : null,
+  { label: root.getAttribute('data-light') === 'night' ? 'Switch to day' : 'Switch to night', run: flip },
+  SEP,
+  { label: 'Properties', run: () => openApp('about') },
+];
+const iconMenu = (id) => [
+  { label: 'Open', main: true, run: () => openApp(id) },
+  { label: 'Copy link', run: () => copyLink(linkTo(id)) },
+  SEP,
+  { label: 'Line up icons', run: lineUp },
+];
+function winMenu(id) {
+  const el = wins[id].el;
+  return [
+    { label: el.classList.contains('maxed') ? 'Restore' : 'Maximize', off: small.matches, run: () => el.classList.toggle('maxed') },
+    { label: 'Minimize', run: () => { el.hidden = true; focusTop(); } },
+    id !== 'view' ? { label: 'Copy link', run: () => copyLink(linkTo(id)) } : null,
+    SEP,
+    { label: 'Close', main: true, run: () => closeWin(id) },
+  ];
+}
+let lastPointer = 'mouse';
+document.addEventListener('pointerdown', (e) => { lastPointer = e.pointerType; }, true);
+desktop.addEventListener('contextmenu', (e) => {
+  if (e.target.closest('.wbody')) return; // inside a window: the browser's own menu
+  e.preventDefault();
+  const keyboard = e.clientX === 0 && e.clientY === 0; // the Menu key: no pointer position
+  if (!keyboard && lastPointer !== 'mouse') return; // phones use the long press below (and icons are dragged)
+  const icon = e.target.closest('.icon'); const win = e.target.closest('.win');
+  const r = (icon || win?.querySelector('.tbar') || desktop).getBoundingClientRect();
+  const x = keyboard ? r.left + Math.min(r.width / 2, 60) : e.clientX; const y = keyboard ? r.top + Math.min(r.height / 2, 40) : e.clientY;
+  if (icon) { icons.querySelectorAll('.sel').forEach((b) => b.classList.remove('sel')); icon.classList.add('sel'); showCtx(iconMenu(icon.dataset.id), x, y); }
+  else if (win) { const id = Object.keys(wins).find((k) => wins[k].el === win); if (id) { focus(id); showCtx(winMenu(id), x, y); } }
+  else showCtx(deskMenu(), x, y);
+});
+// a long press on an empty spot of the desktop, on a phone or tablet
+let press = null;
+desktop.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse' || e.target.closest('.icon, .win, button, a')) return;
+  const p = { x: e.clientX, y: e.clientY, id: e.pointerId };
+  p.t = setTimeout(() => { if (press !== p) return; press = null; navigator.vibrate?.(10); showCtx(deskMenu(), p.x, p.y); }, 550);
+  press = p;
+});
+const letGo = (e) => {
+  if (!press || e.pointerId !== press.id) return;
+  if (e.type === 'pointermove' && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 10) return;
+  clearTimeout(press.t); press = null;
+};
+['pointermove', 'pointerup', 'pointercancel'].forEach((t) => desktop.addEventListener(t, letGo));
 
 const clock = $('clock');
 const tick = () => { const d = new Date(); clock.textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -421,8 +550,22 @@ function showWall(choice, ownUrl) {
   wall.style.backgroundImage = image ? `url("${image.replace(/"/g, '%22')}")` : colour ? 'none' : '';
   wall.style.backgroundColor = colour;
   keep(localStorage, 'os.wall', JSON.stringify({ choice, ownUrl, image, colour }));
+  paintMine();
 }
-try { const w = JSON.parse(recall(localStorage, 'os.wall') || 'null'); if (w) { wall.style.backgroundImage = w.image ? `url("${w.image.replace(/"/g, '%22')}")` : w.colour ? 'none' : ''; wall.style.backgroundColor = w.colour || ''; } } catch (e) {}
+function paintCached() { try { const w = JSON.parse(recall(localStorage, 'os.wall') || 'null'); wall.style.backgroundImage = w?.image ? `url("${w.image.replace(/"/g, '%22')}")` : w?.colour ? 'none' : ''; wall.style.backgroundColor = w?.colour || ''; } catch (e) {} }
+paintCached();
+// A visitor can try the other film photos as wallpaper (right-click › Next wallpaper). Only on their own device.
+const MINE = 'os.wall.mine';
+const WALLS = FILM.map((f, i) => `film-${String(i + 1).padStart(2, '0')}`);
+const visitorWall = () => { const v = recall(localStorage, MINE) || ''; return WALLS.includes(v) ? v : ''; };
+function paintMine() { const v = visitorWall(); if (v) { wall.style.backgroundImage = `url("img/film/kleve-${v.slice(5)}.webp")`; wall.style.backgroundColor = ''; } }
+function setVisitorWall(v) {
+  if (v) keep(localStorage, MINE, v); else try { localStorage.removeItem(MINE); } catch (e) {}
+  if (v) paintMine(); else paintCached();
+  if (wins.about) refresh('about');
+}
+const nextWall = () => setVisitorWall(WALLS[(WALLS.indexOf(visitorWall()) + 1) % WALLS.length]);
+paintMine();
 
 /* ---------- profile and the Photos folder, from the helper ---------- */
 async function load() {

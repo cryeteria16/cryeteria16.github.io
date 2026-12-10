@@ -157,7 +157,7 @@ async function checkWho() {
 }
 
 // ================= navigation =================
-const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', ...DESK_VIEWS, ...BOOK_VIEWS];
+const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', 'search', ...DESK_VIEWS, ...BOOK_VIEWS];
 const onOpen = {}; // view -> run once when first shown
 let current = 'home';
 function openView(target) {
@@ -173,6 +173,7 @@ function openView(target) {
   if (target === 'music' && music) music.shown();
   if (DESK_VIEWS.includes(target)) loadDesk().then((m) => { if (current === target) m.show(target); }).catch(() => showToast('Could not open that. Check your connection.', 'error'));
   if (BOOK_VIEWS.includes(target)) loadBooks().then((m) => { if (current === target) m.show(target); }).catch(() => showToast('Could not open Books. Check your connection.', 'error'));
+  if (target === 'search') { const q = searchWant; searchWant = undefined; loadSearch().then((m) => { if (current === 'search') m.show(q); }).catch(() => showToast('Could not open Search. Check your connection.', 'error')); }
   history.replaceState(null, '', target === 'home' ? location.pathname : `#${target}`);
   window.scrollTo(0, 0);
 }
@@ -809,13 +810,16 @@ function openAlbum(a) {
   setSelecting(false); loadPhotos(false); window.scrollTo(0, 0);
 }
 
+let phToken = 0; // only the newest load paints (Search can start one while the first is still on its way)
 async function loadPhotos(more) {
   const grid = $('photos-grid');
   if (!more) { phItems = []; phNext = null; grid.innerHTML = '<p class="ph-empty">Loading…</p>'; }
+  const me = more ? phToken : ++phToken;
   phLoading = true;
   try {
     const q = new URLSearchParams({ view: phView, limit: '120' }); if (more && phNext) q.set('before', phNext); else if (phFrom) q.set('from', phFrom);
     const data = await api(`/api/photos/list?${q}`);
+    if (me !== phToken) return;
     if (!Array.isArray(data.items)) data.items = [];
     phNext = data.next || null; phTotal = Number(data.total) || 0;
     if (!more) grid.innerHTML = '';
@@ -830,6 +834,7 @@ async function loadPhotos(more) {
     if (phSeg !== 'site') $('photos-sub').textContent = phTotal ? count + (data.scanning ? ' · still reading dates…' : '') : '';
     if (!phItems.length) grid.innerHTML = emptyPhotos();
   } catch (e) {
+    if (me !== phToken) return;
     if (!more) grid.innerHTML = e.offline
       ? `<div class="ph-empty"><span class="tile-icon violet">${icon('moon')}</span><strong>Your PC is asleep</strong>Your photos live on it, so they come back when it's on.<br><button class="btn btn-glass" id="ph-retry">Try again</button></div>`
       : `<p class="ph-empty">${esc(e.message)}</p>`;
@@ -1714,17 +1719,19 @@ function closeVideo() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=8';
-let music = null;
+const MUSIC_JS = './music.js?v=9';
+let music = null; let musicReady = null;
 function initMusic() {
-  import(MUSIC_JS).then((m) => {
+  musicReady = import(MUSIC_JS).then(async (m) => {
     music = m;
-    return m.init({ $, esc, icon, fmtBytes, api, postJSON, fetchWithAuth, PC: TUNNEL_URL, showToast, showConfirm, askText, openSheet, closeSheet, actionSheet, openView, queueUploads, lookOnly: isPerson() });
-  }).catch(() => { onOpen.music = initMusic; showToast('Could not open Music. Check your connection.', 'error'); });
+    await m.init({ $, esc, icon, fmtBytes, api, postJSON, fetchWithAuth, PC: TUNNEL_URL, showToast, showConfirm, askText, openSheet, closeSheet, actionSheet, openView, queueUploads, lookOnly: isPerson() });
+    return m;
+  });
+  musicReady.catch(() => { onOpen.music = initMusic; musicReady = null; showToast('Could not open Music. Check your connection.', 'error'); });
 }
 
 // ================= Calendar, Journal, Whiteboard, Wishlist (their own file, js/desk.js) =================
-const DESK_JS = './desk.js?v=2';
+const DESK_JS = './desk.js?v=3';
 let deskReady = null;
 // one picture or file straight to a folder on the PC, without the upload list
 async function sendFile(file, dir) {
@@ -1743,7 +1750,7 @@ function loadDesk() {
 }
 
 // ================= Books (their own file, js/books.js, loaded the first time Books is opened) =================
-const BOOKS_JS = './books.js?v=1';
+const BOOKS_JS = './books.js?v=2';
 let booksReady = null; let booksMod = null;
 function loadBooks() {
   booksReady ||= import(BOOKS_JS).then((m) => {
@@ -1753,6 +1760,50 @@ function loadBooks() {
   booksReady.catch(() => { booksReady = null; });
   return booksReady;
 }
+// ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
+const SEARCH_JS = './search.js?v=1';
+let searchReady = null; let searchWant;
+function loadSearch() {
+  searchReady ||= import(SEARCH_JS).then((m) => {
+    m.init({ $, esc, icon, fmtBytes, ago, store, api, edge, PC: TUNNEL_URL, showToast, openView, isPerson, may, clipSheet, openFolder, photosFrom, openLightbox, playVideo, openItem, videoTitle, openDesk, playSongs,
+      openBook: (it) => loadBooks().then((b) => b.openFile(it)) });
+    return m;
+  });
+  searchReady.catch(() => { searchReady = null; });
+  return searchReady;
+}
+function openSearch(q) { searchWant = q; openView('search'); }
+// Ctrl+K (or Cmd+K) anywhere, or / when not typing, opens Search
+document.addEventListener('keydown', (e) => {
+  if (!booted || document.querySelector('.overlay.active')) return;
+  const typing = e.target.closest?.('input, textarea, select, [contenteditable="true"]');
+  if (((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') || (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey)) {
+    e.preventDefault();
+    if (current === 'search') { $('sx-q').focus(); $('sx-q').select(); } else openSearch();
+  }
+});
+// What Search opens
+function openFolder(path) {
+  drivePath = path;
+  if (onOpen.vault) openView('vault'); // the first time, the Vault opens at drivePath by itself
+  else { openView('vault'); loadDrive(path); }
+}
+function photosFrom(ym) {
+  const first = !!onOpen.photos;
+  openView('photos');
+  if (!first && phSeg !== 'all') setSeg('all');
+  phFrom = ym; loadPhotos(false); window.scrollTo(0, 0);
+}
+async function playSongs(ids, startId) {
+  if (onOpen.music) { delete onOpen.music; initMusic(); }
+  try { const m = await musicReady; await m.playFound(ids, startId); }
+  catch { showToast('Could not play that. Check your connection.', 'error'); }
+}
+async function openDesk(view, day) {
+  try { const m = await loadDesk(); m.wantDay(view, day); openView(view); }
+  catch { showToast('Could not open that. Check your connection.', 'error'); }
+}
+
 // Home shows the book he read last
 function paintBooksTile() {
   const marks = store.get('lair.books') || {};
@@ -1766,7 +1817,7 @@ paintBooksTile();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, ...mine] });
   }).catch(() => {});
 }
 

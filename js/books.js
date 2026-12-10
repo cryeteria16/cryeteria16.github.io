@@ -53,6 +53,8 @@ export function show(view) {
   if (view === 'reader' && !rd) D.openView('books'); // nothing open (a reload): back to the shelf
 }
 export function leave() { if (rd) { notePlace(); push(); } }
+// Search everything opens a book it found in Files/Books
+export function openFile(it) { return openBook({ name: it.name, path: it.path, url: it.url, size: it.size, modified: it.modified }); }
 
 // ================= where he stopped, shared between his devices =================
 function keepMarks() {

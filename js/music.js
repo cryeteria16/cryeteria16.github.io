@@ -915,6 +915,13 @@ export async function init(helpers) {
   render();
   await load();
 }
+// Search everything plays songs it found: the one tapped first, then the rest of what it found
+export async function playFound(ids, startId) {
+  if (!S.byId.has(startId) && !loading) await load();
+  else if (loading) await loading;
+  if (!S.byId.has(startId)) return L.showToast(S.pcOn === false ? ASLEEP : 'That song is not in the library any more.', 'error');
+  playList(ids, startId);
+}
 // lair.js calls this each time Music is opened again
 export function shown() {
   render();
