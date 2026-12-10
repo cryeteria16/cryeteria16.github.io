@@ -47,7 +47,7 @@ async function merge(key, patch, button) {
   $('edit-social-ig').value = profile.socials?.ig || '';
   $('edit-social-x').value = profile.socials?.x || '';
   $('edit-social-git').value = profile.socials?.git || '';
-  loadHub();
+  loadHub(); drawIcon();
   loadSessions();
   loadPasskeys();
   loadKeys();
@@ -59,11 +59,11 @@ async function loadHub() {
     const h = await edge('/hub/account');
     $('hub-username').value = h.username || '';
     $('hub-note').textContent = (h.own
-      ? `The Hub at ibadhasan.com/hub has its own sign-in: username "${h.username}". To change it, type a username and a new password.`
-      : 'The Hub at ibadhasan.com/hub opens with the same username and password as The Lair for now. Type a username and a new password to give it its own.')
+      ? `Horizon Hub has its own sign-in: username "${h.username}". To change it, type a username and a new password.`
+      : 'Horizon Hub opens with the same username and password as The Lair for now. Type a username and a new password to give it its own.')
       + (h.devices ? ` Signed in on ${h.devices} device${h.devices === 1 ? '' : 's'}.` : '');
     $('btn-reset-hub').hidden = !h.own;
-  } catch { $('hub-note').textContent = 'Could not load the Hub sign-in.'; }
+  } catch { $('hub-note').textContent = 'Could not load the Horizon Hub sign-in.'; }
 }
 $('btn-save-hub').addEventListener('click', async (e) => {
   const btn = e.currentTarget; $('hub-error').textContent = '';
@@ -72,10 +72,10 @@ $('btn-save-hub').addEventListener('click', async (e) => {
   btn.disabled = true; btn.textContent = 'Saving…';
   try { await edge('/hub/account', { method: 'PUT', body: JSON.stringify({ username, password }) }); $('hub-password').value = ''; btn.textContent = 'Saved'; await loadHub(); }
   catch (err) { $('hub-error').textContent = err.message; btn.textContent = 'Not saved'; }
-  setTimeout(() => { btn.textContent = 'Save Hub sign-in'; btn.disabled = false; }, 1600);
+  setTimeout(() => { btn.textContent = 'Save Horizon Hub sign-in'; btn.disabled = false; }, 1600);
 });
 $('btn-reset-hub').addEventListener('click', async () => {
-  if (!confirm("Go back to The Lair's username and password for the Hub? Every device is signed out of the Hub.")) return;
+  if (!confirm("Go back to The Lair's username and password for Horizon Hub? Every device is signed out of it.")) return;
   try { await edge('/hub/account', { method: 'DELETE' }); await loadHub(); } catch (err) { $('hub-error').textContent = err.message; }
 });
 
@@ -168,6 +168,48 @@ $('btn-save-profile').addEventListener('click', (e) => merge('profile', {
   email: $('edit-email').value.trim(), vcardPhone: $('edit-vcard-phone').value.trim(),
   socials: { ig: $('edit-social-ig').value.trim(), x: $('edit-social-x').value.trim(), git: $('edit-social-git').value.trim() },
 }, e.currentTarget));
+
+// ---- the site icon (browser tab, home screen): a square from the middle of a picture on this phone, made into a PNG here ----
+async function drawIcon() {
+  let url = '';
+  try { const site = await (await fetch(`${EDGE}/public/site`, { cache: 'no-store' })).json(); url = site.profile?.iconUrl ? EDGE + site.profile.iconUrl : ''; } catch { return; }
+  $('icon-preview').src = url || '/icons/apple-touch-icon.png';
+  $('icon-name').textContent = url ? 'Your own icon' : 'Standard icon';
+  $('icon-note').textContent = url ? 'From your picture' : 'The IH icon';
+  $('btn-icon-reset').hidden = !url;
+  window.siteIcon?.(url);
+}
+function squarePng(file, side = 256) {
+  return new Promise((resolve, reject) => {
+    const img = new Image(); const src = URL.createObjectURL(file);
+    img.onload = () => {
+      const s = Math.min(img.naturalWidth, img.naturalHeight);
+      const c = document.createElement('canvas'); c.width = side; c.height = side;
+      const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+      g.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, side, side);
+      URL.revokeObjectURL(src);
+      c.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not read that picture.'))), 'image/png');
+    };
+    img.onerror = () => { URL.revokeObjectURL(src); reject(new Error('Could not read that picture.')); };
+    img.src = src;
+  });
+}
+$('btn-icon').addEventListener('click', () => $('icon-input').click());
+$('icon-input').addEventListener('change', async (e) => {
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+  const btn = $('btn-icon'); btn.disabled = true; btn.textContent = 'Uploading…';
+  try {
+    let png = await squarePng(file, 256);
+    if (png.size > 390_000) png = await squarePng(file, 180);
+    const res = await fetch(`${EDGE}/siteicon`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'image/png' }, body: png });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Error ${res.status}`);
+    await drawIcon();
+  } catch (err) { alert(err.message); }
+  btn.disabled = false; btn.textContent = 'Choose a picture for the icon';
+});
+$('btn-icon-reset').addEventListener('click', async () => {
+  try { await edge('/siteicon', { method: 'DELETE' }); await drawIcon(); } catch (err) { alert(err.message); }
+});
 
 // Website: the look visitors get first, and what shows on the homepage
 $('btn-save-site').addEventListener('click', (e) => merge('profile', {

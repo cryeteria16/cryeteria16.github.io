@@ -96,7 +96,7 @@ const APPS = {
     } },
   lair: { title: 'The Lair', w: 420, h: 400,
     body: () => '<div class="locked reveal"><p class="eyebrow">Private</p><h3 class="display">The Lair</h3><p>This part is locked. It is only for Ibad.</p><a class="pill" href="/lair">Sign in</a></div>' },
-  hub: { title: 'Hub', link: '/hub' }, // the same shortcut as in Classic: the Hub inside the site
+  hub: { title: 'Horizon Hub', link: '/hub' }, // the same shortcut as in Classic: the Hub inside the site
   pdf: { title: 'PDF Tool', link: '/pdf' },
   hello: { title: 'Say Hello', w: 520, h: 640,
     body() {
@@ -133,7 +133,10 @@ const APPS = {
 // Things he switched off in Settings › Website (kept from the last visit so they do not flash)
 let hide = []; try { hide = JSON.parse(recall(localStorage, 'os.hide') || '[]'); } catch (e) {}
 if (!Array.isArray(hide)) hide = [];
-const onHome = () => ['welcome', 'film', ...(photos.length ? ['photos'] : []), 'videos', 'lair', 'hub', 'pdf', 'hello'].filter((id) => !hide.includes(id));
+// Photos shows only when there are some; whether there were is remembered, so the list is right from the first paint
+// (otherwise the words were drawn, then drawn again with Photos added, and the entrance played twice: his report)
+let hadPhotos = recall(localStorage, 'os.photos') === '1';
+const onHome = () => ['welcome', 'film', ...(photos.length || hadPhotos ? ['photos'] : []), 'videos', 'lair', 'hub', 'pdf', 'hello'].filter((id) => !hide.includes(id));
 
 function saveContact() {
   const oneLine = (v) => v.replace(/[\r\n]+/g, ' ');
@@ -155,7 +158,12 @@ function saveContact() {
 /* ---------- home: the apps as words ---------- */
 const home = $('home');
 const apps = $('apps');
+let drawnAs = '';
 function drawHome() {
+  const as = onHome().map((id) => id + ':' + APPS[id].title).join('|');
+  if (as === drawnAs) return; // nothing changed: leave the words (and their entrance) alone
+  if (drawnAs) home.classList.remove('arrive'); // a later change just appears, it does not replay the entrance
+  drawnAs = as;
   apps.innerHTML = '<p class="mark">IbadOS Horizon</p>' + onHome().map((id, i) => {
     const a = APPS[id];
     const inner = `<small>${String(i + 1).padStart(2, '0')}</small><span>${esc(a.title)}</span>`;
@@ -215,17 +223,17 @@ function openApp(id, el) {
   }
   win.focus({ preventScroll: true });
 }
-function closeApp() {
+function closeApp(byKey = false) { // byKey: closed with the keyboard, so the word it came from gets the focus back (and its ring)
   if (!openId) return;
   const back = from; openId = ''; from = null;
   home.classList.remove('away'); home.inert = false;
-  const done = () => { win.hidden = true; $('win-body').innerHTML = ''; if (back?.isConnected) back.focus({ preventScroll: true }); };
+  const done = () => { win.hidden = true; $('win-body').innerHTML = ''; if (byKey && back?.isConnected) back.focus({ preventScroll: true }); else if (document.activeElement && win.contains(document.activeElement)) document.activeElement.blur(); };
   if (calm) { done(); return; }
   const t = win.style.transform || 'translate3d(0,0,0)';
   win.style.transformOrigin = originFrom(back);
   win.animate([{ transform: `${t} scale(1)`, opacity: 1 }, { transform: `${t} scale(.4)`, opacity: 0 }], { duration: 220, easing: 'ease-in' }).onfinish = done;
 }
-$('win-close').addEventListener('click', closeApp);
+$('win-close').addEventListener('click', (e) => closeApp(e.detail === 0));
 $('go-home').addEventListener('click', () => { closeViewer(); closeApp(); });
 
 // Move it: the bar under the window, or its top edge (computers). On a phone, pull the top down to close.
@@ -281,7 +289,7 @@ addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight') step(1);
     return;
   }
-  if (e.key === 'Escape' && openId) closeApp();
+  if (e.key === 'Escape' && openId) closeApp(true);
 });
 
 /* ---------- the floating bar, the first-visit note, the way back to Classic ---------- */
@@ -317,6 +325,7 @@ async function load() {
     photos = (Array.isArray(data.exhibition) ? data.exhibition : [])
       .filter((x) => x && typeof x.url === 'string' && x.url.startsWith('/'))
       .map((x, i) => ({ name: text(x.id) || `photo-${i + 1}.jpg`, src: EDGE + x.url, thumb: EDGE + x.url, note: text(x.date) }));
+    hadPhotos = photos.length > 0; keep(localStorage, 'os.photos', hadPhotos ? '1' : '0');
   } catch (e) { /* the helper did not answer: Film, Videos and the rest still work */ } finally {
     clearTimeout(timer);
   }

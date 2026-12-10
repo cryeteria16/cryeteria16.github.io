@@ -122,3 +122,7 @@ input[type=color]::-webkit-color-swatch { border: none; }
 .more-group { margin-top: 26px; }
 .more-group > summary { cursor: pointer; font-weight: 700; padding: 8px 2px; }
 
+
+/* Settings › Website: the site icon preview */
+.icon-preview { width: 52px; height: 52px; flex: 0 0 auto; border-radius: 12px; object-fit: cover; box-shadow: 0 0 0 1px var(--rule); }
+#btn-icon-reset { margin-top: 8px; }

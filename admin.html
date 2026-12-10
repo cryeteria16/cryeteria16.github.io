@@ -6,10 +6,11 @@
 <meta name="theme-color" content="#0f55d0">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<script src="/js/icon.js?v=1"></script>
 <meta name="robots" content="noindex, nofollow">
 <title>Settings · The Lair</title>
 <script src="/js/light.js?v=3"></script>
-<link rel="stylesheet" href="/css/admin.css?v=8">
+<link rel="stylesheet" href="/css/admin.css?v=9">
 </head>
 <body>
 <div class="wallpaper" aria-hidden="true"></div>
@@ -43,12 +44,19 @@
     <label class="row"><span>Photos</span><input type="checkbox" class="switch" value="photos"></label>
     <label class="row"><span>Videos</span><input type="checkbox" class="switch" value="videos"></label>
     <label class="row"><span>The Lair <small>you can still open ibadhasan.com/lair</small></span><input type="checkbox" class="switch" value="lair"></label>
-    <label class="row"><span>Hub</span><input type="checkbox" class="switch" value="hub"></label>
+    <label class="row"><span>Horizon Hub</span><input type="checkbox" class="switch" value="hub"></label>
     <label class="row"><span>PDF Tool</span><input type="checkbox" class="switch" value="pdf"></label>
     <label class="row"><span>Say Hello</span><input type="checkbox" class="switch" value="hello"></label>
     <label class="row"><span>Switch to modern website <small>the icon in Classic</small></span><input type="checkbox" class="switch" value="horizon"></label>
   </section>
   <button class="btn" id="btn-save-site">Save website</button>
+  <p class="note">The site's icon, in the browser tab and on a phone's home screen. Pick a picture: a square from its middle is used.</p>
+  <section class="group">
+    <div class="row"><span><b id="icon-name">Standard icon</b><br><small id="icon-note">The IH icon</small></span><img class="icon-preview" id="icon-preview" src="/icons/apple-touch-icon.png" alt="" width="52" height="52"></div>
+  </section>
+  <button class="btn" id="btn-icon">Choose a picture for the icon</button>
+  <button class="btn btn-glass" id="btn-icon-reset" hidden>Use the standard icon</button>
+  <input type="file" id="icon-input" accept="image/*" hidden>
 
   <h2 class="group-title">Homepage</h2>
   <section class="group">
@@ -91,14 +99,14 @@
   </form>
   <button class="btn" id="btn-add-person">Add a person</button>
 
-  <h2 class="group-title">Hub sign-in</h2>
-  <p class="note" id="hub-note">The Hub at ibadhasan.com/hub has its own sign-in, apart from The Lair's.</p>
+  <h2 class="group-title">Horizon Hub sign-in</h2>
+  <p class="note" id="hub-note">Horizon Hub (ibadhasan.com/hub, the website copy of the Hub) has its own sign-in, apart from The Lair's.</p>
   <section class="group">
-    <label class="row field"><span>Hub username</span><input type="text" id="hub-username" maxlength="30" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
-    <label class="row field"><span>New Hub password (8 or more characters)</span><input type="text" id="hub-password" maxlength="200" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
+    <label class="row field"><span>Horizon Hub username</span><input type="text" id="hub-username" maxlength="30" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
+    <label class="row field"><span>New Horizon Hub password (8 or more characters)</span><input type="text" id="hub-password" maxlength="200" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
   </section>
   <p class="person-error" id="hub-error" role="alert"></p>
-  <button class="btn" id="btn-save-hub">Save Hub sign-in</button>
+  <button class="btn" id="btn-save-hub">Save Horizon Hub sign-in</button>
   <button class="btn btn-glass" id="btn-reset-hub" hidden>Use The Lair's username and password again</button>
 
   <h2 class="group-title">Face ID</h2>
@@ -143,6 +151,6 @@
   </details>
 </main>
 
-<script type="module" src="/js/admin.js?v=9"></script>
+<script type="module" src="/js/admin.js?v=10"></script>
 </body>
 </html>

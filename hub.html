@@ -7,22 +7,24 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
-<title>Hub · Ibad Hasan</title>
+<script src="/js/icon.js?v=1"></script>
+<title>Horizon Hub · Ibad Hasan</title>
 <script>
-// The Hub always wears the Horizon look (his ask). Day or night follows the site's switch; night unless day was chosen.
+// Horizon Hub (his name for the website copy of the Hub, Dec 2026) always wears the Horizon look. Day or night follows the site's switch; night unless day was chosen.
 (function () { try { if (localStorage.getItem('os.light') === 'day') document.documentElement.setAttribute('data-light', 'day'); } catch (e) {} })();
 </script>
 <link rel="preload" href="/fonts/imperial-script.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/hub.css?v=3">
+<link rel="stylesheet" href="/css/hub.css?v=4">
 </head>
 <body class="pending">
 
 <header class="bar">
   <a class="pill" href="/" aria-label="Back to the homepage">Home</a>
-  <b class="bar-title">The Hub</b>
+  <b class="bar-title">Horizon Hub</b>
+  <nav class="modes" id="modes" aria-label="View" hidden><button type="button" data-mode="dash" aria-pressed="true">Dashboard</button><button type="button" data-mode="hub" aria-pressed="false">Hub</button></nav>
   <button type="button" class="round health" id="health" data-state="idle" aria-label="Calls to Google" aria-expanded="false" aria-controls="health-panel" hidden><i aria-hidden="true"></i><span id="health-n"></span></button>
   <button type="button" class="round" id="lamp" aria-label="Switch between day and night"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button>
-  <button type="button" class="round out" id="signout" aria-label="Sign out of the Hub" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
+  <button type="button" class="round out" id="signout" aria-label="Sign out of Horizon Hub" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
   <div class="card health-panel" id="health-panel" role="dialog" aria-label="Calls to Google" hidden></div>
 </header>
 
@@ -30,7 +32,7 @@
 <main class="gate" id="gate" hidden>
   <form class="card" id="signin" autocomplete="on">
     <p class="eyebrow">Private. Sign in to continue.</p>
-    <h1 class="display">The Hub</h1>
+    <h1 class="display">Horizon Hub</h1>
     <label class="field"><span>Username</span><input type="text" id="user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
     <label class="field"><span>Password</span><input type="password" id="pass" name="password" autocomplete="current-password" required></label>
     <button class="btn primary" type="submit" id="go">Sign in</button>
@@ -43,18 +45,40 @@
 <main class="app" id="app" hidden>
   <div class="opening" id="opening">
     <p class="eyebrow" id="open-step">Opening</p>
-    <h1 class="display">The Hub</h1>
+    <h1 class="display">Horizon Hub</h1>
     <p class="soft" id="open-note">Asking Google for the Hub…</p>
     <div class="open-actions" id="open-actions" hidden>
       <button type="button" class="btn" id="retry">Try again</button>
-      <a class="btn" id="old" target="_blank" rel="noopener">Open the Hub on Google</a>
+      <a class="btn" id="old" target="_blank" rel="noopener">Open the Google Hub instead</a>
     </div>
   </div>
-  <iframe id="frame" title="The Hub" hidden
+  <!-- The dashboard (his ask, Dec 2026): live tiles read from the Hub's own page in the frame below; a tap opens that
+       place in the Hub. Everything in it arrives after sign-in; nothing about the Hub is written in this public file. -->
+  <section class="dash" id="dash" hidden>
+    <header class="d-head">
+      <p class="eyebrow"><i class="live" aria-hidden="true"></i><span id="d-live">Reading the Hub…</span></p>
+      <h1 class="display" id="d-hello">Horizon Hub</h1>
+      <p class="d-pc" id="d-pc" hidden></p>
+    </header>
+    <button type="button" class="d-alert" id="d-alert" hidden></button>
+    <div class="d-tiles" id="d-stages" aria-live="polite"></div>
+    <div class="d-split">
+      <div>
+        <h2 class="d-h"><span id="d-rows-h">Next up</span><small id="d-rows-n"></small></h2>
+        <div class="d-rows" id="d-rows"></div>
+      </div>
+      <div>
+        <h2 class="d-h">Shortcuts <small>most used first</small></h2>
+        <div class="d-nav" id="d-nav"></div>
+        <details class="d-all"><summary>Every screen</summary><div class="d-nav small" id="d-all"></div></details>
+      </div>
+    </div>
+  </section>
+  <iframe id="frame" title="Horizon Hub" hidden
     sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads allow-top-navigation-by-user-activation allow-top-navigation-to-custom-protocols"
     allow="clipboard-read *; clipboard-write *; fullscreen *"></iframe>
 </main>
 
-<script type="module" src="/js/hub.js?v=3"></script>
+<script type="module" src="/js/hub.js?v=4"></script>
 </body>
 </html>

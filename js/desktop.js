@@ -149,7 +149,7 @@ const APPS = {
   lair: { title: 'The Lair', icon: 'lair', w: 350, h: 250, status: () => ['private', ''],
     body: () => `<div class="banner">${pic('lair')}<div><b>The Lair</b><small>private · sign in</small></div></div><div class="pane"><p>This part of the computer is locked. It is only for Ibad.</p><div class="keys"><a class="btn" href="/lair">Sign in</a></div></div>` },
   pdf: { title: 'PDF Tool', icon: 'pdf', link: '/pdf' }, // a shortcut: the PDF compiler page (the file pdf.html, shown as /pdf), opens in a new tab, no window
-  hub: { title: 'Hub', icon: 'hub', link: '/hub' }, // a shortcut: the Hub inside the site (its own sign-in), opens in a new tab, no window
+  hub: { title: 'Horizon Hub', icon: 'hub', link: '/hub' }, // a shortcut: the Hub inside the site (its own sign-in), opens in a new tab, no window
   hello: { title: 'Say Hello', icon: 'mail', w: 420, h: 440, status: () => ['', ''],
     body() {
       const rows = [];

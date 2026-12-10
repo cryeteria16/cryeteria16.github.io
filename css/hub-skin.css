@@ -72,3 +72,6 @@ html[data-site="horizon"] {
   html[data-site="horizon"] .sidebar { background: var(--bg) !important; }
   html[data-site="horizon"] .view-title { font-size: 40px !important; }
 }
+
+/* day and night slide into each other: the site adds .site-fade for a moment when its lamp is pressed */
+html.site-fade, html.site-fade *:not(canvas):not(img):not(video) { transition: background-color .45s ease, color .45s ease, border-color .45s ease, fill .45s ease, stroke .45s ease, box-shadow .45s ease, -webkit-text-fill-color .45s ease !important; }
