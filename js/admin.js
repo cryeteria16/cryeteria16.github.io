@@ -47,10 +47,37 @@ async function merge(key, patch, button) {
   $('edit-social-ig').value = profile.socials?.ig || '';
   $('edit-social-x').value = profile.socials?.x || '';
   $('edit-social-git').value = profile.socials?.git || '';
+  loadHub();
   loadSessions();
   loadPasskeys();
   loadKeys();
 })().catch(() => {});
+
+// ---- Hub sign-in: the Hub's own username and password (until set, The Lair's open it) ----
+async function loadHub() {
+  try {
+    const h = await edge('/hub/account');
+    $('hub-username').value = h.username || '';
+    $('hub-note').textContent = (h.own
+      ? `The Hub at ibadhasan.com/hub has its own sign-in: username "${h.username}". To change it, type a username and a new password.`
+      : 'The Hub at ibadhasan.com/hub opens with the same username and password as The Lair for now. Type a username and a new password to give it its own.')
+      + (h.devices ? ` Signed in on ${h.devices} device${h.devices === 1 ? '' : 's'}.` : '');
+    $('btn-reset-hub').hidden = !h.own;
+  } catch { $('hub-note').textContent = 'Could not load the Hub sign-in.'; }
+}
+$('btn-save-hub').addEventListener('click', async (e) => {
+  const btn = e.currentTarget; $('hub-error').textContent = '';
+  const username = $('hub-username').value.trim(); const password = $('hub-password').value;
+  if (password.length < 8) { $('hub-error').textContent = 'The password must be at least 8 characters.'; return; }
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try { await edge('/hub/account', { method: 'PUT', body: JSON.stringify({ username, password }) }); $('hub-password').value = ''; btn.textContent = 'Saved'; await loadHub(); }
+  catch (err) { $('hub-error').textContent = err.message; btn.textContent = 'Not saved'; }
+  setTimeout(() => { btn.textContent = 'Save Hub sign-in'; btn.disabled = false; }, 1600);
+});
+$('btn-reset-hub').addEventListener('click', async () => {
+  if (!confirm("Go back to The Lair's username and password for the Hub? Every device is signed out of the Hub.")) return;
+  try { await edge('/hub/account', { method: 'DELETE' }); await loadHub(); } catch (err) { $('hub-error').textContent = err.message; }
+});
 
 async function loadSessions() {
   const box = $('session-list');

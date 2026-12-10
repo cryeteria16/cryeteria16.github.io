@@ -91,6 +91,16 @@
   </form>
   <button class="btn" id="btn-add-person">Add a person</button>
 
+  <h2 class="group-title">Hub sign-in</h2>
+  <p class="note" id="hub-note">The Hub at ibadhasan.com/hub has its own sign-in, apart from The Lair's.</p>
+  <section class="group">
+    <label class="row field"><span>Hub username</span><input type="text" id="hub-username" maxlength="30" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
+    <label class="row field"><span>New Hub password (8 or more characters)</span><input type="text" id="hub-password" maxlength="200" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
+  </section>
+  <p class="person-error" id="hub-error" role="alert"></p>
+  <button class="btn" id="btn-save-hub">Save Hub sign-in</button>
+  <button class="btn btn-glass" id="btn-reset-hub" hidden>Use The Lair's username and password again</button>
+
   <h2 class="group-title">Face ID</h2>
   <p class="note">Sign in with Face ID, Touch ID or Windows Hello instead of your password. Set it up once on each device.</p>
   <section class="group" id="passkey-list"><div class="row"><span class="soft">Loading…</span></div></section>
@@ -133,6 +143,6 @@
   </details>
 </main>
 
-<script type="module" src="/js/admin.js?v=8"></script>
+<script type="module" src="/js/admin.js?v=9"></script>
 </body>
 </html>

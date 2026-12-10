@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en" data-light="night">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<title>Hub · Ibad Hasan</title>
+<script>
+// The Hub always wears the Horizon look (his ask). Day or night follows the site's switch; night unless day was chosen.
+(function () { try { if (localStorage.getItem('os.light') === 'day') document.documentElement.setAttribute('data-light', 'day'); } catch (e) {} })();
+</script>
+<link rel="preload" href="/fonts/imperial-script.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/hub.css?v=1">
+</head>
+<body class="pending">
+
+<header class="bar">
+  <a class="pill" href="/" aria-label="Back to the homepage">Home</a>
+  <b class="bar-title">The Hub</b>
+  <button type="button" class="round" id="lamp" aria-label="Switch between day and night"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button>
+  <button type="button" class="round out" id="signout" aria-label="Sign out of the Hub" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
+</header>
+
+<!-- Sign-in: the Hub's own username and password (Settings in The Lair can change them) -->
+<main class="gate" id="gate" hidden>
+  <form class="card" id="signin" autocomplete="on">
+    <p class="eyebrow">Private. Sign in to continue.</p>
+    <h1 class="display">The Hub</h1>
+    <label class="field"><span>Username</span><input type="text" id="user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+    <label class="field"><span>Password</span><input type="password" id="pass" name="password" autocomplete="current-password" required></label>
+    <button class="btn primary" type="submit" id="go">Sign in</button>
+    <p class="error" id="error" role="alert"></p>
+  </form>
+</main>
+
+<!-- Signed in. The screens themselves arrive from the helper after sign-in; nothing about them is kept in this public page. -->
+<main class="app" id="app" hidden>
+  <p class="eyebrow" id="hello">Signed in</p>
+  <h1 class="display">The Hub</h1>
+  <section class="card note" id="status">
+    <p><b>Your sign-in works.</b> The Hub's screens are being moved here one by one.</p>
+    <p class="soft">Until they arrive, the Hub you use today is one tap away and works exactly as before.</p>
+    <a class="btn" id="old" target="_blank" rel="noopener">Open the current Hub</a>
+  </section>
+  <nav class="screens" id="screens" aria-label="Hub screens"></nav>
+</main>
+
+<script type="module" src="/js/hub.js?v=1"></script>
+</body>
+</html>
