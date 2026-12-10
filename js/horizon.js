@@ -87,7 +87,7 @@ const glyph = {
   hello: '<rect x="3" y="5.500" width="18" height="13" rx="3"/><path d="M3.800 7.500l8.200 6 8.200-6"/>',
 };
 const svg = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${glyph[name]}</svg>`;
-const orb = (id) => `<span class="orb" style="--a:${APPS[id].tone[0]};--b:${APPS[id].tone[1]}">${svg(id)}</span>`;
+const orb = (id) => `<span class="orb" style="--a:${APPS[id].tone[0]};--b:${APPS[id].tone[1]}${APPS[id].tone[2] ? `;--g:${APPS[id].tone[2]}` : ''}">${svg(id)}</span>`;
 
 const tiles = (list, emptyNote) => (list.length
   ? `<div class="bento">${list.map((p, i) => `<button class="tile${i === 0 && list.length > 4 ? ' big' : ''}" type="button" data-view="${i}" aria-label="Open photo ${i + 1}"><img loading="lazy" decoding="async" src="${esc(i === 0 && list.length > 4 ? p.src : p.thumb)}" alt=""></button>`).join('')}</div>`
@@ -110,15 +110,15 @@ function webLink(v) {
 const emailOf = (p) => (/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(text(p.email)) ? text(p.email) : '');
 
 const APPS = {
-  welcome: { title: 'Welcome', tone: ['#ffbe5c', '#f0720a'], w: 560, h: 470,
+  welcome: { title: 'Welcome', tone: ['#ffffff', '#e6e6ec', '#f08a12'], w: 560, h: 470,
     body: () => `<div class="copy reveal"><p class="eyebrow">Welcome</p><h3 class="display">Hi, I’m Ibad.</h3>${text(profile.bio) ? `<p class="lead">${esc(text(profile.bio))}</p>` : ''}<p>This is my corner of the internet.</p><p>Open an app. Look through some film photos. Switch the lights when it gets late.</p><p>Make yourself at home.</p></div>` },
-  film: { title: 'Film', tone: ['#8d939e', '#2b3038'], w: 860, h: 620,
+  film: { title: 'Film', tone: ['#565962', '#1d1e23'], w: 860, h: 620,
     body: () => `<div class="reveal"><p class="eyebrow">Praktica L2 · 35 mm</p><h3 class="display">Kleve, roll no. 1</h3>${tiles(FILM, '')}</div>`,
     mount: openFrom(() => FILM) },
-  photos: { title: 'Photos', tone: ['#63e6e2', '#2f7fdc'], w: 860, h: 620,
+  photos: { title: 'Photos', tone: ['#ffffff', '#e6e6ec', '#2f8fe6'], w: 860, h: 620,
     body: () => `<div class="reveal"><p class="eyebrow">${photos.length} photo${photos.length === 1 ? '' : 's'}</p><h3 class="display">Photos</h3>${tiles(photos, 'Nothing here yet.')}</div>`,
     mount: openFrom(() => photos) },
-  videos: { title: 'Videos', tone: ['#ff6a88', '#b5179e'], w: 720, h: 620,
+  videos: { title: 'Videos', tone: ['#2c2c31', '#0d0d0f', '#ff4d6d'], w: 720, h: 620,
     body: () => `<div class="reveal"><div class="screen"></div><div class="list">${VIDEOS.map((v, i) => `<button class="item${i ? '' : ' on'}" type="button" data-video="${i}"><span>${esc(v.title)}</span><small>${v.length}</small></button>`).join('')}</div><a class="more" href="${YOUTUBE}" target="_blank" rel="noopener">@cryeteria on YouTube</a></div>`,
     mount(el) {
       const screen = el.querySelector('.screen');
@@ -131,11 +131,11 @@ const APPS = {
         if (e.target.closest('.poster')) screen.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${screen.dataset.id}?autoplay=1&rel=0" title="${esc(screen.dataset.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
       });
     } },
-  lair: { title: 'The Lair', tone: ['#8f7bff', '#3a2a9c'], w: 420, h: 400,
+  lair: { title: 'The Lair', tone: ['#9a88ff', '#4a35c9'], w: 420, h: 400,
     body: () => `<div class="locked reveal">${orb('lair')}<h3>The Lair</h3><p>This part is private. It is only for Ibad.</p><a class="pill" href="/lair">Sign in</a></div>` },
-  hub: { title: 'Hub', tone: ['#4ade80', '#0f8f5a'], link: 'https://script.google.com/macros/s/AKfycbzDN2HIu0VYA1UJBJ_1YKBCj8MSAF0sUC-WGwuRYzAQ6vlJIWVU3-307tbiemi9KIMRiQ/exec' }, // the same shortcut as in Classic
-  pdf: { title: 'PDF Tool', tone: ['#ff8a65', '#de2f2f'], link: '/pdf' },
-  hello: { title: 'Say Hello', tone: ['#5cb8ff', '#1c63d8'], w: 520, h: 640,
+  hub: { title: 'Hub', tone: ['#4be08c', '#12a150'], link: 'https://script.google.com/macros/s/AKfycbzDN2HIu0VYA1UJBJ_1YKBCj8MSAF0sUC-WGwuRYzAQ6vlJIWVU3-307tbiemi9KIMRiQ/exec' }, // the same shortcut as in Classic
+  pdf: { title: 'PDF Tool', tone: ['#ff7468', '#e0362c'], link: '/pdf' },
+  hello: { title: 'Say Hello', tone: ['#58b9ff', '#1877f2'], w: 520, h: 640,
     body() {
       const rows = [];
       const email = emailOf(profile);
@@ -217,14 +217,14 @@ apps.addEventListener('pointermove', (e) => {
   const b = e.target.closest('.app'); if (!b) return;
   const o = b.querySelector('.orb'); const r = o.getBoundingClientRect();
   const dx = (e.clientX - (r.left + r.width / 2)) / r.width; const dy = (e.clientY - (r.top + r.height / 2)) / r.height;
-  o.style.transform = `perspective(420px) rotateX(${(-dy * 16).toFixed(1)}deg) rotateY(${(dx * 16).toFixed(1)}deg) scale(1.09)`;
+  o.style.transform = `perspective(420px) rotateX(${(-dy * 10).toFixed(1)}deg) rotateY(${(dx * 10).toFixed(1)}deg) scale(1.07)`;
 });
 apps.addEventListener('pointerout', (e) => { const b = e.target.closest('.app'); if (b && !b.contains(e.relatedTarget)) b.querySelector('.orb').style.transform = ''; });
 
 const tick = () => {
   const d = new Date();
   $('time').textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  $('date').textContent = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('date').textContent = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 };
 tick();
 setInterval(tick, 15000);
