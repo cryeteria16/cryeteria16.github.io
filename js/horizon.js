@@ -1,6 +1,7 @@
 // IbadOS Horizon: the modern look of the homepage (his ask, Dec 2026). Classic (index.html, js/desktop.js) stays the default.
+// Minimal: no icons. A drawn grid with a horizon, the apps as large italic words, and a lens that bends the grid under the mouse.
 // The same content as Classic: the profile and the Photos folder come from the always-on helper, Film is in img/film/,
-// Videos only talk to YouTube once play is pressed. No trackers, no fonts to download, no live blur.
+// Videos only talk to YouTube once play is pressed. No trackers, no blur; the one font (Italianno) is kept on this site.
 const query = new URLSearchParams(location.search);
 // (When trying the page on this computer, ?edge= can point it at a stand-in helper. Ignored on the real site.)
 const EDGE = (['localhost', '127.0.0.1'].includes(location.hostname) && query.get('edge')) || 'https://api.ibadhasan.com';
@@ -26,15 +27,16 @@ if (!recall(sessionStorage, 'visited')) {
 function setLight(mode) {
   root.setAttribute('data-light', mode);
   $('light').setAttribute('aria-pressed', String(mode === 'night'));
-  document.querySelector('meta[name="theme-color"]').content = mode === 'night' ? '#0d0d16' : '#1b1b1f';
+  document.querySelector('meta[name="theme-color"]').content = mode === 'night' ? '#000000' : '#f3f1ea';
 }
 setLight(root.getAttribute('data-light') === 'night' ? 'night' : 'day');
 $('light').addEventListener('click', () => {
   const next = root.getAttribute('data-light') === 'night' ? 'day' : 'night';
   setLight(next);
   keep(localStorage, 'os.light', next);
+  draw();
 });
-addEventListener('storage', (e) => { if (e.key === 'os.light' && (e.newValue === 'night' || e.newValue === 'day')) setLight(e.newValue); });
+addEventListener('storage', (e) => { if (e.key === 'os.light' && (e.newValue === 'night' || e.newValue === 'day')) { setLight(e.newValue); draw(); } });
 
 /* ---------- what is on this computer ---------- */
 const FILM = Array.from({ length: 10 }, (_, i) => {
@@ -48,47 +50,7 @@ const VIDEOS = [
 let photos = [];      // the Photos folder: whatever is picked in The Lair > Photos > Homepage
 let profile = {};     // set in The Lair's Settings; anything left blank is simply not shown
 
-/* ---------- the wallpaper: the one picked in Settings (or this visitor's own pick in Classic) ---------- */
-const cssUrl = (u) => `url("${new URL(u, location.href).href.replace(/"/g, '%22')}")`;
-const softOf = (image) => (/^img\/film\/kleve-\d{2}\.webp$/.test(image) ? image.replace('.webp', '-s.webp') : image);
-function paintWall({ image = '', soft = '', colour = '' } = {}) {
-  const s = root.style;
-  if (colour) { s.setProperty('--wall', 'none'); s.setProperty('--wall-soft', 'none'); s.setProperty('--wall-colour', colour); return; }
-  s.removeProperty('--wall-colour');
-  s.setProperty('--wall', cssUrl(image || (small.matches ? 'img/wall-s.webp' : 'img/wall.webp')));
-  s.setProperty('--wall-soft', cssUrl(soft || (image ? softOf(image) : 'img/wall-s.webp'))); // the copy that is blurred behind the glass
-}
-function wallFromCache() {
-  const mine = recall(localStorage, 'os.wall.mine') || '';
-  if (/^film-(0[1-9]|10)$/.test(mine)) { const image = `img/film/kleve-${mine.slice(5)}.webp`; paintWall({ image }); return; }
-  try { const w = JSON.parse(recall(localStorage, 'os.wall') || 'null'); paintWall({ image: text(w?.image), colour: /^#[0-9a-f]{6}$/i.test(w?.colour || '') ? w.colour : '' }); } catch (e) { paintWall(); }
-}
-function showWall(choice, ownUrl, ownSmall) {
-  let image = ''; let colour = '';
-  if (/^film-\d{2}$/.test(choice || '')) image = `img/film/kleve-${choice.slice(5)}.webp`;
-  else if (/^color:#[0-9a-f]{6}$/i.test(choice || '')) colour = choice.slice(6);
-  else if ((choice || '').startsWith('photo:')) { const p = photos.find((x) => x.name === choice.slice(6)); if (p) image = p.src; }
-  else if (choice === 'custom' && ownUrl) image = ownUrl;
-  keep(localStorage, 'os.wall', JSON.stringify({ choice, ownUrl, image, colour })); // the same note Classic keeps
-  if (recall(localStorage, 'os.wall.mine')) { wallFromCache(); return; }
-  paintWall({ image, colour, soft: choice === 'custom' ? ownSmall : '' });
-}
-wallFromCache();
-
 /* ---------- the apps ---------- */
-const glyph = {
-  welcome: '<path class="solid" d="M12 2.500l2.100 6.400 6.400 2.100-6.400 2.100L12 19.500l-2.100-6.400L3.500 11l6.400-2.100z"/><path class="solid" d="M19 16.500l.8 2.200 2.200.8-2.200.8-.8 2.200-.8-2.200-2.200-.8 2.200-.8z"/>',
-  film: '<path d="M3.500 8.500h17v11h-17zM8.500 8.500l1.500-3h4l1.500 3"/><circle cx="12" cy="14" r="3.300"/>',
-  photos: '<rect x="3.500" y="5" width="17" height="14" rx="3"/><path d="M4 16.500l4.500-4.500 3.500 3.500 2.500-2.500 5.500 5"/><circle class="solid" cx="15.800" cy="9.200" r="1.500"/>',
-  videos: '<path class="solid" d="M8.500 5.600v12.800a1 1 0 0 0 1.500.9l10.300-6.400a1 1 0 0 0 0-1.800L10 4.700a1 1 0 0 0-1.500.9z"/>',
-  lair: '<rect x="5" y="10.500" width="14" height="10" rx="3"/><path d="M8.500 10.500V8a3.500 3.500 0 0 1 7 0v2.500"/><path d="M12 14.500v2.200"/>',
-  hub: '<path d="M6 19.500v-6M12 19.500v-13M18 19.500v-9" stroke-width="3.200"/>',
-  pdf: '<path d="M7 3h7l4.500 4.500V20a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v4.500h4.500M9 13h6M9 16.500h4"/>',
-  hello: '<rect x="3" y="5.500" width="18" height="13" rx="3"/><path d="M3.800 7.500l8.200 6 8.200-6"/>',
-};
-const svg = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${glyph[name]}</svg>`;
-const orb = (id) => `<span class="orb" style="--a:${APPS[id].tone[0]};--b:${APPS[id].tone[1]}${APPS[id].tone[2] ? `;--g:${APPS[id].tone[2]}` : ''}">${svg(id)}</span>`;
-
 const tiles = (list, emptyNote) => (list.length
   ? `<div class="bento">${list.map((p, i) => `<button class="tile${i === 0 && list.length > 4 ? ' big' : ''}" type="button" data-view="${i}" aria-label="Open photo ${i + 1}"><img loading="lazy" decoding="async" src="${esc(i === 0 && list.length > 4 ? p.src : p.thumb)}" alt=""></button>`).join('')}</div>`
   : `<p class="none">${emptyNote}</p>`);
@@ -110,15 +72,15 @@ function webLink(v) {
 const emailOf = (p) => (/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(text(p.email)) ? text(p.email) : '');
 
 const APPS = {
-  welcome: { title: 'Welcome', tone: ['#ffffff', '#e6e6ec', '#f08a12'], w: 560, h: 470,
-    body: () => `<div class="copy reveal"><p class="eyebrow">Welcome</p><h3 class="display">Hi, I’m Ibad.</h3>${text(profile.bio) ? `<p class="lead">${esc(text(profile.bio))}</p>` : ''}<p>This is my corner of the internet.</p><p>Open an app. Look through some film photos. Switch the lights when it gets late.</p><p>Make yourself at home.</p></div>` },
-  film: { title: 'Film', tone: ['#565962', '#1d1e23'], w: 860, h: 620,
+  welcome: { title: 'Welcome', w: 560, h: 470,
+    body: () => `<div class="copy reveal"><h3 class="display">Hi, I’m Ibad.</h3>${text(profile.bio) ? `<p class="lead">${esc(text(profile.bio))}</p>` : ''}<p>This is my corner of the internet.</p><p>Open an app. Look through some film photos. Switch the lights when it gets late.</p><p>Make yourself at home.</p></div>` },
+  film: { title: 'Film', w: 860, h: 620,
     body: () => `<div class="reveal"><p class="eyebrow">Praktica L2 · 35 mm</p><h3 class="display">Kleve, roll no. 1</h3>${tiles(FILM, '')}</div>`,
     mount: openFrom(() => FILM) },
-  photos: { title: 'Photos', tone: ['#ffffff', '#e6e6ec', '#2f8fe6'], w: 860, h: 620,
+  photos: { title: 'Photos', w: 860, h: 620,
     body: () => `<div class="reveal"><p class="eyebrow">${photos.length} photo${photos.length === 1 ? '' : 's'}</p><h3 class="display">Photos</h3>${tiles(photos, 'Nothing here yet.')}</div>`,
     mount: openFrom(() => photos) },
-  videos: { title: 'Videos', tone: ['#2c2c31', '#0d0d0f', '#ff4d6d'], w: 720, h: 620,
+  videos: { title: 'Videos', w: 720, h: 620,
     body: () => `<div class="reveal"><div class="screen"></div><div class="list">${VIDEOS.map((v, i) => `<button class="item${i ? '' : ' on'}" type="button" data-video="${i}"><span>${esc(v.title)}</span><small>${v.length}</small></button>`).join('')}</div><a class="more" href="${YOUTUBE}" target="_blank" rel="noopener">@cryeteria on YouTube</a></div>`,
     mount(el) {
       const screen = el.querySelector('.screen');
@@ -131,11 +93,11 @@ const APPS = {
         if (e.target.closest('.poster')) screen.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${screen.dataset.id}?autoplay=1&rel=0" title="${esc(screen.dataset.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
       });
     } },
-  lair: { title: 'The Lair', tone: ['#9a88ff', '#4a35c9'], w: 420, h: 400,
-    body: () => `<div class="locked reveal">${orb('lair')}<h3>The Lair</h3><p>This part is private. It is only for Ibad.</p><a class="pill" href="/lair">Sign in</a></div>` },
-  hub: { title: 'Hub', tone: ['#4be08c', '#12a150'], link: 'https://script.google.com/macros/s/AKfycbzDN2HIu0VYA1UJBJ_1YKBCj8MSAF0sUC-WGwuRYzAQ6vlJIWVU3-307tbiemi9KIMRiQ/exec' }, // the same shortcut as in Classic
-  pdf: { title: 'PDF Tool', tone: ['#ff7468', '#e0362c'], link: '/pdf' },
-  hello: { title: 'Say Hello', tone: ['#58b9ff', '#1877f2'], w: 520, h: 640,
+  lair: { title: 'The Lair', w: 420, h: 400,
+    body: () => '<div class="locked reveal"><p class="eyebrow">Private</p><h3 class="display">The Lair</h3><p>This part is locked. It is only for Ibad.</p><a class="pill" href="/lair">Sign in</a></div>' },
+  hub: { title: 'Hub', link: 'https://script.google.com/macros/s/AKfycbzDN2HIu0VYA1UJBJ_1YKBCj8MSAF0sUC-WGwuRYzAQ6vlJIWVU3-307tbiemi9KIMRiQ/exec' }, // the same shortcut as in Classic
+  pdf: { title: 'PDF Tool', link: '/pdf' },
+  hello: { title: 'Say Hello', w: 520, h: 640,
     body() {
       const rows = [];
       const email = emailOf(profile);
@@ -151,7 +113,7 @@ const APPS = {
         <div class="write-foot"><small data-hello-note>Send opens your email app with it filled in.</small><button class="pill" type="submit">Send</button></div>
       </form>` : '';
       if (!form && !rows.length) return '<p class="none">Nothing here just now. Please try again in a moment.</p>';
-      return `<div class="reveal"><p class="eyebrow">Say hello</p><h3 class="display">Let’s talk.</h3>${form}${rows.length ? `<div class="list links">${rows.join('')}</div>` : ''}</div>`;
+      return `<div class="reveal"><h3 class="display">Let’s talk.</h3>${form}${rows.length ? `<div class="list links">${rows.join('')}</div>` : ''}</div>`;
     },
     mount: (el) => {
       el.addEventListener('click', (e) => { if (e.target.closest('[data-vcard]')) saveContact(); });
@@ -186,45 +148,128 @@ function saveContact() {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-/* ---------- home: the apps in a honeycomb (3 · 2 · 3, or 2 · 3 · 2) ---------- */
+/* ---------- home: the apps as words ---------- */
 const home = $('home');
 const apps = $('apps');
-function rowsFor(n) {
-  if (n === 8) return [3, 2, 3];
-  if (n === 7) return [2, 3, 2];
-  const out = []; let left = n; let three = true;
-  while (left > 0) { const take = Math.min(left, three ? 3 : 2); out.push(take); left -= take; three = !three; }
-  return out;
-}
 function drawHome() {
-  const ids = onHome(); let at = 0;
-  apps.innerHTML = rowsFor(ids.length).map((count) => `<div class="row">${ids.slice(at, at += count).map((id) => {
-    const a = APPS[id]; const i = ids.indexOf(id);
+  apps.innerHTML = '<p class="mark">IbadOS Horizon</p>' + onHome().map((id, i) => {
+    const a = APPS[id];
+    const inner = `<small>${String(i + 1).padStart(2, '0')}</small><span>${esc(a.title)}</span>`;
     return a.link
-      ? `<a class="app" data-id="${id}" style="--i:${i}" href="${esc(a.link)}" target="_blank" rel="noopener">${orb(id)}<span class="name">${esc(a.title)}</span></a>`
-      : `<button class="app" type="button" data-id="${id}" style="--i:${i}">${orb(id)}<span class="name">${esc(a.title)}</span></button>`;
-  }).join('')}</div>`).join('');
+      ? `<a class="app" data-id="${id}" style="--i:${i + 1}" href="${esc(a.link)}" target="_blank" rel="noopener">${inner}</a>`
+      : `<button class="app" type="button" data-id="${id}" style="--i:${i + 1}">${inner}</button>`;
+  }).join('');
 }
 drawHome();
-if (!calm) { home.classList.add('arrive'); setTimeout(() => home.classList.remove('arrive'), 1600); }
+if (!calm) { home.classList.add('arrive'); setTimeout(() => home.classList.remove('arrive'), 1700); }
 apps.addEventListener('click', (e) => {
   const b = e.target.closest('.app');
   if (b && !APPS[b.dataset.id].link) openApp(b.dataset.id, b);
 });
-// With a mouse, an app leans toward the pointer a little
-apps.addEventListener('pointermove', (e) => {
-  if (!fine.matches || calm) return;
-  const b = e.target.closest('.app'); if (!b) return;
-  const o = b.querySelector('.orb'); const r = o.getBoundingClientRect();
-  const dx = (e.clientX - (r.left + r.width / 2)) / r.width; const dy = (e.clientY - (r.top + r.height / 2)) / r.height;
-  o.style.transform = `perspective(420px) rotateX(${(-dy * 10).toFixed(1)}deg) rotateY(${(dx * 10).toFixed(1)}deg) scale(1.07)`;
-});
-apps.addEventListener('pointerout', (e) => { const b = e.target.closest('.app'); if (b && !b.contains(e.relatedTarget)) b.querySelector('.orb').style.transform = ''; });
+
+/* ---------- the room: a grid with a horizon, and with a mouse a lens that bends it ----------
+   Drawn once and then left alone; it is only drawn again while the lens is moving. Phones never run the lens. */
+const cv = $('grid');
+const g = cv.getContext('2d');
+let W = 0, H = 0, hy = 0, lines = [];
+const lens = { x: -400, y: -400, r: 0, k: 0, tw: 0, tx: -400, ty: -400, hot: false, on: false };
+let looping = false;
+function build() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const phone = small.matches;
+  hy = Math.round(H * (phone ? 0.17 : 0.24));        // the floor's horizon
+  const top = hy - Math.round(H * 0.035);             // the ceiling stops a little above it
+  const vx = W * (phone ? 0.5 : 0.6);                 // where the lines run to
+  const step = 14; lines = [];
+  const add = (p) => { if (p.length < 4) return; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); } lines.push({ p, x0, x1, y0, y1 }); };
+  const row = (y) => { const p = []; for (let x = -20; x <= W + 20; x += step) p.push(x, y); add(p); };
+  for (let gap = 5, y = hy + 2; y < H + 40; gap *= 1.28, y += gap) row(y);       // across: closer together toward the horizon
+  for (let gap = 5, y = top - 2; y > -40; gap *= 1.28, y -= gap) row(y);
+  const spread = Math.max(W, 700) / 7;
+  for (let n = -44; n <= 44; n++) {                                               // toward the vanishing point
+    const bx = vx + (n + 0.5) * spread; const a = []; const b = [];
+    for (let y = hy + 2; y <= H + 20; y += step) { const x = vx + (bx - vx) * (y - hy) / (H - hy); a.push(x, y); if (x < -60 || x > W + 60) break; }
+    for (let y = top - 2; y >= -20; y -= step) { const x = vx + (bx - vx) * (top - y) / (H - hy); b.push(x, y); if (x < -60 || x > W + 60) break; }
+    add(a); add(b);
+  }
+}
+let bx = 0, by = 0;
+function bend(x, y) { // inside the lens: push outward (a bulge) and, over something clickable, twist
+  const dx = x - lens.x, dy = y - lens.y, R2 = lens.r * lens.r, d2 = dx * dx + dy * dy;
+  if (d2 >= R2) { bx = x; by = y; return; }
+  const q = 1 - d2 / R2, s = 1 + lens.k * q, a = lens.tw * q * q, c = Math.cos(a), sn = Math.sin(a);
+  bx = lens.x + (dx * c - dy * sn) * s; by = lens.y + (dx * sn + dy * c) * s;
+}
+function path(ox, warp) {
+  g.beginPath();
+  for (const l of lines) {
+    if (warp && (l.x1 < lens.x - lens.r * 1.6 || l.x0 > lens.x + lens.r * 1.6 || l.y1 < lens.y - lens.r * 1.6 || l.y0 > lens.y + lens.r * 1.6)) continue;
+    const p = l.p;
+    for (let i = 0; i < p.length; i += 2) {
+      let x = p[i], y = p[i + 1];
+      if (warp) { bend(x, y); x = bx; y = by; }
+      if (i) g.lineTo(x + ox, y); else g.moveTo(x + ox, y);
+    }
+  }
+  g.stroke();
+}
+function draw() {
+  const night = root.getAttribute('data-light') !== 'day';
+  const rgb = night ? '64,176,240' : '27,86,166';
+  g.clearRect(0, 0, W, H);
+  const t = hy / H; const fade = g.createLinearGradient(0, 0, 0, H);     // brightest at the horizon
+  fade.addColorStop(0, `rgba(${rgb},${night ? 0.5 : 0.3})`);
+  fade.addColorStop(Math.max(0, t - 0.05), `rgba(${rgb},${night ? 0.95 : 0.62})`);
+  fade.addColorStop(Math.min(1, t + 0.03), `rgba(${rgb},${night ? 0.95 : 0.62})`);
+  fade.addColorStop(1, `rgba(${rgb},${night ? 0.36 : 0.24})`);
+  g.lineWidth = 1; g.strokeStyle = fade; path(0, false);
+  // the grid steps back behind the words on the left, so they stay easy to read
+  const reach = small.matches ? W : Math.min(W * 0.62, 760); const veil = g.createLinearGradient(0, 0, reach, 0);
+  const bg = night ? '0,0,0' : '243,241,234';
+  veil.addColorStop(0, `rgba(${bg},.86)`); veil.addColorStop(0.55, `rgba(${bg},${small.matches ? 0.7 : 0.62})`); veil.addColorStop(1, `rgba(${bg},${small.matches ? 0.45 : 0})`);
+  g.fillStyle = veil; g.fillRect(0, hy + 14, reach, H);
+  if (lens.r < 1) return;
+  g.save();
+  g.beginPath(); g.arc(lens.x, lens.y, lens.r, 0, Math.PI * 2); g.clip();
+  g.fillStyle = night ? '#02050b' : '#fbfaf6'; g.fill();
+  const split = 2 + lens.k * 9;                                           // the colours pull apart as it bends harder
+  if (night) g.globalCompositeOperation = 'lighter';
+  g.lineWidth = 1.2;
+  g.strokeStyle = night ? 'rgba(255,72,48,.85)' : 'rgba(224,64,31,.6)'; path(-split, true);
+  g.strokeStyle = night ? 'rgba(40,255,214,.7)' : 'rgba(14,150,140,.55)'; path(split, true);
+  g.strokeStyle = night ? 'rgba(130,205,255,.95)' : 'rgba(27,86,166,.95)'; path(0, true);
+  g.restore();
+  const ring = g.createLinearGradient(lens.x - lens.r, lens.y - lens.r, lens.x + lens.r, lens.y + lens.r);
+  ring.addColorStop(0, night ? 'rgba(255,90,60,.9)' : 'rgba(224,64,31,.8)'); ring.addColorStop(1, night ? 'rgba(92,196,255,.9)' : 'rgba(27,86,166,.8)');
+  g.beginPath(); g.arc(lens.x, lens.y, lens.r, 0, Math.PI * 2); g.lineWidth = 1.2; g.strokeStyle = ring; g.stroke();
+}
+function frame() {
+  const tr = lens.on ? (lens.hot ? 124 : 62) : 0, tk = lens.hot ? 0.45 : 0.18, tt = lens.hot ? 0.6 : 0;
+  lens.x += (lens.tx - lens.x) * 0.17; lens.y += (lens.ty - lens.y) * 0.17;
+  lens.r += (tr - lens.r) * 0.13; lens.k += (tk - lens.k) * 0.1; lens.tw += (tt - lens.tw) * 0.08;
+  draw();
+  const still = Math.abs(lens.tx - lens.x) < 0.3 && Math.abs(lens.ty - lens.y) < 0.3 && Math.abs(tr - lens.r) < 0.4 && Math.abs(tk - lens.k) < 0.004 && Math.abs(tt - lens.tw) < 0.004;
+  if (still) looping = false; else requestAnimationFrame(frame);
+}
+const wake = () => { if (!looping) { looping = true; requestAnimationFrame(frame); } };
+build(); draw();
+if (!calm) {
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || !fine.matches) return;
+    lens.tx = e.clientX; lens.ty = e.clientY;
+    if (!lens.on) { lens.on = true; lens.x = lens.tx; lens.y = lens.ty; }
+    lens.hot = !!e.target.closest?.('a, button, .handle');     // it grows and twists over anything clickable
+    wake();
+  }, { passive: true });
+  root.addEventListener('pointerleave', () => { lens.on = false; lens.hot = false; wake(); });
+}
 
 const tick = () => {
   const d = new Date();
-  $('time').textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  $('date').textContent = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  $('now').textContent = `${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 tick();
 setInterval(tick, 15000);
@@ -234,12 +279,8 @@ const win = $('win');
 let openId = '';       // which app is open
 let from = null;       // the app button it grew out of
 let pos = { x: 0, y: 0 };
-// Line the blurred wallpaper up behind a glass panel
-const frostAt = (el, x, y) => { el.style.setProperty('--gx', x.toFixed(1)); el.style.setProperty('--gy', y.toFixed(1)); };
 function place() {
-  if (small.matches) { win.style.transform = ''; const r = win.getBoundingClientRect(); frostAt(win, r.left, r.top); return; }
-  win.style.transform = `translate3d(${pos.x}px, ${pos.y}px, 0)`;
-  frostAt(win, pos.x, pos.y);
+  win.style.transform = small.matches ? '' : `translate3d(${pos.x}px, ${pos.y}px, 0)`;
 }
 function fit(a) {
   const w = Math.min(a.w, innerWidth - 48); const h = Math.min(a.h, innerHeight - 170);
@@ -249,8 +290,8 @@ function fit(a) {
 function originFrom(el) {
   const w = win.getBoundingClientRect();
   if (!el || !el.isConnected) return '50% 60%';
-  const r = el.querySelector('.orb').getBoundingClientRect();
-  return `${r.left + r.width / 2 - w.left}px ${r.top + r.height / 2 - w.top}px`;
+  const r = el.getBoundingClientRect();
+  return `${r.left + Math.min(r.width / 2, 120) - w.left}px ${r.top + r.height / 2 - w.top}px`;
 }
 function openApp(id, el) {
   const a = APPS[id]; if (!a || a.link) return;
@@ -340,18 +381,12 @@ addEventListener('keydown', (e) => {
 });
 
 /* ---------- the floating bar, the first-visit note, the way back to Classic ---------- */
-const dock = $('dock');
-function frostFixed() {
-  for (const el of [dock, $('hint')]) { if (el.hidden) continue; const r = el.getBoundingClientRect(); frostAt(el, r.left, r.top); }
-}
 addEventListener('resize', () => {
-  frostFixed();
+  build(); draw();
   if (openId) { if (!small.matches) fit(APPS[openId]); else { win.style.width = ''; win.style.height = ''; } place(); }
 });
-small.addEventListener?.('change', wallFromCache);
 if (!recall(localStorage, 'os.horizon.seen')) $('hint').hidden = false;
 $('hint-ok').addEventListener('click', () => { $('hint').hidden = true; keep(localStorage, 'os.horizon.seen', '1'); });
-frostFixed();
 $('to-classic').addEventListener('click', () => {
   try { localStorage.removeItem('os.look'); } catch (e) {}
   $('switching').hidden = false;
@@ -371,9 +406,6 @@ async function load() {
     photos = (Array.isArray(data.exhibition) ? data.exhibition : [])
       .filter((x) => x && typeof x.url === 'string' && x.url.startsWith('/'))
       .map((x, i) => ({ name: text(x.id) || `photo-${i + 1}.jpg`, src: EDGE + x.url, thumb: EDGE + x.url, note: text(x.date) }));
-    const big = (small.matches && profile.wallpaperSmallUrl) || profile.wallpaperUrl; // phones get the lighter copy
-    const light = profile.wallpaperSmallUrl || profile.wallpaperUrl;
-    showWall(text(profile.wallpaper), big ? EDGE + big : '', light ? EDGE + light : '');
   } catch (e) { /* the helper did not answer: Film, Videos and the rest still work */ } finally {
     clearTimeout(timer);
   }
