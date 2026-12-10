@@ -308,73 +308,271 @@ addEventListener('message', async (e) => {
   if (d.t === 'state' && typeof d.s === 'string' && d.s.length < 200_000) { try { gotState(JSON.parse(d.s)); } catch (x) {} return; }
   if (d.t === 'err') { const m = String(d.m).slice(0, 300); console.warn('Hub page:', m); if (H.errors.length < 20) H.errors.push(m); drawHealth(); return; }
   if (d.t !== 'run' || typeof d.fn !== 'string') return;
-  const reply = (m) => { try { e.source.postMessage({ t: 'ret', id: d.id, ...m }, '*'); } catch (x) {} };
-  const s = (H.fns[d.fn] = H.fns[d.fn] || { n: 0, total: 0, max: 0, google: 0, fail: 0 });
+  const out = await hubCall(d.fn, Array.isArray(d.args) ? d.args : []);
+  try { e.source.postMessage({ t: 'ret', id: d.id, ...out }, '*'); } catch (x) {}
+});
+const watched = new Set(), heard = {};
+async function hubCall(fn, args = []) {
+  const s = (H.fns[fn] = H.fns[fn] || { n: 0, total: 0, max: 0, google: 0, fail: 0 });
   const t0 = performance.now(); H.calls++; drawHealth();
-  let fail = null;
+  let res;
   try {
-    const out = await edge('/hub/run', { method: 'POST', body: JSON.stringify({ fn: d.fn, args: Array.isArray(d.args) ? d.args : [] }) });
+    const out = await edge('/hub/run', { method: 'POST', body: JSON.stringify({ fn, args }) });
     if (typeof out.ms === 'number') s.google += out.ms;
-    if (out.ok) reply({ ok: true, value: out.value }); else { fail = out.error || 'The Hub could not do that.'; reply({ ok: false, error: fail }); }
+    res = out.ok ? { ok: true, value: out.value } : { ok: false, error: out.error || 'The Hub could not do that.' };
+    if (out.ok && watched.has(fn)) heard[fn] = { at: Date.now(), value: out.value }; // the dashboard's cards reuse what the Hub page already asked for
   } catch (err) {
-    fail = err.message; reply({ ok: false, error: fail });
+    res = { ok: false, error: err.message };
     if (err.status === 401) signedOut();
   }
   const ms = performance.now() - t0;
   s.n++; s.total += ms; s.max = Math.max(s.max, ms); H.done++;
-  if (fail) { s.fail++; if (H.fails.length < 30) H.fails.push({ fn: d.fn, error: fail }); }
+  if (!res.ok) { s.fail++; if (H.fails.length < 30) H.fails.push({ fn, error: res.error }); }
   drawHealth();
-});
+  return res;
+}
 
-/* ---------- the dashboard: live tiles over the Hub; a tap opens that place in the Hub ---------- */
+/* ---------- the dashboard (his ask, Dec 2026; look after his reference pictures) ----------
+   Read from the Hub's own page in the frame (COLLECT above) and from the copy of its Workflow data the page keeps (hubls:),
+   plus live cards for the Hub's scripts. What those cards say comes from a small add-on the helper hands over after sign-in
+   (/hub/addon, kept in the private lair-edge repo), because this public file must not hold anything about the Hub. A tap
+   anywhere opens that place in the Hub. */
 let mode = 'dash';
 let S = null;            // the last reading of the Hub's page
 let readAt = 0;          // when it last changed
 let loadedAt = 0;        // when the frame finished loading
 let lastView = '';
-const seen = {};         // the numbers last shown, so a change can bump
-const USE = 'hubdash.use';
+const seen = {};         // numbers last shown, so a change can bump
+const USE = 'hubdash.use', HIST = 'hubdash.hist';
 const use = (() => { try { return JSON.parse(recall(USE) || '{}') || {}; } catch (e) { return {}; } })();
 function used(v) { if (!v) return; use[v] = (use[v] || 0) + 1; keep(USE, JSON.stringify(use)); }
+const svgNS = 'http://www.w3.org/2000/svg';
+
+// sliding switches: the pill glides under the chosen button
+function seg(nav, value, attr) {
+  let on = null;
+  nav.querySelectorAll('button').forEach((b) => { const yes = b.dataset[attr] === value; b.setAttribute('aria-pressed', String(yes)); if (yes) on = b; });
+  const pill = nav.querySelector('.seg-pill'); if (!pill || !on) return;
+  pill.style.width = on.offsetWidth + 'px'; pill.style.transform = `translateX(${on.offsetLeft}px)`;
+}
+addEventListener('resize', () => { seg($('modes'), mode, 'mode'); seg($('d-chart-seg'), chartView, 'c'); clearTimeout(seg.t); seg.t = setTimeout(() => { if (mode === 'dash') drawChart(figures()); }, 200); });
+
 function setMode(m) {
   const was = mode; mode = m; $('app').dataset.mode = m;
-  $('modes').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
-  $('dash').hidden = m !== 'dash';
+  seg($('modes'), m, 'mode');
   if (m === 'dash') {
     const failed = !$('open-actions').hidden; // the Hub did not open: its message shows instead
     $('opening').hidden = !failed; $('dash').hidden = failed;
-    // back on the dashboard: the Hub's list goes back to what needs you, so "Next up" is that
-    if (was === 'hub' && S && S.stages.some((x) => x.on && x.k)) tell({ t: 'stage', k: '' });
-    drawDash();
-  } else $('opening').hidden = !frame.hidden;
+    if (was === 'hub' && S && S.stages.some((x) => x.on && x.k)) tell({ t: 'stage', k: '' }); // the Hub's list back to "needs you"
+    drawDash(); pulse();
+  } else { $('dash').hidden = true; $('opening').hidden = !frame.hidden; }
 }
 $('modes').addEventListener('click', (e) => { const b = e.target.closest('button[data-mode]'); if (b) setMode(b.dataset.mode); });
 function toHub(msg) { setMode('hub'); if (msg) tell(msg); }
-function gotState(s) {
-  S = s; readAt = Date.now();
-  const on = (s.nav || []).find((n) => n.on);
+function gotState(st) {
+  S = st; readAt = Date.now();
+  const on = (st.nav || []).find((n) => n.on);
   if (on && on.v !== lastView) { if (mode === 'hub' && lastView) used(on.v); lastView = on.v; }
   if (mode === 'dash') drawDash();
 }
+// the Hub page's own copy of its Workflow data (it keeps it to open fast; it comes to this site's storage under hubls:)
+function wfCopy() { try { const c = JSON.parse(recall(LS + 'vwWfCopy1') || 'null'); return c && c.d && Array.isArray(c.d.jobs) ? c.d : null; } catch (e) { return null; } }
 const hello = () => { const h = new Date().getHours(); return h < 5 ? 'Late night' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 const hhmm = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 function number(el, key, value) {
-  el.textContent = value;
-  if (seen[key] !== undefined && seen[key] !== value && !still.matches) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
-  seen[key] = value;
+  if (el.textContent !== String(value)) el.textContent = value;
+  if (seen[key] !== undefined && seen[key] !== String(value) && !still.matches) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+  seen[key] = String(value);
 }
+function figures() {
+  const d = wfCopy(); const ready = S && S.stages && S.stages.length;
+  const youTile = ready ? S.stages.find((x) => !x.k) : null;
+  const jobs = d ? d.jobs : [];
+  const open = d ? (Number(d.open) || jobs.length) : 0;
+  const late = jobs.filter((j) => j.late).length;
+  return { d, ready, you: youTile ? Number(youTile.n) || 0 : 0, open, late, onTime: open ? Math.round(100 * (1 - late / open)) : null };
+}
+// one point a day on this device, for the small trend lines
+function history(fig) {
+  let h = {}; try { h = JSON.parse(recall(HIST) || '{}') || {}; } catch (e) {}
+  if (fig.ready && fig.d) {
+    const day = new Date().toISOString().slice(0, 10);
+    h[day] = { you: fig.you, late: fig.late, open: fig.open, on: fig.onTime };
+    const days = Object.keys(h).sort(); while (days.length > 30) delete h[days.shift()];
+    keep(HIST, JSON.stringify(h));
+  }
+  return Object.keys(h).sort().map((k) => h[k]);
+}
+function sparkPath(vals, w = 120, h = 40) {
+  const v = vals.filter((x) => typeof x === 'number'); if (v.length < 2) return null;
+  const lo = Math.min(...v), hi = Math.max(...v), span = hi - lo || 1;
+  const pts = v.map((x, i) => [(i / (v.length - 1)) * w, h - 4 - ((x - lo) / span) * (h - 8)]);
+  const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  return { line, area: line + ` L${w} ${h} L0 ${h} Z` };
+}
+
+function drawDial(pct) {
+  const box = $('d-dial');
+  if (!box.firstChild) {
+    // a 270° dial, like a dimmer: ticks every 10%, the arc and a glowing knob
+    const r = 80, c = 100, start = 135, sweep = 270;
+    const pt = (deg, rr) => [c + rr * Math.cos((deg * Math.PI) / 180), c + rr * Math.sin((deg * Math.PI) / 180)];
+    const [x1, y1] = pt(start, r), [x2, y2] = pt(start + sweep, r);
+    const arcD = `M${x1} ${y1} A${r} ${r} 0 1 1 ${x2} ${y2}`;
+    let ticks = '';
+    for (let i = 0; i <= 10; i++) { const a = start + (sweep * i) / 10; const [a1, b1] = pt(a, r + 9), [a2, b2] = pt(a, r + 14), [tx, ty] = pt(a, r + 24); ticks += `<line class="tick" x1="${a1}" y1="${b1}" x2="${a2}" y2="${b2}"/>` + (i % 2 ? '' : `<text x="${tx}" y="${ty + 3}" text-anchor="middle">${i * 10}</text>`); }
+    box.innerHTML = `<svg viewBox="0 0 200 200">${ticks}<path class="track" d="${arcD}"/><path class="arc" d="${arcD}" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/><g class="knob-g"><circle class="knob" cx="${x1}" cy="${y1}" r="6"/></g></svg><div class="dial-c"><b>–</b><small>on time</small></div>`;
+    box.dataset.c = c; box.dataset.r = r;
+  }
+  const arc = box.querySelector('.arc'), knob = box.querySelector('.knob');
+  const p = pct === null ? 0 : Math.max(0, Math.min(100, pct));
+  requestAnimationFrame(() => {
+    arc.setAttribute('stroke-dashoffset', String(100 - p));
+    knob.style.transformOrigin = '100px 100px'; knob.style.transform = `rotate(${(270 * p) / 100}deg)`;
+  });
+  number(box.querySelector('b'), 'dial', pct === null ? '–' : pct + '%');
+}
+
+function drawKpis(fig, hist) {
+  const series = (k) => hist.map((x) => x[k]);
+  const delta = (k) => { const v = series(k).filter((x) => typeof x === 'number'); return v.length > 1 ? v[v.length - 1] - v[v.length - 2] : null; };
+  const base = [
+    { k: 'you', label: 'Needs you', n: fig.ready ? fig.you : '–', d: delta('you') },
+    { k: 'late', label: 'Late', n: fig.d ? fig.late : '–', d: delta('late') },
+    { k: 'open', label: 'Open jobs', n: fig.d ? fig.open : '–', d: delta('open') },
+    { k: 'on', label: 'On time', n: fig.onTime === null ? '–' : fig.onTime + '%', d: delta('on'), good: true },
+  ];
+  const list = [...(addonOut.kpis || []).map((x) => ({ ...x, k: 'x:' + x.label })), ...base].slice(0, 4);
+  const box = $('d-kpis');
+  if (box.dataset.keys !== list.map((x) => x.k).join('|')) {
+    box.dataset.keys = list.map((x) => x.k).join('|');
+    box.innerHTML = list.map((x, i) => `<article class="cx kpi-x span-3${x.good ? ' good' : ''}" style="--d:${2 + i}" data-k="${escHtml(x.k)}"><div class="k-h">${escHtml(x.label)}</div><span class="k-n"></span><span class="k-d"></span><svg class="spark" viewBox="0 0 120 40" preserveAspectRatio="none"></svg></article>`).join('');
+  }
+  list.forEach((x) => {
+    const el = box.querySelector(`[data-k="${CSS.escape(x.k)}"]`); if (!el) return;
+    number(el.querySelector('.k-n'), 'kpi:' + x.k, x.n);
+    const dd = el.querySelector('.k-d');
+    const d = typeof x.d === 'number' ? x.d : null;
+    dd.textContent = x.sub || (d === null ? 'since yesterday: –' : d === 0 ? 'same as yesterday' : `${d > 0 ? '▲' : '▼'} ${Math.abs(d)} since yesterday`);
+    dd.className = 'k-d' + (d > 0 ? ' up' : d < 0 ? ' down' : '');
+    const sp = sparkPath(x.spark || series(x.k));
+    const svg = el.querySelector('.spark');
+    const key = sp ? sp.line : '';
+    if (svg.dataset.p !== key) { svg.dataset.p = key; svg.innerHTML = sp ? `<path class="a" d="${sp.area}"/><path class="l" d="${sp.line}"/>` : ''; }
+  });
+}
+
+let chartView = 'stage';
+$('d-chart-seg').addEventListener('click', (e) => { const b = e.target.closest('button[data-c]'); if (!b) return; chartView = b.dataset.c; seg($('d-chart-seg'), chartView, 'c'); $('d-chart').dataset.sig = ''; drawChart(figures()); });
+function drawChart(fig) {
+  let cols = [];
+  if (chartView === 'stage') {
+    $('d-chart-h').textContent = 'Jobs by stage';
+    cols = (S && S.stages ? S.stages.filter((x) => x.k) : []).map((x) => ({ label: x.l, v: Number(x.n) || 0, late: parseInt(x.late, 10) || 0, k: x.k }));
+  } else {
+    $('d-chart-h').textContent = 'Days waiting';
+    const buckets = [['0–2', 0, 2], ['3–6', 3, 6], ['1–2 wk', 7, 13], ['2–4 wk', 14, 29], ['1–2 mo', 30, 59], ['2 mo+', 60, 1e9]];
+    const jobs = fig.d ? fig.d.jobs : [];
+    cols = buckets.map(([label, lo, hi]) => { const inB = jobs.filter((j) => typeof j.days === 'number' && j.days >= lo && j.days <= hi); return { label, v: inB.length, late: inB.filter((j) => j.late).length }; });
+  }
+  const box = $('d-chart');
+  const W = Math.max(260, Math.round(box.clientWidth || 400)), Hh = Math.max(170, Math.min(300, Math.round(box.clientHeight || 170)));
+  const sig = chartView + W + 'x' + Hh + JSON.stringify(cols);
+  if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+  if (!cols.length) { box.innerHTML = '<div class="cx-ghost" style="min-height:190px;border-radius:14px"></div>'; return; }
+  const top = 16, bottom = 28, max = Math.max(1, ...cols.map((c) => c.v));
+  const bw = W / cols.length, gap = Math.min(10, bw * 0.28);
+  let g = '';
+  for (let i = 1; i <= 3; i++) { const y = top + ((Hh - top - bottom) * i) / 3; g += `<line class="gl" x1="0" x2="${W}" y1="${y}" y2="${y}"/>`; }
+  cols.forEach((c, i) => {
+    const x = i * bw + gap / 2, w = bw - gap, full = Hh - top - bottom;
+    const h = (c.v / max) * full, hl = (c.late / max) * full, y = Hh - bottom - h;
+    const fit = Math.max(3, Math.floor(w / 6.2)); const short = c.label.length > fit ? c.label.slice(0, fit - 1) + '…' : c.label;
+    g += `<g class="col" data-k="${escHtml(c.k || '')}" style="--i:${i}"><title>${escHtml(c.label)}: ${c.v}${c.late ? `, ${c.late} late` : ''}</title>` +
+      `<rect class="bar-bg" x="${x}" y="${top}" width="${w}" height="${full}" rx="5"/>` +
+      (h ? `<rect class="bar" x="${x}" y="${y}" width="${w}" height="${h}" rx="5" style="animation-delay:${i * 50}ms"/>` : '') +
+      (hl ? `<rect class="bar late" x="${x}" y="${Hh - bottom - hl}" width="${w}" height="${hl}" rx="5" style="animation-delay:${i * 50 + 120}ms"/>` : '') +
+      `<text class="v" x="${x + w / 2}" y="${Math.max(top + 10, y - 5)}" text-anchor="middle">${c.v}</text>` +
+      `<text x="${x + w / 2}" y="${Hh - 10}" text-anchor="middle">${escHtml(short)}</text></g>`;
+  });
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" role="img" aria-label="${escHtml($('d-chart-h').textContent)}">${g}</svg>`;
+}
+$('d-chart').addEventListener('click', (e) => { const c = e.target.closest('g.col[data-k]'); if (c && c.dataset.k) toHub({ t: 'stage', k: c.dataset.k }); });
+
+// live script cards: drawn from what the add-on says (generic fields only)
+let addonOut = { cards: [], kpis: [] };
+function drawMachines() {
+  const box = $('d-machines'); const cards = addonOut.cards || [];
+  if (!cards.length) { if (!addonOut.done) return; box.hidden = !S || !S.pc; if (!box.hidden) box.innerHTML = machineHtml({ id: 'pc', title: 'Hub jobs', state: S.pc.off ? 'bad' : 'ok', stateText: S.pc.off ? 'Off' : 'Running', now: S.pc.text }, 0); return; }
+  box.hidden = false;
+  const sig = JSON.stringify(cards);
+  if (box.dataset.sig === sig) return;
+  const before = box.dataset.sig ? JSON.parse(box.dataset.sig) : [];
+  box.dataset.sig = sig;
+  box.innerHTML = cards.slice(0, 4).map((c, i) => machineHtml(c, i, before.find((b) => b.id === c.id))).join('');
+}
+function machineHtml(c, i, before) {
+  const state = ['run', 'ok', 'idle', 'wait', 'bad'].includes(c.state) ? c.state : 'idle';
+  const bump = before && String(before.n) !== String(c.n) && !still.matches ? ' bump' : '';
+  return `<article class="cx machine ${state}" style="--d:${1 + i}" data-id="${escHtml(c.id || '')}" tabindex="0" role="button" aria-label="${escHtml([c.title, c.stateText, c.n, c.nLabel, c.now].filter((x) => x !== undefined && x !== '').join(', '))}">
+    <div class="m-top"><b>${escHtml(c.title || '')}</b><i class="m-sw" aria-hidden="true"></i></div>
+    ${c.sub ? `<p class="m-sub">${escHtml(c.sub)}</p>` : ''}
+    <span class="m-state"><i></i>${escHtml(c.stateText || state)}</span>
+    ${c.n !== undefined && c.n !== null ? `<div class="m-big"><span class="n${bump}">${escHtml(c.n)}</span><small>${escHtml(c.nLabel || '')}</small></div>` : ''}
+    ${c.now ? `<p class="m-now">${escHtml(c.now)}</p>` : ''}
+    ${(c.steps || []).length ? `<ol class="m-steps">${c.steps.map((st) => `<li class="${['done', 'on', 'bad'].includes(st.s) ? st.s : ''}"><span>${escHtml(st.label)}</span>${st.n !== undefined && st.n !== '' && st.n !== 0 ? `<em>${escHtml(st.n)}</em>` : ''}</li>`).join('')}</ol>` : ''}
+    ${(c.log || []).length ? `<ul class="m-log">${c.log.slice(0, 3).map((l) => `<li class="${l.bad ? 'bad' : ''}"><time>${escHtml(l.t || '')}</time><span>${escHtml(l.text || '')}</span></li>`).join('')}</ul>` : ''}
+  </article>`;
+}
+$('d-machines').addEventListener('click', (e) => { const m = e.target.closest('.machine[data-id]'); if (!m) return; const c = (addonOut.cards || []).find((x) => x.id === m.dataset.id); toHub(c && c.go ? c.go : { t: 'go', v: 'wf' }); });
+$('d-machines').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.machine')) { e.preventDefault(); e.target.click(); } });
+
+// the add-on: fetched once after sign-in; asked again every so often while the dashboard is in view
+let addon = null, addonTimer = 0;
+async function loadAddon() {
+  if (addon !== null) return addon;
+  try {
+    const res = await fetch(EDGE + '/hub/addon', { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) throw new Error(String(res.status));
+    const url = URL.createObjectURL(new Blob([await res.text()], { type: 'text/javascript' }));
+    addon = await import(url); URL.revokeObjectURL(url);
+    (Array.isArray(addon.watch) ? addon.watch : []).forEach((fn) => watched.add(String(fn)));
+  } catch (e) { addon = false; }
+  return addon;
+}
+async function pulse() {
+  clearTimeout(addonTimer);
+  if (mode !== 'dash' || document.hidden || !token) return;
+  const a = await loadAddon();
+  if (!a || typeof a.live !== 'function') { addonOut = { cards: [], kpis: [], done: true }; drawMachines(); return; }
+  try {
+    const out = await a.live({ run: (fn, args) => hubCall(fn, args || []), seen: (fn) => heard[fn], state: S, wf: wfCopy() });
+    if (out && typeof out === 'object') addonOut = { cards: Array.isArray(out.cards) ? out.cards : [], kpis: Array.isArray(out.kpis) ? out.kpis : [], done: true };
+  } catch (e) { addonOut.done = true; }
+  drawDash();
+  const busy = (addonOut.cards || []).some((c) => c.busy || c.state === 'run');
+  addonTimer = setTimeout(pulse, Math.max(8000, busy ? Number(a.busyEvery) || 10000 : Number(a.every) || 30000));
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'dash') pulse(); });
+
 function drawDash() {
+  if (mode !== 'dash') return;
+  const fig = figures();
   $('d-hello').textContent = hello();
-  const ready = S && S.stages && S.stages.length;
-  $('d-live').textContent = !S ? 'Reading the Hub…' : (S.loading && !ready) ? 'Reading the jobs…' : `Live · ${hhmm(readAt)}`;
-  $('dash').classList.toggle('waiting', !ready);
-  // if the Hub opened on another screen, its board is read from Workflow (once, a few seconds after it loaded)
-  if (S && !ready && !S.loading && loadedAt && Date.now() - loadedAt > 2500 && !drawDash.asked) { drawDash.asked = true; tell({ t: 'go', v: 'wf' }); }
-  const pc = $('d-pc'); pc.hidden = !(S && S.pc && S.pc.text); if (!pc.hidden) { pc.textContent = S.pc.text; pc.classList.toggle('off', !!S.pc.off); }
+  $('d-live').textContent = !S ? 'Reading the Hub…' : (S.loading && !fig.ready) ? 'Reading the jobs…' : `Live · ${hhmm(readAt)}`;
+  $('dash').classList.toggle('waiting', !fig.ready);
+  if (S && !fig.ready && !S.loading && loadedAt && Date.now() - loadedAt > 2500 && !drawDash.asked) { drawDash.asked = true; tell({ t: 'go', v: 'wf' }); }
+  $('d-sub').textContent = fig.ready ? [fig.you ? `${fig.you} job${fig.you === 1 ? '' : 's'} waiting on you` : 'Nothing waiting on you', fig.d ? `${fig.open} open` : '', fig.late ? `${fig.late} late` : ''].filter(Boolean).join(' · ') : '';
+  const pc = $('d-pc'); pc.hidden = !(S && S.pc && S.pc.text); if (!pc.hidden) { pc.lastChild.textContent = S.pc.text; pc.classList.toggle('off', !!S.pc.off); }
   const al = $('d-alert'); al.hidden = !(S && S.pom); if (!al.hidden) al.textContent = S.pom;
-  // the stage tiles: number, name, late and yours; the ones with late work breathe
+  seg($('d-chart-seg'), chartView, 'c');
+  drawDial(fig.onTime);
+  drawKpis(fig, history(fig));
+  drawChart(fig);
+  drawMachines();
+  // stage tiles
   const box = $('d-stages');
-  if (!ready) { if (!box.querySelector('.ghost')) box.innerHTML = Array.from({ length: 8 }, () => '<div class="tile ghost"></div>').join(''); }
+  if (!fig.ready) { if (!box.querySelector('.ghost')) box.innerHTML = Array.from({ length: 8 }, () => '<div class="tile ghost"></div>').join(''); }
   else {
     const keys = S.stages.map((x) => x.k).join('|');
     if (box.dataset.keys !== keys) {
@@ -393,19 +591,25 @@ function drawDash() {
   // the next jobs, with the Hub's own buttons
   $('d-rows-h').textContent = (S && S.rowsOf) || 'Next up';
   $('d-rows-n').textContent = S && S.total > (S.rows || []).length ? `${S.rows.length} of ${S.total}` : '';
-  $('d-rows').innerHTML = !ready ? '<div class="row-card ghost"></div><div class="row-card ghost"></div>' : !S.rows.length ? '<p class="soft d-none">Nothing waiting here.</p>' : S.rows.map((r) => `
-    <article class="row-card${r.late ? ' late' : ''}" data-k="${escHtml(r.k)}">
-      <button type="button" class="rc-title" data-row="1">${escHtml(r.title)}</button>
-      ${r.sub ? `<p class="rc-sub">${escHtml(r.sub)}</p>` : ''}
-      ${r.note ? `<p class="rc-note">${escHtml(r.note)}</p>` : ''}
-      <div class="rc-foot">${r.days ? `<span class="rc-days">${escHtml(r.days)} d</span>` : ''}${r.acts.map((a) => `<button type="button" class="btn${a.main ? ' primary' : ''}" data-act="${a.i}">${escHtml(a.label)}</button>`).join('')}</div>
-    </article>`).join('');
+  const rowsSig = JSON.stringify(S ? S.rows : null) + fig.ready;
+  if ($('d-rows').dataset.sig !== rowsSig) {
+    $('d-rows').dataset.sig = rowsSig;
+    $('d-rows').innerHTML = !fig.ready ? '<div class="row-card ghost"></div><div class="row-card ghost"></div>' : !S.rows.length ? '<p class="d-none">Nothing waiting here.</p>' : S.rows.map((r) => `
+      <article class="row-card${r.late ? ' late' : ''}" data-k="${escHtml(r.k)}">
+        <button type="button" class="rc-title" data-row="1">${escHtml(r.title)}</button>
+        ${r.sub ? `<p class="rc-sub">${escHtml(r.sub)}</p>` : ''}
+        ${r.note ? `<p class="rc-note">${escHtml(r.note)}</p>` : ''}
+        <div class="rc-foot">${r.days ? `<span class="rc-days">${escHtml(r.days)} d</span>` : ''}${r.acts.map((a) => `<button type="button" class="btn${a.main ? ' primary' : ''}" data-act="${a.i}">${escHtml(a.label)}</button>`).join('')}</div>
+      </article>`).join('');
+  }
   // shortcuts: the screens he opens most on this device first, then the Hub's own order
   const nav = S ? (S.nav || []).filter((n) => n.label && n.shown) : [];
   const order = nav.map((n, i) => ({ n, i })).sort((a, b) => (use[b.n.v] || 0) - (use[a.n.v] || 0) || a.i - b.i).map((x) => x.n);
   const word = (n, i) => `<button type="button" class="d-word" data-v="${escHtml(n.v)}"><small>${String(i + 1).padStart(2, '0')}</small><span>${escHtml(n.label)}</span>${n.badge ? `<b>${escHtml(n.badge)}</b>` : ''}${n.hint ? `<em>${escHtml(n.hint)}</em>` : ''}</button>`;
-  $('d-nav').innerHTML = order.slice(0, 6).map(word).join('') || '<p class="soft d-none">The Hub\'s screens show here once it has opened.</p>';
-  $('d-all').innerHTML = nav.map((n) => `<button type="button" class="d-pill" data-v="${escHtml(n.v)}">${escHtml(n.label)}${n.badge ? ` <b>${escHtml(n.badge)}</b>` : ''}</button>`).join('');
+  const navHtml = order.slice(0, 6).map(word).join('') || '<p class="d-none">The Hub\'s screens show here once it has opened.</p>';
+  if ($('d-nav').innerHTML !== navHtml) $('d-nav').innerHTML = navHtml;
+  const allHtml = nav.map((n) => `<button type="button" class="d-pill" data-v="${escHtml(n.v)}">${escHtml(n.label)}${n.badge ? ` <b>${escHtml(n.badge)}</b>` : ''}</button>`).join('');
+  if ($('d-all').innerHTML !== allHtml) $('d-all').innerHTML = allHtml;
 }
 $('dash').addEventListener('click', (e) => {
   const t = e.target;

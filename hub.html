@@ -14,14 +14,14 @@
 (function () { try { if (localStorage.getItem('os.light') === 'day') document.documentElement.setAttribute('data-light', 'day'); } catch (e) {} })();
 </script>
 <link rel="preload" href="/fonts/imperial-script.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/hub.css?v=4">
+<link rel="stylesheet" href="/css/hub.css?v=5">
 </head>
 <body class="pending">
 
 <header class="bar">
   <a class="pill" href="/" aria-label="Back to the homepage">Home</a>
   <b class="bar-title">Horizon Hub</b>
-  <nav class="modes" id="modes" aria-label="View" hidden><button type="button" data-mode="dash" aria-pressed="true">Dashboard</button><button type="button" data-mode="hub" aria-pressed="false">Hub</button></nav>
+  <nav class="modes seg" id="modes" aria-label="View" hidden><i class="seg-pill" aria-hidden="true"></i><button type="button" data-mode="dash" aria-pressed="true">Dashboard</button><button type="button" data-mode="hub" aria-pressed="false">Hub</button></nav>
   <button type="button" class="round health" id="health" data-state="idle" aria-label="Calls to Google" aria-expanded="false" aria-controls="health-panel" hidden><i aria-hidden="true"></i><span id="health-n"></span></button>
   <button type="button" class="round" id="lamp" aria-label="Switch between day and night"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button>
   <button type="button" class="round out" id="signout" aria-label="Sign out of Horizon Hub" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
@@ -55,30 +55,44 @@
   <!-- The dashboard (his ask, Dec 2026): live tiles read from the Hub's own page in the frame below; a tap opens that
        place in the Hub. Everything in it arrives after sign-in; nothing about the Hub is written in this public file. -->
   <section class="dash" id="dash" hidden>
-    <header class="d-head">
-      <p class="eyebrow"><i class="live" aria-hidden="true"></i><span id="d-live">Reading the Hub…</span></p>
-      <h1 class="display" id="d-hello">Horizon Hub</h1>
-      <p class="d-pc" id="d-pc" hidden></p>
-    </header>
-    <button type="button" class="d-alert" id="d-alert" hidden></button>
-    <div class="d-tiles" id="d-stages" aria-live="polite"></div>
-    <div class="d-split">
-      <div>
-        <h2 class="d-h"><span id="d-rows-h">Next up</span><small id="d-rows-n"></small></h2>
+    <div class="d-grid">
+      <article class="cx hero span-7" style="--d:0">
+        <p class="eyebrow"><i class="live" aria-hidden="true"></i><span id="d-live">Reading the Hub…</span></p>
+        <h1 class="display" id="d-hello">Horizon Hub</h1>
+        <p class="hero-sub" id="d-sub"></p>
+        <div class="dial" id="d-dial" aria-hidden="true"></div>
+        <div class="hero-foot"><span class="chip" id="d-pc" hidden><i></i><span></span></span><button type="button" class="chip" id="d-alert" hidden></button></div>
+      </article>
+      <div class="machines span-5" id="d-machines"><div class="cx cx-ghost"></div><div class="cx cx-ghost"></div></div>
+      <div class="span-12 kpis" id="d-kpis" style="display:contents"></div>
+      <article class="cx chart span-5" style="--d:5">
+        <header class="cx-h"><h2 id="d-chart-h">Jobs by stage</h2><nav class="seg" id="d-chart-seg" aria-label="Chart"><i class="seg-pill" aria-hidden="true"></i><button type="button" data-c="stage" aria-pressed="true">Stages</button><button type="button" data-c="age" aria-pressed="false">Waiting</button></nav></header>
+        <div id="d-chart"></div>
+      </article>
+      <article class="cx span-7" style="--d:6">
+        <header class="cx-h"><h2>Stages</h2><small>tap one to open it in the Hub</small></header>
+        <div class="d-tiles" id="d-stages" aria-live="polite"></div>
+      </article>
+      <article class="cx span-7" style="--d:7">
+        <header class="cx-h"><h2 id="d-rows-h">Next up</h2><small id="d-rows-n"></small></header>
         <div class="d-rows" id="d-rows"></div>
-      </div>
-      <div>
-        <h2 class="d-h">Shortcuts <small>most used first</small></h2>
+      </article>
+      <article class="cx span-5" style="--d:8">
+        <header class="cx-h"><h2>Shortcuts</h2><small>most used first</small></header>
         <div class="d-nav" id="d-nav"></div>
         <details class="d-all"><summary>Every screen</summary><div class="d-nav small" id="d-all"></div></details>
-      </div>
+      </article>
     </div>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+      <linearGradient id="dial-g" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#5cc4ff"/><stop offset="1" stop-color="#ff5a3c"/></linearGradient>
+      <linearGradient id="spark-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5cc4ff" stop-opacity=".55"/><stop offset="1" stop-color="#5cc4ff" stop-opacity="0"/></linearGradient>
+    </defs></svg>
   </section>
   <iframe id="frame" title="Horizon Hub" hidden
     sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads allow-top-navigation-by-user-activation allow-top-navigation-to-custom-protocols"
     allow="clipboard-read *; clipboard-write *; fullscreen *"></iframe>
 </main>
 
-<script type="module" src="/js/hub.js?v=4"></script>
+<script type="module" src="/js/hub.js?v=5"></script>
 </body>
 </html>
