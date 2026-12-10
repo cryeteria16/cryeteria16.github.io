@@ -30,8 +30,19 @@
 <meta name="twitter:image" content="https://ibadhasan.com/img/preview.jpg">
 <meta name="twitter:image:alt" content="Ibad's website: an early-2000s computer desktop with a film photo of a canal in Kleve as wallpaper.">
 <title>Ibad Hasan — Visuals & Archive</title>
+<script>
+// Two looks: Classic (this page, the default) and Horizon (horizon.html). A visitor who switched to Horizon gets it again here;
+// ?look=horizon opens it once, ?look=classic comes back for good.
+(function () {
+  try {
+    var look = new URLSearchParams(location.search).get('look');
+    if (look === 'classic') localStorage.removeItem('os.look');
+    else if (look === 'horizon' || localStorage.getItem('os.look') === 'horizon') location.replace('/horizon' + location.search);
+  } catch (e) {}
+})();
+</script>
 <link rel="preconnect" href="https://api.ibadhasan.com" crossorigin>
-<link rel="stylesheet" href="css/desktop.css?v=16">
+<link rel="stylesheet" href="css/desktop.css?v=17">
 </head>
 <body>
 <noscript><div class="nojs"><p><b>Ibad Hasan</b><br>This site is built like a little desktop computer and needs JavaScript switched on to start.</p></div></noscript>
@@ -81,6 +92,6 @@
 </footer>
 
 <div class="crt" aria-hidden="true"></div>
-<script type="module" src="js/desktop.js?v=20"></script>
+<script type="module" src="js/desktop.js?v=21"></script>
 </body>
 </html>

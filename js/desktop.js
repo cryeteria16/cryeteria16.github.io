@@ -37,6 +37,7 @@ const art = {
   pdf: `<path d="M7 3h13l6 6v20H7z" fill="${C}"/><path d="M20 3v6h6z" fill="${G}"/><rect x="3" y="15" width="20" height="9" rx="1.500" fill="#c0392b"/><path d="M6.500 21.500v-4h1.300a1.200 1.200 0 0 1 0 2.400H6.500M11.500 17.500v4h1a2 2 0 0 0 0-4zM17 21.500v-4h2.500M17 19.600h2" stroke="#fff" stroke-width="1.100" fill="none"/>`,
   hub: `<rect x="3" y="5" width="26" height="22" rx="1.500" fill="${C}"/><path d="M3 10h26"/><rect x="3.800" y="5.800" width="24.400" height="3.400" fill="#5b3d8f" stroke="none"/><path d="M9 23v-5M14 23v-9M19 23v-6M24 23v-11" stroke-width="3" stroke="${A}"/><path d="M7 23.500h19" stroke-width="1.200"/>`,
   mail: `<rect x="3" y="8" width="26" height="17" fill="${C}"/><path d="M3 8l13 10 13-10" fill="none"/>`,
+  horizon: `<rect x="4" y="4" width="24" height="24" rx="6" fill="#2a2542"/><path d="M9.500 19a6.500 6.500 0 0 1 13 0z" fill="${A}"/><path d="M7 19h18M11 23h10" stroke="${C}"/>`,
   bulb: `<path d="M16 4c-6 0-9 6-6 11 2 3 3 4 3 6h6c0-2 1-3 3-6 3-5 0-11-6-11z" fill="${A}"/><rect x="13" y="21.500" width="6" height="5" fill="#6b5a48"/>`,
 };
 const pic = (name) => `<svg viewBox="0 0 32 32" aria-hidden="true" stroke="${O}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" fill="none">${art[name]}</svg>`;
@@ -205,7 +206,19 @@ APPS.about = { title: 'System Properties', icon: 'lair', w: 380, h: 340, status:
   mount: (el) => el.addEventListener('click', (e) => { if (e.target.closest('[data-ok]')) closeWin('about'); }),
   show: () => refresh('about'),
 };
-const onDesktop = () => ['welcome', 'film', ...(photos.length ? ['photos'] : []), 'videos', 'lair', 'hub', 'pdf', 'hello'];
+// Horizon: the modern look of this same site (horizon.html). The choice is remembered on this device; Classic stays the default.
+function toHorizon() {
+  keep(localStorage, 'os.look', 'horizon');
+  const veil = document.createElement('div');
+  veil.className = 'to-horizon'; veil.setAttribute('role', 'status');
+  veil.innerHTML = '<p>Switching to IbadOS <b>Horizon</b>…</p>';
+  document.body.appendChild(veil);
+  if (!calm) document.body.classList.add('crt-off');
+  setTimeout(() => { location.href = '/horizon'; }, calm ? 0 : 900);
+}
+addEventListener('pageshow', (e) => { if (e.persisted) { document.body.classList.remove('crt-off'); document.querySelector('.to-horizon')?.remove(); } });
+APPS.horizon = { title: 'Horizon', icon: 'horizon', go: toHorizon };
+const onDesktop = () => ['welcome', 'film', ...(photos.length ? ['photos'] : []), 'videos', 'lair', 'hub', 'pdf', 'hello', 'horizon'];
 
 function saveContact() {
   const oneLine = (v) => v.replace(/[\r\n]+/g, ' ');
@@ -259,6 +272,7 @@ function openApp(id, arg) {
   const app = APPS[id];
   if (!app) return;
   closeStart();
+  if (app.go) { app.go(); return; }
   if (app.link) { window.open(app.link, '_blank', 'noopener,noreferrer'); return; }
   let win = wins[id];
   if (!win) {
@@ -465,7 +479,7 @@ function balloon(msg) {
   b.textContent = msg; b.hidden = false;
   clearTimeout(balloon.t); balloon.t = setTimeout(() => { b.hidden = true; }, 2600);
 }
-const linkTo = (id) => (APPS[id].link ? new URL(APPS[id].link, location.href).href : `${location.origin}/?open=${id}`);
+const linkTo = (id) => (id === 'horizon' ? `${location.origin}/?look=horizon` : APPS[id].link ? new URL(APPS[id].link, location.href).href : `${location.origin}/?open=${id}`);
 async function copyLink(url) {
   try { await navigator.clipboard.writeText(url); balloon('Link copied'); return; } catch (e) {}
   const t = document.createElement('textarea'); t.value = url; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;opacity:0;left:0;top:0';
@@ -486,6 +500,7 @@ const deskMenu = () => [
   { label: 'Next wallpaper', hint: 'only for you', run: nextWall },
   visitorWall() ? { label: "Ibad's wallpaper", run: () => setVisitorWall('') } : null,
   { label: root.getAttribute('data-light') === 'night' ? 'Switch to day' : 'Switch to night', run: flip },
+  { label: 'Switch to modern website', run: toHorizon },
   SEP,
   { label: 'Properties', run: () => openApp('about') },
 ];

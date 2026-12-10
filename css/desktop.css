@@ -258,3 +258,10 @@ a.btn { text-decoration: none; }
   .ctx button { min-height: 44px; padding: 8px 18px 8px 20px; }
   .about { padding: 18px 18px 24px; font-size: 14.5px; }
 }
+
+/* ---------- switching to Horizon (the modern look): the old screen switches off ---------- */
+.to-horizon { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: #000; color: #fff; font: 500 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; animation: to-h .9s both; }
+.to-horizon b { color: #ffd08a; }
+.crt-off .desktop, .crt-off .taskbar { animation: crt-off .42s cubic-bezier(.6, 0, .9, .4) both; }
+@keyframes crt-off { 55% { transform: scale(1, .006); filter: brightness(2.4); } 100% { transform: scale(0, .006); filter: brightness(3); } }
+@keyframes to-h { 0%, 40% { background: transparent; color: transparent; } 60% { background: #000; color: transparent; } 100% { background: #000; color: #fff; } }

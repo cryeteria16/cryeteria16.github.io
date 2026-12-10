@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en" data-light="day">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1b1b1f">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="description" content="Ibad Hasan — visuals and archive. Exploring depth and digital spaces.">
+<link rel="canonical" href="https://ibadhasan.com/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ibadhasan.com/">
+<meta property="og:title" content="Ibad Hasan — Visuals & Archive">
+<meta property="og:description" content="Exploring depth and digital spaces.">
+<meta property="og:image" content="https://ibadhasan.com/img/preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<title>Ibad Hasan — IbadOS Horizon</title>
+<script>
+// the right light before anything is drawn (shared with Classic and The Lair: localStorage os.light)
+(function () {
+  var m = null;
+  try { m = new URLSearchParams(location.search).get('light') || localStorage.getItem('os.light'); } catch (e) {}
+  if (m !== 'night' && m !== 'day') m = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day';
+  document.documentElement.setAttribute('data-light', m);
+})();
+</script>
+<link rel="preconnect" href="https://api.ibadhasan.com" crossorigin>
+<link rel="stylesheet" href="css/horizon.css?v=1">
+</head>
+<body>
+<noscript><div class="nojs"><p><b>Ibad Hasan</b><br>This site needs JavaScript switched on to start.</p></div></noscript>
+
+<div class="wall" aria-hidden="true"></div>
+<div class="shade" aria-hidden="true"></div>
+
+<!-- Home: the time, and the apps floating in a honeycomb -->
+<main class="home" id="home" aria-label="IbadOS Horizon, home">
+  <header class="top">
+    <p class="mark">IbadOS <b>Horizon</b></p>
+    <p class="time" id="time">00:00</p>
+    <p class="date" id="date"></p>
+  </header>
+  <div class="apps" id="apps"></div>
+</main>
+
+<!-- One app window at a time -->
+<section class="win glass" id="win" role="dialog" aria-labelledby="win-title" tabindex="-1" hidden>
+  <div class="frost" aria-hidden="true"></div>
+  <header class="win-head" id="win-head">
+    <h2 id="win-title"></h2>
+    <button class="round" id="win-close" type="button" aria-label="Close">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>
+    </button>
+  </header>
+  <div class="win-body" id="win-body"></div>
+  <div class="handle" id="handle" aria-hidden="true"><i></i></div>
+</section>
+
+<!-- A photo, full screen -->
+<div class="viewer" id="viewer" role="dialog" aria-label="Photo" tabindex="-1" hidden>
+  <img id="viewer-img" alt="Photograph by Ibad Hasan">
+  <button class="round v-close" id="viewer-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
+  <button class="round v-prev" id="viewer-prev" type="button" aria-label="Previous photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 6l-6 6 6 6"/></svg></button>
+  <button class="round v-next" id="viewer-next" type="button" aria-label="Next photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 6l6 6-6 6"/></svg></button>
+  <p class="v-note" id="viewer-note"></p>
+</div>
+
+<!-- First visit: what this is, and the way back -->
+<aside class="hint glass" id="hint" hidden>
+  <div class="frost" aria-hidden="true"></div>
+  <p><b>This is IbadOS Horizon.</b> The same site with a modern look. You can go back to Classic anytime from the bar below.</p>
+  <button class="pill" id="hint-ok" type="button">Got it</button>
+</aside>
+
+<!-- The floating bar -->
+<nav class="dock glass" id="dock" aria-label="Horizon bar">
+  <div class="frost" aria-hidden="true"></div>
+  <button id="go-home" type="button" aria-label="Home">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="7" r="2.600"/><circle cx="17" cy="7" r="2.600"/><circle cx="12" cy="12.500" r="2.600"/><circle cx="7" cy="18" r="2.600"/><circle cx="17" cy="18" r="2.600"/></svg>
+  </button>
+  <button id="light" type="button" aria-label="Switch between day and night" aria-pressed="false">
+    <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300l1.800 1.800M16.900 16.900l1.800 1.800M5.300 18.700l1.800-1.800M16.900 7.100l1.800-1.800"/></svg>
+    <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8 8 0 1 1 9.500 4a6.500 6.500 0 0 0 10.500 10.500z"/></svg>
+  </button>
+  <span class="sep" aria-hidden="true"></span>
+  <button class="classic" id="to-classic" type="button" aria-label="Switch to IbadOS Classic">
+    <svg viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges"><path d="M4 5h16v11H4zM9 16v3M15 16v3M7 19h10"/></svg>
+    <span>Classic</span>
+  </button>
+</nav>
+
+<div class="switching" id="switching" hidden><p>Back to IbadOS <b>Classic</b>…</p></div>
+
+<script type="module" src="js/horizon.js?v=1"></script>
+</body>
+</html>
