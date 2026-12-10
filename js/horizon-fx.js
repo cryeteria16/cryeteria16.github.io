@@ -44,7 +44,7 @@ function build() {
 // The bubble: where it is (x, y), half its width and height (hw, hh, on springs so it wobbles as it settles),
 // how hard it bends the grid (k) and twists it (tw). el is the button it is wrapped around, if any.
 const b = { x: -400, y: -400, hw: 0, hh: 0, vw: 0, vh: 0, k: 0, tw: 0, mx: -400, my: -400, on: false, el: null };
-const IDLE = home ? 58 : 0;                             // away from buttons: a round lens on the homepage, nothing elsewhere
+const IDLE = 58;                                        // away from buttons: a round lens
 const CLICKABLE = 'a[href], button, [role="button"], summary, label.btn, .handle';
 const wraps = (el) => { if (!el || el.disabled) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.width <= 640 && r.height > 0 && r.height <= 220; };
 let looping = false;
@@ -141,7 +141,7 @@ const wake = () => { if (!looping) { looping = true; requestAnimationFrame(frame
 build(); draw();
 addEventListener('resize', () => { build(); draw(); });
 new MutationObserver(draw).observe(root, { attributes: true, attributeFilter: ['data-light'] });
-if (!calm) {
+if (!calm && home) { // the bubble is for the homepage only (his say, Dec 2026: it looked wrong inside The Lair)
   addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse' || !fine.matches) return;
     if (!over) { over = layer(2147483000); document.body.appendChild(over); og = over.getContext('2d'); build(); }

@@ -2,7 +2,7 @@
 // Minimal: no icons. A drawn grid with a horizon, the apps as large words in a script font, and a bubble that bends the grid and wraps around buttons (js/horizon-fx.js).
 // The same content as Classic: the profile and the Photos folder come from the always-on helper, Film is in img/film/,
 // Videos only talk to YouTube once play is pressed. No trackers, no blur; the one font (Imperial Script) is kept on this site.
-import './horizon-fx.js?v=1'; // the grid behind the page and the bubble around buttons (it redraws itself when the light changes)
+import './horizon-fx.js?v=2'; // the grid behind the page and the bubble around buttons (it redraws itself when the light changes)
 
 const query = new URLSearchParams(location.search);
 // (When trying the page on this computer, ?edge= can point it at a stand-in helper. Ignored on the real site.)
@@ -130,7 +130,10 @@ const APPS = {
       });
     } },
 };
-const onHome = () => ['welcome', 'film', ...(photos.length ? ['photos'] : []), 'videos', 'lair', 'hub', 'pdf', 'hello'];
+// Things he switched off in Settings › Website (kept from the last visit so they do not flash)
+let hide = []; try { hide = JSON.parse(recall(localStorage, 'os.hide') || '[]'); } catch (e) {}
+if (!Array.isArray(hide)) hide = [];
+const onHome = () => ['welcome', 'film', ...(photos.length ? ['photos'] : []), 'videos', 'lair', 'hub', 'pdf', 'hello'].filter((id) => !hide.includes(id));
 
 function saveContact() {
   const oneLine = (v) => v.replace(/[\r\n]+/g, ' ');
@@ -288,7 +291,7 @@ addEventListener('resize', () => {
 if (!recall(localStorage, 'os.horizon.seen')) $('hint').hidden = false;
 $('hint-ok').addEventListener('click', () => { $('hint').hidden = true; keep(localStorage, 'os.horizon.seen', '1'); });
 $('to-classic').addEventListener('click', () => {
-  try { localStorage.removeItem('os.look'); } catch (e) {}
+  keep(localStorage, 'os.look', 'classic'); // their own pick: it wins over the default from Settings
   $('switching').hidden = false;
   setTimeout(() => { location.href = '/?look=classic'; }, calm ? 0 : 650);
 });
@@ -303,6 +306,14 @@ async function load() {
     if (!res.ok) throw new Error(`site ${res.status}`);
     const data = await res.json();
     profile = data.profile || {};
+    hide = Array.isArray(profile.hide) ? profile.hide.map(text) : [];
+    keep(localStorage, 'os.hide', JSON.stringify(hide));
+    const site = profile.look === 'horizon' ? 'horizon' : 'classic';
+    keep(localStorage, 'os.look.default', site);
+    // Sent here only because Horizon was the default last time, and it no longer is: back to Classic
+    const auto = recall(sessionStorage, 'os.look.auto'); try { sessionStorage.removeItem('os.look.auto'); } catch (e) {}
+    if (auto && site === 'classic' && recall(localStorage, 'os.look') !== 'horizon') { location.replace('/' + location.search); return; }
+    if (openId && hide.includes(openId)) closeApp();
     photos = (Array.isArray(data.exhibition) ? data.exhibition : [])
       .filter((x) => x && typeof x.url === 'string' && x.url.startsWith('/'))
       .map((x, i) => ({ name: text(x.id) || `photo-${i + 1}.jpg`, src: EDGE + x.url, thumb: EDGE + x.url, note: text(x.date) }));
@@ -313,6 +324,6 @@ async function load() {
   if (openId) from = apps.querySelector(`[data-id="${openId}"]`);
   if (['welcome', 'photos', 'hello'].includes(openId)) { const el = $('win-body'); const keepTop = el.scrollTop; el.innerHTML = APPS[openId].body(); el.scrollTop = keepTop; }
 }
-const want = (query.get('open') || '').split(',').find((id) => APPS[id] && !APPS[id].link);
+const want = (query.get('open') || '').split(',').find((id) => APPS[id] && !APPS[id].link && !hide.includes(id));
 if (want) openApp(want);
 load();

@@ -217,8 +217,11 @@ function toHorizon() {
   setTimeout(() => { location.href = '/horizon'; }, calm ? 0 : 900);
 }
 addEventListener('pageshow', (e) => { if (e.persisted) { document.body.classList.remove('crt-off'); document.querySelector('.to-horizon')?.remove(); } });
-APPS.horizon = { title: 'Horizon', icon: 'horizon', go: toHorizon };
-const onDesktop = () => ['welcome', 'film', ...(photos.length ? ['photos'] : []), 'videos', 'lair', 'hub', 'pdf', 'hello', 'horizon'];
+APPS.horizon = { title: 'Switch to modern website', icon: 'horizon', go: toHorizon };
+// Things he switched off in Settings › Website (kept from the last visit so they do not flash)
+let hide = []; try { hide = JSON.parse(recall(localStorage, 'os.hide') || '[]'); } catch (e) {}
+if (!Array.isArray(hide)) hide = [];
+const onDesktop = () => ['welcome', 'film', ...(photos.length ? ['photos'] : []), 'videos', 'lair', 'hub', 'pdf', 'hello', 'horizon'].filter((id) => !hide.includes(id));
 
 function saveContact() {
   const oneLine = (v) => v.replace(/[\r\n]+/g, ' ');
@@ -500,7 +503,7 @@ const deskMenu = () => [
   { label: 'Next wallpaper', hint: 'only for you', run: nextWall },
   visitorWall() ? { label: "Ibad's wallpaper", run: () => setVisitorWall('') } : null,
   { label: root.getAttribute('data-light') === 'night' ? 'Switch to day' : 'Switch to night', run: flip },
-  { label: 'Switch to modern website', run: toHorizon },
+  hide.includes('horizon') ? null : { label: 'Switch to modern website', run: toHorizon },
   SEP,
   { label: 'Properties', run: () => openApp('about') },
 ];
@@ -591,6 +594,12 @@ async function load() {
     if (!res.ok) throw new Error(`site ${res.status}`);
     const data = await res.json();
     profile = data.profile || {};
+    hide = Array.isArray(profile.hide) ? profile.hide.map(text) : [];
+    keep(localStorage, 'os.hide', JSON.stringify(hide));
+    // The default look from Settings: a visitor who never picked one follows it
+    const site = profile.look === 'horizon' ? 'horizon' : 'classic';
+    keep(localStorage, 'os.look.default', site);
+    if (site === 'horizon' && !recall(localStorage, 'os.look') && !query.get('look')) { keep(sessionStorage, 'os.look.auto', '1'); location.replace('/horizon' + location.search); return; }
     photos = (Array.isArray(data.exhibition) ? data.exhibition : [])
       .filter((x) => x && typeof x.url === 'string' && x.url.startsWith('/'))
       .map((x, i) => ({ name: text(x.id) || `photo-${i + 1}.jpg`, src: EDGE + x.url, thumb: EDGE + x.url, note: text(x.date) }));
@@ -614,7 +623,7 @@ function arrive() {
   setTimeout(() => { boot.hidden = true; }, 700);
   keep(sessionStorage, 'os.on', '1');
   const want = query.get('open');
-  if (want) want.split(',').forEach((id) => openApp(id, id === 'view' ? { list: FILM, at: 0 } : null)); // otherwise just the desktop (his choice, Dec 2026)
+  if (want) want.split(',').filter((id) => !hide.includes(id)).forEach((id) => openApp(id, id === 'view' ? { list: FILM, at: 0 } : null)); // otherwise just the desktop (his choice, Dec 2026)
 }
 function switchOn() {
   if (boot.classList.contains('going')) return;

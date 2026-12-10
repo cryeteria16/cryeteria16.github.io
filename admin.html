@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="robots" content="noindex, nofollow">
 <title>Settings · The Lair</title>
-<script src="/js/light.js?v=2"></script>
+<script src="/js/light.js?v=3"></script>
 <link rel="stylesheet" href="/css/admin.css?v=8">
 </head>
 <body>
@@ -29,6 +29,26 @@
   <p class="note">What ibadhasan.com shows behind the icons. Tap one to use it; it changes within a minute.</p>
   <div class="wall-grid" id="wall-grid" role="radiogroup" aria-label="Desktop wallpaper"></div>
   <input type="file" id="wall-input" accept="image/*" hidden>
+
+  <h2 class="group-title">Website</h2>
+  <p class="note">Which look visitors get first. Someone who switches by themselves keeps their own pick on that device (so do you).</p>
+  <section class="group" id="look-pick" role="radiogroup" aria-label="Default look">
+    <label class="row"><span>Classic <small>the early-2000s desktop</small></span><input type="radio" name="look" class="switch" value="classic"></label>
+    <label class="row"><span>Horizon <small>the modern look</small></span><input type="radio" name="look" class="switch" value="horizon"></label>
+  </section>
+  <p class="note">What shows on the homepage, in both looks. Untick to hide.</p>
+  <section class="group" id="show-list">
+    <label class="row"><span>Welcome</span><input type="checkbox" class="switch" value="welcome"></label>
+    <label class="row"><span>Film</span><input type="checkbox" class="switch" value="film"></label>
+    <label class="row"><span>Photos</span><input type="checkbox" class="switch" value="photos"></label>
+    <label class="row"><span>Videos</span><input type="checkbox" class="switch" value="videos"></label>
+    <label class="row"><span>The Lair <small>you can still open ibadhasan.com/lair</small></span><input type="checkbox" class="switch" value="lair"></label>
+    <label class="row"><span>Hub</span><input type="checkbox" class="switch" value="hub"></label>
+    <label class="row"><span>PDF Tool</span><input type="checkbox" class="switch" value="pdf"></label>
+    <label class="row"><span>Say Hello</span><input type="checkbox" class="switch" value="hello"></label>
+    <label class="row"><span>Switch to modern website <small>the icon in Classic</small></span><input type="checkbox" class="switch" value="horizon"></label>
+  </section>
+  <button class="btn" id="btn-save-site">Save website</button>
 
   <h2 class="group-title">Homepage</h2>
   <section class="group">
@@ -113,6 +133,6 @@
   </details>
 </main>
 
-<script type="module" src="/js/admin.js?v=7"></script>
+<script type="module" src="/js/admin.js?v=8"></script>
 </body>
 </html>

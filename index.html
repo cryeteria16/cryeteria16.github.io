@@ -36,13 +36,18 @@
 (function () {
   try {
     var look = new URLSearchParams(location.search).get('look');
-    if (look === 'classic') localStorage.removeItem('os.look');
-    else if (look === 'horizon' || localStorage.getItem('os.look') === 'horizon') location.replace('/horizon' + location.search);
+    var mine = localStorage.getItem('os.look');            // this visitor's own pick, if they switched
+    var site = localStorage.getItem('os.look.default');    // the default from Settings, as last seen here
+    if (look === 'classic') localStorage.setItem('os.look', 'classic');
+    else if (look === 'horizon' || mine === 'horizon' || (!mine && site === 'horizon')) {
+      if (look !== 'horizon' && mine !== 'horizon') sessionStorage.setItem('os.look.auto', '1'); // sent by the default: Horizon checks it is still the default
+      location.replace('/horizon' + location.search);
+    }
   } catch (e) {}
 })();
 </script>
 <link rel="preconnect" href="https://api.ibadhasan.com" crossorigin>
-<link rel="stylesheet" href="css/desktop.css?v=17">
+<link rel="stylesheet" href="css/desktop.css?v=18">
 </head>
 <body>
 <noscript><div class="nojs"><p><b>Ibad Hasan</b><br>This site is built like a little desktop computer and needs JavaScript switched on to start.</p></div></noscript>
@@ -92,6 +97,6 @@
 </footer>
 
 <div class="crt" aria-hidden="true"></div>
-<script type="module" src="js/desktop.js?v=21"></script>
+<script type="module" src="js/desktop.js?v=22"></script>
 </body>
 </html>

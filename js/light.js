@@ -8,13 +8,14 @@
   // Two looks (Dec 2026): Classic, and Horizon for a visitor who switched to it on the homepage (localStorage os.look).
   // Horizon is a skin laid over the page's own styles, plus the grid and the bubble (js/horizon-fx.js).
   var horizon = false;
-  try { horizon = localStorage.getItem('os.look') === 'horizon'; } catch (e) {}
+  // His own pick on this device wins (os.look); otherwise the site's default from Settings, as last seen (os.look.default).
+  try { var mine = localStorage.getItem('os.look'); horizon = mine === 'horizon' || (!mine && localStorage.getItem('os.look.default') === 'horizon'); } catch (e) {}
   if (horizon) {
     root.setAttribute('data-look', 'horizon');
-    var skin = document.createElement('link'); skin.rel = 'stylesheet'; skin.href = '/css/horizon-skin.css?v=1';
+    var skin = document.createElement('link'); skin.rel = 'stylesheet'; skin.href = '/css/horizon-skin.css?v=2';
     document.head.appendChild(skin);
     document.addEventListener('DOMContentLoaded', function () {
-      var fx = document.createElement('script'); fx.type = 'module'; fx.src = '/js/horizon-fx.js?v=1';
+      var fx = document.createElement('script'); fx.type = 'module'; fx.src = '/js/horizon-fx.js?v=2';
       document.body.appendChild(fx);
     });
   }
@@ -35,5 +36,5 @@
     try { localStorage.setItem(KEY, next); } catch (err) {}
   });
   // Another tab (or the homepage) flipped the switch
-  window.addEventListener('storage', function (e) { if (e.key === KEY) set(e.newValue === 'night' ? 'night' : 'day'); if (e.key === 'os.look') location.reload(); });
+  window.addEventListener('storage', function (e) { if (e.key === KEY) set(e.newValue === 'night' ? 'night' : 'day'); if (e.key === 'os.look' || e.key === 'os.look.default') location.reload(); });
 })();

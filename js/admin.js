@@ -35,6 +35,10 @@ async function merge(key, patch, button) {
   const profile = await getValue('profile');
   wallChoice = typeof profile.wallpaper === 'string' ? profile.wallpaper : 'default';
   drawWalls();
+  const look = profile.look === 'horizon' ? 'horizon' : 'classic';
+  document.querySelectorAll('#look-pick input').forEach((r) => { r.checked = r.value === look; });
+  const hidden = Array.isArray(profile.hide) ? profile.hide : [];
+  document.querySelectorAll('#show-list input').forEach((c) => { c.checked = !hidden.includes(c.value); });
   $('edit-hero-title').value = profile.heroTitle || '';
   $('edit-hero-sub').value = profile.heroSub || '';
   $('edit-bio').value = profile.bio || '';
@@ -136,6 +140,12 @@ $('btn-save-profile').addEventListener('click', (e) => merge('profile', {
   heroTitle: $('edit-hero-title').value.trim(), heroSub: $('edit-hero-sub').value.trim(), bio: $('edit-bio').value.trim(),
   email: $('edit-email').value.trim(), vcardPhone: $('edit-vcard-phone').value.trim(),
   socials: { ig: $('edit-social-ig').value.trim(), x: $('edit-social-x').value.trim(), git: $('edit-social-git').value.trim() },
+}, e.currentTarget));
+
+// Website: the look visitors get first, and what shows on the homepage
+$('btn-save-site').addEventListener('click', (e) => merge('profile', {
+  look: document.querySelector('#look-pick input:checked')?.value === 'horizon' ? 'horizon' : 'classic',
+  hide: [...document.querySelectorAll('#show-list input')].filter((c) => !c.checked).map((c) => c.value),
 }, e.currentTarget));
 
 $('btn-logout-others').addEventListener('click', async (e) => {
