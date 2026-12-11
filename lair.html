@@ -13,7 +13,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
 <script src="/js/light.js?v=3"></script>
-<link rel="stylesheet" href="/css/lair.css?v=25">
+<link rel="stylesheet" href="/css/lair.css?v=26">
 </head>
 <body class="auth-pending signed-out">
 
@@ -40,6 +40,7 @@
     <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></symbol>
     <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></symbol>
     <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+    <symbol id="i-journal" viewBox="0 0 24 24"><path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6z"/><path d="M6 3v18M10 8h5M10 12h5"/></symbol>
     <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
     <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
@@ -159,6 +160,7 @@
       <button class="card tile owner-only" id="tile-pc">
         <span class="tile-icon teal"><svg class="ic"><use href="#i-pc"/></svg></span>
         <span class="tile-body"><span class="tile-big" id="tile-pc-big">--</span><span class="tile-label" id="tile-pc-label">PC</span></span>
+        <span class="tile-bar"><span class="tile-bar-fill" id="tile-pc-fill"></span></span>
       </button>
 
       <div class="card wide upnext need-movies" id="tile-videos">
@@ -170,62 +172,51 @@
         </button>
         <button class="play-btn" id="upnext-play" aria-label="Play"><svg class="ic fill" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></button>
       </div>
-
-      <button class="card wide row-tile need-music" data-go="music" id="tile-music">
-        <span class="tile-icon rose"><svg class="ic"><use href="#i-music"/></svg></span>
-        <span class="row-text"><span class="row-title">Music</span><span class="tile-label soft">Your songs and playlists, on the phone too</span></span>
-        <svg class="ic chev"><use href="#i-chev"/></svg>
-      </button>
-
-      <button class="card wide row-tile owner-only" data-go="books" id="tile-books">
-        <span class="tile-icon violet"><svg class="ic"><use href="#i-book"/></svg></span>
-        <span class="row-text"><span class="row-title">Books</span><span class="tile-label soft" id="books-sub">Your ebooks, with a reader</span></span>
-        <svg class="ic chev"><use href="#i-chev"/></svg>
-      </button>
-
-      <button class="card wide row-tile need-documents" data-go="documents" id="tile-docs">
-        <span class="tile-icon amber"><svg class="ic"><use href="#i-doc"/></svg></span>
-        <span class="row-text"><span class="row-title">Documents</span><span class="tile-label soft" id="docs-sub">Scan, search and keep track of dates</span></span>
-        <svg class="ic chev"><use href="#i-chev"/></svg>
-      </button>
-
-      <button class="card wide row-tile owner-only" id="tile-clip">
-        <span class="tile-icon blue"><svg class="ic"><use href="#i-clip"/></svg></span>
-        <span class="row-text"><span class="row-title">Clipboard</span><span class="tile-label soft">Pass text and links between your phone and PC</span></span>
-        <svg class="ic chev"><use href="#i-chev"/></svg>
-      </button>
-
-      <div class="card wide desk-row owner-only">
-        <button class="desk-btn" data-go="calendar">
-          <span class="cal-leaf" aria-hidden="true"><b id="leaf-mon"></b><span id="leaf-day"></span></span>
-          <span class="row-title">Calendar</span><span class="tile-label soft" id="cal-sub">Dates and reminders</span>
-        </button>
-        <button class="desk-btn" data-go="journal">
-          <span class="tile-icon amber"><svg class="ic"><use href="#i-book"/></svg></span>
-          <span class="row-title">Journal</span><span class="tile-label soft">A few lines a day</span>
-        </button>
-        <button class="desk-btn" data-go="board">
-          <span class="tile-icon teal"><svg class="ic"><use href="#i-edit"/></svg></span>
-          <span class="row-title">Whiteboard</span><span class="tile-label soft">Sketch and save</span>
-        </button>
-        <button class="desk-btn" data-go="wishlist">
-          <span class="tile-icon rose"><svg class="ic"><use href="#i-gift"/></svg></span>
-          <span class="row-title">Wishlist</span><span class="tile-label soft" id="wl-sub">Things to buy</span>
-        </button>
-      </div>
-
-      <a class="card wide row-tile" href="/backup" id="tile-backup">
-        <span class="tile-icon teal"><svg class="ic"><use href="#i-cloudup"/></svg></span>
-        <span class="row-text"><span class="row-title">Phone backup</span><span class="tile-label soft">Send photos, videos and files to the PC</span></span>
-        <svg class="ic chev"><use href="#i-chev"/></svg>
-      </a>
-
-      <button class="card wide row-tile owner-only" data-go="radar" id="tile-radar">
-        <span class="tile-icon violet"><svg class="ic"><use href="#i-radar"/></svg></span>
-        <span class="row-text"><span class="row-title" id="radar-today">Visitors</span><span class="tile-label soft" id="radar-cities">Loading…</span></span>
-        <svg class="ic chev"><use href="#i-chev"/></svg>
-      </button>
     </div>
+
+    <!-- Dec 2026 (his ask: "clean the ui a bit"): the places he opens, one even grid of app icons instead of ten rows -->
+    <nav class="card apps" aria-label="Apps">
+      <button class="app need-music" data-go="music" id="tile-music">
+        <span class="tile-icon rose"><svg class="ic"><use href="#i-music"/></svg></span>
+        <span class="app-name">Music</span><span class="app-sub">Songs and playlists</span>
+      </button>
+      <button class="app owner-only" data-go="books" id="tile-books">
+        <span class="tile-icon violet"><svg class="ic"><use href="#i-book"/></svg></span>
+        <span class="app-name">Books</span><span class="app-sub" id="books-sub">Your ebooks, with a reader</span>
+      </button>
+      <button class="app need-documents" data-go="documents" id="tile-docs">
+        <span class="tile-icon amber"><svg class="ic"><use href="#i-doc"/></svg></span>
+        <span class="app-name">Documents</span><span class="app-sub" id="docs-sub">Scan, search and keep track of dates</span>
+      </button>
+      <button class="app owner-only" id="tile-clip">
+        <span class="tile-icon blue"><svg class="ic"><use href="#i-clip"/></svg></span>
+        <span class="app-name">Clipboard</span><span class="app-sub">Phone to PC and back</span>
+      </button>
+      <button class="app owner-only" data-go="calendar">
+        <span class="cal-leaf" aria-hidden="true"><b id="leaf-mon"></b><span id="leaf-day"></span></span>
+        <span class="app-name">Calendar</span><span class="app-sub" id="cal-sub">Dates and reminders</span>
+      </button>
+      <button class="app owner-only" data-go="journal">
+        <span class="tile-icon amber"><svg class="ic"><use href="#i-journal"/></svg></span>
+        <span class="app-name">Journal</span><span class="app-sub">A few lines a day</span>
+      </button>
+      <button class="app owner-only" data-go="board">
+        <span class="tile-icon teal"><svg class="ic"><use href="#i-edit"/></svg></span>
+        <span class="app-name">Whiteboard</span><span class="app-sub">Sketch and save</span>
+      </button>
+      <button class="app owner-only" data-go="wishlist">
+        <span class="tile-icon rose"><svg class="ic"><use href="#i-gift"/></svg></span>
+        <span class="app-name">Wishlist</span><span class="app-sub" id="wl-sub">Things to buy</span>
+      </button>
+      <a class="app" href="/backup" id="tile-backup">
+        <span class="tile-icon teal"><svg class="ic"><use href="#i-cloudup"/></svg></span>
+        <span class="app-name">Backup</span><span class="app-sub tile-label">Send photos, videos and files to the PC</span>
+      </a>
+      <button class="app owner-only" data-go="radar" id="tile-radar">
+        <span class="tile-icon violet"><svg class="ic"><use href="#i-radar"/></svg></span>
+        <span class="app-name">Visitors</span><span class="app-sub" id="radar-today">Loading…</span><span id="radar-cities" hidden></span>
+      </button>
+    </nav>
 
     <div class="card memories need-photos" id="home-memories" hidden>
       <div class="memories-head"><span class="tile-label">On this day</span><span class="tile-label soft" id="home-memories-sub"></span></div>
@@ -634,6 +625,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=27"></script>
+<script type="module" src="/js/lair.js?v=28"></script>
 </body>
 </html>

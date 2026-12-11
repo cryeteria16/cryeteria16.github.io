@@ -293,7 +293,7 @@ async function pollStatus() {
     $('pc-offline-note').hidden = r.online || !r.paired;
     if (!r.paired) {
       $('pc-pill-text').textContent = 'PC not connected';
-      $('tile-pc-big').textContent = '--'; $('tile-pc-label').textContent = 'Not connected';
+      $('tile-pc-big').textContent = '--'; $('tile-pc-label').textContent = 'Not connected'; $('tile-pc-fill').style.width = '0%';
     } else if (!st) {
       $('pc-pill-text').textContent = isPerson() ? (r.online ? 'PC online' : 'PC asleep') : 'Waiting for PC';
     } else {
@@ -301,6 +301,7 @@ async function pollStatus() {
       $('pc-offline-text').textContent = `Last seen ${ago(st.lastSeen)}. Files and movies come back when it's on. Everything else works.`;
       if (r.online) { $('tile-pc-big').textContent = `${st.cpu ?? '--'}%`; $('tile-pc-label').textContent = `CPU · RAM ${st.ram ?? '--'}%`; }
       else { $('tile-pc-big').textContent = 'Asleep'; $('tile-pc-label').textContent = `Seen ${ago(st.lastSeen)}`; }
+      $('tile-pc-fill').style.width = r.online && Number.isFinite(Number(st.cpu)) ? `${Math.min(100, Math.max(0, Number(st.cpu)))}%` : '0%';
       renderUsage(st.usage);
     }
   } catch (e) {
@@ -358,7 +359,7 @@ $('btn-connect-pc').addEventListener('click', async () => {
 async function loadRadar() {
   let visits;
   try { visits = (await edge('/radar')).visits || []; }
-  catch { $('radar-cities').textContent = 'Could not load'; $('radar-feed').innerHTML = '<p class="soft pad">Could not load visitors.</p>'; return; }
+  catch { $('radar-cities').textContent = 'Could not load'; $('radar-today').textContent = 'Could not load'; $('radar-feed').innerHTML = '<p class="soft pad">Could not load visitors.</p>'; return; }
   const today = dayKey(Date.now());
   const todays = visits.filter(v => dayKey(v.at) === today);
   const cities = [...new Set(todays.map(v => v.city).filter(Boolean))];
