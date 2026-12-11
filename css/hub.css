@@ -409,6 +409,31 @@ button.chip::after { content: "→"; color: var(--accent); margin-left: 2px; }
 .m-file small { flex: 0 0 auto; font: 500 10.5px/1 var(--mono); color: var(--soft); }
 .m-file.waiting { border-style: dashed; color: var(--soft); }
 @media (hover: hover) { a.m-file:hover { border-color: var(--blue); } .r-unread:hover { color: var(--ink); border-color: var(--blue); } }
+/* Dec 2026: sub folders, flags, To / Cc, the settings */
+.m-f.sub { padding-left: 26px; font-size: 13.5px; }
+.m-f.gap { margin-top: 8px; position: relative; }
+.m-f.gap::before { content: ""; position: absolute; left: 12px; right: 12px; top: -5px; border-top: 1px solid var(--line); }
+.m-flag { width: 12px; height: 12px; margin-right: 5px; vertical-align: -2px; fill: #e0a32e; stroke: #e0a32e; stroke-width: 1.6; stroke-linejoin: round; }
+.m-note { color: var(--blue); }
+.m-hint { margin: 6px 8px 4px; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 5%, transparent); font-size: 12.5px; color: var(--soft); }
+.r-to { margin: -4px 0 8px 46px; font-size: 12.5px; line-height: 1.5; color: var(--soft); overflow-wrap: anywhere; }
+.r-to span { display: inline-block; min-width: 22px; font: 600 9.5px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+.m-set { display: grid; gap: 18px; max-width: 560px; padding: 18px 22px 26px; }
+.m-check { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; cursor: pointer; }
+.m-check input { flex: 0 0 auto; width: 20px; height: 20px; min-height: 0; margin: 1px 0 0; padding: 0; accent-color: var(--blue); -webkit-appearance: checkbox; appearance: auto; }
+.m-check b { display: block; font-size: 14.5px; font-weight: 600; }
+.m-check small, .m-fld small { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.45; color: var(--soft); }
+.m-fld > span { display: block; margin: 0 0 6px 2px; font-size: 13px; font-weight: 600; }
+.m-fld textarea, .m-fld select { width: 100%; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); color: var(--ink); font: 15px/1.5 var(--mono); outline: none; resize: vertical; }
+.m-fld select { min-height: 46px; font: 16px var(--ui); }
+.m-fld textarea { font-size: 16px; }
+.m-fld textarea:focus, .m-fld select:focus { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
+.m-fld code { font: 12px var(--mono); }
+.m-safe { padding: 10px 14px; border-left: 3px solid #34c77b; border-radius: 10px; background: color-mix(in srgb, #34c77b 9%, transparent); font-size: 13px; }
+.m-act { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.m-act .btn.primary { width: auto; margin: 0; min-width: 120px; }
+.m-said { font-size: 13px; color: var(--soft); } .m-said.bad { color: var(--err); }
+#m-gear svg { stroke-width: 1.5; }
 
 /* iPad: the folders become a row of chips over the list and the reading pane */
 @media (max-width: 1100px) {
@@ -417,6 +442,8 @@ button.chip::after { content: "→"; color: var(--accent); margin-left: 2px; }
   .m-rail::-webkit-scrollbar { display: none; }
   .m-f { flex: 0 0 auto; min-height: 34px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; background: var(--pane); }
   .m-f.on { border-color: color-mix(in srgb, var(--blue) 55%, transparent); }
+  .m-f.sub { padding-left: 12px; font-size: 13px; }
+  .m-f.gap { margin-top: 0; } .m-f.gap::before { display: none; }
 }
 /* phone: one thing at a time */
 @media (max-width: 760px) {
@@ -430,7 +457,8 @@ button.chip::after { content: "→"; color: var(--accent); margin-left: 2px; }
   .r-hint, .r-facts { margin-left: 14px; margin-right: 14px; }
   .r-facts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .r-msgs { padding: 4px 4px 10px; }
-  .r-body, .r-files { padding-left: 0; }
+  .r-body, .r-files, .r-to { padding-left: 0; margin-left: 0; }
+  .m-set { padding: 14px 14px 24px; }
   .r-body { font-size: 15px; }
 }
 @keyframes m-in { from { opacity: 0; transform: translateX(22px); } }
