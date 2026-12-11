@@ -37,13 +37,15 @@ async function edge(path, options = {}) {
 function show(signedIn) {
   document.body.classList.remove('pending');
   document.body.classList.toggle('in', signedIn);
-  $('gate').hidden = signedIn; $('app').hidden = !signedIn; $('signout').hidden = !signedIn; $('health').hidden = !signedIn; $('modes').hidden = !signedIn;
+  $('gate').hidden = signedIn; $('app').hidden = !signedIn; $('signout').hidden = !signedIn; $('health').hidden = !signedIn; $('find').hidden = !signedIn;
+  if (!signedIn) closeSearch(); $('modes').hidden = !signedIn;
   if (signedIn) { S = null; setMode('dash'); }
   if (signedIn) openHub(); else { frame.hidden = true; frame.srcdoc = ''; closeHealth(); $('user').focus(); }
 }
 function signedOut() { token = null; keep(KEY, null); show(false); $('error').textContent = 'Signed out. Sign in again to carry on.'; }
 async function forget() { // on signing out: the page copy and the Hub's saved notes leave this device
   try { await caches.delete(COPY); } catch (e) {}
+  keep('hubsearch.recent', null);
   for (const store of [localStorage, sessionStorage]) {
     try { for (let i = store.length - 1; i >= 0; i--) { const k = store.key(i); if (k && (k.startsWith(LS) || k.startsWith(SS))) store.removeItem(k); } } catch (e) {}
   }
@@ -91,7 +93,7 @@ let skin = null;   // css/hub-skin.css with the script font inlined (the frame h
 async function loadSkin() {
   if (skin) return skin;
   const [css, font] = await Promise.all([
-    fetch('/css/hub-skin.css?v=2').then((r) => (r.ok ? r.text() : '')).catch(() => ''),
+    fetch('/css/hub-skin.css?v=3').then((r) => (r.ok ? r.text() : '')).catch(() => ''),
     fetch('/fonts/imperial-script.woff2').then((r) => (r.ok ? r.blob() : null)).then((b) => (b ? new Promise((ok) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => ok(''); f.readAsDataURL(b); }) : '')).catch(() => ''),
   ]);
   skin = (font ? `@font-face{font-family:"Imperial Script";font-style:normal;font-weight:400;font-display:swap;src:url(${font}) format("woff2")}\n` : '') + css;
@@ -204,11 +206,20 @@ const COLLECT = `(function () {
   function click(el) { if (el) el.click(); }
   function until(find, then, n) { var el = find(); if (el) then(el); else if ((n || 0) < 60) setTimeout(function () { until(find, then, (n || 0) + 1); }, 100); }
   function q(sel) { return document.querySelector(sel); }
+  function typeIn(id, v) { var i = document.getElementById(id); if (i && i.value !== v) { i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); } }
   function wf(then) { var n = q('.nav-item[data-view="wf"]'); if (n && !n.classList.contains('active')) n.click(); until(function () { return q('#wf-root .wf-board'); }, then); }
   addEventListener('message', function (e) {
     if (e.source !== parent) return; var d = e.data || {}, k = CSS.escape(String(d.k || ''));
     if (d.t === 'go') click(q('.nav-item[data-view="' + CSS.escape(String(d.v)) + '"]'));
-    else if (d.t === 'stage') wf(function () { click(q('#wf-root .wf-st[data-wfst="' + k + '"]')); });
+    else if (d.t === 'stage') wf(function () { typeIn('wf-q', ''); click(q('#wf-root .wf-st[data-wfst="' + k + '"]')); });
+    else if (d.t === 'find') wf(function () { // Quick search: that stage, its search box, then light the row
+      var st = q('#wf-root .wf-st[data-wfst="' + CSS.escape(String(d.stage || '')) + '"]'); if (st && !st.classList.contains('on')) st.click();
+      typeIn('wf-q', String(d.q || ''));
+      setTimeout(function () { until(function () { return q('#wf-root .wf-row[data-k="' + k + '"]'); }, function (r) {
+        r.scrollIntoView({ block: 'center' }); r.classList.add('site-hit'); setTimeout(function () { r.classList.remove('site-hit'); }, 2600);
+      }); }, 260);
+    });
+    else if (d.t === 'hubfind') { var w = q('#vf-wrap'), b = document.getElementById('vf-q'); if (b) { if (w) w.classList.add('open'); b.focus(); typeIn('vf-q', String(d.q || '')); } }
     else if (d.t === 'row' || d.t === 'act') wf(function () { until(function () { return q('#wf-root .wf-row[data-k="' + k + '"]'); }, function (r) { click(d.t === 'row' ? r.querySelector('[data-wfopen]') : r.querySelectorAll('.wf-acts button, .wf-acts a')[d.i | 0]); }); });
     else if (d.t === 'pom') wf(function () { click(q('#wf-root [data-wfpom]')); });
     else if (d.t === 'refresh') wf(function () { click(document.getElementById('wf-refresh')); });
@@ -621,6 +632,166 @@ $('dash').addEventListener('click', (e) => {
   if (t.closest('#d-alert')) toHub({ t: 'pom' });
 });
 setInterval(() => { if (mode === 'dash' && !document.hidden && S) $('d-live').textContent = `Live · ${hhmm(readAt)}`; if (mode === 'dash' && !document.hidden && S && !(S.stages || []).length) drawDash(); }, 30000);
+
+/* ---------- Quick search (his pick, Dec 2026) ----------
+   The magnifier in the bar, the Search chip, Ctrl+K (Cmd+K) or / on the dashboard. Looks through the open jobs (the add-on's
+   find(), from the Hub page's own copy of its jobs, so it answers at once, even before Google does), the Hub's screens and
+   a few actions. A job opens its stage in the Hub with the row lit up; the last row hands the words to the Hub's own
+   search (everything, also closed jobs). Matching: words in any order, the start of a word, numbers without their spaces
+   or dashes, one wrong letter. Inside the Hub, Ctrl+K is the Hub's own search. */
+const QR = 'hubsearch.recent';
+let qsItems = [], qsSig = '', qsMore = '', qsHits = [], qsSel = 0, qsBack = null;
+const norm = (s) => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const tight = (s) => norm(s).replace(/ /g, '');
+function oneOff(a, b) { // the same word with one letter wrong, missing or extra
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, e = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++e > 1) return false;
+    if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+  }
+  return e + (a.length - i) + (b.length - j) <= 1;
+}
+function prep(x) { // words kept ready for matching
+  const t = norm(x.title), o = norm([x.words, x.sub, x.meta].join(' '));
+  return { ...x, _t: ' ' + t, _o: ' ' + o, _w: [...new Set((t + ' ' + o).split(' ').filter((w) => w.length > 2))], _ids: (x.ids || []).map(tight).filter(Boolean) };
+}
+async function qsBuild() {
+  const raw = recall(LS + 'vwWfCopy1') || '';
+  const nav = S ? (S.nav || []).filter((n) => n.label && n.shown) : [];
+  const sig = raw.length + ':' + raw.slice(-60) + ':' + nav.map((n) => n.v + n.badge).join();
+  if (sig === qsSig && qsItems.length) return;
+  qsSig = sig;
+  const out = [];
+  const a = await loadAddon();
+  let found = null;
+  try { found = a && typeof a.find === 'function' ? a.find({ wf: wfCopy(), state: S }) : null; } catch (e) { found = null; }
+  if (found && Array.isArray(found.groups)) {
+    found.groups.forEach((g) => (g.items || []).forEach((x) => out.push(prep({ ...x, kind: 'item', group: g.label || 'Results', suggestLabel: g.suggestLabel || '' }))));
+    if (found.placeholder) $('qs-q').placeholder = found.placeholder;
+  }
+  qsMore = (found && found.more) || 'Everything the Hub knows';
+  nav.forEach((n) => out.push(prep({ kind: 'screen', key: 'view:' + n.v, group: 'Screens', title: n.label, sub: n.hint, badge: n.badge, words: n.label + ' ' + n.hint + ' screen page', go: { t: 'go', v: n.v } })));
+  [
+    { key: 'do:light', title: 'Switch day / night', words: 'day night dark light theme lamp', run: () => $('lamp').click() },
+    { key: 'do:refresh', title: 'Read the jobs again', words: 'refresh reload update read again', run: () => tell({ t: 'refresh' }) },
+    { key: 'do:dash', title: 'Dashboard', sub: 'Back to the dashboard', words: 'dashboard home tiles', run: () => setMode('dash') },
+    { key: 'do:out', title: 'Sign out of Horizon Hub', words: 'sign out log out lock', run: () => $('signout').click() },
+  ].forEach((x) => out.push(prep({ ...x, kind: 'action', group: 'Do' })));
+  qsItems = out;
+}
+function qsScore(x, toks, whole) {
+  let s = 0;
+  if (whole.length >= 3 && x._ids.length) {
+    if (x._ids.some((id) => id === whole)) return 500;
+    if (x._ids.some((id) => id.includes(whole))) s = 200;
+  }
+  if (s) return s + (x.late ? 3 : 0) + (x.you ? 2 : 0);
+  for (const t of toks) {
+    let best = 0;
+    if (x._t.includes(' ' + t)) best = 30;
+    else if (x._t.includes(t)) best = 18;
+    else if (x._o.includes(' ' + t)) best = 14;
+    else if (t.length >= 3 && x._ids.some((id) => id.includes(t))) best = 16;
+    else if (x._o.includes(t)) best = 8;
+    else if (t.length >= 4 && !/[0-9]/.test(t) && x._w.some((w) => oneOff(t, w) || (w.length > t.length && oneOff(t, w.slice(0, t.length))))) best = 5;
+    if (!best) return 0;
+    s += best;
+  }
+  return s + (x.late ? 3 : 0) + (x.you ? 2 : 0) + (x.kind === 'screen' ? 4 : 0);
+}
+function qsMark(text, toks) { // the typed words lit up in the title
+  const low = String(text).toLowerCase(), marks = [];
+  toks.forEach((t) => { if (t.length < 2) return; let i = low.indexOf(t); const w = low.search(new RegExp('(^|[^a-z0-9])' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))); if (w > -1) i = w + (/[a-z0-9]/.test(low[w]) ? 0 : 1); if (i > -1) marks.push([i, i + t.length]); });
+  marks.sort((a, b) => a[0] - b[0]);
+  let h = '', at = 0;
+  marks.forEach(([a, b]) => { if (a < at) return; h += escHtml(text.slice(at, a)) + '<mark>' + escHtml(text.slice(a, b)) + '</mark>'; at = b; });
+  return h + escHtml(text.slice(at));
+}
+function qsRecent() { try { return JSON.parse(recall(QR) || '[]') || []; } catch (e) { return []; } }
+function qsDraw() {
+  const text = $('qs-q').value, toks = norm(text).split(' ').filter(Boolean), whole = tight(text);
+  const groups = [];
+  if (!toks.length) {
+    const by = new Map(qsItems.map((x) => [x.key, x]));
+    const recent = qsRecent().map((k) => by.get(k)).filter(Boolean).slice(0, 5);
+    if (recent.length) groups.push({ label: 'Recent', items: recent });
+    const sug = qsItems.filter((x) => x.kind === 'item' && x.suggest > 0 && !recent.includes(x)).sort((a, b) => b.suggest - a.suggest);
+    if (sug.length) groups.push({ label: sug[0].suggestLabel || 'Suggested', count: sug.length, items: sug.slice(0, 6) });
+    const scr = qsItems.filter((x) => x.kind === 'screen' && !recent.includes(x)).sort((a, b) => (use[b.go.v] || 0) - (use[a.go.v] || 0)).slice(0, 4);
+    if (scr.length) groups.push({ label: 'Screens', items: scr });
+  } else {
+    const hits = qsItems.map((x) => ({ x, s: qsScore(x, toks, whole) })).filter((h) => h.s > 0)
+      .sort((a, b) => b.s - a.s || (b.x.suggest || 0) - (a.x.suggest || 0));
+    const order = [];
+    hits.forEach((h) => { let g = order.find((o) => o.label === h.x.group); if (!g) order.push((g = { label: h.x.group, items: [], count: 0 })); g.count++; g.items.push(h.x); });
+    order.forEach((g) => { g.items = g.items.slice(0, g.label === 'Do' ? 3 : g.label === 'Screens' ? 5 : 12); groups.push(g); });
+    if (text.trim().length >= 2) groups.push({ label: 'In the Hub', items: [{ kind: 'more', key: 'more', title: `Search everything for “${text.trim()}”`, sub: qsMore }] });
+  }
+  qsHits = groups.flatMap((g) => g.items); qsSel = 0;
+  const jobsKnown = qsItems.some((x) => x.kind === 'item');
+  let i = 0;
+  const html = groups.map((g) => `<div class="qs-h" role="presentation">${escHtml(g.label)}${g.count > g.items.length ? `<small>${g.items.length} of ${g.count}</small>` : ''}</div>` + g.items.map((x) => {
+    const n = i++;
+    return `<button type="button" class="qs-r ${x.kind}${x.late ? ' late' : ''}" id="qs-o${n}" data-i="${n}" role="option" aria-selected="${n === 0}">` +
+      `<span class="qs-t">${toks.length && x.kind !== 'more' ? qsMark(x.title, toks) : escHtml(x.title)}</span>` +
+      (x.sub ? `<span class="qs-s">${escHtml(x.sub)}</span>` : '') +
+      `<span class="qs-m">${x.late ? '<i class="late">late</i>' : ''}${x.you ? '<i class="you">you</i>' : ''}${x.meta ? `<i>${escHtml(x.meta)}</i>` : ''}${x.badge ? `<b>${escHtml(x.badge)}</b>` : ''}</span></button>`;
+  }).join('')).join('');
+  $('qs-list').innerHTML = html || `<p class="qs-none">${toks.length ? 'Nothing matches.' : jobsKnown ? 'Type a number or a few words.' : 'The jobs show here once the Hub has read them. Screens and the Hub’s own search work already.'}</p>`;
+  qsMove(0);
+}
+function qsMove(to) {
+  if (!qsHits.length) { $('qs-q').removeAttribute('aria-activedescendant'); return; }
+  qsSel = (to + qsHits.length) % qsHits.length;
+  $('qs-list').querySelectorAll('.qs-r').forEach((b, n) => { const on = n === qsSel; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); if (on) b.scrollIntoView({ block: 'nearest' }); });
+  $('qs-q').setAttribute('aria-activedescendant', 'qs-o' + qsSel);
+}
+function qsPick(n) {
+  const x = qsHits[n]; if (!x) return;
+  const q = $('qs-q').value.trim();
+  if (x.kind !== 'more' && x.kind !== 'action') keep(QR, JSON.stringify([x.key, ...qsRecent().filter((k) => k !== x.key)].slice(0, 8)));
+  closeSearch(true);
+  if (x.kind === 'action') x.run();
+  else if (x.kind === 'more') toHub({ t: 'hubfind', q });
+  else { if (x.kind === 'screen') used(x.go.v); toHub(x.go); }
+}
+async function openSearch() {
+  if (!token || $('app').hidden) return;
+  if (!$('qs').hidden) { $('qs-q').select(); return; }
+  qsBack = document.activeElement;
+  closeHealth();
+  $('qs').hidden = false; document.body.classList.add('qs-on');
+  const q = $('qs-q'); q.value = ''; q.focus();
+  $('qs-list').innerHTML = '<p class="qs-none">Reading…</p>';
+  await qsBuild(); if (!$('qs').hidden) qsDraw();
+}
+function closeSearch(picked) {
+  if ($('qs').hidden) return;
+  $('qs').hidden = true; document.body.classList.remove('qs-on');
+  if (!picked && qsBack && qsBack.focus && document.contains(qsBack)) qsBack.focus();
+  qsBack = null;
+}
+let qsT = 0;
+$('qs-q').addEventListener('input', () => { clearTimeout(qsT); qsT = setTimeout(async () => { await qsBuild(); qsDraw(); }, 60); });
+$('qs-q').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); qsMove(qsSel + (e.key === 'ArrowDown' ? 1 : -1)); }
+  else if (e.key === 'Enter') { e.preventDefault(); qsPick(qsSel); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeSearch(); }
+});
+$('qs-list').addEventListener('click', (e) => { const b = e.target.closest('.qs-r[data-i]'); if (b) qsPick(Number(b.dataset.i)); });
+$('qs').addEventListener('click', (e) => { if (e.target === $('qs')) closeSearch(); });
+$('qs-x').addEventListener('click', () => closeSearch());
+$('find').addEventListener('click', openSearch);
+$('d-find').addEventListener('click', openSearch);
+addEventListener('keydown', (e) => {
+  const t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+  if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) { if (token && !$('app').hidden) { e.preventDefault(); openSearch(); } }
+  else if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && mode === 'dash' && $('qs').hidden) { if (token && !$('app').hidden) { e.preventDefault(); openSearch(); } }
+  else if (e.key === 'Escape' && !$('qs').hidden) closeSearch();
+  else if (e.key === 'Tab' && !$('qs').hidden) { e.preventDefault(); $('qs-q').focus(); } // keep the keyboard inside the search
+});
 
 /* ---------- start: straight to the Hub (a signed-out device is told so by the first answer) ---------- */
 if (!token) show(false); else show(true);

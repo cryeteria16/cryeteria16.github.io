@@ -14,7 +14,7 @@
 (function () { try { if (localStorage.getItem('os.light') === 'day') document.documentElement.setAttribute('data-light', 'day'); } catch (e) {} })();
 </script>
 <link rel="preload" href="/fonts/imperial-script.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/hub.css?v=5">
+<link rel="stylesheet" href="/css/hub.css?v=6">
 </head>
 <body class="pending">
 
@@ -22,6 +22,7 @@
   <a class="pill" href="/" aria-label="Back to the homepage">Home</a>
   <b class="bar-title">Horizon Hub</b>
   <nav class="modes seg" id="modes" aria-label="View" hidden><i class="seg-pill" aria-hidden="true"></i><button type="button" data-mode="dash" aria-pressed="true">Dashboard</button><button type="button" data-mode="hub" aria-pressed="false">Hub</button></nav>
+  <button type="button" class="round" id="find" aria-label="Quick search (Ctrl K)" title="Quick search (Ctrl K)" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
   <button type="button" class="round health" id="health" data-state="idle" aria-label="Calls to Google" aria-expanded="false" aria-controls="health-panel" hidden><i aria-hidden="true"></i><span id="health-n"></span></button>
   <button type="button" class="round" id="lamp" aria-label="Switch between day and night"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button>
   <button type="button" class="round out" id="signout" aria-label="Sign out of Horizon Hub" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
@@ -61,7 +62,7 @@
         <h1 class="display" id="d-hello">Horizon Hub</h1>
         <p class="hero-sub" id="d-sub"></p>
         <div class="dial" id="d-dial" aria-hidden="true"></div>
-        <div class="hero-foot"><span class="chip" id="d-pc" hidden><i></i><span></span></span><button type="button" class="chip" id="d-alert" hidden></button></div>
+        <div class="hero-foot"><button type="button" class="chip find" id="d-find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>Search<kbd>Ctrl K</kbd></button><span class="chip" id="d-pc" hidden><i></i><span></span></span><button type="button" class="chip" id="d-alert" hidden></button></div>
       </article>
       <div class="machines span-5" id="d-machines"><div class="cx cx-ghost"></div><div class="cx cx-ghost"></div></div>
       <div class="span-12 kpis" id="d-kpis" style="display:contents"></div>
@@ -93,6 +94,15 @@
     allow="clipboard-read *; clipboard-write *; fullscreen *"></iframe>
 </main>
 
-<script type="module" src="/js/hub.js?v=5"></script>
+<!-- Quick search (his pick, Dec 2026): what it looks through arrives after sign-in; nothing about the Hub is written here -->
+<div class="qs" id="qs" hidden>
+  <div class="card qs-card" role="dialog" aria-modal="true" aria-label="Quick search">
+    <label class="qs-box"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input id="qs-q" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" placeholder="Search the Hub…" aria-label="Search the Hub" role="combobox" aria-expanded="true" aria-controls="qs-list" aria-autocomplete="list"><button type="button" class="qs-x" id="qs-x" aria-label="Close search">Esc</button></label>
+    <div class="qs-list" id="qs-list" role="listbox" aria-label="Results"></div>
+    <p class="qs-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span></p>
+  </div>
+</div>
+
+<script type="module" src="/js/hub.js?v=6"></script>
 </body>
 </html>

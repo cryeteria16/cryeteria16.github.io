@@ -75,3 +75,8 @@ html[data-site="horizon"] {
 
 /* day and night slide into each other: the site adds .site-fade for a moment when its lamp is pressed */
 html.site-fade, html.site-fade *:not(canvas):not(img):not(video) { transition: background-color .45s ease, color .45s ease, border-color .45s ease, fill .45s ease, stroke .45s ease, box-shadow .45s ease, -webkit-text-fill-color .45s ease !important; }
+
+/* Quick search on the site: the job it found is lit up for a moment */
+html[data-site="horizon"] .site-hit { outline: 2px solid var(--accent) !important; outline-offset: 2px; border-radius: 12px; animation: site-hit 2.4s ease both; }
+@keyframes site-hit { 0%, 60% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 25%, transparent); } 100% { box-shadow: none; } }
+@media (prefers-reduced-motion: reduce) { html[data-site="horizon"] .site-hit { animation: none; } }
