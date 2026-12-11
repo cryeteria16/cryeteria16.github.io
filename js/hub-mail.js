@@ -1,0 +1,266 @@
+// Horizon Hub: the Inbox (his ask, Dec 2026: "replicating my outlook inbox within horizon hub").
+// Laid out like Outlook: folders on the left, the list in the middle, the reading pane on the right; on a phone the
+// list fills the screen and an e-mail opens over it. This file is public, so it holds nothing about the Hub or his
+// work: the e-mails and every word about them come from the private add-on (its `mail` part) after sign-in.
+// Speed: the last list is kept on this device (Cache Storage, removed on signing out) and shows at once; a fresh one
+// is asked for when the Inbox opens, when the page comes back into view, and every 3 minutes while it is on screen.
+// Read / unread is kept on this device only.
+const CACHE = 'hub-v1', COPY_URL = '/hub-mail', READ = 'hubmail.read', EVERY = 180_000;
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+export function initMail(o) {
+  const $ = (id) => document.getElementById(id);
+  const esc = o.esc;
+  const root = $('mail'), rail = $('m-rail'), list = $('m-items'), pane = $('m-read'), qBox = $('m-q');
+  let A = null, data = null, err = '', busy = false, timer = 0, shown = false, days = 7;
+  let folder = 'inbox', q = '', openT = '', pushed = false;
+  const full = {}, asking = {};
+  let read = new Set();
+  let readKnown = false;
+  try { const v = JSON.parse(localStorage.getItem(READ) || 'null'); if (Array.isArray(v)) { read = new Set(v); readKnown = true; } } catch (e) {}
+  const saveRead = () => { try { localStorage.setItem(READ, JSON.stringify([...read].slice(-4000))); } catch (e) {} };
+
+  // ---------- data ----------
+  async function addon() { if (A) return A; const a = await o.addon(); A = a && a.mail && typeof a.mail.list === 'function' ? a.mail : null; return A; }
+  const ctx = { run: (fn, args) => o.run(fn, args || []) };
+  async function copyGet() { try { const c = await caches.open(CACHE); const r = await c.match(COPY_URL); return r ? await r.json() : null; } catch (e) { return null; } }
+  async function copyPut(d) { try { const c = await caches.open(CACHE); await c.put(COPY_URL, new Response(JSON.stringify(d), { headers: { 'Content-Type': 'application/json' } })); } catch (e) {} }
+  function take(d) {
+    data = d;
+    if (!readKnown && d && d.mails) { // the first time on this device: what came before today counts as read
+      const today = ymd(new Date());
+      d.mails.forEach((m) => { if (String(m.at).slice(0, 10) < today) read.add(m.key); });
+      readKnown = true; saveRead();
+    }
+  }
+  async function refresh() {
+    if (busy) return; busy = true; err = ''; drawStatus();
+    try {
+      const a = await addon();
+      if (!a) throw new Error('The Inbox is not available for this sign-in.');
+      const d = await a.list(ctx, { days });
+      d.at = Date.now(); take(d); copyPut(d);
+    } catch (e) { err = e.message || 'The Inbox could not be read.'; }
+    busy = false; draw();
+    clearTimeout(timer); if (shown && !document.hidden) timer = setTimeout(refresh, EVERY);
+  }
+
+  // ---------- helpers ----------
+  function ymd(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+  function parse(at) { const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/.exec(at || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0)) : null; }
+  function dayLabel(at) {
+    const d = parse(at); if (!d) return 'Undated';
+    const t = new Date(); t.setHours(0, 0, 0, 0); const x = new Date(d); x.setHours(0, 0, 0, 0);
+    const n = Math.round((t - x) / 864e5);
+    return n === 0 ? 'Today' : n === 1 ? 'Yesterday' : n < 7 ? DAY[x.getDay()] : `${DAY[x.getDay()].slice(0, 3)} ${x.getDate()} ${MON[x.getMonth()]}${x.getFullYear() !== t.getFullYear() ? ' ' + x.getFullYear() : ''}`;
+  }
+  function shortTime(at) {
+    const d = parse(at); if (!d) return '';
+    const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    const t = new Date(); t.setHours(0, 0, 0, 0); const x = new Date(d); x.setHours(0, 0, 0, 0);
+    const n = Math.round((t - x) / 864e5);
+    return n === 0 ? hm : n < 7 ? `${DAY[x.getDay()].slice(0, 3)} ${hm}` : `${x.getDate()} ${MON[x.getMonth()]}`;
+  }
+  function longTime(at) { const d = parse(at); if (!d) return at || ''; return `${DAY[d.getDay()].slice(0, 3)} ${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
+  function initials(name) { const w = String(name || '?').replace(/[<(].*$/, '').split(/[\s._@-]+/).filter(Boolean); return ((w[0] || '?')[0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase(); }
+  function hue(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
+  function size(n) { return !n ? '' : n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`; }
+  const norm = (s) => String(s || '').toLowerCase();
+  function linkify(t) { return esc(t).replace(/https?:\/\/[^\s<"]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`); }
+  function tagHtml(tags, max) { return (tags || []).slice(0, max || 9).map((g) => `<i class="m-tag ${['accent', 'warn', 'ok'].includes(g.tone) ? g.tone : ''}">${esc(g.t)}</i>`).join(''); }
+  const clip = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 11-8.6 8.6a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l8-8"/></svg>';
+
+  // ---------- folders and threads ----------
+  function folders() {
+    const add = (A && A.folders) || [];
+    return [{ id: 'inbox', label: 'Inbox', unread: true }, { id: 'unread', label: 'Unread' }, ...add.map((f) => ({ id: 'x:' + f.id, label: f.label, count: f.count })), { id: 'files', label: 'With files' }];
+  }
+  function inFolder(m, f) {
+    if (f === 'inbox') return true;
+    if (f === 'unread') return !read.has(m.key);
+    if (f === 'files') return (m.files || []).length > 0;
+    return (m.in || []).includes(f.slice(2));
+  }
+  function matches(m, words) {
+    if (!words.length) return true;
+    const hay = norm([m.name, m.from, m.subject, m.preview, full[m.key] || '', (m.tags || []).map((t) => t.t).join(' '), (m.facts || []).map((f) => f.v).join(' '), (m.files || []).map((f) => f.name).join(' ')].join(' '));
+    return words.every((w) => hay.includes(w));
+  }
+  function threads() {
+    const mails = (data && data.mails) || [];
+    const words = norm(q).split(/\s+/).filter(Boolean);
+    const by = new Map();
+    mails.forEach((m) => { const k = m.thread || m.key; if (!by.has(k)) by.set(k, []); by.get(k).push(m); });
+    const out = [];
+    by.forEach((ms, k) => {
+      ms.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+      const hit = ms.filter((m) => inFolder(m, folder) && matches(m, words));
+      if (!hit.length) return;
+      out.push({ k, ms, top: hit[0], unread: ms.some((m) => !read.has(m.key)), files: ms.some((m) => (m.files || []).length) });
+    });
+    out.sort((a, b) => String(b.top.at).localeCompare(String(a.top.at)));
+    return out;
+  }
+  function countIn(f) {
+    const mails = (data && data.mails) || [];
+    const ts = new Set(); mails.forEach((m) => { if (f === 'inbox' ? !read.has(m.key) : inFolder(m, f)) ts.add(m.thread || m.key); });
+    return ts.size;
+  }
+
+  // ---------- drawing ----------
+  function drawRail() {
+    const html = folders().map((f) => {
+      const n = f.unread ? countIn('inbox') : f.count || f.id === 'unread' ? countIn(f.id) : 0;
+      return `<button type="button" class="m-f${f.id === folder ? ' on' : ''}" data-f="${esc(f.id)}" aria-pressed="${f.id === folder}"><span>${esc(f.label)}</span>${n ? `<b>${n}</b>` : ''}</button>`;
+    }).join('');
+    if (rail.innerHTML !== html) rail.innerHTML = html;
+  }
+  function drawStatus() {
+    const s = $('m-status'); const st = (data && data.status) || null;
+    const parts = [];
+    if (busy) parts.push('<span class="m-busy">Checking…</span>');
+    if (err) parts.push(`<span class="bad">${esc(err)}</span>`);
+    else if (st) parts.push(`<span class="${st.bad ? 'bad' : ''}"><i></i>${esc(st.text)}</span>`);
+    s.innerHTML = parts.join('');
+    $('m-refresh').classList.toggle('spin', busy);
+  }
+  function drawList() {
+    if (!data) {
+      list.innerHTML = err ? `<p class="m-none">${esc(err)}<br><button type="button" class="btn" data-retry>Try again</button></p>` : Array.from({ length: 7 }, () => '<div class="m-it ghost"></div>').join('');
+      return;
+    }
+    const ts = threads();
+    let last = '', html = '';
+    ts.forEach((t) => {
+      const day = dayLabel(t.top.at);
+      if (day !== last) { html += `<div class="m-day" role="presentation">${esc(day)}</div>`; last = day; }
+      const m = t.top, n = t.ms.length;
+      const name = t.ms.length > 1 ? [...new Set(t.ms.map((x) => (x.name || '').split(/[\s,]+/)[0]))].slice(0, 3).join(', ') : m.name;
+      html += `<button type="button" class="m-it${t.unread ? ' unread' : ''}${t.k === openT ? ' on' : ''}" data-t="${esc(t.k)}" role="option" aria-selected="${t.k === openT}">` +
+        `<span class="m-av" style="--h:${hue(m.from || m.name)}" aria-hidden="true">${esc(initials(m.name))}</span>` +
+        `<span class="m-nm">${esc(name)}${n > 1 ? ` <small>${n}</small>` : ''}</span>` +
+        `<time>${esc(shortTime(m.at))}</time>` +
+        `<span class="m-sj">${t.files ? clip : ''}${esc(m.subject || '(no subject)')}</span>` +
+        `<span class="m-pv">${esc(String(m.preview || '').replace(/\s+/g, ' ').slice(0, 160))}</span>` +
+        ((m.tags || []).length ? `<span class="m-tags">${tagHtml(m.tags, 3)}</span>` : '') + '</button>';
+    });
+    if (!ts.length) html = `<p class="m-none">${q ? 'No e-mail matches.' : folder === 'unread' ? 'Nothing unread.' : 'Nothing here.'}</p>`;
+    if (data.older && days < 120) html += `<button type="button" class="btn m-older" data-older>${days < 30 ? 'Show the last 30 days' : 'Show the last 4 months'}</button>`;
+    list.innerHTML = html;
+  }
+  function msgHtml(m, open) {
+    const body = full[m.key] !== undefined ? full[m.key] : m.preview || '';
+    const waiting = open && m.more && full[m.key] === undefined;
+    const files = (m.files || []).map((f) => f.url
+      ? `<a class="m-file" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${clip}<span>${esc(f.name)}</span><small>${esc(size(f.size))}</small></a>`
+      : `<span class="m-file waiting">${clip}<span>${esc(f.name)}</span><small>still in Outlook</small></span>`).join('');
+    return `<section class="r-msg${open ? ' open' : ''}" data-k="${esc(m.key)}">
+      <button type="button" class="r-mh" data-toggle aria-expanded="${open}">
+        <span class="m-av" style="--h:${hue(m.from || m.name)}" aria-hidden="true">${esc(initials(m.name))}</span>
+        <span class="r-who"><b>${esc(m.name || m.from)}</b>${m.from && m.from !== m.name ? `<small>${esc(m.from)}</small>` : ''}</span>
+        <time>${esc(open ? longTime(m.at) : shortTime(m.at))}</time>
+        ${open ? '' : `<span class="r-pv">${esc(String(m.preview || '').replace(/\s+/g, ' ').slice(0, 140))}</span>`}
+      </button>
+      ${open ? `<div class="r-body">${linkify(body)}${waiting ? '<span class="r-more">Loading the rest…</span>' : ''}</div>${files ? `<div class="r-files">${files}</div>` : ''}` : ''}
+    </section>`;
+  }
+  const expanded = new Set();
+  function drawRead() {
+    const t = threads().find((x) => x.k === openT) || (openT && data ? (() => { const ms = data.mails.filter((m) => (m.thread || m.key) === openT).sort((a, b) => String(b.at).localeCompare(String(a.at))); return ms.length ? { k: openT, ms, top: ms[0] } : null; })() : null);
+    root.classList.toggle('reading', !!t);
+    if (!t) { pane.innerHTML = `<div class="r-empty"><p class="eyebrow">${esc((A && A.title) || 'Inbox')}</p><p class="soft">${data ? 'Choose an e-mail to read it.' : 'Reading the inbox…'}</p></div>`; return; }
+    const newest = t.ms[0];
+    const tags = newest.tags || [];
+    const withFacts = t.ms.find((m) => (m.facts || []).length);
+    const hint = (t.ms.find((m) => m.hint) || {}).hint || '';
+    const unreadNow = !read.has(newest.key);
+    pane.innerHTML = `<header class="r-h">
+        <button type="button" class="r-back" data-back aria-label="Back to the list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg><span>${esc(folders().find((f) => f.id === folder)?.label || 'Inbox')}</span></button>
+        <button type="button" class="r-unread" data-unread>${unreadNow ? 'Mark as read' : 'Mark as unread'}</button>
+        <h2>${esc(newest.subject || '(no subject)')}</h2>
+        ${tags.length ? `<div class="r-tags">${tagHtml(tags)}</div>` : ''}
+      </header>
+      ${hint ? `<p class="r-hint">${esc(hint)}</p>` : ''}
+      ${withFacts ? `<dl class="r-facts">${withFacts.facts.map((f) => `<div><dt>${esc(f.k)}</dt><dd>${esc(f.v).replace(/\n/g, '<br>')}</dd></div>`).join('')}</dl>` : ''}
+      <div class="r-msgs">${t.ms.map((m, i) => msgHtml(m, i === 0 || expanded.has(m.key))).join('')}</div>`;
+    t.ms.forEach((m, i) => { if ((i === 0 || expanded.has(m.key)) && m.more && full[m.key] === undefined) loadText(m); });
+  }
+  async function loadText(m) {
+    if (asking[m.key]) return; asking[m.key] = 1;
+    try { const a = await addon(); full[m.key] = a && a.text ? await a.text(ctx, m.key) : m.preview; }
+    catch (e) { full[m.key] = (m.preview || '') + '\n\n(The rest could not be read: ' + e.message + ')'; }
+    delete asking[m.key];
+    if ((m.thread || m.key) === openT) drawRead();
+  }
+  function draw() { drawRail(); drawStatus(); drawList(); drawRead(); }
+
+  // ---------- doing ----------
+  const narrow = matchMedia('(max-width: 760px)');
+  function openThread(k) {
+    openT = k; expanded.clear();
+    const t = threads().find((x) => x.k === k);
+    if (t) { let changed = false; t.ms.forEach((m) => { if (!read.has(m.key)) { read.add(m.key); changed = true; } }); if (changed) saveRead(); }
+    drawRail(); drawList(); drawRead();
+    pane.scrollTop = 0;
+    if (narrow.matches && !pushed) { history.pushState({ hubMail: 1 }, ''); pushed = true; }
+    const b = list.querySelector(`.m-it[data-t="${CSS.escape(k)}"]`); if (b && !narrow.matches) b.scrollIntoView({ block: 'nearest' });
+  }
+  function closeThread(fromHistory) {
+    const was = openT; openT = '';
+    if (pushed && !fromHistory) { pushed = false; history.back(); }
+    pushed = false;
+    drawList(); drawRead();
+    const b = was && list.querySelector(`.m-it[data-t="${CSS.escape(was)}"]`); if (b) b.focus({ preventScroll: false });
+  }
+  addEventListener('popstate', () => { if (pushed) { pushed = false; closeThread(true); } });
+  rail.addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (!b) return; folder = b.dataset.f; drawRail(); drawList(); if (!narrow.matches) drawRead(); list.scrollTop = 0; });
+  list.addEventListener('click', (e) => {
+    if (e.target.closest('[data-retry]')) { refresh(); return; }
+    if (e.target.closest('[data-older]')) { days = days < 30 ? 30 : 120; refresh(); return; }
+    const b = e.target.closest('.m-it[data-t]'); if (b) openThread(b.dataset.t);
+  });
+  list.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const items = [...list.querySelectorAll('.m-it[data-t]')]; if (!items.length) return;
+    e.preventDefault();
+    const i = items.indexOf(document.activeElement);
+    const next = items[Math.max(0, Math.min(items.length - 1, i < 0 ? 0 : i + (e.key === 'ArrowDown' ? 1 : -1)))];
+    next.focus(); if (!narrow.matches) openThread(next.dataset.t);
+  });
+  pane.addEventListener('click', (e) => {
+    if (e.target.closest('[data-back]')) { closeThread(); return; }
+    if (e.target.closest('[data-unread]')) {
+      const t = threads().find((x) => x.k === openT) || null; const ms = t ? t.ms : (data.mails || []).filter((m) => (m.thread || m.key) === openT);
+      const isRead = ms.length && read.has(ms[0].key);
+      ms.forEach((m) => { if (isRead) read.delete(m.key); else read.add(m.key); }); saveRead();
+      drawRail(); drawList(); drawRead(); return;
+    }
+    const h = e.target.closest('[data-toggle]'); if (!h) return;
+    const k = h.closest('.r-msg').dataset.k;
+    const first = pane.querySelector('.r-msg');
+    if (first && first.dataset.k === k) return; // the newest stays open
+    if (expanded.has(k)) expanded.delete(k); else expanded.add(k);
+    drawRead();
+  });
+  let qT = 0;
+  qBox.addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => { q = qBox.value.trim(); drawList(); }, 120); });
+  qBox.addEventListener('keydown', (e) => { if (e.key === 'Escape' && qBox.value) { e.stopPropagation(); qBox.value = ''; q = ''; drawList(); } else if (e.key === 'ArrowDown') { const b = list.querySelector('.m-it[data-t]'); if (b) { e.preventDefault(); b.focus(); } } });
+  $('m-refresh').addEventListener('click', () => refresh());
+  document.addEventListener('visibilitychange', () => { if (!shown) return; if (document.hidden) clearTimeout(timer); else if (!data || Date.now() - (data.at || 0) > 60_000) refresh(); else timer = setTimeout(refresh, EVERY); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && shown && openT && narrow.matches && !e.defaultPrevented && document.querySelector('.qs[hidden]')) closeThread(); });
+
+  // ---------- from hub.js ----------
+  return {
+    async show() {
+      shown = true; root.hidden = false;
+      if (!A) await addon();
+      const ph = A && A.search; if (ph) qBox.placeholder = ph;
+      if (!data) { const c = await copyGet(); if (c && c.mails && !data) take(c); }
+      draw();
+      if (!data || Date.now() - (data.at || 0) > 60_000) refresh(); else { clearTimeout(timer); timer = setTimeout(refresh, EVERY); }
+    },
+    hide() { shown = false; root.hidden = true; clearTimeout(timer); if (pushed) { pushed = false; openT = ''; } },
+    reset() { data = null; A = null; openT = ''; folder = 'inbox'; q = ''; qBox.value = ''; days = 7; read = new Set(); readKnown = false; Object.keys(full).forEach((k) => delete full[k]); try { localStorage.removeItem(READ); } catch (e) {} clearTimeout(timer); },
+  };
+}

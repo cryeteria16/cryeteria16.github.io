@@ -7,6 +7,7 @@
 // Speed: the last copy of the Hub's page is kept on the device (Cache Storage 'hub-v1') and opens at once; a newer one
 // is fetched behind it for next time. The health light in the bar shows whether every call to Google worked.
 import './horizon-fx.js?v=2'; // the grid behind the page (no bubble here)
+import { initMail } from './hub-mail.js?v=1'; // the Inbox, laid out like Outlook
 
 const EDGE = 'https://api.ibadhasan.com';
 const KEY = 'hub.session';
@@ -39,13 +40,13 @@ function show(signedIn) {
   document.body.classList.toggle('in', signedIn);
   $('gate').hidden = signedIn; $('app').hidden = !signedIn; $('signout').hidden = !signedIn; $('health').hidden = !signedIn; $('find').hidden = !signedIn;
   if (!signedIn) closeSearch(); $('modes').hidden = !signedIn;
-  if (signedIn) { S = null; setMode('dash'); }
+  if (signedIn) { S = null; setMode(recall(MODE) === 'mail' ? 'mail' : 'dash'); } else mailView.hide();
   if (signedIn) openHub(); else { frame.hidden = true; frame.srcdoc = ''; closeHealth(); $('user').focus(); }
 }
 function signedOut() { token = null; keep(KEY, null); show(false); $('error').textContent = 'Signed out. Sign in again to carry on.'; }
 async function forget() { // on signing out: the page copy and the Hub's saved notes leave this device
   try { await caches.delete(COPY); } catch (e) {}
-  keep('hubsearch.recent', null);
+  keep('hubsearch.recent', null); keep(MODE, null); mailView.reset();
   for (const store of [localStorage, sessionStorage]) {
     try { for (let i = store.length - 1; i >= 0; i--) { const k = store.key(i); if (k && (k.startsWith(LS) || k.startsWith(SS))) store.removeItem(k); } } catch (e) {}
   }
@@ -248,7 +249,7 @@ function paint(html, css) {
 }
 async function openHub(fresh = false) {
   if (opening) return; opening = true;
-  const box = $('opening'); box.hidden = mode === 'dash'; $('dash').hidden = mode !== 'dash'; box.classList.add('busy'); frame.hidden = true;
+  const box = $('opening'); box.hidden = mode !== 'hub'; $('dash').hidden = mode !== 'dash'; box.classList.add('busy'); frame.hidden = true;
   $('open-step').textContent = 'Opening'; $('open-note').textContent = 'Asking Google for the Hub…'; $('open-actions').hidden = true;
   resetHealth();
   try {
@@ -263,7 +264,7 @@ async function openHub(fresh = false) {
     }
   } catch (err) {
     if (err.status === 401) { opening = false; signedOut(); return; }
-    box.classList.remove('busy'); box.hidden = false; $('dash').hidden = true;
+    box.classList.remove('busy'); box.hidden = mode === 'mail'; $('dash').hidden = true; // the Inbox works without the Hub's page
     $('open-step').textContent = 'Not opened';
     $('open-note').textContent = err.message;
     $('open-actions').hidden = false;
@@ -349,6 +350,7 @@ async function hubCall(fn, args = []) {
    (/hub/addon, kept in the private lair-edge repo), because this public file must not hold anything about the Hub. A tap
    anywhere opens that place in the Hub. */
 let mode = 'dash';
+const MODE = 'hub.mode'; // Dashboard or Inbox: the one he used last opens first on this device
 let S = null;            // the last reading of the Hub's page
 let readAt = 0;          // when it last changed
 let loadedAt = 0;        // when the frame finished loading
@@ -371,6 +373,9 @@ addEventListener('resize', () => { seg($('modes'), mode, 'mode'); seg($('d-chart
 function setMode(m) {
   const was = mode; mode = m; $('app').dataset.mode = m;
   seg($('modes'), m, 'mode');
+  if (m !== 'hub') keep(MODE, m);
+  if (m === 'mail') { $('dash').hidden = true; $('opening').hidden = true; mailView.show(); return; }
+  mailView.hide();
   if (m === 'dash') {
     const failed = !$('open-actions').hidden; // the Hub did not open: its message shows instead
     $('opening').hidden = !failed; $('dash').hidden = failed;
@@ -551,6 +556,7 @@ async function loadAddon() {
   } catch (e) { addon = false; }
   return addon;
 }
+const mailView = initMail({ run: (fn, args) => hubCall(fn, args), addon: loadAddon, esc: escHtml });
 async function pulse() {
   clearTimeout(addonTimer);
   if (mode !== 'dash' || document.hidden || !token) return;
@@ -676,6 +682,7 @@ async function qsBuild() {
   [
     { key: 'do:light', title: 'Switch day / night', words: 'day night dark light theme lamp', run: () => $('lamp').click() },
     { key: 'do:refresh', title: 'Read the jobs again', words: 'refresh reload update read again', run: () => tell({ t: 'refresh' }) },
+    { key: 'do:mail', title: 'Inbox', sub: 'E-mail, laid out like Outlook', words: 'inbox mail email e-mail outlook messages', run: () => setMode('mail') },
     { key: 'do:dash', title: 'Dashboard', sub: 'Back to the dashboard', words: 'dashboard home tiles', run: () => setMode('dash') },
     { key: 'do:out', title: 'Sign out of Horizon Hub', words: 'sign out log out lock', run: () => $('signout').click() },
   ].forEach((x) => out.push(prep({ ...x, kind: 'action', group: 'Do' })));

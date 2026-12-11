@@ -14,14 +14,14 @@
 (function () { try { if (localStorage.getItem('os.light') === 'day') document.documentElement.setAttribute('data-light', 'day'); } catch (e) {} })();
 </script>
 <link rel="preload" href="/fonts/imperial-script.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/hub.css?v=6">
+<link rel="stylesheet" href="/css/hub.css?v=7">
 </head>
 <body class="pending">
 
 <header class="bar">
-  <a class="pill" href="/" aria-label="Back to the homepage">Home</a>
+  <a class="pill" href="/" aria-label="Back to the homepage"><svg class="pill-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7"/><path d="M6 10v9h12v-9"/></svg><span>Home</span></a>
   <b class="bar-title">Horizon Hub</b>
-  <nav class="modes seg" id="modes" aria-label="View" hidden><i class="seg-pill" aria-hidden="true"></i><button type="button" data-mode="dash" aria-pressed="true">Dashboard</button><button type="button" data-mode="hub" aria-pressed="false">Hub</button></nav>
+  <nav class="modes seg" id="modes" aria-label="View" hidden><i class="seg-pill" aria-hidden="true"></i><button type="button" data-mode="dash" aria-pressed="true">Dashboard</button><button type="button" data-mode="mail" aria-pressed="false">Inbox</button><button type="button" data-mode="hub" aria-pressed="false">Hub</button></nav>
   <button type="button" class="round" id="find" aria-label="Quick search (Ctrl K)" title="Quick search (Ctrl K)" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
   <button type="button" class="round health" id="health" data-state="idle" aria-label="Calls to Google" aria-expanded="false" aria-controls="health-panel" hidden><i aria-hidden="true"></i><span id="health-n"></span></button>
   <button type="button" class="round" id="lamp" aria-label="Switch between day and night"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button>
@@ -89,6 +89,20 @@
       <linearGradient id="spark-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5cc4ff" stop-opacity=".55"/><stop offset="1" stop-color="#5cc4ff" stop-opacity="0"/></linearGradient>
     </defs></svg>
   </section>
+  <!-- The Inbox (his ask, Dec 2026): laid out like Outlook. The e-mails and every word about them arrive after sign-in
+       from the private add-on; nothing about the Hub is written in this public file. -->
+  <section class="mail" id="mail" hidden>
+    <nav class="m-rail" id="m-rail" aria-label="Folders"></nav>
+    <div class="m-list">
+      <div class="m-top">
+        <label class="m-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input id="m-q" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Search mail" aria-label="Search mail"></label>
+        <button type="button" class="round" id="m-refresh" aria-label="Check for new e-mail" title="Check for new e-mail"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>
+      </div>
+      <p class="m-status" id="m-status" aria-live="polite"></p>
+      <div class="m-items" id="m-items" role="listbox" aria-label="E-mails"></div>
+    </div>
+    <article class="m-read" id="m-read" aria-label="Reading pane"></article>
+  </section>
   <iframe id="frame" title="Horizon Hub" hidden
     sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads allow-top-navigation-by-user-activation allow-top-navigation-to-custom-protocols"
     allow="clipboard-read *; clipboard-write *; fullscreen *"></iframe>
@@ -103,6 +117,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/hub.js?v=6"></script>
+<script type="module" src="/js/hub.js?v=7"></script>
 </body>
 </html>
