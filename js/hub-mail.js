@@ -7,6 +7,9 @@
 // list again only when the answer changed; nothing is asked while the page is hidden.
 // Read / unread, flags and folders follow the source when it gives them (the add-on's `unread`, `flag`, `folder`,
 // `gone`); opening an e-mail here marks it read on this device only, and never changes the source.
+// Buttons on an e-mail (the add-on's `acts`, `pick` and `act()`): the add-on says what each does. One that needs a yes first
+// answers with `ask` (shown here, then asked again with { sure: true }); one that continues in the Hub view answers with `hub`
+// (a message for that view); `watch` = the list is read again every 20 s for 10 minutes while the work moves on elsewhere.
 const CACHE = 'hub-v1', COPY_URL = '/hub-mail', READ = 'hubmail.read', MARKS = 'hubmail.marks';
 const EVERY = 180_000, POLL = 60_000, FAST = 15_000;
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -18,6 +21,8 @@ export function initMail(o) {
   const root = $('mail'), rail = $('m-rail'), list = $('m-items'), pane = $('m-read'), qBox = $('m-q');
   let A = null, data = null, err = '', busy = false, timer = 0, shown = false, days = 7;
   let folder = 'inbox', q = '', openT = '', pushed = false, setting = false, fastUntil = 0, note = '';
+  let watchUntil = 0, acting = '', sure = null, said = null;     // buttons: busy one, the yes / no question, the last answer
+  let picking = '', jobList = null;                              // the job picker opened on a quiet e-mail; the full job list once asked
   const full = {}, asking = {};
   let read = new Set();
   let readKnown = false;
@@ -69,6 +74,7 @@ export function initMail(o) {
     clearTimeout(timer);
     if (!shown || document.hidden) return;
     const live = A && typeof A.changed === 'function';
+    if (Date.now() < watchUntil) { timer = setTimeout(refresh, 20_000); return; }      // a button's work is moving on: the whole list
     timer = setTimeout(live ? poll : refresh, live ? (Date.now() < fastUntil ? FAST : POLL) : EVERY);
   }
   async function poll() {
@@ -246,10 +252,58 @@ export function initMail(o) {
         ${tags.length || where || newest.flag ? `<div class="r-tags">${where ? `<i class="m-tag">${esc(where)}</i>` : ''}${newest.flag && !newest.gone ? `<i class="m-tag warn">Flagged</i>` : ''}${tagHtml(tags)}</div>` : ''}
       </header>
       ${hint ? `<p class="r-hint">${esc(hint)}</p>` : ''}
+      ${actsHtml(t)}
       ${withFacts ? `<dl class="r-facts">${withFacts.facts.map((f) => `<div><dt>${esc(f.k)}</dt><dd>${esc(f.v).replace(/\n/g, '<br>')}</dd></div>`).join('')}</dl>` : ''}
       <div class="r-msgs">${t.ms.map((m, i) => msgHtml(m, i === 0 || expanded.has(m.key))).join('')}</div>`;
     t.ms.forEach((m, i) => { if ((i === 0 || expanded.has(m.key)) && m.more && full[m.key] === undefined) loadText(m); });
   }
+  // ---------- buttons on the open e-mail ----------
+  const doer = (t) => t.ms.find((m) => !m.gone && ((m.acts || []).length || m.pick)) || null;
+  function actsHtml(t) {
+    const m = doer(t);
+    if (!m || !A || typeof A.act !== 'function') return '';
+    const mine = said && said.key === m.key ? said : null;
+    if (sure && sure.key === m.key) {
+      const a = sure.ask;
+      return `<div class="r-acts ask${a.danger ? ' danger' : ''}" role="alertdialog" aria-label="${esc(a.title)}"><b>${esc(a.title)}</b>
+        <ul>${(a.lines || []).map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
+        <div class="r-btns"><button type="button" class="btn${a.danger ? ' danger' : ' primary'}" data-sure ${acting ? 'disabled' : ''}>${esc(acting ? 'Asking…' : a.ok || 'Yes')}</button><button type="button" class="btn" data-nope>Cancel</button></div></div>`;
+    }
+    let h = '';
+    if (m.pick && m.pick.quiet && picking !== m.key) {
+      h += '<button type="button" class="btn" data-pickopen>Link to a job</button>';
+    } else if (m.pick) {
+      const p = m.pick, top = (p.choices || []).slice(0, p.top || 0);
+      const ch = p.more && jobList ? [...top.map((x) => jobList.find((c) => c.v === x.v) || x), ...jobList.filter((c) => !top.some((x) => x.v === c.v))] : p.choices || [];
+      if (p.more && !jobList) loadJobs();
+      h += `<label class="r-pick"><span>${esc(p.label)}</span><select data-pickv>${ch.map((c, i) => `${i === p.top && p.top ? '<option disabled>──────────</option>' : ''}<option value="${esc(c.v)}">${esc(c.label)}</option>`).join('')}</select></label>
+        <button type="button" class="btn" data-act="job" ${acting || !ch.length ? 'disabled' : ''}>${acting === 'job' ? 'Saving…' : 'Use this job'}</button>`;
+    }
+    h += (m.acts || []).map((b) => `<button type="button" class="btn${b.main ? ' primary' : ''}${b.warn ? ' warnb' : ''}" data-act="${esc(b.id)}" ${acting ? 'disabled' : ''}>${esc(acting === b.id ? 'Working…' : b.label)}</button>`).join('');
+    return `<div class="r-acts" data-key="${esc(m.key)}"><div class="r-btns">${h}</div>${mine ? `<p class="r-said${mine.bad ? ' bad' : ''}" role="status">${esc(mine.text)}</p>` : ''}</div>`;
+  }
+  async function loadJobs() {
+    if (loadJobs.busy || !A) return; loadJobs.busy = true;
+    try { const r = await A.act(ctx, (doer(threads().find((x) => x.k === openT)) || {}).key, 'jobs'); jobList = r.choices || []; }
+    catch (e) { jobList = []; }
+    loadJobs.busy = false; drawRead();
+  }
+  async function doAct(id, extra) {
+    const t = threads().find((x) => x.k === openT); const m = t && doer(t);
+    if (!m || acting) return;
+    acting = id; said = null; drawRead();
+    try {
+      const r = await A.act(ctx, m.key, id, extra || {});
+      acting = '';
+      if (r && r.ask) { sure = { key: m.key, id, ask: r.ask }; drawRead(); return; }
+      sure = null;
+      said = { key: m.key, text: (r && r.text) || 'Done.' };
+      if (r && r.watch) watchUntil = Date.now() + 600_000;
+      if (r && r.hub && o.toHub) o.toHub(r.hub);
+      await refresh();
+    } catch (e) { acting = ''; sure = null; said = { key: m.key, text: e.message || 'That did not work.', bad: true }; drawRead(); }
+  }
+
   // ---------- settings: which e-mails come in, from when, how often (the source itself is never changed) ----------
   function drawSettings() {
     const s = (data && data.settings) || null;
@@ -301,6 +355,7 @@ export function initMail(o) {
   // ---------- doing ----------
   const narrow = matchMedia('(max-width: 760px)');
   function openThread(k) {
+    if (k !== openT) { sure = null; said = null; picking = ''; }
     openT = k; setting = false; expanded.clear();
     const t = threads().find((x) => x.k === k);
     if (t) { let changed = false; t.ms.forEach((m) => { if (setRead(m, true)) changed = true; }); if (changed) { saveRead(); saveMarks(); } }
@@ -333,6 +388,11 @@ export function initMail(o) {
   });
   pane.addEventListener('click', (e) => {
     if (e.target.closest('[data-back]')) { closeThread(); return; }
+    const ab = e.target.closest('[data-act]');
+    if (ab) { const id = ab.dataset.act; doAct(id, id === 'job' ? { v: (pane.querySelector('[data-pickv]') || {}).value } : null); return; }
+    if (e.target.closest('[data-sure]') && sure) { doAct(sure.id, { sure: true }); return; }
+    if (e.target.closest('[data-nope]')) { sure = null; drawRead(); return; }
+    if (e.target.closest('[data-pickopen]')) { const b = pane.querySelector('.r-acts'); picking = b ? b.dataset.key : ''; drawRead(); return; }
     if (e.target.closest('[data-unread]')) {
       const t = threads().find((x) => x.k === openT) || null; const ms = t ? t.ms : (data.mails || []).filter((m) => (m.thread || m.key) === openT);
       const isRead = ms.length && !isUnread(ms[0]);

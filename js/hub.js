@@ -7,7 +7,7 @@
 // Speed: the last copy of the Hub's page is kept on the device (Cache Storage 'hub-v1') and opens at once; a newer one
 // is fetched behind it for next time. The health light in the bar shows whether every call to Google worked.
 import './horizon-fx.js?v=2'; // the grid behind the page (no bubble here)
-import { initMail } from './hub-mail.js?v=2'; // the Inbox, laid out like Outlook
+import { initMail } from './hub-mail.js?v=3'; // the Inbox, laid out like Outlook
 
 const EDGE = 'https://api.ibadhasan.com';
 const KEY = 'hub.session';
@@ -224,6 +224,12 @@ const COLLECT = `(function () {
     else if (d.t === 'row' || d.t === 'act') wf(function () { until(function () { return q('#wf-root .wf-row[data-k="' + k + '"]'); }, function (r) { click(d.t === 'row' ? r.querySelector('[data-wfopen]') : r.querySelectorAll('.wf-acts button, .wf-acts a')[d.i | 0]); }); });
     else if (d.t === 'pom') wf(function () { click(q('#wf-root [data-wfpom]')); });
     else if (d.t === 'refresh') wf(function () { click(document.getElementById('wf-refresh')); });
+    // Dec 2026: a button on an e-mail in the Inbox continues on the Hub's own page: one of its functions, named by the add-on
+    // (a dotted name on this page's window, e.g. an object's open function), called once it is there
+    else if (d.t === 'call' && /^[A-Za-z_$][\\w$]*(\\.[A-Za-z_$][\\w$]*)*$/.test(String(d.path || ''))) {
+      var find = function () { var f = window, p = String(d.path).split('.'), o = null; for (var i = 0; i < p.length; i++) { o = f; f = f ? f[p[i]] : null; } return typeof f === 'function' ? [o, f] : null; };
+      until(find, function (x) { x[1].apply(x[0], Array.isArray(d.args) ? d.args : []); });
+    }
   });
 })();`;
 const safeJson = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
@@ -556,7 +562,7 @@ async function loadAddon() {
   } catch (e) { addon = false; }
   return addon;
 }
-const mailView = initMail({ run: (fn, args) => hubCall(fn, args), addon: loadAddon, esc: escHtml });
+const mailView = initMail({ run: (fn, args) => hubCall(fn, args), addon: loadAddon, esc: escHtml, toHub: (msg) => toHub(msg) });
 async function pulse() {
   clearTimeout(addonTimer);
   if (mode !== 'dash' || document.hidden || !token) return;
