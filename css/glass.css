@@ -263,3 +263,8 @@
 @media (max-width: 360px) {
   :root[data-glass] :is(.tab, .start, .tray button, .gl-dot) { width: 41px; height: 41px; }
 }
+
+/* Edit Home (js/home-edit.js): its floating bar in the glass of the dock; the Done button the solid "on" circle's colours */
+:root[data-glass] .h-bar { background: var(--glass-sheet); border-color: var(--glass-edge); box-shadow: var(--glass-shadow); }
+:root[data-glass] .h-bar .h-done { background: var(--solid-on); color: var(--solid-ink); }
+:root[data-glass] body.h-editing #view-home .home-main > [data-hk]:not([hidden]) { border-radius: 24px; }

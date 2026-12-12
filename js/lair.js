@@ -188,6 +188,7 @@ function openView(target) {
   current = target;
   document.body.dataset.view = target;
   if (target !== 'home' && cw) $('cw-video').pause(); // the Home tile's video stops when Home is left
+  if (target !== 'home') window.dispatchEvent(new Event('lair-view')); // ends Edit Home
   document.querySelectorAll('.tab[data-target]').forEach(t => { const on = t.dataset.target === target || (t.dataset.also || '').split(' ').includes(target); t.classList.toggle('active', on); if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === `view-${target}`));
   if (onOpen[target]) { const fn = onOpen[target]; delete onOpen[target]; fn(); }
@@ -292,6 +293,7 @@ function boot() {
   pollStatus();
   if (may('movies')) { bindContinue(); showContinue(); }
   showResume();
+  applyHomeOrder(); loadHomeEdit();
   loadWidgets();
   onOpen.vault = initDrive;
   onOpen.videos = initVideos;
@@ -564,7 +566,7 @@ function renderDrive() {
     const el = document.createElement('div'); el.className = 'item';
     const folder = item.type === 'folder';
     const thumb = item.thumb
-      ? `<span class="thumb"><img src="${esc(TUNNEL_URL + item.thumb)}" alt="" loading="lazy" decoding="async"></span>`
+      ? `<span class="thumb${item.kind === 'video' ? ' k-video' : ''}">${item.kind === 'video' ? icon('film') : ''}<img src="${esc(TUNNEL_URL + item.thumb)}" alt="" loading="lazy" decoding="async"></span>`
       : `<span class="thumb ${folder ? 'folder' : `k-${esc(item.kind || 'other')}`}">${icon(folder ? 'folder' : KIND_ICON[item.kind] || 'box')}</span>`;
     const meta = item.shared ? ['Shared with you', item.where ? `in ${item.where}` : '', CAN_WORD[item.can].toLowerCase()].filter(Boolean).join(' · ') : folder ? (item.used != null ? fmtBytes(item.used) : item.count != null ? `${item.count} items` : 'Folder') : [fmtBytes(item.size), item.modified ? whenLabel(item.modified) : ''].filter(Boolean).join(' · ');
     el.innerHTML = `
@@ -586,8 +588,9 @@ function renderDrive() {
 
 function openItem(item) {
   if (item.type === 'folder') return loadDrive(item.path);
-  if (item.preview) return openLightbox(item);
-  if (item.kind === 'video') return playVideo(item);
+  // films in Movies keep the full player (subtitles, carry on watching); other videos play in the viewer like photos
+  if (item.kind === 'video' && item.path.startsWith('Movies/')) return playVideo(item);
+  if (item.preview || item.kind === 'video') return openLightbox(item);
   if (item.kind === 'audio') return window.open(TUNNEL_URL + item.url, '_blank', 'noopener');
   if (item.kind === 'pdf' || item.kind === 'text' || item.kind === 'image') return window.open(TUNNEL_URL + item.url, '_blank', 'noopener');
   downloadItem(item);
@@ -687,34 +690,53 @@ function bindLightbox() {
   $('lb-next').addEventListener('click', () => stepLightbox(1));
   document.addEventListener('keydown', (e) => {
     if (!$('photo-lightbox').classList.contains('active')) return;
-    if (e.key === 'Escape') closeLightbox(); if (e.key === 'ArrowLeft') stepLightbox(-1); if (e.key === 'ArrowRight') stepLightbox(1);
+    if (e.key === 'Escape') closeLightbox();
+    if (e.target.closest?.('video')) return; // arrows on a playing video seek it
+    if (e.key === 'ArrowLeft') stepLightbox(-1); if (e.key === 'ArrowRight') stepLightbox(1);
   });
-  let lbX = 0; let lbY = 0;
+  let lbX = 0; let lbY = 0; let lbOnBar = false;
   const stage = document.querySelector('.lb-stage');
-  stage.addEventListener('touchstart', (e) => { lbX = e.changedTouches[0].screenX; lbY = e.changedTouches[0].screenY; }, { passive: true });
+  stage.addEventListener('touchstart', (e) => {
+    const t = e.changedTouches[0]; lbX = t.screenX; lbY = t.screenY;
+    const v = e.target.closest('video'); lbOnBar = !!v && t.clientY > v.getBoundingClientRect().bottom - 80; // a video's own controls: no swipe
+  }, { passive: true });
   stage.addEventListener('touchend', (e) => {
+    if (lbOnBar) return;
     const dx = lbX - e.changedTouches[0].screenX; const dy = e.changedTouches[0].screenY - lbY;
     if (dy > 90 && Math.abs(dy) > Math.abs(dx)) return closeLightbox(); // swipe down to close
     if (Math.abs(dx) > 50) stepLightbox(dx > 0 ? 1 : -1);
   }, { passive: true });
 
 }
-// list: the photos to swipe through (defaults to the open Vault folder); source 'photos' adds Favourite and Album
+// list: the photos and videos to swipe through (defaults to the open Vault folder); source 'photos' is the Gallery
 function openLightbox(item, list, source = 'vault') {
   lbSource = source;
-  lbList = (list || sortedItems()).filter(i => i.preview);
+  lbList = (list || sortedItems()).filter(i => i.preview || i.kind === 'video'); // videos play right in the viewer (Dec 2026, his ask)
   lbIndex = Math.max(0, lbList.findIndex(i => i.path === item.path));
   showLightboxItem();
   openOverlay($('photo-lightbox'));
 }
-function closeLightbox() { closeOverlay($('photo-lightbox')); $('lightbox-img').removeAttribute('src'); }
+function closeLightbox() { closeOverlay($('photo-lightbox')); $('lightbox-img').removeAttribute('src'); stopLbVideo(); }
+function stopLbVideo() {
+  const v = $('lightbox-video'); if (!v.getAttribute('src')) return;
+  v.pause(); v.removeAttribute('src'); v.removeAttribute('poster'); v.load(); v.hidden = true;
+}
 function stepLightbox(d) { if (!lbList.length) return; lbIndex = (lbIndex + d + lbList.length) % lbList.length; showLightboxItem(); }
 function showLightboxItem() {
   const item = lbList[lbIndex]; if (!item) return closeLightbox();
-  $('lightbox-img').src = TUNNEL_URL + item.preview;
-  $('lightbox-img').alt = item.name;
+  const vid = $('lightbox-video'); const img = $('lightbox-img');
+  stopLbVideo();
+  if (item.kind === 'video') { // plays here, with the device's own controls; the poster shows until it starts
+    img.hidden = true; img.removeAttribute('src');
+    vid.hidden = false; if (item.preview) vid.poster = TUNNEL_URL + item.preview;
+    vid.src = TUNNEL_URL + item.url; vid.play().catch(() => {});
+  } else {
+    img.hidden = false; img.src = TUNNEL_URL + item.preview;
+  }
+  img.alt = item.name;
   $('lightbox-name').textContent = [lbSource === 'photos' && item.taken ? takenWhen(item.taken) : item.modified ? whenLabel(item.modified) : '', item.name, fmtBytes(item.size)].filter(Boolean).join(' · ');
   $('lb-prev').style.visibility = $('lb-next').style.visibility = lbList.length > 1 ? 'visible' : 'hidden';
+  $('lb-original').querySelector('span').textContent = item.kind === 'video' ? 'Download' : 'Original';
   $('lb-original').onclick = () => window.open(TUNNEL_URL + item.url, '_blank', 'noopener');
   // others: Delete only on a Vault folder they may change (a photo opened from Search may be the owner's; Dec 2026)
   $('lb-delete').hidden = isPerson() && (lbSource !== 'vault' || driveCan !== 'edit');
@@ -724,14 +746,6 @@ function showLightboxItem() {
     if (!lbList.length) return closeLightbox();
     lbIndex = Math.min(lbIndex, lbList.length - 1); showLightboxItem();
   };
-  const fav = $('lb-fav'); const alb = $('lb-album');
-  fav.hidden = alb.hidden = lbSource !== 'photos' || isPerson();
-  if (lbSource === 'photos' && !isPerson()) {
-    const paintFav = () => { fav.classList.toggle('on', !!item.fav); fav.classList.add('fav-btn'); fav.querySelector('span').textContent = item.fav ? 'Loved' : 'Favourite'; };
-    paintFav();
-    fav.onclick = async () => { fav.disabled = true; try { await setFavourite([item], !item.fav); paintFav(); } catch (e) { showToast(e.message, 'error'); } fav.disabled = false; };
-    alb.onclick = () => pickAlbum([item]);
-  }
   const ex = $('lb-exhibit');
   ex.hidden = isPerson() || !inPhotosRoot(item);
   if (ex.hidden) return;
@@ -856,14 +870,17 @@ function resumePendingUploads() {
   if (pending.length) showToast(`${pending.length} upload${pending.length > 1 ? 's were' : ' was'} interrupted. Choose the same file${pending.length > 1 ? 's' : ''} again to carry on where ${pending.length > 1 ? 'they' : 'it'} stopped.`);
 }
 
+// A thumbnail or poster that does not load is taken away, so the icon under it shows (Dec 2026)
+document.addEventListener('error', (e) => { const im = e.target; if (im?.tagName === 'IMG' && im.closest('.thumb, .ph')) im.remove(); }, true);
+
 // ================= PHOTOS =================
-// Library (newest first, by the date each photo was taken), Albums, Favourites, On this day,
-// and Back up from this phone. All of it lives on the PC; only small previews come down.
-let phView = 'all';          // 'all' | 'favs' | 'album:<id>'
-let phSeg = 'all';           // which tab of the switch: all | albums | favs | site
+// Library (newest first, by the date each photo was taken), On this day, Homepage and Back up from this phone.
+// Albums and Favourites were taken out of the Gallery on his say (Dec 2026); the PC still keeps them, unused. All of it lives on the PC; only small previews come down.
+const phView = 'all';        // what the PC lists (it also knows 'favs' and 'album:<id>', no longer shown)
+let phSeg = 'all';           // which tab of the switch: all | site
 let phItems = [];            // what's shown, in order
 let phNext = null; let phLoading = false; let phTotal = 0;
-let phAlbum = null;          // { id, name } when an album is open
+let phCounts = null;         // { photos, videos } from the PC (older PCs send only the total)
 let phFrom = '';             // "2023-07" after Jump to: the Library starts at that month
 let selecting = false; const selected = new Set();
 const monthName = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }); };
@@ -873,13 +890,9 @@ const takenLabel = (t) => { if (!t) return ''; const [y, m, d] = t.slice(0, 10).
 function initPhotos() {
   document.querySelectorAll('#photos-seg .seg').forEach(b => b.addEventListener('click', () => (b.dataset.seg === 'videos' ? openView('videos') : setSeg(b.dataset.seg))));
   $('photos-select').addEventListener('click', () => setSelecting(!selecting));
-  $('album-back').addEventListener('click', () => setSeg('albums'));
-  $('album-menu').addEventListener('click', albumMenu);
   $('photos-backup').addEventListener('click', () => $('backup-input').click());
   $('photos-jump').addEventListener('click', jumpSheet);
   $('backup-input').addEventListener('change', (e) => { startBackup([...e.target.files]); e.target.value = ''; });
-  $('sel-fav').addEventListener('click', async () => { const items = selItems(); if (!items.length) return; const on = !items.every(i => i.fav); try { await setFavourite(items, on); showToast(on ? 'Added to Favourites' : 'Removed from Favourites', 'success'); setSelecting(false); } catch (e) { showToast(e.message, 'error'); } });
-  $('sel-album').addEventListener('click', () => { const items = selItems(); if (items.length) pickAlbum(items, () => setSelecting(false)); });
   $('sel-delete').addEventListener('click', deleteSelected);
   $('sel-site').addEventListener('click', addSelectedToSite);
   $('site-add').addEventListener('click', () => $('site-input').click());
@@ -890,27 +903,17 @@ function initPhotos() {
 }
 
 function setSeg(seg) {
-  phSeg = seg; phAlbum = null; phFrom = '';
+  phSeg = seg; phFrom = '';
   $('photos-jump').hidden = seg !== 'all';
   document.querySelectorAll('#photos-seg .seg').forEach(b => { const on = b.dataset.seg === seg; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
-  $('photos-seg').hidden = false; $('album-back').hidden = true; $('album-menu').hidden = true;
   $('photos-title').textContent = 'Gallery';
   setSelecting(false);
   $('site-photos').hidden = seg !== 'site';
-  if (seg === 'site') { $('photos-grid').hidden = true; $('albums-grid').hidden = true; $('photos-memories').hidden = true; $('photos-select').hidden = true; loadSitePhotos(); return; }
-  if (seg === 'albums') { $('photos-grid').hidden = true; $('albums-grid').hidden = false; $('photos-memories').hidden = true; $('photos-select').hidden = true; $('photos-sub').textContent = ''; loadAlbums(); return; }
-  $('photos-grid').hidden = false; $('albums-grid').hidden = true; $('photos-select').hidden = false;
-  phView = seg; loadPhotos(false);
-  if (seg === 'all') loadMemories(); else $('photos-memories').hidden = true;
+  if (seg === 'site') { $('photos-grid').hidden = true; $('photos-memories').hidden = true; $('photos-select').hidden = true; loadSitePhotos(); return; }
+  $('photos-grid').hidden = false; $('photos-select').hidden = false;
+  loadPhotos(false); loadMemories();
 }
 
-function openAlbum(a) {
-  phSeg = 'albums'; phAlbum = { id: a.id, name: a.name }; phView = `album:${a.id}`; phFrom = ''; $('photos-jump').hidden = true;
-  $('photos-seg').hidden = true; $('album-back').hidden = false; $('album-menu').hidden = false; $('photos-select').hidden = false;
-  $('photos-title').textContent = a.name;
-  $('photos-grid').hidden = false; $('albums-grid').hidden = true; $('photos-memories').hidden = true; $('site-photos').hidden = true;
-  setSelecting(false); loadPhotos(false); window.scrollTo(0, 0);
-}
 
 let phToken = 0; // only the newest load paints (Search can start one while the first is still on its way)
 async function loadPhotos(more) {
@@ -924,6 +927,7 @@ async function loadPhotos(more) {
     if (me !== phToken) return;
     if (!Array.isArray(data.items)) data.items = [];
     phNext = data.next || null; phTotal = Number(data.total) || 0;
+    phCounts = Number.isFinite(data.photos) && Number.isFinite(data.videos) ? { photos: data.photos, videos: data.videos } : null;
     if (!more) grid.innerHTML = '';
     if (!more && phFrom) { // jumped back in time: a way up to the newest again
       const up = document.createElement('button'); up.className = 'btn ph-newest'; up.innerHTML = `${icon('up')}Back to the newest`;
@@ -932,9 +936,9 @@ async function loadPhotos(more) {
     }
     appendPhotos(data.items);
     phItems.push(...data.items);
-    const count = `${phTotal.toLocaleString()} ${phTotal === 1 ? 'item' : 'items'}`;
-    if (phSeg !== 'site') $('photos-sub').textContent = phTotal ? count + (data.scanning ? ' · still reading dates…' : '') : '';
+    if (phSeg !== 'site') $('photos-sub').textContent = phTotal ? countText() + (data.scanning ? ' · still reading dates…' : '') : '';
     if (!phItems.length) grid.innerHTML = emptyPhotos();
+    paintPhotoFoot();
   } catch (e) {
     if (me !== phToken) return;
     if (!more) grid.innerHTML = e.offline
@@ -944,9 +948,19 @@ async function loadPhotos(more) {
     if (phSeg !== 'site') $('photos-sub').textContent = '';
   } finally { phLoading = false; }
 }
+// "1,234 Photos, 56 Videos", as the iPhone's Photos app writes it under the Library (Dec 2026, his ask)
+const plural = (n, one) => `${n.toLocaleString()} ${one}${n === 1 ? '' : 's'}`;
+function countText(cap = false) {
+  if (!phCounts) return plural(phTotal, cap ? 'Item' : 'item');
+  const p = plural(phCounts.photos, cap ? 'Photo' : 'photo'), v = plural(phCounts.videos, cap ? 'Video' : 'video');
+  return phCounts.videos ? (phCounts.photos ? `${p}${cap ? ', ' : ' · '}${v}` : v) : p;
+}
+function paintPhotoFoot() { // under the last month, once everything is there
+  const foot = $('photos-foot');
+  foot.hidden = !!phNext || !phItems.length || phSeg !== 'all';
+  if (!foot.hidden) foot.textContent = countText(true);
+}
 function emptyPhotos() {
-  if (phView === 'favs') return `<div class="ph-empty"><span class="tile-icon rose">${icon('heart')}</span><strong>No favourites yet</strong>Tap the heart on a photo to keep it here.</div>`;
-  if (phAlbum) return `<div class="ph-empty"><span class="tile-icon blue">${icon('album')}</span><strong>This album is empty</strong>Go to Library, tap Select, choose photos, then the album button.</div>`;
   if (isPerson()) return `<div class="ph-empty"><span class="tile-icon teal">${icon('photos')}</span><strong>No photos yet</strong></div>`;
   return `<div class="ph-empty"><span class="tile-icon teal">${icon('photos')}</span><strong>No photos yet</strong>Back up photos from this phone, or put them in Photos on your PC.<br><button class="btn btn-primary" onclick="document.getElementById('backup-input').click()">Back up from this phone</button></div>`;
 }
@@ -972,14 +986,13 @@ function photoTile(it) {
   const b = document.createElement('button');
   b.className = `ph${selected.has(it.path) ? ' sel' : ''}`; b.dataset.path = it.path;
   b.setAttribute('aria-label', `${it.kind === 'video' ? 'Video' : 'Photo'}, ${takenLabel(it.taken)}`);
-  b.innerHTML = (it.thumb ? `<img src="${esc(TUNNEL_URL + it.thumb)}" alt="" loading="lazy" decoding="async">` : `<span class="ph-vid">${icon(it.kind === 'video' ? 'film' : 'image')}</span>`)
-    + (it.fav ? `<svg class="ph-fav" aria-hidden="true"><use href="#i-heart"/></svg>` : '')
-    + (it.kind === 'video' && it.thumb ? `<span class="ph-badge">Video</span>` : '')
+  b.innerHTML = (it.kind === 'video' || !it.thumb ? `<span class="ph-vid">${icon(it.kind === 'video' ? 'film' : 'image')}</span>` : '')
+    + (it.thumb ? `<img src="${esc(TUNNEL_URL + it.thumb)}" alt="" loading="lazy" decoding="async">` : '')
+    + (it.kind === 'video' ? `<span class="ph-badge"><svg class="ic" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></span>` : '')
     + `<span class="ph-check" aria-hidden="true">${icon('check')}</span>`;
   b.addEventListener('click', () => {
     if (selecting) { toggleSelect(it.path, b); return; }
-    if (it.kind === 'video') { playVideo(it); return; }
-    openLightbox(it, phItems, 'photos');
+    openLightbox(it, phItems, 'photos'); // videos too: they play in the viewer, not in Videos (Dec 2026, his ask)
   });
   return b;
 }
@@ -992,8 +1005,10 @@ function photosRemoved(paths) {
   phItems = phItems.filter(i => !gone.has(i.path));
   paths.forEach(p => document.querySelector(`.ph[data-path="${CSS.escape(p)}"]`)?.remove());
   document.querySelectorAll('.ph-grid').forEach(g => { if (!g.children.length) { g.previousElementSibling?.remove(); g.remove(); } });
+  if (phCounts) for (const p of paths) { const k = /\.(mp4|m4v|mov|webm|mkv|avi)$/i.test(p) ? 'videos' : 'photos'; phCounts[k] = Math.max(0, phCounts[k] - 1); }
   phTotal = Math.max(0, phTotal - paths.length);
-  $('photos-sub').textContent = phTotal ? `${phTotal.toLocaleString()} items` : '';
+  $('photos-sub').textContent = phTotal ? countText() : '';
+  paintPhotoFoot();
   if (!phItems.length) $('photos-grid').innerHTML = emptyPhotos();
 }
 
@@ -1033,7 +1048,7 @@ function toggleSelect(p, el) { selected.has(p) ? selected.delete(p) : selected.a
 function paintSelectBar() {
   const n = selected.size;
   $('select-count').textContent = n ? `${n} selected` : 'Tap photos to select';
-  ['sel-fav', 'sel-album', 'sel-site', 'sel-delete'].forEach(id => { $(id).disabled = !n; });
+  ['sel-site', 'sel-delete'].forEach(id => { $(id).disabled = !n; });
 }
 const selItems = () => phItems.filter(i => selected.has(i.path));
 async function deleteSelected() {
@@ -1116,72 +1131,6 @@ async function addSelectedToSite() {
   showToast(err ? `${done} of ${items.length} on the homepage` : `${done === 1 ? 'It\'s' : `${done} photos are`} on the homepage now`, err ? 'error' : 'success');
 }
 
-// ---- favourites and albums ----
-async function setFavourite(items, on) {
-  await postJSON('/api/photos/favourite', { paths: items.map(i => i.path), on });
-  for (const it of items) { it.fav = on; refreshTile(it); }
-  if (phView === 'favs' && !on) photosRemoved(items.map(i => i.path));
-}
-async function pickAlbum(items, after = () => {}) {
-  let albums = [];
-  try { albums = (await api('/api/photos/albums')).albums; } catch (e) { return showToast(e.message, 'error'); }
-  const body = openSheet(items.length === 1 ? 'Add to album' : `Add ${items.length} to album`, `<div class="sheet-group album-pick">
-    <button class="sheet-btn" data-new="1">${icon('plus')}New album…</button>
-    ${albums.map(a => `<button class="sheet-btn" data-id="${esc(a.id)}">${a.cover ? `<span class="thumb"><img src="${esc(TUNNEL_URL + a.cover)}" alt=""></span>` : icon('album')}<span>${esc(a.name)}</span><span class="soft" style="margin-left:auto">${a.count}</span></button>`).join('')}
-  </div>`);
-  body.querySelectorAll('.sheet-btn').forEach(b => b.addEventListener('click', async () => {
-    closeSheet();
-    const paths = items.map(i => i.path);
-    try {
-      if (b.dataset.new) {
-        const name = await askText('New album', '', 'Create', 'Album name'); if (!name) return;
-        await postJSON('/api/photos/albums', { name, paths }); showToast(`Added to ${name}`, 'success');
-      } else {
-        await postJSON(`/api/photos/albums/${b.dataset.id}/add`, { paths });
-        showToast(`Added to ${albums.find(a => a.id === b.dataset.id)?.name || 'album'}`, 'success');
-      }
-      after();
-    } catch (e) { showToast(e.message, 'error'); }
-  }));
-}
-async function loadAlbums() {
-  const box = $('albums-grid');
-  box.innerHTML = '<p class="ph-empty" style="grid-column:1/-1">Loading…</p>';
-  let data;
-  try { data = await api('/api/photos/albums'); }
-  catch (e) { box.innerHTML = `<p class="ph-empty" style="grid-column:1/-1">${esc(e.offline ? 'Your PC is asleep. Albums come back when it is on.' : e.message)}</p>`; return; }
-  const card = (cover, name, count, attrs, extra = '') => `<button class="album" ${attrs}><span class="album-cover ${extra}">${cover ? `<img src="${esc(TUNNEL_URL + cover)}" alt="" loading="lazy">` : icon(extra === 'new' ? 'plus' : 'album')}</span><span class="album-name">${esc(name)}</span><span class="album-count">${esc(count)}</span></button>`;
-  box.innerHTML = card(data.favourites.cover, 'Favourites', `${data.favourites.count}`, 'data-favs="1"')
-    + data.albums.map(a => card(a.cover, a.name, `${a.count}`, `data-id="${esc(a.id)}"`)).join('')
-    + (isPerson() ? '' : card(null, 'New album', '', 'data-new="1"', 'new')); // others only look (Dec 2026)
-  box.querySelectorAll('.album').forEach(b => b.addEventListener('click', async () => {
-    if (b.dataset.favs) return setSeg('favs');
-    if (b.dataset.new) {
-      const name = await askText('New album', '', 'Create', 'Album name'); if (!name) return;
-      try { await postJSON('/api/photos/albums', { name }); loadAlbums(); } catch (e) { showToast(e.message, 'error'); }
-      return;
-    }
-    openAlbum(data.albums.find(a => a.id === b.dataset.id));
-  }));
-}
-function albumMenu() {
-  if (!phAlbum) return;
-  actionSheet(phAlbum.name, [
-    { label: 'Rename album', icon: 'doc', run: async () => {
-      const name = await askText('Rename album', phAlbum.name, 'Rename'); if (!name) return;
-      try { await postJSON(`/api/photos/albums/${phAlbum.id}/rename`, { name }); phAlbum.name = name; $('photos-title').textContent = name; } catch (e) { showToast(e.message, 'error'); }
-    } },
-    ...(selecting && selected.size ? [{ label: `Remove ${selected.size} from album`, icon: 'x', run: async () => {
-      const paths = [...selected];
-      try { await postJSON(`/api/photos/albums/${phAlbum.id}/remove`, { paths }); photosRemoved(paths); setSelecting(false); } catch (e) { showToast(e.message, 'error'); }
-    } }] : []),
-    { label: 'Delete album', icon: 'x', danger: true, run: async () => {
-      if (!(await showConfirm(`Delete "${phAlbum.name}"?`, 'Only the album goes. The photos stay in your library.', 'Delete album'))) return;
-      try { await apiDelete(`/api/photos/albums/${phAlbum.id}`); setSeg('albums'); } catch (e) { showToast(e.message, 'error'); }
-    } },
-  ]);
-}
-const apiDelete = (path) => api(path, { method: 'DELETE' });
 
 // ---- On this day ----
 async function loadMemories() {
@@ -1804,8 +1753,33 @@ $('mc-open').addEventListener('click', () => openView('music'));
 $('mc-next').addEventListener('click', () => music?.nextSong());
 window.addEventListener('lair-music', (e) => { mcState = e.detail; if (current === 'home') showResume(); });
 
+// ================= Home: the order of its cards and apps, set in Edit Home (js/home-edit.js, Dec 2026) =================
+const HOME_EDIT_JS = './home-edit.js?v=2';
+const HOME_BOXES = { blocks: '#view-home .home-main', tiles: '#view-home .tiles', apps: '#view-home .apps' };
+const homeKey = () => `lair.home:${whoKey()}`;
+function homeOrder() { // what is on screen now, as { blocks, tiles, apps }
+  const out = {};
+  for (const [k, sel] of Object.entries(HOME_BOXES)) out[k] = [...(document.querySelector(sel)?.children || [])].map(c => c.dataset.hk).filter(Boolean);
+  return out;
+}
+const homeDefault = homeOrder(); // the page's own order, for Reset
+function applyHomeOrder(order = store.get(homeKey())) {
+  if (!order) return;
+  for (const [k, sel] of Object.entries(HOME_BOXES)) {
+    const box = document.querySelector(sel); const list = order[k];
+    if (!box || !Array.isArray(list)) continue;
+    const kids = [...box.children].filter(c => c.dataset.hk);
+    const rank = (c) => { const i = list.indexOf(c.dataset.hk); return i < 0 ? 1000 + kids.indexOf(c) : i; }; // new ones go last
+    const end = box.querySelector(':scope > .home-end');
+    kids.sort((a, b) => rank(a) - rank(b)).forEach(c => box.insertBefore(c, end));
+  }
+}
+function loadHomeEdit() {
+  import(HOME_EDIT_JS).then(m => m.init({ $, store, showToast, homeKey, homeOrder, homeDefault, applyHomeOrder })).catch(() => {});
+}
+
 // ================= Widgets either side of Home on wide screens, and the weather (js/widgets.js) =================
-const WIDGETS_JS = './widgets.js?v=2';
+const WIDGETS_JS = './widgets.js?v=3';
 let widgetsMod = null;
 function loadWidgets() {
   const go = () => import(WIDGETS_JS).then((m) => {
@@ -1885,7 +1859,7 @@ function videoRow(v, { progress = false } = {}) {
   const meta = saving ? `Saving on this device… ${vdl.active?.path === v.path ? Math.floor((vdl.active.done / vdl.active.total) * 100) : 0}%`
     : [p ? fmtLeft(p.d - p.t) : '', fmtBytes(v.size), sub, v.subs?.length ? 'subtitles' : '', NATIVE_OK.test(v.name) ? '' : 'may not play on iPhone', k && !k.done ? 'part saved' : ''].filter(Boolean).join(' · ');
   const row = document.createElement('div'); row.className = `item${playing && playing.path === v.path ? ' now' : ''}`; row.dataset.path = v.path;
-  row.innerHTML = `<button class="item-main" title="${esc(v.name)}"><span class="thumb k-video">${icon('film')}</span><span class="item-text"><span class="item-name">${esc(title)}</span><span class="item-meta">${here ? `<span class="m-saved" title="On this device">${icon('check')}</span>` : ''}${esc(meta)}</span>${progress && p ? `<span class="v-bar"><span style="width:${Math.min(100, Math.round((p.t / p.d) * 100))}%"></span></span>` : ''}</span></button>
+  row.innerHTML = `<button class="item-main" title="${esc(v.name)}"><span class="thumb k-video v-poster">${icon('film')}${v.thumb ? `<img src="${esc(TUNNEL_URL + v.thumb)}" alt="" loading="lazy" decoding="async">` : ''}${p && p.d ? `<i class="v-prog" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></i>` : ''}</span><span class="item-text"><span class="item-name">${esc(title)}</span><span class="item-meta">${here ? `<span class="m-saved" title="On this device">${icon('check')}</span>` : ''}${esc(meta)}</span>${progress && p ? `<span class="v-bar"><span style="width:${Math.min(100, Math.round((p.t / p.d) * 100))}%"></span></span>` : ''}</span></button>
     <button class="item-more" aria-label="More for ${esc(title)}">${icon('more')}</button>`;
   row.querySelector('.item-main').addEventListener('click', () => playVideo(v));
   row.querySelector('.item-more').addEventListener('click', () => {
@@ -1939,7 +1913,8 @@ function renderVideos() {
     if (!it.show) { frag.appendChild(videoRow(it)); continue; }
     const started = episodes(it.show).filter(v => pos[v.path]).length;
     const row = document.createElement('div'); row.className = 'item';
-    row.innerHTML = `<button class="item-main"><span class="thumb k-folder">${icon('folder')}</span><span class="item-text"><span class="item-name">${esc(it.show)}</span><span class="item-meta">${it.n} ${it.n === 1 ? 'video' : 'videos'} · ${esc(fmtBytes(it.size))}${started ? ' · watching' : ''}</span></span></button><span class="item-more">${icon('chev')}</span>`;
+    const cover = episodes(it.show).find(v => v.thumb);
+    row.innerHTML = `<button class="item-main"><span class="thumb k-folder v-poster v-show">${icon('folder')}${cover ? `<img src="${esc(TUNNEL_URL + cover.thumb)}" alt="" loading="lazy" decoding="async">` : ''}</span><span class="item-text"><span class="item-name">${esc(it.show)}</span><span class="item-meta">${it.n} ${it.n === 1 ? 'video' : 'videos'} · ${esc(fmtBytes(it.size))}${started ? ' · watching' : ''}</span></span></button><span class="item-more">${icon('chev')}</span>`;
     row.querySelector('button').addEventListener('click', () => { videoShow = it.show; renderVideos(); });
     frag.appendChild(row);
   }
@@ -1989,6 +1964,7 @@ function playVideo(v, autoplay = true) {
   const el = $('video-el');
   if (playing && playing.path !== v.path) savePlaying();
   playing = { path: v.path, title: v.title || videoTitle(v.name || v.path.split('/').pop()) };
+  if (v.preview) el.poster = TUNNEL_URL + v.preview; else el.removeAttribute('poster');
   $('video-title').textContent = playing.title;
   $('video-card').hidden = false;
   el.dataset.resume = positions()[v.path]?.t || '';

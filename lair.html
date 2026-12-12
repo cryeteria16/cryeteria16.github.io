@@ -12,8 +12,8 @@
 <script src="/js/icon.js?v=2"></script>
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
-<script src="/js/light.js?v=13"></script>
-<link rel="stylesheet" href="/css/lair.css?v=32">
+<script src="/js/light.js?v=14"></script>
+<link rel="stylesheet" href="/css/lair.css?v=33">
 </head>
 <body class="auth-pending signed-out">
 
@@ -149,24 +149,24 @@
       <div class="notice-text"><strong>Your PC is asleep</strong><span id="pc-offline-text">Files and movies come back when it's on. Everything else works.</span></div>
     </div>
 
-    <div class="card dates-card owner-only" id="home-dates" hidden>
+    <div class="card dates-card owner-only" id="home-dates" data-hk="dates" hidden>
       <div class="memories-head"><span class="tile-label">Important dates</span><button class="tile-label link" data-go="documents">See all</button></div>
       <div id="home-dates-list"></div>
     </div>
 
-    <div class="tiles">
-      <button class="card tile ring-tile" id="tile-vault" data-go="vault">
+    <div class="tiles" data-hk="tiles" aria-label="Tiles">
+      <button class="card tile ring-tile" id="tile-vault" data-go="vault" data-hk="vault">
         <span class="ring" aria-hidden="true"><svg viewBox="0 0 44 44"><circle class="ring-track" cx="22" cy="22" r="18"/><g id="vault-ring"></g></svg><span class="ring-pct" id="vault-ring-pct"></span></span>
         <span class="tile-body"><span class="tile-big" id="tile-vault-big">--</span><span class="tile-label" id="tile-vault-label">Vault</span></span>
       </button>
-      <button class="card tile owner-only" id="tile-pc">
+      <button class="card tile owner-only" id="tile-pc" data-hk="pc">
         <span class="tile-icon teal"><svg class="ic"><use href="#i-pc"/></svg></span>
         <span class="tile-body"><span class="tile-big" id="tile-pc-big">--</span><span class="tile-label" id="tile-pc-label">PC</span></span>
         <span class="tile-bar"><span class="tile-bar-fill" id="tile-pc-fill"></span></span>
       </button>
 
       <!-- Continue watching (Dec 2026, his ask): plays right here, with play/pause, without leaving Home -->
-      <div class="card wide upnext need-movies" id="tile-videos">
+      <div class="card wide upnext need-movies" id="tile-videos" data-hk="videos">
         <div class="poster-sm vid-poster cw-frame" id="cw-frame"><svg class="ic" aria-hidden="true"><use href="#i-film"/></svg><video id="cw-video" preload="none" disablepictureinpicture></video></div>
         <button class="upnext-text" id="upnext-open">
           <span class="tile-label" id="upnext-kicker">Videos</span>
@@ -179,7 +179,7 @@
         <button class="play-btn" id="upnext-play" aria-label="Play"><svg class="ic fill" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></button>
       </div>
       <!-- Resume music (Dec 2026, his ask): his last song, where it stopped. Others only if he switches it on for them. -->
-      <div class="card wide full upnext music-card" id="tile-resume" hidden>
+      <div class="card wide full upnext music-card" id="tile-resume" data-hk="resume" hidden>
         <div class="poster-sm mc-art" id="mc-art"><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg></div>
         <button class="upnext-text" id="mc-open">
           <span class="tile-label" id="mc-kicker">Resume music</span>
@@ -194,64 +194,66 @@
     </div>
 
     <!-- Dec 2026 (his ask: "clean the ui a bit"): the places he opens, one even grid of app icons instead of ten rows -->
-    <nav class="card apps" aria-label="Apps">
-      <button class="app need-music" data-go="music" id="tile-music">
+    <nav class="card apps" data-hk="apps" aria-label="Apps">
+      <button class="app need-music" data-go="music" id="tile-music" data-hk="music">
         <span class="tile-icon rose"><svg class="ic"><use href="#i-music"/></svg></span>
         <span class="app-name">Music</span><span class="app-sub">Songs and playlists</span>
       </button>
-      <button class="app owner-only" data-go="books" id="tile-books">
+      <button class="app owner-only" data-go="books" id="tile-books" data-hk="books">
         <span class="tile-icon violet"><svg class="ic"><use href="#i-book"/></svg></span>
         <span class="app-name">Books</span><span class="app-sub" id="books-sub">Your ebooks, with a reader</span>
       </button>
-      <button class="app need-documents" data-go="documents" id="tile-docs">
+      <button class="app need-documents" data-go="documents" id="tile-docs" data-hk="docs">
         <span class="tile-icon amber"><svg class="ic"><use href="#i-doc"/></svg></span>
         <span class="app-name">Documents</span><span class="app-sub" id="docs-sub">Scan, search and keep track of dates</span>
       </button>
-      <button class="app owner-only" id="tile-clip">
+      <button class="app owner-only" id="tile-clip" data-hk="clip">
         <span class="tile-icon blue"><svg class="ic"><use href="#i-clip"/></svg></span>
         <span class="app-name">Clipboard</span><span class="app-sub">Phone to PC and back</span>
       </button>
-      <button class="app owner-only" data-go="calendar">
+      <button class="app owner-only" data-go="calendar" data-hk="calendar">
         <span class="cal-leaf" aria-hidden="true"><b id="leaf-mon"></b><span id="leaf-day"></span></span>
         <span class="app-name">Calendar</span><span class="app-sub" id="cal-sub">Dates and reminders</span>
       </button>
-      <button class="app owner-only" data-go="journal">
+      <button class="app owner-only" data-go="journal" data-hk="journal">
         <span class="tile-icon amber"><svg class="ic"><use href="#i-journal"/></svg></span>
         <span class="app-name">Journal</span><span class="app-sub">A few lines a day</span>
       </button>
-      <button class="app owner-only" data-go="board">
+      <button class="app owner-only" data-go="board" data-hk="board">
         <span class="tile-icon teal"><svg class="ic"><use href="#i-edit"/></svg></span>
         <span class="app-name">Whiteboard</span><span class="app-sub">Sketch and save</span>
       </button>
-      <button class="app owner-only" data-go="wishlist">
+      <button class="app owner-only" data-go="wishlist" data-hk="wishlist">
         <span class="tile-icon rose"><svg class="ic"><use href="#i-gift"/></svg></span>
         <span class="app-name">Wishlist</span><span class="app-sub" id="wl-sub">Things to buy</span>
       </button>
-      <a class="app" href="/backup" id="tile-backup">
+      <a class="app" href="/backup" id="tile-backup" data-hk="backup">
         <span class="tile-icon teal"><svg class="ic"><use href="#i-cloudup"/></svg></span>
         <span class="app-name">Backup</span><span class="app-sub tile-label">Send photos, videos and files to the PC</span>
       </a>
-      <button class="app owner-only" data-go="radar" id="tile-radar">
+      <button class="app owner-only" data-go="radar" id="tile-radar" data-hk="radar">
         <span class="tile-icon violet"><svg class="ic"><use href="#i-radar"/></svg></span>
         <span class="app-name">Visitors</span><span class="app-sub" id="radar-today">Loading…</span>
       </button>
       <!-- Remote PC (Dec 2026, his ask): opens Chrome Remote Desktop, which is set up on the PC; its own Google sign-in and PIN -->
-      <a class="app owner-only remote-pc" href="https://remotedesktop.google.com/access" target="_blank" rel="noopener" id="tile-remote">
+      <a class="app owner-only remote-pc" href="https://remotedesktop.google.com/access" target="_blank" rel="noopener" id="tile-remote" data-hk="remote">
         <span class="tile-icon blue"><svg class="ic"><use href="#i-pc"/></svg></span>
         <span class="app-name">Remote PC</span><span class="app-sub" id="remote-sub">Use your PC from anywhere</span>
       </a>
     </nav>
 
-    <div class="card memories need-photos" id="home-memories" hidden>
+    <div class="card memories need-photos" id="home-memories" data-hk="memories" hidden>
       <div class="memories-head"><span class="tile-label">On this day</span><span class="tile-label soft" id="home-memories-sub"></span></div>
       <div class="memories-strip" id="home-memories-strip"></div>
     </div>
 
-    <div class="shortcuts owner-only">
+    <div class="shortcuts owner-only" data-hk="links">
       <a class="chip" href="https://github.com/cryeteria16" target="_blank" rel="noopener">GitHub</a>
       <a class="chip" href="https://dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare</a>
       <a class="chip" href="/" target="_blank" rel="noopener">ibadhasan.com</a>
     </div>
+    <!-- Dec 2026 (his ask): move Home's cards and apps, like the widgets (js/home-edit.js) -->
+    <div class="home-end"><button type="button" class="h-edit-btn" id="home-edit">Edit Home</button></div>
     </div>
     <aside class="wcol" id="wcol-right" aria-label="More widgets" hidden></aside>
   </section>
@@ -277,20 +279,16 @@
   <section id="view-photos" class="view" aria-label="Gallery">
     <div class="page-head">
       <div class="page-title-wrap">
-        <button class="round" id="album-back" aria-label="All albums" hidden><svg class="ic"><use href="#i-back"/></svg></button>
         <h1 class="page-title" id="photos-title">Gallery</h1>
       </div>
       <div class="head-actions">
         <button class="pill-btn" id="photos-jump">Jump to</button>
         <button class="pill-btn owner-only" id="photos-select">Select</button>
-        <button class="round owner-only" id="album-menu" aria-label="Album options" hidden><svg class="ic"><use href="#i-more"/></svg></button>
         <button class="round accent owner-only" id="photos-backup" aria-label="Back up from this phone"><svg class="ic"><use href="#i-cloudup"/></svg></button>
       </div>
     </div>
     <div class="segmented" role="tablist" id="photos-seg">
       <button role="tab" class="seg active" data-seg="all" aria-selected="true">Library</button>
-      <button role="tab" class="seg" data-seg="albums" aria-selected="false">Albums</button>
-      <button role="tab" class="seg" data-seg="favs" aria-selected="false">Favourites</button>
       <button role="tab" class="seg need-movies" data-seg="videos" aria-selected="false">Videos</button>
       <button role="tab" class="seg owner-only" data-seg="site" aria-selected="false">Homepage</button>
     </div>
@@ -302,11 +300,11 @@
     </div>
 
     <div id="photos-grid" class="ph-wrap"></div>
-    <div id="albums-grid" class="albums" hidden></div>
     <div id="site-photos" hidden>
       <button class="btn btn-primary site-add" id="site-add"><svg class="ic"><use href="#i-plus"/></svg>Add from this phone</button>
       <div id="site-grid" class="ph-grid site-grid"></div>
     </div>
+    <p id="photos-foot" class="ph-foot" hidden></p>
     <div id="photos-more" class="ph-more" aria-hidden="true"></div>
     <input type="file" id="backup-input" accept="image/*,video/*" multiple hidden>
     <input type="file" id="site-input" accept="image/*" multiple hidden>
@@ -362,8 +360,6 @@
     </div>
     <div class="segmented" role="tablist" id="videos-seg" aria-label="Gallery">
       <button role="tab" class="seg need-photos" data-seg="all" aria-selected="false">Library</button>
-      <button role="tab" class="seg need-photos" data-seg="albums" aria-selected="false">Albums</button>
-      <button role="tab" class="seg need-photos" data-seg="favs" aria-selected="false">Favourites</button>
       <button role="tab" class="seg active" aria-selected="true">Videos</button>
       <button role="tab" class="seg owner-only" data-seg="site" aria-selected="false">Homepage</button>
     </div>
@@ -592,8 +588,6 @@
 <div id="select-bar" class="select-bar app-only" hidden>
   <span id="select-count">0 selected</span>
   <div class="select-actions">
-    <button class="round" id="sel-fav" aria-label="Favourite"><svg class="ic"><use href="#i-heart"/></svg></button>
-    <button class="round" id="sel-album" aria-label="Add to album"><svg class="ic"><use href="#i-album"/></svg></button>
     <button class="round" id="sel-site" aria-label="Show on homepage"><svg class="ic"><use href="#i-star"/></svg></button>
     <button class="round danger" id="sel-delete" aria-label="Delete"><svg class="ic"><use href="#i-x"/></svg></button>
   </div>
@@ -647,17 +641,16 @@
   <div class="lb-stage">
     <button class="round lb-nav" id="lb-prev" aria-label="Previous"><svg class="ic"><use href="#i-back"/></svg></button>
     <img id="lightbox-img" alt="">
+    <video id="lightbox-video" controls playsinline preload="metadata" hidden></video>
     <button class="round lb-nav" id="lb-next" aria-label="Next"><svg class="ic"><use href="#i-chev"/></svg></button>
   </div>
   <div class="lb-actions">
     <button class="lb-act" id="lb-original"><svg class="ic"><use href="#i-image"/></svg><span>Original</span></button>
-    <button class="lb-act" id="lb-fav" hidden><svg class="ic"><use href="#i-heart"/></svg><span>Favourite</span></button>
-    <button class="lb-act" id="lb-album" hidden><svg class="ic"><use href="#i-album"/></svg><span>Album</span></button>
     <button class="lb-act" id="lb-exhibit" hidden><svg class="ic"><use href="#i-star"/></svg><span>Homepage</span></button>
     <button class="lb-act danger" id="lb-delete"><svg class="ic"><use href="#i-x"/></svg><span>Delete</span></button>
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=36"></script>
+<script type="module" src="/js/lair.js?v=38"></script>
 </body>
 </html>

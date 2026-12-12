@@ -6,7 +6,7 @@
 // grid gliding forward with a tick under the finger, like The Lair's glass look (js/glass.js and its room styles).
 // Since Dec 2026 (his ask) computers get the gliding room too, with the bubble on top of it.
 {
-  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'css/glass.css?v=6'; document.head.append(css);
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'css/glass.css?v=7'; document.head.append(css);
   const room = import('./glass.js?v=8');
   if (matchMedia('(hover: hover) and (pointer: fine)').matches) room.then(() => import('./horizon-fx.js?v=6'));
 }

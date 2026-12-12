@@ -29,7 +29,7 @@
     document.head.appendChild(skin);
     if (glass) {
       root.setAttribute('data-glass', '');
-      var gl = document.createElement('link'); gl.rel = 'stylesheet'; gl.href = '/css/glass.css?v=6';
+      var gl = document.createElement('link'); gl.rel = 'stylesheet'; gl.href = '/css/glass.css?v=7';
       gl.setAttribute('blocking', 'render');                       // the page never shows without its glass
       document.head.appendChild(gl);
       // fetched at once and run as soon as the page is read, so the room is there on the first frame

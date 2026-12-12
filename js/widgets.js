@@ -82,8 +82,10 @@ function shell(id, i) {
 const bodyOf = (id) => document.querySelector(`.widget[data-w="${id}"] .w-body`);
 
 // ---------- edit mode, iPad style ----------
-function startEdit() { editing = true; document.body.classList.add('w-editing'); place(); }
-function stopEdit() { editing = false; document.body.classList.remove('w-editing'); fromDom(); place(); }
+// Edit widgets and Edit Home (js/home-edit.js) start and end together (event 'lair-edit')
+const tellHome = (on) => window.dispatchEvent(new CustomEvent('lair-edit', { detail: { on, from: 'widgets' } }));
+function startEdit(tell = true) { if (editing) return; editing = true; document.body.classList.add('w-editing'); place(); if (tell) tellHome(true); }
+function stopEdit(tell = true) { if (!editing) return; editing = false; document.body.classList.remove('w-editing'); fromDom(); place(); if (tell) tellHome(false); }
 function addMenu(side) {
   const hidden = Object.keys(CATALOG).filter((k) => CATALOG[k].ok() && !shownIds().includes(k));
   if (!hidden.length) return W.showToast('Every widget is already on Home.');
@@ -282,6 +284,7 @@ export function init(helpers) {
   window.addEventListener('lair-usage', () => paint('storage'));
   window.addEventListener('lair-desk', () => paint('coming'));
   TWO.addEventListener('change', place); ONE.addEventListener('change', place);
+  window.addEventListener('lair-edit', (e) => { if (e.detail?.from === 'widgets' || mode === 'none') return; if (e.detail?.on) startEdit(false); else stopEdit(false); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && W.current() === 'home') refresh(); });
   built = true;
   place();
