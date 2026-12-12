@@ -690,20 +690,49 @@ const BACKUP = '__backup__'; // the special "Back up" destination: the PC files 
 const fileKey = (f, dir) => `lair.up.${dir}|${f.name}|${f.size}|${f.lastModified}`;
 const newId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 
+// Windows cannot keep * ? : " < > | / \ in a file name, so the PC refused such files (Dec 2026: some songs).
+// They are swapped for look-alikes Windows allows (as yt-dlp does); the rest of the name stays as it was.
+const WIN_SWAP = { '*': '＊', '?': '？', ':': '：', '"': '＂', '<': '＜', '>': '＞', '|': '｜', '/': '⧸', '\\': '⧹' };
+function safeName(name) {
+  let n = String(name || '').replace(/[*?:"<>|/\\]/g, (c) => WIN_SWAP[c]).replace(/[\x00-\x1f]/g, '').trim();
+  n = n.replace(/^\.+/, '').replace(/[. ]+$/, '');
+  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i.test(n)) n = `_${n}`;
+  if (n.length > 180) { const ext = (/\.[^.]{1,10}$/.exec(n) || [''])[0]; n = n.slice(0, 180 - ext.length) + ext; }
+  return n || 'File';
+}
+
 function queueUploads(files, dir) {
   if (!files.length) return;
+  if (!uploading) for (let i = uploads.length - 1; i >= 0; i--) if (uploads[i].state === 'done' || uploads[i].state === 'error') uploads.splice(i, 1); // a new batch
   for (const f of files) uploads.push({ file: f, dir, sent: 0, state: 'waiting' });
   renderQueue(); runUploads();
 }
+// One line for the whole batch (his ask, Dec 2026): "Uploading 10 of 177", the file going now, one bar for all of it.
+// Files that failed are listed under it, so none is missed.
 function renderQueue() {
   const box = $('upload-queue');
-  const active = uploads.filter(u => u.state !== 'done' || Date.now() - u.doneAt < 4000);
-  box.hidden = !active.length;
-  box.innerHTML = active.map(u => {
-    const pct = u.file.size ? Math.floor((u.sent / u.file.size) * 100) : 100;
-    const label = u.state === 'done' ? 'Done' : u.state === 'error' ? esc(u.error) : u.state === 'waiting' ? 'Waiting' : u.state === 'retry' ? 'Reconnecting…' : `${pct}%`;
-    return `<div class="up-row ${u.state}"><div class="up-text"><span class="up-name">${esc(u.file.name)}</span><span>${label}</span></div><div class="bar"><div class="bar-fill" style="width:${pct}%"></div></div></div>`;
-  }).join('');
+  const busy = uploads.some(u => u.state !== 'done' && u.state !== 'error');
+  const recent = uploads.some(u => u.state === 'done' && Date.now() - u.doneAt < 4000);
+  const failed = uploads.filter(u => u.state === 'error');
+  box.hidden = !uploads.length || (!busy && !recent && !failed.length);
+  if (box.hidden) return;
+  const total = uploads.length, done = uploads.filter(u => u.state === 'done').length, dup = uploads.filter(u => u.state === 'done' && u.duplicate).length;
+  let size = 0, sent = 0;
+  for (const u of uploads) { if (u.state === 'error') continue; size += u.file.size; sent += u.state === 'done' ? u.file.size : Math.min(u.sent, u.file.size); }
+  const pct = size ? Math.floor((sent / size) * 100) : 100;
+  const now = uploads.find(u => u.state === 'sending' || u.state === 'retry');
+  const title = busy ? `Uploading ${Math.min(total, done + failed.length + 1).toLocaleString()} of ${total.toLocaleString()}`
+    : failed.length ? `${done.toLocaleString()} of ${total.toLocaleString()} uploaded` : total === 1 ? 'Uploaded' : `All ${total.toLocaleString()} uploaded`;
+  const sub = busy ? (now ? `${now.state === 'retry' ? 'Reconnecting… ' : ''}${now.file.name}` : 'Waiting…')
+    : failed.length ? `${failed.length} could not be uploaded` : dup ? `${dup.toLocaleString()} ${dup === 1 ? 'was' : 'were'} already there` : '';
+  const errs = failed.slice(0, 3).map(u => `<li><b>${esc(u.file.name)}</b> ${esc(u.error || 'Upload failed')}</li>`).join('')
+    + (failed.length > 3 ? `<li>and ${failed.length - 3} more</li>` : '');
+  box.innerHTML = `<div class="up-row ${busy ? 'sending' : failed.length ? 'error' : 'done'}">
+    <div class="up-text"><span class="up-name">${title}</span><span>${busy ? `${pct}%` : ''}${!busy && failed.length ? '<button class="up-close" type="button" aria-label="Close">×</button>' : ''}</span></div>
+    ${sub ? `<div class="up-cur">${esc(sub)}</div>` : ''}
+    <div class="bar"><div class="bar-fill" style="width:${pct}%"></div></div>
+    ${errs ? `<ul class="up-errs">${errs}</ul>` : ''}</div>`;
+  box.querySelector('.up-close')?.addEventListener('click', () => { for (let i = uploads.length - 1; i >= 0; i--) if (uploads[i].state === 'error' || uploads[i].state === 'done') uploads.splice(i, 1); renderQueue(); });
 }
 async function runUploads() {
   if (uploading) return; uploading = true;
@@ -722,14 +751,15 @@ async function uploadOne(u) {
   const key = fileKey(u.file, u.dir);
   const saved = store.get(key);
   const id = saved?.id || newId();
-  store.set(key, { id, dir: u.dir, name: u.file.name, size: u.file.size });
+  const name = safeName(u.file.name);
+  store.set(key, { id, dir: u.dir, name, size: u.file.size });
   u.state = 'sending'; renderQueue();
   try {
     if (saved) u.sent = (await api(`/api/drive/upload-status?id=${id}`)).received || 0;
     let tries = 0;
     while (true) {
       const end = Math.min(u.sent + CHUNK, u.file.size);
-      const qs = `id=${id}&dir=${encodeURIComponent(u.dir)}&name=${encodeURIComponent(u.file.name)}&size=${u.file.size}&offset=${u.sent}${u.dir === BACKUP ? `&backup=1&taken=${u.file.lastModified || ''}` : ''}`;
+      const qs = `id=${id}&dir=${encodeURIComponent(u.dir)}&name=${encodeURIComponent(name)}&size=${u.file.size}&offset=${u.sent}${u.dir === BACKUP ? `&backup=1&taken=${u.file.lastModified || ''}` : ''}`;
       try {
         const res = await fetchWithAuth(`${TUNNEL_URL}/api/drive/upload?${qs}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: u.file.slice(u.sent, end) });
         const data = await res.json().catch(() => ({}));

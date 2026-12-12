@@ -33,8 +33,8 @@ function gradient(c) {
   return f;
 }
 function build() {
-  dpr = Math.min(devicePixelRatio || 1, 2);
   W = innerWidth; H = innerHeight;
+  dpr = Math.min(devicePixelRatio || 1, W * H > 600000 ? 1.25 : 2);  // big screens: fewer pixels to repaint, thin lines look the same
   for (const c of [still, rows]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0); }
   hy = Math.round(H * (small.matches ? 0.17 : 0.24));
   top = hy - Math.round(H * 0.035);

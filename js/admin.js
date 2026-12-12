@@ -24,13 +24,11 @@ async function merge(key, patch, button) {
   setTimeout(() => { button.textContent = label; button.disabled = false; }, 1600);
 }
 
-// The Lair's glass look (Dec 2026, trial): kept on this device only, read by js/light.js when The Lair opens
+// The Lair's glass look (Dec 2026): on by itself with Horizon, kept per device, read by js/light.js when The Lair opens
 {
   const box = $('lair-glass');
-  try { box.checked = localStorage.getItem('lair.look') === 'glass'; } catch {}
-  box.addEventListener('change', () => {
-    try { if (box.checked) localStorage.setItem('lair.look', 'glass'); else localStorage.removeItem('lair.look'); } catch {}
-  });
+  try { const pick = localStorage.getItem('lair.look'); box.checked = pick === 'glass' || (document.documentElement.dataset.look === 'horizon' && pick !== 'plain'); } catch {}
+  box.addEventListener('change', () => { try { localStorage.setItem('lair.look', box.checked ? 'glass' : 'plain'); } catch {} });
 }
 
 (async () => {

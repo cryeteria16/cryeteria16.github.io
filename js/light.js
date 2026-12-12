@@ -10,15 +10,16 @@
   var horizon = false;
   // His own pick on this device wins (os.look); otherwise the site's default from Settings, as last seen (os.look.default).
   try { var mine = localStorage.getItem('os.look'); horizon = mine === 'horizon' || (!mine && localStorage.getItem('os.look.default') === 'horizon'); } catch (e) {}
-  // The Lair's glass look (Dec 2026, trial): Horizon's colours, then frosted glass over a moving grid (css/glass.css,
-  // js/glass.js). Only The Lair, only on a device that switched it on: Settings › The Lair on this device, or
-  // /lair?look=glass (/lair?look=plain turns it off again).
+  // The Lair's glass look (Dec 2026, his OK after the trial): frosted glass over a moving grid (css/glass.css, js/glass.js)
+  // is how Horizon looks in The Lair. Per device: Settings › The Lair on this device, or /lair?look=glass (also with
+  // Classic) and /lair?look=plain (Horizon without glass); kept as localStorage lair.look.
   var glass = false;
   if (/^\/lair(\.html)?\/?$/.test(location.pathname)) {
     try {
       var ask = /[?&]look=(glass|plain)\b/.exec(location.search);
-      if (ask) { if (ask[1] === 'glass') localStorage.setItem('lair.look', 'glass'); else localStorage.removeItem('lair.look'); }
-      glass = localStorage.getItem('lair.look') === 'glass';
+      if (ask) localStorage.setItem('lair.look', ask[1]);
+      var pick = localStorage.getItem('lair.look');
+      glass = pick === 'glass' || (horizon && pick !== 'plain');
     } catch (e) {}
   }
   if (glass) horizon = true;
@@ -28,11 +29,11 @@
     document.head.appendChild(skin);
     if (glass) {
       root.setAttribute('data-glass', '');
-      var gl = document.createElement('link'); gl.rel = 'stylesheet'; gl.href = '/css/glass.css?v=1';
+      var gl = document.createElement('link'); gl.rel = 'stylesheet'; gl.href = '/css/glass.css?v=2';
       document.head.appendChild(gl);
     }
     document.addEventListener('DOMContentLoaded', function () {
-      var fx = document.createElement('script'); fx.type = 'module'; fx.src = glass ? '/js/glass.js?v=1' : '/js/horizon-fx.js?v=3';
+      var fx = document.createElement('script'); fx.type = 'module'; fx.src = glass ? '/js/glass.js?v=2' : '/js/horizon-fx.js?v=3';
       document.body.appendChild(fx);
     });
   }

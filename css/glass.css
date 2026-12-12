@@ -4,9 +4,9 @@
    js/light.js then sets <html data-look="horizon" data-glass> and loads horizon-skin.css, this file and
    js/glass.js (the moving grid behind the page, the dock's sliding dot, the ticks, a sheet you can pull down).
    Every rule starts with :root[data-glass] so it wins over lair.css and horizon-skin.css.
-   Phones (his iPhone runs hot): only the small floating pieces (dock, top buttons, toasts, the music player) get a live
-   blur; panels and sheets are a little more solid instead, which reads the same over the dark grid. Computers with a
-   mouse get the real frosted blur everywhere. */
+   Only the small floating pieces (dock, top buttons, toasts, the music player) get a live blur; panels and sheets are
+   tinted glass without blur, which reads the same over the dark grid. Phones: his iPhone runs hot. Computers: a blur
+   over the moving room is redone every frame, and with blur on every panel his laptop lagged (Dec 2026). */
 
 :root[data-glass] {
   --tb: 76px;                                                     /* room the floating dock needs at the bottom */
@@ -40,8 +40,9 @@
   --well: rgba(13, 19, 32, .07);
 }
 @media (hover: hover) and (pointer: fine) {
-  :root[data-glass] { --glass: rgba(20, 26, 33, .52); --glass-sheet: rgba(16, 21, 27, .8); --glass-bar: rgba(20, 26, 33, .5); --glass-blur: blur(22px) saturate(1.5); --bar-blur: blur(22px) saturate(1.5); }
-  :root[data-glass][data-light="day"] { --glass: rgba(255, 255, 255, .55); --glass-sheet: rgba(255, 255, 255, .82); --glass-bar: rgba(255, 255, 255, .55); }
+  /* computers: a touch more see-through than phones, still no blur on the big panels */
+  :root[data-glass] { --glass: rgba(16, 21, 27, .8); --glass-sheet: rgba(14, 18, 24, .96); --bar-blur: blur(14px) saturate(1.4); }
+  :root[data-glass][data-light="day"] { --glass: rgba(255, 255, 255, .82); --glass-sheet: rgba(252, 252, 250, .97); }
 }
 @supports (transition-timing-function: linear(0, 1)) {
   /* a real spring: overshoots a little and settles */
