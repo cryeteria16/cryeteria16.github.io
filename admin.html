@@ -10,7 +10,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Settings · The Lair</title>
 <script src="/js/light.js?v=14"></script>
-<link rel="stylesheet" href="/css/admin.css?v=11">
+<link rel="stylesheet" href="/css/admin.css?v=12">
 </head>
 <body>
 <div class="wallpaper" aria-hidden="true"></div>
@@ -96,6 +96,12 @@
     <section class="group" id="person-extras">
       <label class="row"><span class="meta"><span>Resume music on their Home</span><small>Their last song, where they stopped. Needs Music above.</small></span><input type="checkbox" class="switch" value="music-resume"></label>
     </section>
+    <section class="group" id="person-legacy">
+      <label class="row"><span class="meta"><span>Keep for later (legacy access)</span><small>Their sign-in stays shut. It opens only if you haven't used The Lair for the time below, and shuts again the day you come back.</small></span><input type="checkbox" class="switch" id="legacy-on"></label>
+      <label class="row" id="legacy-months-row" hidden><span>Opens after you've been away</span><select id="legacy-months"><option value="1">1 month</option><option value="3">3 months</option><option value="6" selected>6 months</option><option value="12">1 year</option><option value="24">2 years</option></select></label>
+      <label class="row field" id="legacy-note-row" hidden><span>A letter for them (shown on their Home, optional)</span><textarea id="legacy-note" rows="5" maxlength="4000" placeholder="What you'd want them to know."></textarea></label>
+    </section>
+    <p class="note" id="legacy-hint" hidden>Give them the username and password now; it simply won't work until then. Files in the Vault need the PC to be on at that time, so the letter is the part that always works. Tick the areas and folders for them above.</p>
     <p class="note">Single folders: any folder in your Vault, phone backups too. <b>Look only</b>: open, play and download. <b>Look and add</b>: also put new files and folders in. <b>Full</b>: also rename and delete inside it. A folder inside a shared one can be given a lower level. They find these in their Vault; photos in Photos or Backups also show in their Gallery.</p>
     <section class="group" id="person-folders"></section>
     <button class="btn btn-glass" type="button" id="person-add-folder">Share a folder</button>
@@ -170,6 +176,6 @@
   </details>
 </main>
 
-<script type="module" src="/js/admin.js?v=15"></script>
+<script type="module" src="/js/admin.js?v=16"></script>
 </body>
 </html>

@@ -164,15 +164,24 @@ function applyWho() {
   }
 }
 applyWho();
+// Legacy access (Dec 2026): someone whose sign-in opened because the owner has been away sees his letter on their Home
+function showLetter() {
+  let card = $('legacy-letter');
+  if (!isPerson() || !who.letter) { card?.remove(); return; }
+  if (!card) { card = document.createElement('section'); card.id = 'legacy-letter'; card.className = 'card letter-card'; document.querySelector('#view-home .hero')?.after(card); }
+  card.innerHTML = '<h3>A letter for you</h3><p></p>';
+  card.querySelector('p').textContent = who.letter;
+}
+showLetter();
 // Ask the helper who this session belongs to. Returns false when the session is no longer good.
 async function checkWho() {
   const r = await fetchWithAuth(`${EDGE}/auth/check`);
   if (r.status === 401) return false;
   if (!r.ok) return true;
   const d = await r.json().catch(() => ({}));
-  const next = d.role === 'person' && d.person ? { role: 'person', username: d.person.username, name: d.person.name, areas: d.person.areas || [], folders: d.person.folders || [], extras: d.person.extras || [] } : { role: 'owner' };
+  const next = d.role === 'person' && d.person ? { role: 'person', username: d.person.username, name: d.person.name, areas: d.person.areas || [], folders: d.person.folders || [], extras: d.person.extras || [], ...(d.person.letter ? { letter: String(d.person.letter) } : {}) } : { role: 'owner' };
   const changed = JSON.stringify(next) !== JSON.stringify(who);
-  who = next; store.set(WHO_KEY, who); applyWho();
+  who = next; store.set(WHO_KEY, who); applyWho(); showLetter();
   if (changed && booted) location.reload(); // what they may see changed: start again with the right parts
   return true;
 }

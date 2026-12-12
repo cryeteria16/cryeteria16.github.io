@@ -240,6 +240,10 @@ $('btn-logout-others').addEventListener('click', async (e) => {
 // ---- People: others the owner lets into The Lair ----
 const AREA_NAMES = { photos: 'Photos', files: 'Files', movies: 'Videos', documents: 'Documents', music: 'Music' };
 let people = []; let editing = null; // the person being changed, or null when adding
+const monthsWord = (n) => (n === 12 ? '1 year' : n === 24 ? '2 years' : `${n} ${n === 1 ? 'month' : 'months'}`);
+function legacyShow() { const on = $('legacy-on').checked; $('legacy-months-row').hidden = !on; $('legacy-note-row').hidden = !on; $('legacy-hint').hidden = !on; }
+$('legacy-on').addEventListener('change', legacyShow);
+const legacyValue = () => ($('legacy-on').checked ? { months: Number($('legacy-months').value) || 6, note: $('legacy-note').value.trim() } : null);
 async function loadPeople() {
   const box = $('people-list');
   try { people = (await edge('/people')).people || []; } catch { box.innerHTML = '<div class="row"><span class="soft">Could not load.</span></div>'; return; }
@@ -254,6 +258,7 @@ async function loadPeople() {
     const nf = (p.folders || []).length;
     if (nf) areas.push(`${nf} ${nf === 1 ? 'folder' : 'folders'}`);
     what.textContent = `${areas.length ? areas.join(', ') : 'Only their own folder'} · ${p.devices ? `signed in on ${p.devices} ${p.devices === 1 ? 'device' : 'devices'}` : p.lastSeen ? `last in ${fmtDate(p.lastSeen)}` : 'not signed in yet'}`;
+    if (p.legacy) what.textContent = `Kept for later: ${p.legacyOpen ? 'OPEN NOW (you have been away long enough)' : `opens after ${monthsWord(p.legacy.months)} away`} · ${what.textContent}`;
     meta.append(name, what);
     const ed = document.createElement('button'); ed.className = 'edit'; ed.textContent = 'Change';
     ed.addEventListener('click', () => openPersonForm(p));
@@ -272,6 +277,11 @@ function openPersonForm(p = null) {
   document.querySelectorAll('#person-areas input').forEach((c) => { c.checked = p ? p.areas.includes(c.value) : false; });
   shareList = p ? (p.folders || []).map((f) => ({ ...f })) : [];
   document.querySelectorAll('#person-extras input').forEach((c) => { c.checked = p ? (p.extras || []).includes(c.value) : false; });
+  $('legacy-on').checked = !!(p && p.legacy);
+  const lm = String(p && p.legacy ? p.legacy.months : 6);
+  if (![...$('legacy-months').options].some((o) => o.value === lm)) $('legacy-months').add(new Option(monthsWord(Number(lm)), lm));
+  $('legacy-months').value = lm; $('legacy-note').value = p && p.legacy ? p.legacy.note || '' : '';
+  legacyShow();
   renderShares(); $('folder-pick').hidden = true; $('person-add-folder').hidden = false;
   $('person-save').textContent = p ? 'Save' : 'Add';
   $('person-more').hidden = !p;
@@ -292,11 +302,11 @@ $('person-form').addEventListener('submit', async (e) => {
   btn.disabled = true;
   try {
     if (editing) {
-      const body = { name: $('person-name').value.trim(), areas, folders: shareList, extras };
+      const body = { name: $('person-name').value.trim(), areas, folders: shareList, extras, legacy: legacyValue() };
       if (password) body.password = password;
       await edge(`/people/${encodeURIComponent(editing.id)}`, { method: 'PATCH', body: JSON.stringify(body) });
     } else {
-      await edge('/people', { method: 'POST', body: JSON.stringify({ name: $('person-name').value.trim(), username: $('person-username').value.trim(), password, areas, folders: shareList, extras }) });
+      await edge('/people', { method: 'POST', body: JSON.stringify({ name: $('person-name').value.trim(), username: $('person-username').value.trim(), password, areas, folders: shareList, extras, legacy: legacyValue() }) });
     }
     closePersonForm(); loadPeople();
   } catch (e2) { err.textContent = e2.message; }

@@ -1104,3 +1104,8 @@ body.h-editing #view-home .home-main > [data-hk]:not([hidden])::before {
 .ph-sec[open] > summary::after { transform: rotate(90deg); }
 .ph-in { padding: 0 2px 14px; }
 .ph-in .card.group { margin: 10px 0; }
+
+/* Legacy access: the owner's letter on that person's Home */
+.letter-card { padding: 16px 18px; margin: 14px 0; }
+.letter-card h3 { margin: 0 0 8px; font-size: 15px; }
+.letter-card p { margin: 0; white-space: pre-wrap; line-height: 1.55; }
