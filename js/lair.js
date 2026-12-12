@@ -147,7 +147,7 @@ const may = (area) => !isPerson() || (who.areas || []).includes(area) || (area =
 const VIEW_AREA = { photos: 'photos', videos: 'movies', documents: 'documents', music: 'music' };
 const DESK_VIEWS = ['calendar', 'journal', 'board', 'wishlist']; // his own desk things (js/desk.js), owner only
 const BOOK_VIEWS = ['books', 'reader']; // his ebooks (js/books.js), owner only
-const viewAllowed = (v) => (v === 'radar' || DESK_VIEWS.includes(v) || BOOK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
+const viewAllowed = (v) => (v === 'radar' || v === 'drives' || DESK_VIEWS.includes(v) || BOOK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
 function applyWho() {
   document.body.classList.toggle('person', isPerson());
   for (const a of ['photos', 'files', 'movies', 'documents', 'music']) document.body.classList.toggle(`no-${a}`, !may(a));
@@ -178,11 +178,12 @@ async function checkWho() {
 }
 
 // ================= navigation =================
-const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', 'search', ...DESK_VIEWS, ...BOOK_VIEWS];
+const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', 'search', 'drives', ...DESK_VIEWS, ...BOOK_VIEWS];
 const onOpen = {}; // view -> run once when first shown
 let current = 'home';
 document.body.dataset.view = 'home'; // css/lair.css widens Home for the widget columns
 function openView(target) {
+  if (target === 'drives#start') { openView('drives'); driveCommand('start'); return; } // Search › Start a drive
   if (!VIEWS.includes(target) || !viewAllowed(target)) target = 'home';
   if (current === 'reader' && target !== 'reader') booksMod?.leave(); // keep the place in the book
   current = target;
@@ -192,11 +193,12 @@ function openView(target) {
   document.querySelectorAll('.tab[data-target]').forEach(t => { const on = t.dataset.target === target || (t.dataset.also || '').split(' ').includes(target); t.classList.toggle('active', on); if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === `view-${target}`));
   if (onOpen[target]) { const fn = onOpen[target]; delete onOpen[target]; fn(); }
-  if (target === 'home') { pollStatus(); paintBooksTile(); showResume(); widgetsMod?.shown(); }
+  if (target === 'home') { pollStatus(); paintBooksTile(); paintDrivesTile(); showResume(); widgetsMod?.shown(); }
   if (target === 'radar') loadRadar();
   if (target === 'documents' && docsReady) { renderDates(); loadDocs(); }
   if (target === 'music' && music) music.shown();
   if (DESK_VIEWS.includes(target)) loadDesk().then((m) => { if (current === target) m.show(target); }).catch(() => showToast('Could not open that. Check your connection.', 'error'));
+  if (target === 'drives') loadDrives().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Drives. Check your connection.', 'error'));
   if (BOOK_VIEWS.includes(target)) loadBooks().then((m) => { if (current === target) m.show(target); }).catch(() => showToast('Could not open Books. Check your connection.', 'error'));
   if (target === 'search') { const q = searchWant; searchWant = undefined; loadSearch().then((m) => { if (current === 'search') m.show(q); }).catch(() => showToast('Could not open Search. Check your connection.', 'error')); }
   history.replaceState(null, '', target === 'home' ? location.pathname : `#${target}`);
@@ -235,7 +237,7 @@ function signedIn() {
 // the helper or on the PC (Dec 2026). What exists only on this device stays: the whiteboard, journal words not saved yet,
 // where videos were stopped and unfinished uploads.
 function forgetDevice() {
-  for (const k of ['lair.clip', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent']) store.del(k);
+  for (const k of ['lair.clip', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars']) store.del(k);
   try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('lair.music.last')) localStorage.removeItem(k); } } catch {}
 }
 function signedOut(message = '') {
@@ -302,12 +304,14 @@ function boot() {
   onOpen.music = initMusic;
   $('tile-clip').addEventListener('click', clipSheet);
   if (!isPerson()) loadDates();
+  paintDrivesTile();
   if (!isPerson()) setTimeout(() => loadDesk().catch(() => {}), 1200); // fills in the Calendar button on Home
   bindLightbox();
   if (may('photos')) loadMemories();
   const params = new URLSearchParams(location.search);
   const want = location.hash.replace('#', '').replace(/^theater$/, 'videos'); // old links to Theater
   if (params.get('share') === 'true') { history.replaceState({}, '', location.pathname); openView('vault'); }
+  else if (driveFromHash()) { /* started or stopped a drive */ }
   else if (VIEWS.includes(want)) openView(want);
 }
 
@@ -2030,8 +2034,44 @@ function loadBooks() {
   booksReady.catch(() => { booksReady = null; });
   return booksReady;
 }
+// ================= Drives (their own file, js/drives.js, loaded the first time Drives is opened) =================
+const DRIVES_JS = './drives.js?v=1';
+let drivesReady = null; let drivesMod = null;
+function loadDrives() {
+  drivesReady ||= import(DRIVES_JS).then((m) => {
+    m.init({ $, esc, icon, store, newId, edge, edgeJSON, showToast, showConfirm, openSheet, closeSheet, actionSheet, onSheetClose, openView, current: () => current });
+    drivesMod = m; return m;
+  });
+  drivesReady.catch(() => { drivesReady = null; });
+  return drivesReady;
+}
+// Home's Drives button: km this month from the last list on this device (the page itself loads only when opened)
+function paintDrivesTile() {
+  if (drivesMod) { drivesMod.paintHome(); return; }
+  const sub = $('dr-sub'); if (!sub || isPerson()) return;
+  if (store.get('lair.drive.live')) { sub.textContent = 'A drive is not finished'; return; }
+  const list = store.get('lair.drives') || []; if (!list.length) return;
+  const now = new Date(); const ym = now.toLocaleDateString('en-CA', { timeZone: tz }).slice(0, 7);
+  const km = list.filter((d) => dayKey(d.started).startsWith(ym)).reduce((n, d) => n + d.km, 0);
+  sub.textContent = `${km >= 100 ? Math.round(km) : km.toFixed(1)} km this month`;
+}
+// #drive-start:<car> and #drive-stop, e.g. from his iPhone Shortcut when the car's Bluetooth joins or leaves
+function driveCommand(what, car = '') {
+  if (isPerson()) return;
+  loadDrives().then((m) => m.command(what, car)).catch(() => showToast('Could not open Drives. Check your connection.', 'error'));
+}
+function driveFromHash() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  const m = /^drive-(start|stop)(?::(.*))?$/.exec(h); if (!m) return false;
+  history.replaceState(null, '', location.pathname + location.search);
+  if (m[1] === 'start') openView('drives');
+  driveCommand(m[1], m[2] || '');
+  return true;
+}
+window.addEventListener('hashchange', () => { if (booted) driveFromHash(); });
+
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=4';
+const SEARCH_JS = './search.js?v=5';
 let searchReady = null; let searchWant;
 function loadSearch() {
   searchReady ||= import(SEARCH_JS).then((m) => {
@@ -2090,7 +2130,7 @@ paintBooksTile();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, ...mine] });
   }).catch(() => {});
 }
 

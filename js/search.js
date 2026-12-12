@@ -157,6 +157,8 @@ function places() {
     { label: 'Calendar', words: 'calendar dates events birthdays reminders', icon: 'cal', go: 'calendar', ok: !p },
     { label: "Write today's journal", words: 'journal diary today write entry', icon: 'book', go: 'journal', ok: !p },
     { label: 'Whiteboard', words: 'whiteboard draw sketch board', icon: 'edit', go: 'board', ok: !p },
+    { label: 'Drives', words: 'drives driving car cars km kilometres mileage odometer map routes trips', icon: 'car', go: 'drives', ok: !p },
+    { label: 'Start a drive', words: 'start drive record driving trip car', icon: 'car', run: () => L.openView('drives#start'), ok: !p },
     { label: 'Wishlist', words: 'wishlist wish buy shopping want', icon: 'gift', go: 'wishlist', ok: !p },
     { label: 'Clipboard', words: 'clipboard copy paste text links', icon: 'clip', run: () => L.clipSheet(), ok: !p },
     { label: 'Visitors', words: 'visitors radar website who visited', icon: 'radar', go: 'radar', ok: !p },
