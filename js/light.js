@@ -36,7 +36,7 @@
       var gs = document.createElement('script'); gs.type = 'module'; gs.src = '/js/glass.js?v=8';
       document.head.appendChild(gs);
     } else document.addEventListener('DOMContentLoaded', function () {
-      var fx = document.createElement('script'); fx.type = 'module'; fx.src = '/js/horizon-fx.js?v=5';
+      var fx = document.createElement('script'); fx.type = 'module'; fx.src = '/js/horizon-fx.js?v=6';
       document.body.appendChild(fx);
     });
   }

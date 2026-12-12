@@ -170,6 +170,9 @@ function places() {
 
 // ================= the helper's data (owner only), read once and kept for a few minutes =================
 let notes = null; let notesAt = 0; let notesLoading = null;
+// Journal months are fetched once per visit; later reads only ask for this month and last month again (Dec 2026: it
+// fetched every month of the journal again every 5 minutes, a lot of data on a phone after a few years).
+const monthCache = new Map();
 async function loadNotes() {
   if (L.isPerson()) return null;
   if (notes && Date.now() - notesAt < 5 * 60_000) return notes;
@@ -179,10 +182,13 @@ async function loadNotes() {
     const [cal, wish, clip, months] = await Promise.all([get('/data/calendar'), get('/data/wishlist'), get('/data/clipboard'), L.edge('/journal/months').then((d) => d.months || []).catch(() => [])]);
     const journal = {};
     const list = months.filter((m) => /^\d{4}-\d{2}$/.test(m));
-    for (let i = 0; i < list.length; i += 6) {
-      const got = await Promise.all(list.slice(i, i + 6).map((ym) => get(`/data/journal-${ym}`)));
-      got.forEach((v) => { if (v.days && typeof v.days === 'object') Object.assign(journal, v.days); });
+    const now = L.dayKey(Date.now()).slice(0, 7), prev = L.dayKey(Date.now() - 32 * 86400000).slice(0, 7);
+    const need = list.filter((ym) => !monthCache.has(ym) || ym === now || ym === prev);
+    for (let i = 0; i < need.length; i += 6) {
+      const got = await Promise.all(need.slice(i, i + 6).map((ym) => get(`/data/journal-${ym}`)));
+      got.forEach((v, j) => monthCache.set(need[i + j], v.days && typeof v.days === 'object' ? v.days : {}));
     }
+    for (const ym of list) Object.assign(journal, monthCache.get(ym) || {});
     notes = {
       cal: Array.isArray(cal.items) ? cal.items.filter((e) => e && e.title && e.date) : [],
       wish: Array.isArray(wish.items) ? wish.items.filter((w) => w && w.name) : [],
@@ -272,7 +278,7 @@ async function run() {
   if (me !== S.seq) return;
   const snips = new Map((d?.items || []).filter((i) => i.snippet).map((i) => [i.path, i.snippet])); // words found inside a file that is also found by name
   S.pcNote = '';
-  if (r?.error) S.pcNote = r.error.offline ? 'Your PC is asleep, so files, photos, videos and songs could not be searched.' : r.error.name === 'AbortError' ? '' : r.error.message;
+  if (r?.error) S.pcNote = r.error.offline ? 'Your PC is asleep, so files, photos, videos and songs could not be searched.' : r.error.message;
   if (r && !r.error) {
     const items = r.items || [];
     const isBook = (it) => it.type === 'file' && /^Files\/Books\/[^/]+\.(epub|pdf)$/i.test(it.path) && !L.isPerson();
@@ -448,7 +454,7 @@ async function openHit(h) {
     case 'folder': return L.openFolder(h.it.path);
     case 'file': {
       const it = h.it;
-      if (h.k === 'image') return L.openLightbox(it, S.groups.find((g) => g.key === 'photos')?.hits.map((x) => x.it) || [it]);
+      if (h.k === 'image') return L.openLightbox(it, S.groups.find((g) => g.key === 'photos')?.hits.map((x) => x.it) || [it], 'search');
       if (h.k === 'video') return L.playVideo(it);
       if (h.k === 'book') return L.openBook(it);
       return L.openItem(it);

@@ -22,8 +22,12 @@
     try { if (url) localStorage.setItem(KEY, url); else localStorage.removeItem(KEY); } catch (e) {}
     use(url || '');
   };
-  try { if (sessionStorage.getItem(KEY + '.asked')) return; sessionStorage.setItem(KEY + '.asked', '1'); } catch (e) {}
-  fetch(EDGE + '/public/site').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+  try { if (sessionStorage.getItem(KEY + '.asked')) return; } catch (e) {}
+  // The homepage reads the same answer (window.siteData), so it is asked for once. The visit only counts as asked once an
+  // answer came (Dec 2026: going on to /horizon cut the request short, and the icon then never updated there).
+  window.siteData = fetch(EDGE + '/public/site').then(function (r) { if (!r.ok) throw new Error('site ' + r.status); return r.json(); });
+  window.siteData.then(function (d) {
+    try { sessionStorage.setItem(KEY + '.asked', '1'); } catch (e) {}
     if (!d || !d.profile) return;
     var url = typeof d.profile.iconUrl === 'string' && d.profile.iconUrl.indexOf('/public/icon') === 0 ? EDGE + d.profile.iconUrl : '';
     if (url !== (mine || '')) window.siteIcon(url);

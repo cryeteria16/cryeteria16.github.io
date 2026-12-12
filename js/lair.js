@@ -9,7 +9,7 @@ const CHUNK = 8 * 1024 * 1024; // uploads go in 8 MB pieces (Cloudflare limits e
 
 // ================= helpers =================
 const $ = (id) => document.getElementById(id);
-// Escape text from elsewhere (file names, visitor logs, watchlist) before it goes into HTML
+// Escape text from elsewhere (file names, visitor logs, notes) before it goes into HTML
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const icon = (name, cls = '') => `<svg class="ic ${cls}"><use href="#i-${name}"/></svg>`;
 const fmtBytes = (b) => {
@@ -36,7 +36,7 @@ document.addEventListener('click', (e) => { if (navigator.vibrate && e.target.cl
 
 function showToast(msg, type = 'info') {
   const t = document.createElement('div');
-  t.className = `toast glass-solid ${type}`;
+  t.className = `toast ${type}`;
   const d = document.createElement('span'); d.className = 'dot';
   const s = document.createElement('span'); s.textContent = msg;
   t.append(d, s);
@@ -74,13 +74,23 @@ function askText(title, value = '', okText = 'OK', placeholder = '') {
     $('btn-prompt-cancel').onclick = () => done(null);
   });
 }
+// onSheetClose: things to do however a sheet goes away (Close, a tap outside, Escape, pulled down, or another sheet
+// taking its place). A closed sheet is emptied once it has faded, so nothing in it keeps moving (Dec 2026: the weather
+// sheet's icon went on playing after it closed).
+let sheetHooks = [];
+const onSheetClose = (fn) => sheetHooks.push(fn);
+const runSheetHooks = () => { const h = sheetHooks; sheetHooks = []; for (const fn of h) { try { fn(); } catch {} } };
 function openSheet(title, html) {
+  runSheetHooks();
   $('sheet-title').textContent = title;
   $('sheet-body').innerHTML = html;
   openOverlay($('sheet'));
   return $('sheet-body');
 }
-function closeSheet() { closeOverlay($('sheet')); setTimeout(() => { $('sheet-cancel').textContent = 'Close'; }, 300); }
+function closeSheet() {
+  runSheetHooks(); closeOverlay($('sheet'));
+  setTimeout(() => { $('sheet-cancel').textContent = 'Close'; if (!$('sheet').classList.contains('active')) $('sheet-body').innerHTML = ''; }, 300);
+}
 $('sheet-cancel').addEventListener('click', closeSheet);
 $('sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
 // Buttons in a sheet: [{ label, icon, danger, run }]
@@ -220,8 +230,15 @@ function signedIn() {
   document.body.classList.remove('signed-out', 'auth-pending');
   if (!booted) { booted = true; boot(); }
 }
+// On Lock or being signed out: the copies of private things kept for speed leave this device; they are all kept safe in
+// the helper or on the PC (Dec 2026). What exists only on this device stays: the whiteboard, journal words not saved yet,
+// where videos were stopped and unfinished uploads.
+function forgetDevice() {
+  for (const k of ['lair.clip', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent']) store.del(k);
+  try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('lair.music.last')) localStorage.removeItem(k); } } catch {}
+}
 function signedOut(message = '') {
-  session.clear(); store.del(WHO_KEY); store.del('lair.clip'); store.del('lair.shelf');
+  session.clear(); store.del(WHO_KEY); forgetDevice();
   if (booted) { location.reload(); return; }
   $('signin-error').textContent = message;
   document.body.classList.add('signed-out'); document.body.classList.remove('auth-pending');
@@ -267,7 +284,7 @@ async function offerFaceId() {
 $('btn-signout').addEventListener('click', async () => {
   if (!(await showConfirm('Lock The Lair?', 'You will need your password to come back in on this device.', 'Lock'))) return;
   try { await fetchWithAuth(`${EDGE}/auth/logout`, { method: 'POST' }); } catch {}
-  session.clear(); store.del(WHO_KEY); store.del('lair.clip'); store.del('lair.shelf'); location.reload();
+  session.clear(); store.del(WHO_KEY); forgetDevice(); location.reload();
 });
 
 function boot() {
@@ -327,9 +344,10 @@ async function pollStatus() {
   } catch (e) {
     if (e.offline) $('pc-pill-text').textContent = 'No internet';
   }
-  statusTimer = setTimeout(pollStatus, current === 'home' ? 30000 : 120000);
+  // only while Home is on screen (Dec 2026: it went on every 2 minutes on every page); opening Home asks again
+  if (current === 'home') statusTimer = setTimeout(pollStatus, 30000);
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pollStatus(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && current === 'home') pollStatus(); });
 
 // The Vault tile is a ring (Dec 2026, his ask): one coloured part per folder (Files, Photos, Videos, Music, Backups, People)
 const RING_NAMES = { Movies: 'Videos', Backups: 'Phone backups' };
@@ -409,12 +427,10 @@ $('btn-connect-pc').addEventListener('click', async () => {
 async function loadRadar() {
   let visits;
   try { visits = (await edge('/radar')).visits || []; }
-  catch { $('radar-cities').textContent = 'Could not load'; $('radar-today').textContent = 'Could not load'; $('radar-feed').innerHTML = '<p class="soft pad">Could not load visitors.</p>'; return; }
+  catch { $('radar-today').textContent = 'Could not load'; $('radar-feed').innerHTML = '<p class="soft pad">Could not load visitors.</p>'; return; }
   const today = dayKey(Date.now());
   const todays = visits.filter(v => dayKey(v.at) === today);
-  const cities = [...new Set(todays.map(v => v.city).filter(Boolean))];
   $('radar-today').textContent = todays.length === 1 ? '1 visitor today' : `${todays.length} visitors today`;
-  $('radar-cities').textContent = cities.length ? cities.slice(0, 3).join(', ') + (cities.length > 3 ? ` +${cities.length - 3}` : '') : visits.length ? `Last visit ${ago(visits[0].at)}` : 'No visitors yet';
 
   const feed = $('radar-feed');
   if (!visits.length) { feed.innerHTML = '<p class="soft pad">No visitors yet.</p>'; return; }
@@ -511,7 +527,7 @@ async function loadDrive(path = drivePath) {
     $('drive-add').disabled = !!e.offline;
     if (e.offline) { $('drive-title').textContent = 'Vault'; $('drive-crumbs').textContent = ''; $('drive-back').hidden = true; $('drive-usage-text').textContent = 'PC asleep'; }
     list.innerHTML = e.offline
-      ? `<div class="offline"><span class="tile-icon violet">${icon('moon')}</span><strong>Your PC is asleep</strong><p>Your files live on it, so they come back when it's on. Settings still work.</p><button class="btn btn-glass" id="btn-retry-vault">Try again</button></div>`
+      ? `<div class="offline"><span class="tile-icon violet">${icon('moon')}</span><strong>Your PC is asleep</strong><p>Your files live on it, so they come back when it's on. Settings still work.</p><button class="btn" id="btn-retry-vault">Try again</button></div>`
       : `<p class="empty">${esc(e.message)}</p>`;
     $('btn-retry-vault')?.addEventListener('click', () => loadDrive(path));
   }
@@ -700,7 +716,8 @@ function showLightboxItem() {
   $('lightbox-name').textContent = [lbSource === 'photos' && item.taken ? takenWhen(item.taken) : item.modified ? whenLabel(item.modified) : '', item.name, fmtBytes(item.size)].filter(Boolean).join(' · ');
   $('lb-prev').style.visibility = $('lb-next').style.visibility = lbList.length > 1 ? 'visible' : 'hidden';
   $('lb-original').onclick = () => window.open(TUNNEL_URL + item.url, '_blank', 'noopener');
-  $('lb-delete').hidden = isPerson() && (lbSource === 'photos' || driveCan !== 'edit');
+  // others: Delete only on a Vault folder they may change (a photo opened from Search may be the owner's; Dec 2026)
+  $('lb-delete').hidden = isPerson() && (lbSource !== 'vault' || driveCan !== 'edit');
   $('lb-delete').onclick = async () => {
     if (!(await deleteItem(item, lbSource === 'photos' ? () => photosRemoved([item.path]) : undefined))) return;
     lbList.splice(lbIndex, 1);
@@ -921,7 +938,7 @@ async function loadPhotos(more) {
   } catch (e) {
     if (me !== phToken) return;
     if (!more) grid.innerHTML = e.offline
-      ? `<div class="ph-empty"><span class="tile-icon violet">${icon('moon')}</span><strong>Your PC is asleep</strong>Your photos live on it, so they come back when it's on.<br><button class="btn btn-glass" id="ph-retry">Try again</button></div>`
+      ? `<div class="ph-empty"><span class="tile-icon violet">${icon('moon')}</span><strong>Your PC is asleep</strong>Your photos live on it, so they come back when it's on.<br><button class="btn" id="ph-retry">Try again</button></div>`
       : `<p class="ph-empty">${esc(e.message)}</p>`;
     $('ph-retry')?.addEventListener('click', () => loadPhotos(false));
     if (phSeg !== 'site') $('photos-sub').textContent = '';
@@ -1136,7 +1153,7 @@ async function loadAlbums() {
   const card = (cover, name, count, attrs, extra = '') => `<button class="album" ${attrs}><span class="album-cover ${extra}">${cover ? `<img src="${esc(TUNNEL_URL + cover)}" alt="" loading="lazy">` : icon(extra === 'new' ? 'plus' : 'album')}</span><span class="album-name">${esc(name)}</span><span class="album-count">${esc(count)}</span></button>`;
   box.innerHTML = card(data.favourites.cover, 'Favourites', `${data.favourites.count}`, 'data-favs="1"')
     + data.albums.map(a => card(a.cover, a.name, `${a.count}`, `data-id="${esc(a.id)}"`)).join('')
-    + card(null, 'New album', '', 'data-new="1"', 'new');
+    + (isPerson() ? '' : card(null, 'New album', '', 'data-new="1"', 'new')); // others only look (Dec 2026)
   box.querySelectorAll('.album').forEach(b => b.addEventListener('click', async () => {
     if (b.dataset.favs) return setSeg('favs');
     if (b.dataset.new) {
@@ -1324,9 +1341,7 @@ function grabSheet() {
     <div class="clip-list" id="grab-list"><p class="pk-more soft">Loading…</p></div>`);
   grabOpen = true;
   const input = body.querySelector('#grab-url'), go = body.querySelector('#grab-go');
-  const stop = () => { grabOpen = false; grabSchedule(); $('sheet-cancel').removeEventListener('click', stop); $('sheet').removeEventListener('click', outside); };
-  const outside = (e) => { if (e.target.id === 'sheet') stop(); };
-  $('sheet-cancel').addEventListener('click', stop); $('sheet').addEventListener('click', outside);
+  onSheetClose(() => { grabOpen = false; grabSchedule(); });             // also on Escape (Dec 2026: Escape left the fast check running)
   grabPoll();
   body.querySelector('#grab-paste')?.addEventListener('click', async () => {
     try { const t = (await navigator.clipboard.readText() || '').trim(); if (t) input.value = t; else showToast('Nothing to paste.'); }
@@ -1400,7 +1415,7 @@ function dateSheet(existing, preset = {}) {
     <div class="chips" id="dt-presets">${DOC_PRESETS.map(p => `<button type="button" class="chip" data-p="${esc(p)}">${esc(p)}</button>`).join('')}</div>
     <label class="field"><span>Expires on</span><input id="dt-date" type="date" value="${esc(it.date || preset.date || '')}"></label>
     <button class="btn btn-primary btn-block" id="dt-save">Save</button>
-    ${existing ? '<button class="btn btn-glass btn-block danger-text" id="dt-del">Remove</button>' : ''}`);
+    ${existing ? '<button class="btn btn-block danger-text" id="dt-del">Remove</button>' : ''}`);
   body.querySelectorAll('#dt-presets .chip').forEach(c => c.addEventListener('click', () => { $('dt-label').value = c.dataset.p; }));
   $('dt-save').addEventListener('click', async () => {
     const label = $('dt-label').value.trim(); const date = $('dt-date').value;
@@ -1443,7 +1458,8 @@ async function loadDocs() {
   if (!q) $('docs-sub').textContent = docs.length ? `${d.total ?? docs.length} ${docs.length === 1 ? 'document' : 'documents'} · scan and search` : 'Scan, search and keep track of dates';
   $('docs-status').textContent = d.pending ? `Reading ${d.pending}…` : '';
   renderDocs(q);
-  if (d.pending) docsPollTimer = setTimeout(() => { if (current === 'documents') loadDocs(); }, 4000); // while text is being read
+  // while text is being read; not while the page is hidden (it carries on when it is seen again)
+  if (d.pending) docsPollTimer = setTimeout(function again() { if (current !== 'documents') return; if (document.hidden) { document.addEventListener('visibilitychange', again, { once: true }); return; } loadDocs(); }, 4000);
 }
 const DOC_ICON = { pdf: 'doc', image: 'image', text: 'doc' };
 function renderDocs(q) {
@@ -1510,10 +1526,10 @@ function scanSheet() {
   const body = openSheet('Scan a document', `
     <p class="sheet-note">${n ? 'Add the next page, or save when you are done.' : 'Take a photo of each page. Lay the paper flat with good light.'}</p>
     ${n ? `<div class="scan-pages">${scanPages.map((p, i) => `<div class="scan-page"><img src="${p.url}" alt="Page ${i + 1}"><span class="scan-n">${i + 1}</span><span class="scan-tools"><button data-rot="${i}" aria-label="Turn page ${i + 1}">↻</button><button data-del="${i}" aria-label="Remove page ${i + 1}">${icon('x')}</button></span></div>`).join('')}</div>` : ''}
-    <div class="scan-add"><button class="btn btn-glass" id="scan-take">${icon('camera')} ${n ? 'Add page' : 'Take photo'}</button><button class="btn btn-glass" id="scan-pick">${icon('image')} From photos</button></div>
+    <div class="scan-add"><button class="btn" id="scan-take">${icon('camera')} ${n ? 'Add page' : 'Take photo'}</button><button class="btn" id="scan-pick">${icon('image')} From photos</button></div>
     ${n ? `<label class="field"><span>Name (optional)</span><input id="scan-name" type="text" maxlength="100" placeholder="Passport, Lease, Receipt…" value="${esc(scanName)}"></label>
     <button class="btn btn-primary btn-block" id="scan-save">Save as PDF · ${n} ${n === 1 ? 'page' : 'pages'}</button>
-    <button class="btn btn-glass btn-block danger-text" id="scan-clear">Start over</button>` : ''}`);
+    <button class="btn btn-block danger-text" id="scan-clear">Start over</button>` : ''}`);
   $('scan-take').addEventListener('click', () => $('scan-camera').click());
   $('scan-pick').addEventListener('click', () => $('scan-library').click());
   body.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { scanPages.splice(+b.dataset.del, 1); scanSheet(); }));
@@ -1543,7 +1559,8 @@ async function saveScan() {
 // "Save on this device" keeps a video on the phone (Cache Storage "lair-videos-v1", in 8 MB pieces so a
 // broken download carries on where it stopped). sw.js plays saved ones from there, with the PC off or no
 // signal. Each person only sees what they saved themselves.
-const POS_KEY = 'lair.videoPos';
+// where each video was stopped, per person on this device (Dec 2026: someone else's Home showed the owner's last video)
+const posKey = () => (isPerson() ? `lair.videoPos:${whoKey()}` : 'lair.videoPos');
 const NATIVE_OK = /\.(mp4|m4v|mov|webm)$/i; // what every phone and computer can play
 let videos = null; let videoQuery = ''; let playing = null; let lastSave = 0; let videosOffline = false;
 
@@ -1667,12 +1684,12 @@ function videoTitle(name) {
   const t = (y ? y[1] : base.replace(/[ ._-]+(\d{3,4}p|web|webrip|bluray|brrip|hdrip|x26[45]|h26[45]|hevc|\[).*$/i, '')).replace(/[._]+/g, ' ').replace(/\s+/g, ' ').trim() || base;
   return y ? `${t} (${y[2]})` : t;
 }
-const positions = () => store.get(POS_KEY) || {};
+const positions = () => store.get(posKey()) || {};
 function savePos(path, t, d, title) {
   const all = positions();
   if (!d || !isFinite(d) || t < 20 || t > d - 90) delete all[path]; // not started, or as good as finished
   else all[path] = { t: Math.floor(t), d: Math.floor(d), at: Date.now(), title };
-  store.set(POS_KEY, Object.fromEntries(Object.entries(all).sort((a, b) => b[1].at - a[1].at).slice(0, 50)));
+  store.set(posKey(), Object.fromEntries(Object.entries(all).sort((a, b) => b[1].at - a[1].at).slice(0, 50)));
 }
 function savePlaying() { const el = $('video-el'); if (playing && el.duration) savePos(playing.path, el.currentTime, el.duration, playing.title); lastSave = Date.now(); }
 const fmtLeft = (s) => { const m = Math.max(1, Math.round(s / 60)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min left` : `${m} min left`; };
@@ -1793,7 +1810,7 @@ let widgetsMod = null;
 function loadWidgets() {
   const go = () => import(WIDGETS_JS).then((m) => {
     widgetsMod = m;
-    m.init({ $, esc, icon, store, api, edge, fmtBytes, ago, dayKey, TUNNEL_URL, openView, showToast, actionSheet, openSheet, closeSheet,
+    m.init({ $, store, api, edge, fmtBytes, ago, dayKey, TUNNEL_URL, openView, showToast, actionSheet, openSheet,
       isPerson, may, who: whoKey(), openRemote, current: () => current, status: () => lastStatus, usage: () => lastUsage, pcHist: () => pcHist, loadDesk, RING_NAMES,
       openPhoto: (items, i) => openLightbox(items[i], items, 'photos') });
   }).catch(() => {});
@@ -1841,7 +1858,7 @@ async function loadVideos() {
     }
     videos = null;
     list.innerHTML = e.offline
-      ? `<div class="offline"><span class="tile-icon violet">${icon('moon')}</span><strong>Your PC is asleep</strong><p>Videos live on it, so they come back when it's on. Videos you save on this device play any time.</p><button class="btn btn-glass" id="btn-retry-videos">Try again</button></div>`
+      ? `<div class="offline"><span class="tile-icon violet">${icon('moon')}</span><strong>Your PC is asleep</strong><p>Videos live on it, so they come back when it's on. Videos you save on this device play any time.</p><button class="btn" id="btn-retry-videos">Try again</button></div>`
       : `<p class="empty">${esc(e.message)}</p>`;
     $('btn-retry-videos')?.addEventListener('click', loadVideos);
     return;
@@ -1994,7 +2011,7 @@ function closeVideo() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=11';
+const MUSIC_JS = './music.js?v=12';
 let music = null; let musicReady = null;
 function initMusic() {
   if (musicReady) return musicReady; // already started from Home's Resume music
@@ -2008,7 +2025,7 @@ function initMusic() {
 }
 
 // ================= Calendar, Journal, Whiteboard, Wishlist (their own file, js/desk.js) =================
-const DESK_JS = './desk.js?v=4';
+const DESK_JS = './desk.js?v=5';
 let deskReady = null;
 // one picture or file straight to a folder on the PC, without the upload list
 async function sendFile(file, dir) {
@@ -2038,11 +2055,11 @@ function loadBooks() {
   return booksReady;
 }
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=3';
+const SEARCH_JS = './search.js?v=4';
 let searchReady = null; let searchWant;
 function loadSearch() {
   searchReady ||= import(SEARCH_JS).then((m) => {
-    m.init({ $, esc, icon, fmtBytes, ago, store, api, edge, PC: TUNNEL_URL, showToast, openView, isPerson, may, clipSheet, openRemote, openFolder, photosFrom, openLightbox, playVideo, openItem, videoTitle, openDesk, playSongs,
+    m.init({ $, esc, icon, fmtBytes, ago, dayKey, store, api, edge, PC: TUNNEL_URL, showToast, openView, isPerson, may, clipSheet, openRemote, openFolder, photosFrom, openLightbox, playVideo, openItem, videoTitle, openDesk, playSongs,
       openBook: (it) => loadBooks().then((b) => b.openFile(it)) });
     return m;
   });

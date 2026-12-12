@@ -81,7 +81,6 @@ const VIDEOS = [
 ];
 let photos = [];      // the Photos folder: whatever is picked in The Lair > Photos > Homepage
 let profile = {};     // set in The Lair's Settings; anything left blank is simply not shown
-let online = null;    // null while loading, then true or false
 
 const folder = (list, emptyNote) => (list.length
   ? `<div class="grid">${list.map((p, i) => `<button class="thumb" type="button" data-view="${i}"><img loading="lazy" decoding="async" src="${esc(p.thumb)}" alt=""><span>${esc(p.name)}</span></button>`).join('')}</div>`
@@ -246,6 +245,7 @@ let top = 10, opened = 0;
 function setTitle(win, title) {
   win.el.querySelector('.tbar b').textContent = title;
   win.task.querySelector('span').textContent = title;
+  win.task.setAttribute('aria-label', title);               // phones hide the words, so the button still has a name
   win.el.setAttribute('aria-label', title);
 }
 function focus(id) {
@@ -268,7 +268,11 @@ function statusOf(app) { const [a, b] = app.status(); return `<span>${a}</span><
 function refresh(id) {
   const win = wins[id];
   if (!win) return;
-  win.el.querySelector('.wbody').innerHTML = APPS[id].body();
+  // anything typed in the window stays (Dec 2026: Refresh emptied a half-written Say Hello message)
+  const body = win.el.querySelector('.wbody');
+  const typed = [...body.querySelectorAll('input[name], textarea[name]')].map((f) => [f.name, f.value]);
+  body.innerHTML = APPS[id].body();
+  for (const [name, value] of typed) { const f = body.querySelector(`[name="${name}"]`); if (f) f.value = value; }
   win.el.querySelector('.status').innerHTML = statusOf(APPS[id]);
 }
 function openApp(id, arg) {
@@ -290,7 +294,7 @@ function openApp(id, arg) {
       + (app.menu ? '<div class="menu" aria-hidden="true"><span>File</span><span>Edit</span><span>View</span><span>Help</span></div>' : '')
       + `<div class="wbody">${app.body()}</div><div class="status">${statusOf(app)}</div>`;
     const task = document.createElement('button');
-    task.className = 'task'; task.type = 'button'; task.innerHTML = `${pic(app.icon)}<span></span>`;
+    task.className = 'task'; task.type = 'button'; task.innerHTML = `${pic(app.icon)}<span></span>`; // named in setTitle
     win = wins[id] = { el, task, arg };
     setTitle(win, app.title);
     layer.appendChild(el); tasks.appendChild(task);
@@ -590,9 +594,14 @@ async function load() {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), 10000);
   try {
-    const res = await fetch(`${EDGE}/public/site`, { signal: stop.signal });
-    if (!res.ok) throw new Error(`site ${res.status}`);
-    const data = await res.json();
+    // the answer js/icon.js already asked for on this page, if any; else ask now
+    const shared = window.siteData; window.siteData = null;
+    let data = shared ? await shared.catch(() => null) : null;
+    if (!data) {
+      const res = await fetch(`${EDGE}/public/site`, { signal: stop.signal });
+      if (!res.ok) throw new Error(`site ${res.status}`);
+      data = await res.json();
+    }
     profile = data.profile || {};
     hide = Array.isArray(profile.hide) ? profile.hide.map(text) : [];
     keep(localStorage, 'os.hide', JSON.stringify(hide));
@@ -603,11 +612,10 @@ async function load() {
     photos = (Array.isArray(data.exhibition) ? data.exhibition : [])
       .filter((x) => x && typeof x.url === 'string' && x.url.startsWith('/'))
       .map((x, i) => ({ name: text(x.id) || `photo-${i + 1}.jpg`, src: EDGE + x.url, thumb: EDGE + x.url, note: text(x.date) }));
-    online = true;
     const own = (small.matches && profile.wallpaperSmallUrl) || profile.wallpaperUrl; // phones get the lighter copy
     showWall(text(profile.wallpaper), own ? EDGE + own : '');
   } catch (e) {
-    online = false;
+    // the helper did not answer: the last remembered profile and photos stay
   } finally {
     clearTimeout(timer);
   }

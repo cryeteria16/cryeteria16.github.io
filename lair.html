@@ -9,11 +9,11 @@
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<script src="/js/icon.js?v=1"></script>
+<script src="/js/icon.js?v=2"></script>
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
-<script src="/js/light.js?v=12"></script>
-<link rel="stylesheet" href="/css/lair.css?v=31">
+<script src="/js/light.js?v=13"></script>
+<link rel="stylesheet" href="/css/lair.css?v=32">
 </head>
 <body class="auth-pending signed-out">
 
@@ -63,7 +63,7 @@
     <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></symbol>
     <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
-    <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M19 9v8"/><circle cx="17" cy="17" r="2"/></symbol>
+    <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M19 9v8"/><circle cx="17" cy="17" r="2"/></symbol>
     <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></symbol>
     <symbol id="i-clip" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.5h6V4M9 10h6M9 14h6"/></symbol>
     <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
@@ -233,7 +233,7 @@
       </a>
       <button class="app owner-only" data-go="radar" id="tile-radar">
         <span class="tile-icon violet"><svg class="ic"><use href="#i-radar"/></svg></span>
-        <span class="app-name">Visitors</span><span class="app-sub" id="radar-today">Loading…</span><span id="radar-cities" hidden></span>
+        <span class="app-name">Visitors</span><span class="app-sub" id="radar-today">Loading…</span>
       </button>
       <!-- Remote PC (Dec 2026, his ask): opens Chrome Remote Desktop, which is set up on the PC; its own Google sign-in and PIN -->
       <a class="app owner-only remote-pc" href="https://remotedesktop.google.com/access" target="_blank" rel="noopener" id="tile-remote">
@@ -582,7 +582,7 @@
       <button class="round np-toggle" id="np-repeat" aria-label="Repeat" aria-pressed="false"><svg class="ic"><use href="#i-repeat"/></svg></button>
     </div>
     <div class="np-extra">
-      <button class="btn" id="np-queue"><svg class="ic"><use href="#i-list"/></svg><span id="np-queue-text">Up next</span></button>
+      <button class="btn" id="np-queue"><svg class="ic"><use href="#i-queue"/></svg><span id="np-queue-text">Up next</span></button>
       <button class="btn" id="np-sleep"><svg class="ic"><use href="#i-moon"/></svg><span id="np-sleep-text">Sleep timer</span></button>
     </div>
   </div>
@@ -608,7 +608,7 @@
     <div class="grabber" aria-hidden="true"></div>
     <h2 id="sheet-title"></h2>
     <div id="sheet-body"></div>
-    <button class="btn btn-glass btn-block" id="sheet-cancel">Close</button>
+    <button class="btn btn-block" id="sheet-cancel">Close</button>
   </div>
 </div>
 
@@ -618,7 +618,7 @@
     <h2 id="confirm-title">Are you sure?</h2>
     <p id="confirm-msg"></p>
     <div class="dialog-actions">
-      <button id="btn-confirm-cancel" class="btn btn-glass">Cancel</button>
+      <button id="btn-confirm-cancel" class="btn">Cancel</button>
       <button id="btn-confirm-ok" class="btn btn-danger">Confirm</button>
     </div>
   </div>
@@ -631,7 +631,7 @@
     <label class="sr" for="prompt-input">Value</label>
     <input type="text" id="prompt-input" autocomplete="off">
     <div class="dialog-actions">
-      <button type="button" id="btn-prompt-cancel" class="btn btn-glass">Cancel</button>
+      <button type="button" id="btn-prompt-cancel" class="btn">Cancel</button>
       <button type="submit" id="btn-prompt-ok" class="btn btn-primary">OK</button>
     </div>
   </form>
@@ -658,6 +658,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=35"></script>
+<script type="module" src="/js/lair.js?v=36"></script>
 </body>
 </html>

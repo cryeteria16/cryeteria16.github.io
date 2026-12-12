@@ -3,7 +3,7 @@
 // the # never leaves this browser except to ask the PC.
 (() => {
   const PC = 'https://vault.ibadhasan.com';
-  const id = decodeURIComponent(location.hash.slice(1));
+  const id = (() => { try { return decodeURIComponent(location.hash.slice(1)); } catch (e) { return ""; } })(); // a damaged link counts as not complete
   const box = document.getElementById('box');
   const bar = document.getElementById('bar');
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

@@ -7,7 +7,7 @@
 // Second job: play videos that were saved on this device (lair.js keeps them in "lair-videos-v1" in
 // 8 MB pieces). The video player asks /_video/<id>/play for bits of the file; this answers from the pieces.
 
-const SHELL = 'lair-os-v34';
+const SHELL = 'lair-os-v35';
 const VIDEOS = 'lair-videos-v1';
 const VIDEO_PATH = /^\/_video\/([a-f0-9]{32})\/play$/;
 const SHELL_PATHS = /^\/(lair(\.html)?|manifest\.json|(css|js|icons)\/[^?]+)$/;
@@ -35,17 +35,23 @@ self.addEventListener('message', (event) => {
         if (url.origin !== self.location.origin || !SHELL_PATHS.test(url.pathname)) continue;
         if (await cache.match(url.href)) continue;
         const res = await fetch(url.href, { cache: 'no-cache' });
-        if (res.ok) await cache.put(url.href, res);
+        if (res.ok) { await cache.put(url.href, res); await keepOne(cache, url.href); }
       } catch { /* try again on the next visit */ }
     }
   })());
 });
 
+// Keep one copy per file: an older ?v= of the same file goes when a newer one is kept (Dec 2026: every version stayed
+// until SHELL was raised, so the saved copies only grew).
+async function keepOne(cache, href) {
+  const want = new URL(href);
+  for (const r of await cache.keys()) { const k = new URL(r.url); if (k.pathname === want.pathname && k.search !== want.search) await cache.delete(r); }
+}
 async function shell(request) {
   const cache = await caches.open(SHELL);
   const saved = await cache.match(request, { ignoreVary: true });
   const fresh = fetch(request).then((res) => {
-    if (res.ok) cache.put(request, res.clone()).catch(() => {});
+    if (res.ok) cache.put(request, res.clone()).then(() => keepOne(cache, request.url)).catch(() => {});
     return res;
   });
   if (!saved) return fresh;

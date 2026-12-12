@@ -4,7 +4,7 @@ Ibad Hasan's personal site and The Lair, served by GitHub Pages.
 
 | Path | What it is |
 |---|---|
-| `index.html` | Public site — Visuals & Archive |
+| `index.html`, `horizon.html` | The public homepage: Classic (an early-2000s PC desktop) and Horizon (the modern look) |
 | `lair.html` | The Lair, at ibadhasan.com/lair: private, owner only (Home, Photos, Vault, Videos, Music, Documents) |
 | `admin.html` | Settings, at ibadhasan.com/admin (owner only) |
 | `css/`, `js/` | Styles and scripts for each page |

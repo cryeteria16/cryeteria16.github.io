@@ -6,7 +6,7 @@
 // The Hub on Google is not changed by any of this; its look here comes from css/hub-skin.css.
 // Speed: the last copy of the Hub's page is kept on the device (Cache Storage 'hub-v1') and opens at once; a newer one
 // is fetched behind it for next time. The health light in the bar shows whether every call to Google worked.
-import './horizon-fx.js?v=5'; // the grid behind the page (no bubble here)
+import './horizon-fx.js?v=6'; // the grid behind the page (no bubble here)
 import { initMail } from './hub-mail.js?v=3'; // the Inbox, laid out like Outlook
 
 const EDGE = 'https://api.ibadhasan.com';
@@ -43,10 +43,11 @@ function show(signedIn) {
   if (signedIn) { S = null; setMode(recall(MODE) === 'mail' ? 'mail' : 'dash'); } else mailView.hide();
   if (signedIn) openHub(); else { frame.hidden = true; frame.srcdoc = ''; closeHealth(); $('user').focus(); }
 }
-function signedOut() { token = null; keep(KEY, null); show(false); $('error').textContent = 'Signed out. Sign in again to carry on.'; }
+// signed out by the helper (a new Hub password, a reset): the device copies go too, as with the Sign out button (Dec 2026)
+function signedOut() { token = null; keep(KEY, null); forget(); show(false); $('error').textContent = 'Signed out. Sign in again to carry on.'; }
 async function forget() { // on signing out: the page copy and the Hub's saved notes leave this device
   try { await caches.delete(COPY); } catch (e) {}
-  keep('hubsearch.recent', null); keep(MODE, null); mailView.reset();
+  keep('hubsearch.recent', null); keep(MODE, null); keep('hubdash.hist', null); keep('hubdash.use', null); mailView.reset();
   for (const store of [localStorage, sessionStorage]) {
     try { for (let i = store.length - 1; i >= 0; i--) { const k = store.key(i); if (k && (k.startsWith(LS) || k.startsWith(SS))) store.removeItem(k); } } catch (e) {}
   }
@@ -550,16 +551,19 @@ $('d-machines').addEventListener('click', (e) => { const m = e.target.closest('.
 $('d-machines').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.machine')) { e.preventDefault(); e.target.click(); } });
 
 // the add-on: fetched once after sign-in; asked again every so often while the dashboard is in view
-let addon = null, addonTimer = 0;
+// A failed fetch is tried again after 30 s (Dec 2026: one network hiccup used to leave the Inbox "not available" until a reload).
+let addon = null, addonTimer = 0, addonFailed = 0;
 async function loadAddon() {
-  if (addon !== null) return addon;
+  if (addon) return addon;
+  if (Date.now() - addonFailed < 30_000) return false;
   try {
     const res = await fetch(EDGE + '/hub/addon', { headers: { Authorization: `Bearer ${token}` } });
+    if (res.status === 401) { signedOut(); return false; }
     if (!res.ok) throw new Error(String(res.status));
     const url = URL.createObjectURL(new Blob([await res.text()], { type: 'text/javascript' }));
     addon = await import(url); URL.revokeObjectURL(url);
     (Array.isArray(addon.watch) ? addon.watch : []).forEach((fn) => watched.add(String(fn)));
-  } catch (e) { addon = false; }
+  } catch (e) { addon = null; addonFailed = Date.now(); return false; }
   return addon;
 }
 const mailView = initMail({ run: (fn, args) => hubCall(fn, args), addon: loadAddon, esc: escHtml, toHub: (msg) => toHub(msg) });

@@ -1,3 +1,5 @@
 # GitHub Pages skips folders starting with a dot unless they are listed here.
 # .well-known/assetlinks.json lets The Lair's Android app (repo cryeteria16/lair-android) open full screen.
 include: [".well-known"]
+# Notes for working on the site stay in the repo but are not published as pages (12 Dec 2026: /CLAUDE was readable).
+exclude: ["CLAUDE.md", "README.md"]

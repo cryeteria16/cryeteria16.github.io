@@ -159,7 +159,7 @@ function eventSheet(existing, day = today()) {
     <label class="field"><span>Note (if any)</span><input id="ev-note" type="text" maxlength="200" value="${D.esc(it.note || '')}"></label>
     <p class="soft ev-hint" id="ev-hint" hidden>For a birthday, pick the day they were born and the calendar shows their age each year.</p>
     <button class="btn btn-primary btn-block" id="ev-save">Save</button>
-    ${existing ? '<button class="btn btn-glass btn-block danger-text" id="ev-del">Remove</button>' : ''}`);
+    ${existing ? '<button class="btn btn-block danger-text" id="ev-del">Remove</button>' : ''}`);
   const q = (id) => body.querySelector(`#${id}`);
   const hint = () => { q('ev-hint').hidden = q('ev-every').value !== 'bday'; };
   q('ev-every').addEventListener('change', hint); hint();
@@ -187,7 +187,18 @@ function eventSheet(existing, day = today()) {
 // ================= Journal =================
 // One entry a day. Kept by month in the helper: journal-YYYY-MM = { days: { 'YYYY-MM-DD': { text, at, photo } } }.
 // One small photo a day, kept beside it (/journal/photo/<day>), fetched only when that day is opened.
-const DRAFT = 'lair.journal.draft'; // what he typed and has not saved yet, on this device
+// What he typed and has not saved yet, on this device, one per day (Dec 2026: there was one slot, so typing on another
+// day lost the first day's unsaved words). The old single slot is read once and moved over.
+const DRAFT = 'lair.journal.drafts';
+function drafts() {
+  const all = D.store.get(DRAFT) || {};
+  const old = D.store.get('lair.journal.draft');
+  if (old?.day && old.text && !all[old.day]) { all[old.day] = old.text; D.store.set(DRAFT, all); }
+  if (old) D.store.del('lair.journal.draft');
+  return all;
+}
+const draftOf = (day) => drafts()[day] || '';
+function setDraft(day, text) { const all = drafts(); if (text) all[day] = text; else delete all[day]; D.store.set(DRAFT, all); }
 const jrMonths = new Map(); // ym -> { days }
 let jrDay = ''; let jrYm = ''; let jrKnown = [];
 let jrPic = { blob: null, gone: false, url: '' }; // a new photo waiting for Save, or the saved one taken off
@@ -209,7 +220,7 @@ function showJournal(first) {
   if (first) {
     D.$('jr-date').addEventListener('change', (e) => { const v = e.target.value; if (isDay(v) && v <= today()) openDay(v); else { e.target.value = jrDay; D.showToast('The journal is for today and days gone by.'); } });
     D.$('jr-today').addEventListener('click', () => openDay(today()));
-    D.$('jr-text').addEventListener('input', () => { D.store.set(DRAFT, { day: jrDay, text: D.$('jr-text').value }); jrNote('Not saved yet'); });
+    D.$('jr-text').addEventListener('input', () => { setDraft(jrDay, D.$('jr-text').value); jrNote('Not saved yet'); });
     D.$('jr-save').addEventListener('click', saveDay);
     D.$('jr-addpic').addEventListener('click', () => D.$('jr-file').click());
     D.$('jr-file').addEventListener('change', async (e) => {
@@ -240,14 +251,14 @@ async function openDay(day) {
   D.$('jr-today').hidden = day === t;
   if (jrPic.url) URL.revokeObjectURL(jrPic.url);
   jrPic = { blob: null, gone: false, url: '' }; paintPic('');
-  const ta = D.$('jr-text'); const draft = D.store.get(DRAFT);
-  ta.value = draft?.day === day ? draft.text || '' : ''; ta.disabled = true; jrNote('Opening…');
+  const ta = D.$('jr-text'); const draft = draftOf(day);
+  ta.value = draft; ta.disabled = true; jrNote('Opening…');
   try {
     const m = await jrMonth(day.slice(0, 7));
     if (jrDay !== day) return; // he moved on while it loaded
     const entry = m.days[day];
     const saved = entry?.text || '';
-    if (draft?.day === day && draft.text && draft.text !== saved) { ta.value = draft.text; jrNote('Not saved yet'); }
+    if (draft && draft !== saved) { ta.value = draft; jrNote('Not saved yet'); }
     else { ta.value = saved; jrNote(entry ? `Saved ${D.ago(entry.at || 0)}` : day === t ? 'Nothing written today yet' : 'Nothing written on this day'); }
     if (entry?.photo) jrPhotoUrl(day, entry.photo).then((url) => { if (jrDay === day && !jrPic.blob && !jrPic.gone) paintPic(url); }).catch(() => {});
   } catch (e) { if (jrDay === day) jrNote(e.message); }
@@ -271,7 +282,7 @@ async function saveDay() {
     else if (had?.photo && !pic) await D.edge(`/journal/photo/${day}`, { method: 'DELETE' });
     await D.edgeJSON('PUT', `/data/journal-${ym}`, { value: { days: m.days } });
     if (jrPic.blob) { jrUrls.set(`${day}:${pic}`, jrPic.url); jrPic = { blob: null, gone: false, url: '' }; }
-    if (D.store.get(DRAFT)?.day === day) D.store.del(DRAFT);
+    setDraft(day, '');
     if (m.days[day] && !jrKnown.includes(ym)) jrKnown.push(ym);
     jrNote(m.days[day] ? 'Saved just now' : 'Removed'); D.showToast(m.days[day] ? 'Saved' : 'Removed', 'success');
     paintMonths();
@@ -386,7 +397,7 @@ function wishSheet(existing) {
     <label class="field"><span>Link to it (if any)</span><input id="wl-link" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="600" placeholder="Paste the page it is on" value="${D.esc(it.link || '')}"></label>
     <label class="field"><span>Note (if any)</span><input id="wl-note" type="text" maxlength="200" placeholder="Size, colour, where to get it…" value="${D.esc(it.note || '')}"></label>
     <button class="btn btn-primary btn-block" id="wl-save">Save</button>
-    ${existing ? '<button class="btn btn-glass btn-block danger-text" id="wl-del">Remove</button>' : ''}`);
+    ${existing ? '<button class="btn btn-block danger-text" id="wl-del">Remove</button>' : ''}`);
   const q = (id) => body.querySelector(`#${id}`);
   if (!existing) setTimeout(() => q('wl-name').focus(), 80);
   q('wl-save').addEventListener('click', async (e) => {

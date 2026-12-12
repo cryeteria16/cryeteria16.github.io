@@ -30,7 +30,8 @@ let W = 0, H = 0, hy = 0, dpr = 1, lines = [], verts = [];
 function build() {
   dpr = Math.min(devicePixelRatio || 1, 2);
   W = innerWidth; H = innerHeight;
-  for (const c of [cv, lens, over]) { if (!c) continue; c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0); }
+  // (with the room, the grid canvas is not used, so it is not sized)
+  for (const c of [room ? null : cv, lens, over]) { if (!c) continue; c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0); }
   const phone = small.matches;
   hy = Math.round(H * (phone ? 0.17 : 0.24));         // the floor's horizon
   const top = hy - Math.round(H * 0.035);              // the ceiling stops a little above it
@@ -137,7 +138,7 @@ function draw(full) {
   if (!r) return;
   // wipe that patch of the bubble's layers (in whole device pixels)
   const x0 = Math.max(0, Math.floor(r[0] * dpr)), y0 = Math.max(0, Math.floor(r[1] * dpr));
-  const x1 = Math.min(cv.width, Math.ceil(r[2] * dpr)), y1 = Math.min(cv.height, Math.ceil(r[3] * dpr));
+  const x1 = Math.min(Math.round(W * dpr), Math.ceil(r[2] * dpr)), y1 = Math.min(Math.round(H * dpr), Math.ceil(r[3] * dpr));
   if (x1 > x0 && y1 > y0) {
     const w = x1 - x0, h = y1 - y0;
     for (const c of [lg, og]) { if (!c) continue; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(x0, y0, w, h); c.restore(); }

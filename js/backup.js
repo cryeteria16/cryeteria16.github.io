@@ -211,7 +211,12 @@ async function add(files) {
     const j = { file: f, folder, state: 'checking', sent: 0 };
     jobs.push(j); fresh.push(j);
   }
-  if (!fresh.length) return;
+  // the same files picked again after Stop, a full disk or signing in again: carry on with the ones still waiting
+  // (Dec 2026: nothing happened until the page was reloaded, though the help text says it carries on)
+  if (!fresh.length) {
+    if (!running && jobs.some((j) => j.state === 'waiting')) { $('pick').hidden = true; $('run').hidden = false; $('safe').hidden = true; stopped = false; render(); start(); }
+    return;
+  }
   $('pick').hidden = true; $('run').hidden = false; $('safe').hidden = true;
   stopped = false;
   render();

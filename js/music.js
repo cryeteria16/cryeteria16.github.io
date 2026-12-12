@@ -130,7 +130,7 @@ function apply(data) {
   if (L.lookOnly) S.plays = readStore(MINE, {});
   else if (data.plays && typeof data.plays === 'object') S.plays = data.plays;
   S.scanning = data.scanning || null;
-  if (data.pass) { S.pass = data.pass; S.passAt = Date.now(); }
+  if (data.pass) { S.pass = data.pass; S.passAt = Date.now(); S.listsAt = Date.now(); } // only the PC's own answer carries a pass
   S.loaded = true;
 }
 async function readSaved() {
@@ -633,8 +633,14 @@ async function unsave(ids) {
 // ---------- playlists ----------
 async function listCall(method, path, body) {
   const data = await L.api(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
-  if (Array.isArray(data.lists)) { S.lists = data.lists; remember({ tracks: S.tracks, lists: S.lists }); }
+  if (Array.isArray(data.lists)) { S.lists = data.lists; S.listsAt = Date.now(); remember({ tracks: S.tracks, lists: S.lists }); }
   return data;
+}
+// A playlist is changed from the PC's latest copy, read again when this device's is over a minute old (Dec 2026: a device
+// that had Music open for a while sent its old list back and dropped songs another device had just added).
+async function freshList(id) {
+  if (!S.listsAt || Date.now() - S.listsAt > 60_000) await load();
+  return S.lists.find((x) => x.id === id) || null;
 }
 const pcNeeded = (e) => L.showToast(e.offline ? 'Your PC needs to be on to change playlists.' : e.message, 'error');
 async function newList(first = []) {
@@ -648,6 +654,7 @@ async function newList(first = []) {
 }
 // Adds songs to the end of a playlist, skipping ones already in it. Returns true when it worked.
 async function addTracks(l, ids) {
+  try { l = (await freshList(l.id)) || l; } catch {}
   const fresh = [...new Set(ids)].filter((id) => !l.tracks.includes(id));
   if (!fresh.length) { L.showToast(ids.length === 1 ? `Already in ${l.name}` : `All of them are already in ${l.name}`); return true; }
   if (l.tracks.length + fresh.length > 5000) { L.showToast('A playlist can hold up to 5,000 songs.', 'error'); return false; }
@@ -724,15 +731,18 @@ function pickBar() {
     if (what === 'add') addToList(ids, endPick);
     else if (what === 'save') { saveTracks(ids); endPick(); }
     else if (what === 'remove') {
-      const l = S.lists.find((x) => x.id === S.detail.id); if (!l) return endPick();
+      const l = await freshList(S.detail.id); if (!l) return endPick();
       if (!(await L.showConfirm(`Remove ${plural(ids.length, 'song')} from ${l.name}?`, 'They stay in your library and on this phone.', 'Remove'))) return;
       const gone = new Set(ids);
       try { await listCall('PUT', `/api/music/lists/${l.id}`, { tracks: l.tracks.filter((id) => !gone.has(id)) }); L.showToast(`${plural(ids.length, 'song')} removed`, 'success'); endPick(); } catch (err) { pcNeeded(err); }
     }
   });
 }
-async function changeList(list, tracks) {
-  try { await listCall('PUT', `/api/music/lists/${list.id}`, { tracks }); render(); } catch (e) { pcNeeded(e); }
+async function changeList(list, change) { // change: the PC's latest songs in -> the new order out
+  try {
+    const now = (await freshList(list.id)) || list;
+    await listCall('PUT', `/api/music/lists/${list.id}`, { tracks: change([...now.tracks]) }); render();
+  } catch (e) { pcNeeded(e); }
 }
 // Import playlists from Spotify, YouTube Music and others: only songs already on the PC are added
 async function importLists() {
@@ -766,10 +776,10 @@ function trackMenu(t) {
     : { label: 'Save on this phone', icon: 'save', run: () => (S.pcOn === false ? L.showToast('Your PC needs to be on to save songs.', 'error') : saveTracks([t.id])) });
   if (list && S.pcOn !== false && !L.lookOnly) {
     const i = list.tracks.indexOf(t.id);
-    const moved = (to) => { const x = [...list.tracks]; x.splice(i, 1); x.splice(to, 0, t.id); return x; };
-    if (i > 0) a.push({ label: 'Move up', icon: 'up', run: () => changeList(list, moved(i - 1)) });
-    if (i >= 0 && i < list.tracks.length - 1) a.push({ label: 'Move down', icon: 'down', run: () => changeList(list, moved(i + 1)) });
-    a.push({ label: 'Remove from this playlist', icon: 'x', danger: true, run: () => changeList(list, list.tracks.filter((id) => id !== t.id)) });
+    const move = (by) => (x) => { const at = x.indexOf(t.id); if (at < 0 || at + by < 0 || at + by >= x.length) return x; x.splice(at, 1); x.splice(at + by, 0, t.id); return x; };
+    if (i > 0) a.push({ label: 'Move up', icon: 'up', run: () => changeList(list, move(-1)) });
+    if (i >= 0 && i < list.tracks.length - 1) a.push({ label: 'Move down', icon: 'down', run: () => changeList(list, move(1)) });
+    a.push({ label: 'Remove from this playlist', icon: 'x', danger: true, run: () => changeList(list, (x) => x.filter((id) => id !== t.id)) });
   }
   if (S.pcOn !== false && !L.lookOnly) a.push({ label: 'Fix song details', icon: 'edit', run: () => editTrack(t) });
   const times = playsOf(t.id);
@@ -960,8 +970,6 @@ export async function resume() {
   await playAt(pos);
   return true;
 }
-export const nowPlaying = nowState;
-export function togglePlay() { toggle(); }
 export function nextSong() { if (current()) next(); }
 // lair.js calls this each time Music is opened again
 export function shown() {

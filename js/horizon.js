@@ -8,7 +8,7 @@
 {
   const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'css/glass.css?v=6'; document.head.append(css);
   const room = import('./glass.js?v=8');
-  if (matchMedia('(hover: hover) and (pointer: fine)').matches) room.then(() => import('./horizon-fx.js?v=5'));
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) room.then(() => import('./horizon-fx.js?v=6'));
 }
 
 const query = new URLSearchParams(location.search);
@@ -19,7 +19,6 @@ const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const small = matchMedia('(max-width: 640px), (max-height: 480px)');
-const fine = matchMedia('(hover: hover) and (pointer: fine)');
 
 const recall = (store, key) => { try { return store.getItem(key); } catch (e) { return null; } };
 const keep = (store, key, value) => { try { store.setItem(key, value); } catch (e) {} };
@@ -317,9 +316,14 @@ async function load() {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), 10000);
   try {
-    const res = await fetch(`${EDGE}/public/site`, { signal: stop.signal });
-    if (!res.ok) throw new Error(`site ${res.status}`);
-    const data = await res.json();
+    // the answer js/icon.js already asked for on this page, if any; else ask now
+    const shared = window.siteData; window.siteData = null;
+    let data = shared ? await shared.catch(() => null) : null;
+    if (!data) {
+      const res = await fetch(`${EDGE}/public/site`, { signal: stop.signal });
+      if (!res.ok) throw new Error(`site ${res.status}`);
+      data = await res.json();
+    }
     profile = data.profile || {};
     hide = Array.isArray(profile.hide) ? profile.hide.map(text) : [];
     keep(localStorage, 'os.hide', JSON.stringify(hide));

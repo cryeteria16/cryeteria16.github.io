@@ -31,6 +31,10 @@ async function merge(key, patch, button) {
   box.addEventListener('change', () => { try { localStorage.setItem('lair.look', box.checked ? 'glass' : 'plain'); } catch {} });
 }
 
+// Saving the homepage or website parts only after they were read (Dec 2026: a failed read left blank boxes, and Save
+// would then have hidden everything on the homepage and emptied the bio and links)
+let profileLoaded = false;
+const notLoaded = () => { if (profileLoaded) return false; alert('Settings did not load properly. Reload the page before saving, so nothing is lost.'); return true; };
 (async () => {
   // Settings are only for the owner; someone else he let in is sent back
   const me = await edge('/auth/check');
@@ -46,19 +50,22 @@ async function merge(key, patch, button) {
   document.querySelectorAll('#look-pick input').forEach((r) => { r.checked = r.value === look; });
   const hidden = Array.isArray(profile.hide) ? profile.hide : [];
   document.querySelectorAll('#show-list input').forEach((c) => { c.checked = !hidden.includes(c.value); });
-  $('edit-hero-title').value = profile.heroTitle || '';
-  $('edit-hero-sub').value = profile.heroSub || '';
   $('edit-bio').value = profile.bio || '';
   $('edit-email').value = profile.email || '';
   $('edit-vcard-phone').value = profile.vcardPhone || '';
   $('edit-social-ig').value = profile.socials?.ig || '';
   $('edit-social-x').value = profile.socials?.x || '';
   $('edit-social-git').value = profile.socials?.git || '';
+  profileLoaded = true;
   loadHub(); drawIcon();
   loadSessions();
   loadPasskeys();
   loadKeys();
-})().catch(() => {});
+})().catch((e) => {
+  const n = document.createElement('p'); n.className = 'note'; n.setAttribute('role', 'alert');
+  n.textContent = `Settings could not load (${e.message}). Reload the page before changing anything.`;
+  document.querySelector('main')?.prepend(n);
+});
 
 // ---- Hub sign-in: the Hub's own username and password (until set, The Lair's open it) ----
 async function loadHub() {
@@ -170,8 +177,8 @@ $('wall-input').addEventListener('change', async (e) => {
   } catch (err) { alert(err.message); drawWalls(); }
 });
 
-$('btn-save-profile').addEventListener('click', (e) => merge('profile', {
-  heroTitle: $('edit-hero-title').value.trim(), heroSub: $('edit-hero-sub').value.trim(), bio: $('edit-bio').value.trim(),
+$('btn-save-profile').addEventListener('click', (e) => !notLoaded() && merge('profile', {
+  bio: $('edit-bio').value.trim(),
   email: $('edit-email').value.trim(), vcardPhone: $('edit-vcard-phone').value.trim(),
   socials: { ig: $('edit-social-ig').value.trim(), x: $('edit-social-x').value.trim(), git: $('edit-social-git').value.trim() },
 }, e.currentTarget));
@@ -219,7 +226,7 @@ $('btn-icon-reset').addEventListener('click', async () => {
 });
 
 // Website: the look visitors get first, and what shows on the homepage
-$('btn-save-site').addEventListener('click', (e) => merge('profile', {
+$('btn-save-site').addEventListener('click', (e) => !notLoaded() && merge('profile', {
   look: document.querySelector('#look-pick input:checked')?.value === 'horizon' ? 'horizon' : 'classic',
   hide: [...document.querySelectorAll('#show-list input')].filter((c) => !c.checked).map((c) => c.value),
 }, e.currentTarget));
