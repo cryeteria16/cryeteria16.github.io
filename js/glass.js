@@ -8,6 +8,7 @@
 // 3. Pages rise into place; the top turns to glass once the page scrolls; a sheet can be pulled down to close.
 // 4. A tick under the finger: Android vibrates; iPhone (iOS 18 or newer) gets the light tick its own switches make.
 if (!document.body) await new Promise((r) => document.addEventListener('readystatechange', r, { once: true }));
+import { openRoom } from './room-open.js?v=1';
 const root = document.documentElement;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const small = matchMedia('(max-width: 640px), (max-height: 480px)');
@@ -147,6 +148,8 @@ function wake() {
 }
 
 build(); start();
+openRoom({ els: [fadeBox, veil, stillPic, glow], hy, night: night() });   // the room opens out of the horizon each time the page loads
+setTimeout(() => glide(1.6), 250);                                        // and rushes forward a little as it does
 let rs = 0; addEventListener('resize', () => { cancelAnimationFrame(rs); rs = requestAnimationFrame(build); });
 new MutationObserver(paint).observe(root, { attributes: true, attributeFilter: ['data-light'] });
 if (calm) world.classList.add('idle');

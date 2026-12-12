@@ -6,7 +6,7 @@
 // The Hub on Google is not changed by any of this; its look here comes from css/hub-skin.css.
 // Speed: the last copy of the Hub's page is kept on the device (Cache Storage 'hub-v1') and opens at once; a newer one
 // is fetched behind it for next time. The health light in the bar shows whether every call to Google worked.
-import './horizon-fx.js?v=3'; // the grid behind the page (no bubble here)
+import './horizon-fx.js?v=4'; // the grid behind the page (no bubble here)
 import { initMail } from './hub-mail.js?v=3'; // the Inbox, laid out like Outlook
 
 const EDGE = 'https://api.ibadhasan.com';

@@ -4,10 +4,10 @@
 // Videos only talk to YouTube once play is pressed. No trackers, no blur; the one font (Imperial Script) is kept on this site.
 // The room behind the page: with a mouse, the still grid and the bubble (js/horizon-fx.js); on phones and tablets, the
 // grid gliding forward with a tick under the finger, like The Lair's glass look (js/glass.js and its room styles).
-if (matchMedia('(hover: hover) and (pointer: fine)').matches) import('./horizon-fx.js?v=3');
+if (matchMedia('(hover: hover) and (pointer: fine)').matches) import('./horizon-fx.js?v=4');
 else {
   const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'css/glass.css?v=6'; document.head.append(css);
-  import('./glass.js?v=6');
+  import('./glass.js?v=7');
 }
 
 const query = new URLSearchParams(location.search);

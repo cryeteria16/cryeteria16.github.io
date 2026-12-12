@@ -4,6 +4,7 @@
 // stretches around that button like a soap bubble, so the button sits inside it (his ask, Dec 2026).
 // Light on purpose: the grid is drawn once; while the bubble moves only the small patch around it is drawn again, on
 // its own layer just above the grid (Dec 2026, it lagged on a laptop when the whole screen was redrawn). Phones never run the bubble.
+import { openRoom } from './room-open.js?v=1';
 const root = document.documentElement;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const small = matchMedia('(max-width: 640px), (max-height: 480px)');
@@ -169,6 +170,7 @@ const wake = () => { if (!looping) { looping = true; requestAnimationFrame(frame
 
 const redo = () => { build(); paintGrid(); draw(true); };
 redo();
+openRoom({ els: [cv], hy, night: isNight() });             // the room opens out of the horizon each time the page loads
 addEventListener('resize', redo);
 new MutationObserver(() => { paintGrid(); draw(true); }).observe(root, { attributes: true, attributeFilter: ['data-light'] });
 if (!calm && home) { // the bubble is for the homepage only (his say, Dec 2026: it looked wrong inside The Lair)

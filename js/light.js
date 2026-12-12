@@ -33,10 +33,10 @@
       gl.setAttribute('blocking', 'render');                       // the page never shows without its glass
       document.head.appendChild(gl);
       // fetched at once and run as soon as the page is read, so the room is there on the first frame
-      var gs = document.createElement('script'); gs.type = 'module'; gs.src = '/js/glass.js?v=6';
+      var gs = document.createElement('script'); gs.type = 'module'; gs.src = '/js/glass.js?v=7';
       document.head.appendChild(gs);
     } else document.addEventListener('DOMContentLoaded', function () {
-      var fx = document.createElement('script'); fx.type = 'module'; fx.src = '/js/horizon-fx.js?v=3';
+      var fx = document.createElement('script'); fx.type = 'module'; fx.src = '/js/horizon-fx.js?v=4';
       document.body.appendChild(fx);
     });
   }
