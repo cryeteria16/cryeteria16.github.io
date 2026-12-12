@@ -13,6 +13,9 @@ const root = document.documentElement;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const small = matchMedia('(max-width: 640px), (max-height: 480px)');
 const mouse = matchMedia('(hover: hover) and (pointer: fine)');
+// The Horizon homepage on a computer (Dec 2026, his ask: the lines move there too): the lines run to a point a little right of
+// the middle, as its still grid did, full brightness, a soft shade behind the words, and no lean (the bubble is its mouse toy).
+const homeDesk = document.body.dataset.fx === 'home' && mouse.matches;
 const touch = matchMedia('(pointer: coarse)');
 
 /* ---------------- 1. the room ---------------- */
@@ -31,7 +34,9 @@ const floorClip = document.createElement('div'), ceilClip = document.createEleme
 const floorRows = document.createElement('canvas'), ceilRows = document.createElement('canvas');
 glow.className = 'gl-glow'; fadeBox.className = 'gl-fade'; veil.className = 'gl-fade gl-veil'; floorClip.className = ceilClip.className = 'gl-clip';
 floorClip.append(floorPic); ceilClip.append(ceilPic); fadeBox.append(floorClip, ceilClip);
-world.append(fadeBox, veil, stillPic, glow);           // rows, then the veil that fades them, then the still lines on top
+world.append(fadeBox, veil, stillPic, glow);
+const shade = document.createElement('div');                     // homepage: the lines step back behind the words on the left
+if (homeDesk) { shade.style.cssText = 'position:absolute;left:24px;bottom:24px;pointer-events:none'; world.append(shade); }           // rows, then the veil that fades them, then the still lines on top
 document.body.prepend(world);
 const sg = still.getContext('2d');
 
@@ -40,7 +45,8 @@ const R = 1.28, C = 17.9;                 // the rows: each gap 1.28 times the l
 const SQ = Math.sqrt(R);
 const night = () => root.getAttribute('data-light') !== 'day';
 const tone = () => night() ? { rgb: '64,176,240', a: [0.5, 0.95, 0.36] } : { rgb: '27,86,166', a: [0.3, 0.62, 0.24] };
-const DIM = 0.72;
+const DIM = homeDesk ? 1 : 0.72;
+let vx = 0;
 function stops() { const t = hy / H; return [[0, 0], [Math.max(0, t - 0.05), 1], [Math.min(1, t + 0.03), 1], [1, 2]]; }
 function paint() {
   const { rgb, a } = tone();
@@ -48,7 +54,7 @@ function paint() {
   const f = sg.createLinearGradient(0, 0, 0, H);
   for (const [at, k] of stops()) f.addColorStop(at, `rgba(${rgb},${a[k] * DIM})`);
   sg.clearRect(0, 0, W, H);
-  const vx = W * 0.5, spread = Math.max(W, 700) / 7;
+  const spread = Math.max(W, 700) / 7;
   sg.beginPath();
   for (let n = -44; n <= 44; n++) {
     const ex = vx + (n + 0.5) * spread;
@@ -63,6 +69,10 @@ function paint() {
   let bg = getComputedStyle(root).backgroundColor;
   if (!bg || /rgba\(0, 0, 0, 0\)|transparent/.test(bg)) bg = night() ? 'rgb(0, 0, 0)' : 'rgb(243, 241, 234)';
   const [r0, g0, b0] = (bg.match(/[\d.]+/g) || [0, 0, 0]).map(Number);
+  if (homeDesk) {
+    const reach = Math.min(W * 0.62, 760);
+    Object.assign(shade.style, { top: `${24 + hy + 14}px`, width: `${reach}px`, background: `linear-gradient(to right, rgba(${r0},${g0},${b0},.86), rgba(${r0},${g0},${b0},.62) 55%, rgba(${r0},${g0},${b0},0))` });
+  }
   veil.style.background = `linear-gradient(to bottom, ${stops().map(([at, k]) => `rgba(${r0},${g0},${b0},${(1 - a[k] * DIM).toFixed(3)}) ${(at * 100).toFixed(2)}%`).join(', ')})`;
   for (const [cv, up] of [[floorRows, false], [ceilRows, true]]) {
     const g = cv.getContext('2d'), h = cv.height / dpr;
@@ -89,6 +99,7 @@ function build() {
   W = innerWidth; H = innerHeight;
   dpr = Math.min(devicePixelRatio || 1, W * H > 600000 ? 1.25 : 2);   // big screens: lighter pictures to move, the thin lines look the same
   hy = Math.round(H * (small.matches ? 0.17 : 0.24));
+  vx = W * (homeDesk && !small.matches ? 0.6 : 0.5);
   top = hy - Math.round(H * 0.035);
   still.width = Math.round(W * dpr); still.height = Math.round(H * dpr); sg.setTransform(dpr, 0, 0, dpr, 0, 0);
   // floor: the clip starts at the horizon; the picture starts C above it (the point it stretches from)
@@ -148,6 +159,13 @@ function wake() {
 }
 
 build(); start();
+// for the homepage's bubble (js/horizon-fx.js): where the room is and how far the rows have moved, so the bent lines
+// inside the bubble match the moving ones around it
+if (homeDesk) window.__room = {
+  world, C, R, SQ,
+  geo: () => ({ W, H, hy, top, vx }),
+  phase: () => { const a = anims[0]; if (!a) return 0; const t = a.currentTime || 0; return (((t % ROW_MS) + ROW_MS) % ROW_MS) / ROW_MS; },
+};
 openRoom({ els: [fadeBox, veil, stillPic, glow], hy, night: night() });   // the room opens out of the horizon each time the page loads
 setTimeout(() => glide(1.6), 250);                                        // and rushes forward a little as it does
 let rs = 0; addEventListener('resize', () => { cancelAnimationFrame(rs); rs = requestAnimationFrame(build); });
@@ -161,7 +179,7 @@ else {
     const d = scrollY - sy; sy = scrollY;
     if (Math.abs(d) < 160) glide(d * 0.0025);                           // a jump (a page opening at its top) is not a push backwards
   }, { passive: true });
-  addEventListener('pointermove', (e) => {
+  if (!homeDesk) addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse' || !mouse.matches) return;
     leanGoal = (0.5 - e.clientX / W) * 18; leanGoalY = (0.5 - e.clientY / H) * 10;
     if (!leaning) { leaning = true; lastL = performance.now(); requestAnimationFrame(leanFrame); }

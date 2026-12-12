@@ -10,19 +10,23 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const small = matchMedia('(max-width: 640px), (max-height: 480px)');
 const fine = matchMedia('(hover: hover) and (pointer: fine)');
 const home = document.body.dataset.fx === 'home';      // the homepage: full grid, words on the left, a lens that is always there
+// Since Dec 2026 (his ask: the lines move on the homepage too) the homepage on a computer has The Lair's gliding room
+// (js/glass.js, loaded first by js/horizon.js); then this file draws no grid of its own, only the bubble, and the bent
+// lines inside it follow the room's rows as they move.
+const room = home ? window.__room || null : null;
 const layer = (z) => {
   const c = document.createElement('canvas');
   c.setAttribute('aria-hidden', 'true');
   c.style.cssText = `position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:${z}`;
   return c;
 };
-const cv = layer(-1); document.body.prepend(cv);        // the grid, behind everything
+const cv = layer(-1); if (!room) document.body.prepend(cv); // the grid, behind everything (not shown when the room is there)
 const g = cv.getContext('2d');
 // made on the first mouse move: the bubble itself, a layer just above the grid (so the grid is never redrawn while it
 // moves, only the small patch of this layer the bubble covers), and its outline, above everything
 let lens = null, lg = null, over = null, og = null;
 
-let W = 0, H = 0, hy = 0, dpr = 1, lines = [];
+let W = 0, H = 0, hy = 0, dpr = 1, lines = [], verts = [];
 function build() {
   dpr = Math.min(devicePixelRatio || 1, 2);
   W = innerWidth; H = innerHeight;
@@ -34,8 +38,11 @@ function build() {
   const step = 14; lines = [];
   const add = (p) => { if (p.length < 4) return; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); } lines.push({ p, x0, x1, y0, y1 }); };
   const row = (y) => { const p = []; for (let x = -20; x <= W + 20; x += step) p.push(x, y); add(p); };
-  for (let gap = 5, y = hy + 2; y < H + 40; gap *= 1.28, y += gap) row(y);       // across: closer together toward the horizon
-  for (let gap = 5, y = top - 2; y > -40; gap *= 1.28, y -= gap) row(y);
+  if (!room) {                                                                    // (with the room, the rows are worked out each frame)
+    for (let gap = 5, y = hy + 2; y < H + 40; gap *= 1.28, y += gap) row(y);     // across: closer together toward the horizon
+    for (let gap = 5, y = top - 2; y > -40; gap *= 1.28, y -= gap) row(y);
+  }
+  verts = lines;
   const spread = Math.max(W, 700) / 7;
   for (let n = -44; n <= 44; n++) {                                               // toward the vanishing point
     const ex = vx + (n + 0.5) * spread; const a = []; const b = [];
@@ -93,6 +100,7 @@ function path(c, ox, warp) {
 }
 const isNight = () => root.getAttribute('data-light') !== 'day';
 function paintGrid() {
+  if (room) return;
   g.clearRect(0, 0, W, H);
   const night = isNight();
   const rgb = night ? '64,176,240' : '27,86,166';
@@ -112,7 +120,17 @@ function paintGrid() {
 }
 let last = null;                                         // the patch the bubble covered last time (CSS pixels)
 const patch = () => (b.hw < 1 || b.hh < 1 ? null : [b.x - b.hw - 12, b.y - b.hh - 12, b.x + b.hw + 12, b.y + b.hh + 12]);
+// the room's rows near the bubble right now (the same sums as js/glass.js: a row sits at C·R^(i+½) in a picture stretched by s)
+function roomRows() {
+  const { C, R, SQ } = room; const { hy: h, top: t } = room.geo();
+  const s = Math.pow(R, room.phase()) / SQ, lo = b.y - b.hh * 1.5 - 12, hi = b.y + b.hh * 1.5 + 12, out = [];
+  const row = (y) => { if (y < lo || y > hi) return; const p = []; for (let x = -20; x <= W + 20; x += 14) p.push(x, y); out.push({ p, x0: -20, x1: W + 20, y0: y, y1: y }); };
+  for (let i = 0; ; i++) { const y = h + 2 - C + s * C * Math.pow(R, i + 0.5); if (y > H + 40) break; if (y >= h + 2) row(y); }
+  for (let i = 0; ; i++) { const y = t - 2 + C - s * C * Math.pow(R, i + 0.5); if (y < -40) break; if (y <= t - 2) row(y); }
+  return out;
+}
 function draw(full) {
+  if (room) lines = verts.concat(roomRows());
   const now = patch();
   const r = full ? [0, 0, W, H] : last && now ? [Math.min(last[0], now[0]), Math.min(last[1], now[1]), Math.max(last[2], now[2]), Math.max(last[3], now[3])] : last || now;
   last = now;
@@ -164,19 +182,20 @@ function frame() {
   draw();
   const still = Math.abs(tx - b.x) < 0.3 && Math.abs(ty - b.y) < 0.3 && Math.abs(tw - b.hw) < 0.3 && Math.abs(th - b.hh) < 0.3
     && Math.abs(b.vw) < 0.05 && Math.abs(b.vh) < 0.05 && Math.abs(tk - b.k) < 0.004 && Math.abs(tt - b.tw) < 0.004;
-  if (still) looping = false; else requestAnimationFrame(frame);
+  // with the room gliding under it, the bubble is drawn every frame while it shows, so its rows keep moving
+  if (still && !(room && b.hw > 0.3)) looping = false; else requestAnimationFrame(frame);
 }
 const wake = () => { if (!looping) { looping = true; requestAnimationFrame(frame); } };
 
 const redo = () => { build(); paintGrid(); draw(true); };
 redo();
-openRoom({ els: [cv], hy, night: isNight() });             // the room opens out of the horizon each time the page loads
+if (!room) openRoom({ els: [cv], hy, night: isNight() });             // the room opens out of the horizon each time the page loads
 addEventListener('resize', redo);
 new MutationObserver(() => { paintGrid(); draw(true); }).observe(root, { attributes: true, attributeFilter: ['data-light'] });
 if (!calm && home) { // the bubble is for the homepage only (his say, Dec 2026: it looked wrong inside The Lair)
   addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse' || !fine.matches) return;
-    if (!over) { lens = layer(-1); cv.after(lens); lg = lens.getContext('2d'); over = layer(2147483000); document.body.appendChild(over); og = over.getContext('2d'); redo(); }
+    if (!over) { lens = layer(-1); if (room) room.world.after(lens); else cv.after(lens); lg = lens.getContext('2d'); over = layer(2147483000); document.body.appendChild(over); og = over.getContext('2d'); redo(); }
     b.mx = e.clientX; b.my = e.clientY;
     if (!b.on) { b.on = true; b.x = b.mx; b.y = b.my; }
     const el = e.target.closest?.(CLICKABLE);

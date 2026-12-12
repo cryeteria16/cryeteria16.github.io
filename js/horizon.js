@@ -2,12 +2,13 @@
 // Minimal: no icons. A drawn grid with a horizon, the apps as large words in a script font, and a bubble that bends the grid and wraps around buttons (js/horizon-fx.js).
 // The same content as Classic: the profile and the Photos folder come from the always-on helper, Film is in img/film/,
 // Videos only talk to YouTube once play is pressed. No trackers, no blur; the one font (Imperial Script) is kept on this site.
-// The room behind the page: with a mouse, the still grid and the bubble (js/horizon-fx.js); on phones and tablets, the
+// The room behind the page: the grid gliding forward (js/glass.js); with a mouse also the bubble (js/horizon-fx.js). On phones and tablets, the
 // grid gliding forward with a tick under the finger, like The Lair's glass look (js/glass.js and its room styles).
-if (matchMedia('(hover: hover) and (pointer: fine)').matches) import('./horizon-fx.js?v=4');
-else {
+// Since Dec 2026 (his ask) computers get the gliding room too, with the bubble on top of it.
+{
   const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'css/glass.css?v=6'; document.head.append(css);
-  import('./glass.js?v=7');
+  const room = import('./glass.js?v=8');
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) room.then(() => import('./horizon-fx.js?v=5'));
 }
 
 const query = new URLSearchParams(location.search);
