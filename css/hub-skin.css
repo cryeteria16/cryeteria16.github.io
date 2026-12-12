@@ -63,6 +63,10 @@ html[data-site="horizon"] {
   html[data-site="horizon"] .btn-primary { background: var(--accent) !important; background-image: none !important; color: #fff !important; box-shadow: none !important; }
   html[data-site="horizon"] .btn-primary:hover { background: var(--solid-hover) !important; }
 
+  /* text fields: a thin blue edge while typing, never the orange glow (his ask, Dec 2026) */
+  html[data-site="horizon"] input:focus, html[data-site="horizon"] input:focus-visible, html[data-site="horizon"] select:focus, html[data-site="horizon"] select:focus-visible,
+  html[data-site="horizon"] textarea:focus, html[data-site="horizon"] textarea:focus-visible { border-color: var(--navy-mid) !important; box-shadow: 0 0 0 1px var(--navy-mid) !important; outline: none !important; }
+
   html[data-site="horizon"] ::selection { background: var(--accent); color: #fff; }
   html[data-site="horizon"] * { scrollbar-width: thin; scrollbar-color: var(--border-dk) transparent; }
 }

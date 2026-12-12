@@ -28,7 +28,7 @@ button { border: 0; background: none; cursor: pointer; }
 a { color: inherit; }
 svg { display: block; }
 [hidden] { display: none !important; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; }
 .nojs { position: fixed; inset: 0; z-index: 99; display: grid; place-items: center; padding: 24px; text-align: center; color: #fff; background: #000; }
 
 /* ---------- home: the apps as words ---------- */

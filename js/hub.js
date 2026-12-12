@@ -6,7 +6,7 @@
 // The Hub on Google is not changed by any of this; its look here comes from css/hub-skin.css.
 // Speed: the last copy of the Hub's page is kept on the device (Cache Storage 'hub-v1') and opens at once; a newer one
 // is fetched behind it for next time. The health light in the bar shows whether every call to Google worked.
-import './horizon-fx.js?v=2'; // the grid behind the page (no bubble here)
+import './horizon-fx.js?v=3'; // the grid behind the page (no bubble here)
 import { initMail } from './hub-mail.js?v=3'; // the Inbox, laid out like Outlook
 
 const EDGE = 'https://api.ibadhasan.com';
@@ -94,7 +94,7 @@ let skin = null;   // css/hub-skin.css with the script font inlined (the frame h
 async function loadSkin() {
   if (skin) return skin;
   const [css, font] = await Promise.all([
-    fetch('/css/hub-skin.css?v=3').then((r) => (r.ok ? r.text() : '')).catch(() => ''),
+    fetch('/css/hub-skin.css?v=4').then((r) => (r.ok ? r.text() : '')).catch(() => ''),
     fetch('/fonts/imperial-script.woff2').then((r) => (r.ok ? r.blob() : null)).then((b) => (b ? new Promise((ok) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => ok(''); f.readAsDataURL(b); }) : '')).catch(() => ''),
   ]);
   skin = (font ? `@font-face{font-family:"Imperial Script";font-style:normal;font-weight:400;font-display:swap;src:url(${font}) format("woff2")}\n` : '') + css;

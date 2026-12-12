@@ -60,7 +60,9 @@ html[data-look="horizon"][data-light="day"] {
 /* ---------- the page ---------- */
 html[data-look="horizon"] body { background: transparent; -webkit-font-smoothing: antialiased; }
 html[data-look="horizon"] .wallpaper { display: none !important; } /* the grid is the room now */
-html[data-look="horizon"] :focus-visible { outline: 2px solid var(--hz-accent); outline-offset: 3px; }
+html[data-look="horizon"] :focus-visible { outline: 2px solid var(--hz-blue); outline-offset: 3px; }
+/* no orange anywhere on focus (his ask, Dec 2026); a text field only gets its thin blue edge, no ring around it */
+html[data-look="horizon"] input:focus-visible, html[data-look="horizon"] select:focus-visible, html[data-look="horizon"] textarea:focus-visible { outline: none; }
 
 /* ---------- soft shapes instead of bevels ---------- */
 html[data-look="horizon"] .card, html[data-look="horizon"] .group, html[data-look="horizon"] .sheet-group { border-radius: 14px; border-color: var(--line); box-shadow: none; }

@@ -12,10 +12,10 @@
   try { var mine = localStorage.getItem('os.look'); horizon = mine === 'horizon' || (!mine && localStorage.getItem('os.look.default') === 'horizon'); } catch (e) {}
   if (horizon) {
     root.setAttribute('data-look', 'horizon');
-    var skin = document.createElement('link'); skin.rel = 'stylesheet'; skin.href = '/css/horizon-skin.css?v=2';
+    var skin = document.createElement('link'); skin.rel = 'stylesheet'; skin.href = '/css/horizon-skin.css?v=3';
     document.head.appendChild(skin);
     document.addEventListener('DOMContentLoaded', function () {
-      var fx = document.createElement('script'); fx.type = 'module'; fx.src = '/js/horizon-fx.js?v=2';
+      var fx = document.createElement('script'); fx.type = 'module'; fx.src = '/js/horizon-fx.js?v=3';
       document.body.appendChild(fx);
     });
   }

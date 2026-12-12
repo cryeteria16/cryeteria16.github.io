@@ -2,7 +2,7 @@
 // Minimal: no icons. A drawn grid with a horizon, the apps as large words in a script font, and a bubble that bends the grid and wraps around buttons (js/horizon-fx.js).
 // The same content as Classic: the profile and the Photos folder come from the always-on helper, Film is in img/film/,
 // Videos only talk to YouTube once play is pressed. No trackers, no blur; the one font (Imperial Script) is kept on this site.
-import './horizon-fx.js?v=2'; // the grid behind the page and the bubble around buttons (it redraws itself when the light changes)
+import './horizon-fx.js?v=3'; // the grid behind the page and the bubble around buttons (it redraws itself when the light changes)
 
 const query = new URLSearchParams(location.search);
 // (When trying the page on this computer, ?edge= can point it at a stand-in helper. Ignored on the real site.)

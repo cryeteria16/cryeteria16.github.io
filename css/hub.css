@@ -20,7 +20,8 @@ body { min-height: 100vh; min-height: 100dvh; color: var(--ink); font: 15px/1.45
 body.pending main { visibility: hidden; }
 [hidden] { display: none !important; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; touch-action: manipulation; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; } /* text fields only get their thin blue edge (his ask: no orange) */
 .soft { color: var(--soft); }
 
 .bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px; min-height: calc(env(safe-area-inset-top, 0px) + 54px); padding: env(safe-area-inset-top, 0px) 14px 0; background: var(--bg); border-bottom: 1px solid var(--line); }
