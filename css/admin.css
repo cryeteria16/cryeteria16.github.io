@@ -109,6 +109,17 @@ input[type=color]::-webkit-color-swatch { border: none; }
 .person-error:empty { display: none; }
 .row .edit { min-height: 40px; padding: 0 2px 0 12px; background: none; border: none; color: var(--link, var(--ink)); font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer; }
 .owner-note { margin-top: 40px; text-align: center; }
+/* single folders shared with a person, and the folder picker */
+.share-row .meta { flex: 1; }
+.share-row .meta span { overflow-wrap: anywhere; }
+.share-row select { flex: none; max-width: 48%; min-height: 34px; padding: 4px 6px; border: 1px solid var(--field); border-radius: 3px; background: var(--paper); color: var(--ink); font: inherit; font-size: 13.5px; }
+.share-row .edit { flex: none; }
+.folder-pick { margin-top: 12px; }
+.folder-pick .note { font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+.fp-row { width: 100%; justify-content: flex-start; gap: 10px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.fp-row .ic { flex: none; width: 20px; height: 20px; color: var(--soft); }
+.fp-row:active { background: var(--well); }
+.fp-actions { display: flex; flex-wrap: wrap; gap: 0 8px; }
 
 /* desktop wallpaper picker */
 .wall-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 18px; }

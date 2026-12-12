@@ -131,7 +131,9 @@ tickClock();
 const WHO_KEY = 'lair.who';
 let who = store.get(WHO_KEY) || { role: 'owner' };
 const isPerson = () => who.role === 'person';
-const may = (area) => !isPerson() || (who.areas || []).includes(area);
+// Single folders he shared with them (Settings › People) open the Gallery too when they are in Photos or Backups
+const sharedGallery = () => (who.folders || []).some((f) => /^(Photos|Backups)(\/|$)/.test(f.path));
+const may = (area) => !isPerson() || (who.areas || []).includes(area) || (area === 'photos' && sharedGallery());
 const VIEW_AREA = { photos: 'photos', videos: 'movies', documents: 'documents', music: 'music' };
 const DESK_VIEWS = ['calendar', 'journal', 'board', 'wishlist']; // his own desk things (js/desk.js), owner only
 const BOOK_VIEWS = ['books', 'reader']; // his ebooks (js/books.js), owner only
@@ -157,7 +159,7 @@ async function checkWho() {
   if (r.status === 401) return false;
   if (!r.ok) return true;
   const d = await r.json().catch(() => ({}));
-  const next = d.role === 'person' && d.person ? { role: 'person', username: d.person.username, name: d.person.name, areas: d.person.areas || [] } : { role: 'owner' };
+  const next = d.role === 'person' && d.person ? { role: 'person', username: d.person.username, name: d.person.name, areas: d.person.areas || [], folders: d.person.folders || [] } : { role: 'owner' };
   const changed = JSON.stringify(next) !== JSON.stringify(who);
   who = next; store.set(WHO_KEY, who); applyWho();
   if (changed && booted) location.reload(); // what they may see changed: start again with the right parts
@@ -398,6 +400,8 @@ let driveSort = store.get('lair.driveSort') || 'name';
 let driveLayout = store.get('lair.driveLayout') || 'list';
 let driveQuery = '';
 let driveReadOnly = false; // a person looking in one of the owner's areas
+let driveCan = 'edit'; // what a person may do here: look, add (new things only) or edit (Settings › People)
+const CAN_WORD = { look: 'Look only', add: 'Can add', edit: 'Can change' };
 const myFolder = () => (isPerson() ? `People/${who.username}` : '');
 const KIND_ICON = { image: 'image', video: 'film', audio: 'music', pdf: 'doc', text: 'doc', other: 'box' };
 
@@ -456,7 +460,8 @@ async function loadDrive(path = drivePath) {
     const data = await api(`/api/drive/list?path=${encodeURIComponent(path)}`);
     drivePath = data.path; store.set('lair.drivePath', drivePath);
     driveItems = data.items;
-    driveReadOnly = isPerson() && !!drivePath && data.readOnly !== false;
+    driveCan = !isPerson() || !drivePath ? 'edit' : data.can || (data.readOnly === false ? 'edit' : 'look');
+    driveReadOnly = driveCan === 'look';
     renderUsage(data.usage);
     renderDrive();
   } catch (e) {
@@ -485,7 +490,7 @@ function renderDrive() {
   const mine = myFolder();
   if (mine && (drivePath === mine || drivePath.startsWith(`${mine}/`))) parts = ['My folder', ...parts.slice(2)]; // a person's own space
   $('drive-title').textContent = parts.length ? parts[parts.length - 1] : 'Vault';
-  $('drive-crumbs').innerHTML = esc(parts.length > 1 ? `Vault › ${parts.slice(0, -1).join(' › ')}` : parts.length ? 'Vault' : '') + (driveReadOnly ? `<span class="lookonly">${icon('eye')}Look only</span>` : '');
+  $('drive-crumbs').innerHTML = esc(parts.length > 1 ? `Vault › ${parts.slice(0, -1).join(' › ')}` : parts.length ? 'Vault' : '') + (isPerson() && drivePath && driveCan !== 'edit' ? `<span class="lookonly">${icon('eye')}${CAN_WORD[driveCan]}</span>` : '');
   $('drive-back').hidden = !parts.length;
   $('drive-add').disabled = false;
   $('drive-add').hidden = driveReadOnly;
@@ -505,7 +510,7 @@ function renderDrive() {
     const thumb = item.thumb
       ? `<span class="thumb"><img src="${esc(TUNNEL_URL + item.thumb)}" alt="" loading="lazy" decoding="async"></span>`
       : `<span class="thumb ${folder ? 'folder' : `k-${esc(item.kind || 'other')}`}">${icon(folder ? 'folder' : KIND_ICON[item.kind] || 'box')}</span>`;
-    const meta = folder ? (item.used != null ? fmtBytes(item.used) : item.count != null ? `${item.count} items` : 'Folder') : [fmtBytes(item.size), item.modified ? whenLabel(item.modified) : ''].filter(Boolean).join(' · ');
+    const meta = item.shared ? ['Shared with you', item.where ? `in ${item.where}` : '', CAN_WORD[item.can].toLowerCase()].filter(Boolean).join(' · ') : folder ? (item.used != null ? fmtBytes(item.used) : item.count != null ? `${item.count} items` : 'Folder') : [fmtBytes(item.size), item.modified ? whenLabel(item.modified) : ''].filter(Boolean).join(' · ');
     el.innerHTML = `
       <button class="item-main" title="${esc(item.name)}">${thumb}<span class="item-text"><span class="item-name">${esc(item.name)}</span><span class="item-meta">${esc(meta)}</span></span></button>
       ${!drivePath ? (grid ? '' : `<span class="item-more" aria-hidden="true">${icon('chev', 'chev')}</span>`) : `<button class="item-more" aria-label="More for ${esc(item.name)}">${icon('more')}</button>`}`;
@@ -544,7 +549,7 @@ function showActions(item) {
     acts.push({ label: item.type === 'folder' ? 'Share link (download)' : 'Share link', icon: 'link', run: () => makeShare(item, item.type === 'folder' ? 'folder' : 'file') });
     if (item.type === 'folder') acts.push({ label: 'Drop-box link (others send files here)', icon: 'cloudup', run: () => makeShare(item, 'drop') });
   }
-  if (!driveReadOnly) {
+  if (driveCan === 'edit') {
     acts.push({ label: 'Rename', icon: 'doc', run: () => renameItem(item) });
     acts.push({ label: 'Delete', icon: 'x', danger: true, run: () => deleteItem(item) });
   }
@@ -655,7 +660,7 @@ function showLightboxItem() {
   $('lightbox-name').textContent = [lbSource === 'photos' && item.taken ? takenWhen(item.taken) : item.modified ? whenLabel(item.modified) : '', item.name, fmtBytes(item.size)].filter(Boolean).join(' · ');
   $('lb-prev').style.visibility = $('lb-next').style.visibility = lbList.length > 1 ? 'visible' : 'hidden';
   $('lb-original').onclick = () => window.open(TUNNEL_URL + item.url, '_blank', 'noopener');
-  $('lb-delete').hidden = isPerson() && (lbSource === 'photos' || driveReadOnly);
+  $('lb-delete').hidden = isPerson() && (lbSource === 'photos' || driveCan !== 'edit');
   $('lb-delete').onclick = async () => {
     if (!(await deleteItem(item, lbSource === 'photos' ? () => photosRemoved([item.path]) : undefined))) return;
     lbList.splice(lbIndex, 1);

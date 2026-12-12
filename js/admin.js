@@ -244,6 +244,8 @@ async function loadPeople() {
     const name = document.createElement('span'); name.textContent = `${p.name} (${p.username})`;
     const what = document.createElement('small');
     const areas = p.areas.map((a) => AREA_NAMES[a]).filter(Boolean);
+    const nf = (p.folders || []).length;
+    if (nf) areas.push(`${nf} ${nf === 1 ? 'folder' : 'folders'}`);
     what.textContent = `${areas.length ? areas.join(', ') : 'Only their own folder'} · ${p.devices ? `signed in on ${p.devices} ${p.devices === 1 ? 'device' : 'devices'}` : p.lastSeen ? `last in ${fmtDate(p.lastSeen)}` : 'not signed in yet'}`;
     meta.append(name, what);
     const ed = document.createElement('button'); ed.className = 'edit'; ed.textContent = 'Change';
@@ -261,6 +263,8 @@ function openPersonForm(p = null) {
   $('person-password').required = !p;
   $('person-pass-label').textContent = p ? 'New password (leave blank to keep theirs)' : 'Password (8 or more characters)';
   document.querySelectorAll('#person-areas input').forEach((c) => { c.checked = p ? p.areas.includes(c.value) : false; });
+  shareList = p ? (p.folders || []).map((f) => ({ ...f })) : [];
+  renderShares(); $('folder-pick').hidden = true; $('person-add-folder').hidden = false;
   $('person-save').textContent = p ? 'Save' : 'Add';
   $('person-more').hidden = !p;
   $('person-error').textContent = '';
@@ -279,16 +283,71 @@ $('person-form').addEventListener('submit', async (e) => {
   btn.disabled = true;
   try {
     if (editing) {
-      const body = { name: $('person-name').value.trim(), areas };
+      const body = { name: $('person-name').value.trim(), areas, folders: shareList };
       if (password) body.password = password;
       await edge(`/people/${encodeURIComponent(editing.id)}`, { method: 'PATCH', body: JSON.stringify(body) });
     } else {
-      await edge('/people', { method: 'POST', body: JSON.stringify({ name: $('person-name').value.trim(), username: $('person-username').value.trim(), password, areas }) });
+      await edge('/people', { method: 'POST', body: JSON.stringify({ name: $('person-name').value.trim(), username: $('person-username').value.trim(), password, areas, folders: shareList }) });
     }
     closePersonForm(); loadPeople();
   } catch (e2) { err.textContent = e2.message; }
   btn.disabled = false;
 });
+// Single folders (Dec 2026, his ask: "control who gets access to which folders"): picked from his Vault on the
+// PC, each at its own level. Saved with the person (the helper keeps them; the PC enforces them).
+const SHARE_LEVELS = [['look', 'Look only'], ['add', 'Look and add'], ['edit', 'Full']];
+const TOP_NAMES = { Movies: 'Videos', Backups: 'Phone backups' };
+const showPath = (p) => p.split('/').map((x, i) => (i === 0 ? TOP_NAMES[x] || x : x)).join(' › ');
+let shareList = [];
+function renderShares() {
+  const box = $('person-folders'); box.innerHTML = '';
+  box.hidden = !shareList.length;
+  shareList.sort((a, b) => a.path.localeCompare(b.path)).forEach((f) => {
+    const row = document.createElement('div'); row.className = 'row share-row';
+    const meta = document.createElement('span'); meta.className = 'meta';
+    const name = document.createElement('span'); name.textContent = showPath(f.path);
+    meta.append(name);
+    const sel = document.createElement('select'); sel.setAttribute('aria-label', `What they can do in ${showPath(f.path)}`);
+    for (const [v, label] of SHARE_LEVELS) sel.append(new Option(label, v, false, f.can === v));
+    sel.addEventListener('change', () => { f.can = sel.value; });
+    const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'edit'; rm.textContent = 'Remove';
+    rm.addEventListener('click', () => { shareList = shareList.filter((x) => x !== f); renderShares(); });
+    row.append(meta, sel, rm); box.appendChild(row);
+  });
+}
+let pickPath = '';
+async function loadPick(p) {
+  pickPath = p;
+  $('fp-where').textContent = p ? showPath(p) : 'Your Vault: pick a folder';
+  $('fp-share').disabled = !p; $('fp-up').hidden = !p;
+  const list = $('fp-list'); list.innerHTML = '<div class="row"><span class="soft">Loading…</span></div>';
+  try {
+    const d = await pc(`/api/drive/list?path=${encodeURIComponent(p)}`);
+    const dirs = d.items.filter((i) => i.type === 'folder' && !(p === '' && i.name === 'People'));
+    list.innerHTML = dirs.length ? '' : '<div class="row"><span class="soft">No folders inside. Share this one, or go up.</span></div>';
+    dirs.sort((a, b) => (p ? a.name.localeCompare(b.name, undefined, { numeric: true }) : 0)).forEach((i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'row fp-row';
+      b.innerHTML = '<svg class="ic" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+      const t = document.createElement('span'); t.textContent = p ? i.name : TOP_NAMES[i.name] || i.name; b.append(t);
+      b.addEventListener('click', () => loadPick(i.path));
+      list.appendChild(b);
+    });
+  } catch (e) {
+    list.innerHTML = '';
+    const r = document.createElement('div'); r.className = 'row';
+    const t = document.createElement('span'); t.className = 'soft'; t.textContent = e.offline ? 'Your PC is asleep. Turn it on to pick folders.' : e.message;
+    r.append(t); list.appendChild(r);
+  }
+}
+$('person-add-folder').addEventListener('click', () => { $('folder-pick').hidden = false; $('person-add-folder').hidden = true; loadPick(''); });
+$('fp-up').addEventListener('click', () => loadPick(pickPath.split('/').slice(0, -1).join('/')));
+$('fp-cancel').addEventListener('click', () => { $('folder-pick').hidden = true; $('person-add-folder').hidden = false; });
+$('fp-share').addEventListener('click', () => {
+  if (!pickPath) return;
+  if (!shareList.some((f) => f.path === pickPath)) shareList.push({ path: pickPath, can: 'look' });
+  renderShares(); $('folder-pick').hidden = true; $('person-add-folder').hidden = false;
+});
+
 $('person-signout').addEventListener('click', async () => {
   if (!editing || !confirm(`Sign ${editing.name} out on every device? They can sign in again with their password.`)) return;
   try { await edge(`/people/${encodeURIComponent(editing.id)}/logout`, { method: 'POST', body: '{}' }); closePersonForm(); loadPeople(); } catch (e) { alert(e.message); }

@@ -10,7 +10,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Settings · The Lair</title>
 <script src="/js/light.js?v=9"></script>
-<link rel="stylesheet" href="/css/admin.css?v=9">
+<link rel="stylesheet" href="/css/admin.css?v=10">
 </head>
 <body>
 <div class="wallpaper" aria-hidden="true"></div>
@@ -78,7 +78,7 @@
   <button class="btn" id="btn-save-profile">Save homepage</button>
 
   <h2 class="group-title">People</h2>
-  <p class="note">Let other people into The Lair with their own username and a password you choose. Each gets a private folder in the Vault and can back up their phone into it. In your areas they can only look and play: nothing they do changes your things. Settings, Radar, your important dates and the PC stay yours only. Everything counts toward the same 300 GB.</p>
+  <p class="note">Let other people into The Lair with their own username and a password you choose. Each gets a private folder in the Vault and can back up their phone into it. They see nothing of yours until you give it to them: a whole area (look and play only), or single folders, each at its own level. Settings, Radar, your important dates and the PC stay yours only. Everything counts toward the same 300 GB.</p>
   <section class="group" id="people-list"><div class="row"><span class="soft">Loading…</span></div></section>
   <form id="person-form" class="person-form" hidden autocomplete="off">
     <h3 id="person-form-title">Add a person</h3>
@@ -87,7 +87,7 @@
       <label class="row field"><span>Username (what they type to sign in)</span><input type="text" id="person-username" maxlength="30" placeholder="sara" autocapitalize="none" spellcheck="false" required></label>
       <label class="row field"><span id="person-pass-label">Password (8 or more characters)</span><input type="text" id="person-password" maxlength="200" autocapitalize="none" spellcheck="false" autocomplete="new-password"></label>
     </section>
-    <p class="note">What they can open (look and play only):</p>
+    <p class="note">Whole areas they can open (look and play only):</p>
     <section class="group" id="person-areas">
       <label class="row"><span>Photos</span><input type="checkbox" class="switch" value="photos"></label>
       <label class="row"><span>Files</span><input type="checkbox" class="switch" value="files"></label>
@@ -95,6 +95,18 @@
       <label class="row"><span>Documents</span><input type="checkbox" class="switch" value="documents"></label>
       <label class="row"><span>Music</span><input type="checkbox" class="switch" value="music"></label>
     </section>
+    <p class="note">Single folders: any folder in your Vault, phone backups too. <b>Look only</b>: open, play and download. <b>Look and add</b>: also put new files and folders in. <b>Full</b>: also rename and delete inside it. A folder inside a shared one can be given a lower level. They find these in their Vault; photos in Photos or Backups also show in their Gallery.</p>
+    <section class="group" id="person-folders"></section>
+    <button class="btn btn-glass" type="button" id="person-add-folder">Share a folder</button>
+    <div class="folder-pick" id="folder-pick" hidden>
+      <p class="note" id="fp-where">Vault</p>
+      <section class="group" id="fp-list"></section>
+      <div class="fp-actions">
+        <button class="btn" type="button" id="fp-share" disabled>Share this folder</button>
+        <button class="btn btn-glass" type="button" id="fp-up">Up a folder</button>
+        <button class="btn btn-glass" type="button" id="fp-cancel">Cancel</button>
+      </div>
+    </div>
     <p class="person-error" id="person-error" role="alert"></p>
     <button class="btn" type="submit" id="person-save">Add</button>
     <div class="person-more" id="person-more" hidden>
@@ -157,6 +169,6 @@
   </details>
 </main>
 
-<script type="module" src="/js/admin.js?v=12"></script>
+<script type="module" src="/js/admin.js?v=13"></script>
 </body>
 </html>
