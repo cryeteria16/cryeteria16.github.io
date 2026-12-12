@@ -11,10 +11,10 @@
   // His own pick on this device wins (os.look); otherwise the site's default from Settings, as last seen (os.look.default).
   try { var mine = localStorage.getItem('os.look'); horizon = mine === 'horizon' || (!mine && localStorage.getItem('os.look.default') === 'horizon'); } catch (e) {}
   // The Lair's glass look (Dec 2026, his OK after the trial): frosted glass over a moving grid (css/glass.css, js/glass.js)
-  // is how Horizon looks in The Lair. Per device: Settings › The Lair on this device, or /lair?look=glass (also with
-  // Classic) and /lair?look=plain (Horizon without glass); kept as localStorage lair.look.
+  // is how Horizon looks in The Lair, Settings and Phone backup. Per device: Settings › Glass look, or ?look=glass
+  // (also with Classic) and ?look=plain (Horizon without glass) on those pages; kept as localStorage lair.look.
   var glass = false;
-  if (/^\/lair(\.html)?\/?$/.test(location.pathname)) {
+  if (/^\/(lair|admin|backup)(\.html)?\/?$/.test(location.pathname)) {
     try {
       var ask = /[?&]look=(glass|plain)\b/.exec(location.search);
       if (ask) localStorage.setItem('lair.look', ask[1]);
@@ -29,11 +29,11 @@
     document.head.appendChild(skin);
     if (glass) {
       root.setAttribute('data-glass', '');
-      var gl = document.createElement('link'); gl.rel = 'stylesheet'; gl.href = '/css/glass.css?v=2';
+      var gl = document.createElement('link'); gl.rel = 'stylesheet'; gl.href = '/css/glass.css?v=3';
       document.head.appendChild(gl);
     }
     document.addEventListener('DOMContentLoaded', function () {
-      var fx = document.createElement('script'); fx.type = 'module'; fx.src = glass ? '/js/glass.js?v=2' : '/js/horizon-fx.js?v=3';
+      var fx = document.createElement('script'); fx.type = 'module'; fx.src = glass ? '/js/glass.js?v=3' : '/js/horizon-fx.js?v=3';
       document.body.appendChild(fx);
     });
   }

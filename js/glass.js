@@ -1,6 +1,6 @@
 // The Lair's glass look (css/glass.css), the parts that move. Loaded by js/light.js only when the glass look is on.
-// 1. The room: the Horizon grid with a horizon, gently gliding forward like a floor under you. The lines that run to
-//    the horizon are drawn once; only the short lines across move, so a frame is a handful of strokes. Scrolling
+// 1. The room: the Horizon grid with a horizon, gently gliding forward like a floor under you. Everything is drawn
+//    once; the rows across are moved by stretching them on the graphics chip, so nothing is redrawn while it moves. Scrolling
 //    pushes you forward, opening another page glides you on a little, and with a mouse the room leans with it.
 //    It stops by itself 20 seconds after the last touch and starts again with the next one (his iPhone runs hot).
 // 2. The dock: a white dot slides to the page that is open.
@@ -13,36 +13,33 @@ const mouse = matchMedia('(hover: hover) and (pointer: fine)');
 const touch = matchMedia('(pointer: coarse)');
 
 /* ---------------- 1. the room ---------------- */
+// Drawn once, moved by the graphics chip. The rows across the floor sit at C·(R^(i+p) − 1) below the horizon, so moving
+// forward by p is the same picture stretched by R^p from a point just above the horizon. Each frame only changes a
+// stretch (no drawing at all), so it glides at the screen's full rate and costs next to nothing (Dec 2026: drawing the
+// rows 30 times a second looked a little steppy). The brightness fade is a mask on a box that does not move, so a row
+// keeps the right brightness wherever it is.
 const world = document.createElement('div'); world.className = 'gl-world'; world.setAttribute('aria-hidden', 'true');
-const still = document.createElement('canvas'), rows = document.createElement('canvas'), glow = document.createElement('div');
-glow.className = 'gl-glow';
-world.append(still, glow, rows);
+const still = document.createElement('canvas'), glow = document.createElement('div'), fadeBox = document.createElement('div');
+const floorClip = document.createElement('div'), ceilClip = document.createElement('div');
+const floorRows = document.createElement('canvas'), ceilRows = document.createElement('canvas');
+glow.className = 'gl-glow'; fadeBox.className = 'gl-fade'; floorClip.className = ceilClip.className = 'gl-clip';
+floorClip.append(floorRows); ceilClip.append(ceilRows); fadeBox.append(floorClip, ceilClip);
+world.append(still, glow, fadeBox);
 document.body.prepend(world);
-const sg = still.getContext('2d'), rg = rows.getContext('2d');
+const sg = still.getContext('2d');
 
-let W = 0, H = 0, dpr = 1, hy = 0, top = 0, fade = null, rfade = null;
+let W = 0, H = 0, dpr = 1, hy = 0, top = 0;
 const R = 1.28, C = 17.9;                 // the rows: each gap 1.28 times the last, like the Horizon homepage
+const SQ = Math.sqrt(R);
 const night = () => root.getAttribute('data-light') !== 'day';
-function gradient(c) {
-  const n = night(), rgb = n ? '64,176,240' : '27,86,166', dim = 0.72, t = hy / H;
-  const f = c.createLinearGradient(0, 0, 0, H);                     // brightest at the horizon
-  f.addColorStop(0, `rgba(${rgb},${(n ? 0.5 : 0.3) * dim})`);
-  f.addColorStop(Math.max(0, t - 0.05), `rgba(${rgb},${(n ? 0.95 : 0.62) * dim})`);
-  f.addColorStop(Math.min(1, t + 0.03), `rgba(${rgb},${(n ? 0.95 : 0.62) * dim})`);
-  f.addColorStop(1, `rgba(${rgb},${(n ? 0.36 : 0.24) * dim})`);
-  return f;
-}
-function build() {
-  W = innerWidth; H = innerHeight;
-  dpr = Math.min(devicePixelRatio || 1, W * H > 600000 ? 1.25 : 2);  // big screens: fewer pixels to repaint, thin lines look the same
-  for (const c of [still, rows]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0); }
-  hy = Math.round(H * (small.matches ? 0.17 : 0.24));
-  top = hy - Math.round(H * 0.035);
-  glow.style.top = `${24 + (hy + top) / 2}px`;
-  paintStill();
-}
-function paintStill() { // the lines that run to the horizon: they never move, so they are drawn once
-  fade = gradient(sg); rfade = gradient(rg);
+const tone = () => night() ? { rgb: '64,176,240', a: [0.5, 0.95, 0.36] } : { rgb: '27,86,166', a: [0.3, 0.62, 0.24] };
+const DIM = 0.72;
+function stops() { const t = hy / H; return [[0, 0], [Math.max(0, t - 0.05), 1], [Math.min(1, t + 0.03), 1], [1, 2]]; }
+function paint() {
+  const { rgb, a } = tone();
+  // the lines that run to the horizon: they never move
+  const f = sg.createLinearGradient(0, 0, 0, H);
+  for (const [at, k] of stops()) f.addColorStop(at, `rgba(${rgb},${a[k] * DIM})`);
   sg.clearRect(0, 0, W, H);
   const vx = W * 0.5, spread = Math.max(W, 700) / 7;
   sg.beginPath();
@@ -52,34 +49,57 @@ function paintStill() { // the lines that run to the horizon: they never move, s
     sg.moveTo(at(hy + 2, hy), hy + 2); sg.lineTo(at(H + 20, hy), H + 20);                 // the floor
     sg.moveTo(at(top - 2, top), top - 2); sg.lineTo(at(-20, top), -20);                   // the ceiling
   }
-  sg.lineWidth = 1; sg.strokeStyle = fade; sg.stroke();
-  paintRows();
+  sg.lineWidth = 1; sg.strokeStyle = f; sg.stroke();
+  // the rows, solid; the fade box's mask gives them the same brightness as the lines above
+  const mask = `linear-gradient(to bottom, ${stops().map(([at, k]) => `rgba(0,0,0,${a[k] * DIM}) ${(at * 100).toFixed(2)}%`).join(', ')})`;
+  fadeBox.style.webkitMaskImage = fadeBox.style.maskImage = mask;
+  for (const [cv, up] of [[floorRows, false], [ceilRows, true]]) {
+    const g = cv.getContext('2d'), h = cv.height / dpr;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, h); g.fillStyle = `rgb(${rgb})`;
+    // drawn half a row along, so the stretch stays between 0.88 and 1.13 and the lines stay crisp
+    for (let i = 0; ; i++) { const d = C * Math.pow(R, i + 0.5); if (d > h + 2) break; g.fillRect(0, (up ? h - d : d) - 0.5, W, 1); }
+  }
+}
+function build() {
+  W = innerWidth; H = innerHeight;
+  dpr = Math.min(devicePixelRatio || 1, 2);
+  hy = Math.round(H * (small.matches ? 0.17 : 0.24));
+  top = hy - Math.round(H * 0.035);
+  still.width = Math.round(W * dpr); still.height = Math.round(H * dpr); sg.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // floor: the clip starts at the horizon; the picture starts C above it (the point it stretches from)
+  const fh = Math.ceil((H - hy + C) * 1.2 + 4);
+  Object.assign(floorClip.style, { top: `${hy + 2}px`, height: `${H - hy - 2}px` });
+  Object.assign(floorRows.style, { top: `${-C}px`, height: `${fh}px`, transformOrigin: '50% 0' });
+  // ceiling: the same, upside down
+  const ch = Math.ceil((top - 2 + C) * 1.2 + 4);
+  Object.assign(ceilClip.style, { top: '0px', height: `${Math.max(0, top - 2)}px` });
+  Object.assign(ceilRows.style, { top: `${top - 2 + C - ch}px`, height: `${ch}px`, transformOrigin: '50% 100%' });
+  floorRows.width = ceilRows.width = Math.round(W * dpr);
+  floorRows.height = Math.round(fh * dpr); ceilRows.height = Math.round(ch * dpr);
+  glow.style.top = `${24 + (hy + top) / 2}px`;
+  paint(); place(true);
 }
 let phase = 0, goal = 0;                  // how far along the floor we are (1 = one row)
-function paintRows() {
-  rg.clearRect(0, 0, W, H);
-  rg.fillStyle = rfade;
-  const p = ((phase % 1) + 1) % 1;
-  for (let i = 0; ; i++) { const d = C * (Math.pow(R, i + p) - 1), y = hy + 2 + d; if (y > H + 1) break; rg.fillRect(0, y - 0.5, W, 1); }
-  for (let i = 0; ; i++) { const d = C * (Math.pow(R, i + p) - 1), y = top - 2 - d; if (y < -1) break; rg.fillRect(0, y - 0.5, W, 1); }
+let lean = 0, leanY = 0, leanGoal = 0, leanGoalY = 0;
+function place(force) {
+  const p = ((phase % 1) + 1) % 1, s = Math.pow(R, p) / SQ;
+  const t = `scale3d(1, ${s.toFixed(5)}, 1)`;
+  floorRows.style.transform = t; ceilRows.style.transform = t;
+  if (mouse.matches && (force || lean || leanY)) world.style.transform = `translate3d(${lean.toFixed(2)}px, ${leanY.toFixed(2)}px, 0)`;
 }
 
 const DRIFT = 0.11;                       // rows a second when nobody touches anything
 const REST = 20000;                       // stop after this long without a touch
-let last = performance.now(), lastInput = last, lastPaint = 0, running = false;
-let lean = 0, leanY = 0, leanGoal = 0, leanGoalY = 0;
+let last = performance.now(), lastInput = last, running = false;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   const awake = now - lastInput < REST;
   if (awake) goal += DRIFT * dt;
   const gap = goal - phase;
-  phase += gap * Math.min(1, dt * 7);                                   // follows smoothly, never jumps
-  lean += (leanGoal - lean) * Math.min(1, dt * 5); leanY += (leanGoalY - leanY) * Math.min(1, dt * 5);
-  const busy = Math.abs(gap) > 0.003 || Math.abs(leanGoal - lean) > 0.05;
-  if (busy || now - lastPaint > 32) {                                   // about 30 frames a second when it only drifts
-    paintRows(); lastPaint = now;
-    if (mouse.matches) world.style.transform = `translate3d(${lean.toFixed(2)}px, ${leanY.toFixed(2)}px, 0)`;
-  }
+  phase += gap * (1 - Math.exp(-dt * 6));                              // follows smoothly at any frame rate, never jumps
+  lean += (leanGoal - lean) * (1 - Math.exp(-dt * 5)); leanY += (leanGoalY - leanY) * (1 - Math.exp(-dt * 5));
+  const busy = Math.abs(gap) > 0.002 || Math.abs(leanGoal - lean) > 0.05 || Math.abs(leanGoalY - leanY) > 0.05;
+  place();
   if (awake || busy) requestAnimationFrame(frame);
   else { running = false; world.classList.add('idle'); }
 }
@@ -92,8 +112,8 @@ function wake() {
 const glide = (rowsAhead) => { if (calm) return; goal += rowsAhead; wake(); };
 
 build();
-addEventListener('resize', () => { build(); });
-new MutationObserver(paintStill).observe(root, { attributes: true, attributeFilter: ['data-light'] });
+let rs = 0; addEventListener('resize', () => { cancelAnimationFrame(rs); rs = requestAnimationFrame(build); });
+new MutationObserver(paint).observe(root, { attributes: true, attributeFilter: ['data-light'] });
 if (calm) world.classList.add('idle');
 else {
   for (const t of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(t, wake, { passive: true });

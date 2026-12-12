@@ -21,7 +21,7 @@
   --glass-shadow: 0 14px 34px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .06);
   --glass-blur: none;
   --solid-on: #eef3f6; --solid-ink: #0a0e13;                      /* the white "on" circle and its icon */
-  --spring: cubic-bezier(.32, 1.45, .6, 1);                       /* a little past, then back: like a spring */
+  --spring: cubic-bezier(.25, 1.15, .45, 1);                       /* a little past, then back: like a spring */
   --ease: cubic-bezier(.2, .8, .2, 1);
   --sel: #5cc4ff; --hover: rgba(255, 255, 255, .06); --line: rgba(255, 255, 255, .09); --rule: rgba(255, 255, 255, .07);
   --well: rgba(255, 255, 255, .07);
@@ -45,14 +45,16 @@
   :root[data-glass][data-light="day"] { --glass: rgba(255, 255, 255, .82); --glass-sheet: rgba(252, 252, 250, .97); }
 }
 @supports (transition-timing-function: linear(0, 1)) {
-  /* a real spring: overshoots a little and settles */
-  :root[data-glass] { --spring: linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.7%, 1.017, 1.077 22.4%, 1.121, 1.149 28.1%, 1.159 30%, 1.155, 1.142 34.6%, 1.065 42.8%, 1.026 47.2%, .996 52.5%, .986 56.6%, .985 60.5%, .993 69.4%, 1.001 80.1%, 1); }
+  /* a real spring: a touch past the end (about 5%), then settles; calm, not wobbly (Dec 2026: it felt a bit clunky) */
+  :root[data-glass] { --spring: linear(0, 0.015 2.5%, 0.055 5.0%, 0.114 7.5%, 0.185 10.0%, 0.265 12.5%, 0.348 15.0%, 0.432 17.5%, 0.514 20.0%, 0.592 22.5%, 0.665 25.0%, 0.732 27.5%, 0.792 30.0%, 0.845 32.5%, 0.891 35.0%, 0.930 37.5%, 0.962 40.0%, 0.989 42.5%, 1.010 45.0%, 1.026 47.5%, 1.038 50.0%, 1.046 52.5%, 1.051 55.0%, 1.054 57.5%, 1.054 60.0%, 1.053 62.5%, 1.050 65.0%, 1.047 67.5%, 1.043 70.0%, 1.039 72.5%, 1.034 75.0%, 1.030 77.5%, 1.025 80.0%, 1.021 82.5%, 1.017 85.0%, 1.014 87.5%, 1.010 90.0%, 1.008 92.5%, 1.005 95.0%, 1.003 97.5%, 1); }
 }
 
 /* ---------- the room behind everything (drawn by js/glass.js) ---------- */
 :root[data-glass] body { background: transparent; overflow-x: clip; }   /* clip, not hidden: so the top really stays at the top while scrolling */
 .gl-world { position: fixed; inset: -24px; z-index: -1; pointer-events: none; overflow: hidden; will-change: transform; }
-.gl-world canvas { position: absolute; left: 24px; top: 24px; width: calc(100% - 48px); height: calc(100% - 48px); }
+.gl-world > canvas, .gl-fade { position: absolute; left: 24px; top: 24px; width: calc(100% - 48px); height: calc(100% - 48px); }
+.gl-clip { position: absolute; left: 0; width: 100%; overflow: hidden; }
+.gl-clip canvas { position: absolute; left: 0; width: 100%; will-change: transform; }   /* stretched by js/glass.js, never redrawn while moving */
 .gl-glow { position: absolute; left: 0; right: 0; height: 180px; margin-top: -90px; opacity: .8;
   background: radial-gradient(60% 50% at 50% 50%, rgba(64, 176, 240, .22), rgba(64, 176, 240, 0) 70%); animation: gl-breathe 7s ease-in-out infinite alternate; }
 :root[data-light="day"] .gl-glow { background: radial-gradient(60% 50% at 50% 50%, rgba(27, 86, 166, .12), rgba(27, 86, 166, 0) 70%); }
@@ -92,6 +94,34 @@
   -webkit-backdrop-filter: var(--bar-blur); backdrop-filter: var(--bar-blur); }
 :root[data-glass] .tb .ic { width: 17px; height: 17px; stroke-width: 1.6; }
 :root[data-glass] #btn-signout { color: var(--hz-accent); border-color: var(--glass-edge); }
+
+/* Settings and Phone backup: their own top bar, in the same floating glass; the page name is a big light title */
+:root[data-glass] .top { background: transparent; border: 0; box-shadow: none; gap: 10px; min-height: calc(env(safe-area-inset-top, 0px) + 60px); padding: env(safe-area-inset-top, 0px) 14px 0;
+  transition: background-color .3s var(--ease), box-shadow .3s var(--ease); }
+:root[data-glass] body.gl-scrolled .top { background: var(--glass-bar); box-shadow: 0 1px 0 var(--glass-edge); -webkit-backdrop-filter: var(--bar-blur); backdrop-filter: var(--bar-blur); }
+:root[data-glass] .top .back { height: 40px; padding: 0 16px 0 10px; border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass-shine), var(--glass-bar); color: var(--ink); box-shadow: var(--glass-shadow);
+  font: 500 14px/1 var(--ui); -webkit-backdrop-filter: var(--bar-blur); backdrop-filter: var(--bar-blur); }
+:root[data-glass] .top .back .ic { width: 18px; height: 18px; stroke-width: 1.8; }
+:root[data-glass] .top-title { font: 500 15px/1 var(--ui); letter-spacing: -.01em; text-transform: none; text-align: center; opacity: 0; transition: opacity .25s var(--ease); }
+:root[data-glass] body.gl-scrolled .top-title { opacity: 1; }
+:root[data-glass] .top .lamp { width: 42px; height: 42px; border: 1px solid var(--glass-edge); border-radius: 50%; background: var(--glass-shine), var(--glass-bar); color: var(--ink); box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--bar-blur); backdrop-filter: var(--bar-blur); }
+:root[data-glass] .top .lamp svg { display: none; }
+:root[data-glass] .top .lamp::before { content: ""; width: 20px; height: 20px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4'/%3E%3C/svg%3E") center / contain no-repeat; }
+:root[data-glass] .top + main > h1 { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; margin: 8px 4px 0;
+  font: 300 34px/1.15 var(--ui); letter-spacing: -.03em; color: var(--ink); text-shadow: none; }
+:root[data-glass] .top + main > :nth-child(2) { margin-top: 10px; }
+:root[data-glass] :is(.top .back, .top .lamp) { transition: transform .42s var(--spring), background-color .2s; -webkit-tap-highlight-color: transparent; }
+/* words that sit straight on the room get the same soft shadow as the clock, so they read over the lines */
+:root[data-glass] .top + main > :is(h1, .note, .group-title, p) { text-shadow: 0 0 16px rgba(0, 0, 0, .95), 0 1px 3px rgba(0, 0, 0, .8); }
+:root[data-glass][data-light="day"] .top + main > :is(h1, .note, .group-title, p) { text-shadow: 0 0 16px rgba(243, 241, 234, .95), 0 1px 3px rgba(243, 241, 234, .9); }
+:root[data-glass] .top + main > .note { color: var(--ink); opacity: .72; }
+/* the wallpaper picker: rounded, the chosen one ringed in white (no orange) */
+:root[data-glass] .wall-opt { border-radius: 14px; border-color: var(--glass-edge); }
+:root[data-glass] .wall-opt[aria-checked="true"] { outline: 2px solid var(--solid-on); outline-offset: 2px; }
+:root[data-glass] .wall-opt[aria-checked="true"]::after { background: var(--solid-on); color: var(--solid-ink); }
+:root[data-glass] .wall-add { border-color: var(--glass-edge); background: var(--glass-2); }
+:root[data-glass] :is(.top .back, .top .lamp):active { transform: scale(.92); transition-duration: .08s; filter: none; }
 
 /* ---------- words ---------- */
 :root[data-glass] .page-title { font: 300 30px/1.2 var(--ui); letter-spacing: -.025em; padding: 0; }
@@ -151,7 +181,7 @@
 :root[data-glass] .tab.active .ic { color: inherit; }
 :root[data-glass]:not(.gl-ready) .tab.active { background: var(--solid-on); }            /* before js/glass.js has put the dot there */
 .gl-dot { position: absolute; left: 0; top: 0; width: 50px; height: 50px; border-radius: 50%; background: var(--solid-on); box-shadow: 0 6px 18px rgba(0, 0, 0, .25); pointer-events: none;
-  transition: transform .55s var(--spring), opacity .25s; }
+  transition: transform .45s var(--spring), opacity .2s; }
 :root[data-glass] .tray { margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; align-self: center; }
 :root[data-glass] .tray button { width: 50px; height: 50px; border: 1px solid var(--glass-edge); border-radius: 50%; background: var(--glass-2); }
 :root[data-glass] .tray svg { display: none; }
@@ -174,7 +204,7 @@
 :root[data-glass][data-light="day"] .overlay { background: rgba(13, 19, 32, .22); }
 :root[data-glass] .sheet { max-width: 560px; margin: 0 8px; border: 1px solid var(--glass-edge); border-bottom: 0; border-radius: 30px 30px 0 0; padding: 0 14px calc(var(--safe-b) + 14px);
   background: var(--glass-shine), var(--glass-sheet); box-shadow: 0 -10px 40px rgba(0, 0, 0, .35); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-  transition: transform .6s var(--spring); }
+  transition: transform .5s var(--spring); }
 :root[data-glass] .overlay:not(.active) .sheet { transition: transform .32s var(--ease); }
 :root[data-glass] .grabber { display: block; width: 40px; height: 5px; margin: 8px auto 0; border-radius: 3px; background: var(--soft); opacity: .45; }
 :root[data-glass] .sheet h2 { background: transparent; border: 0; color: var(--ink); font: 500 16px/1.3 var(--ui); letter-spacing: -.01em; text-transform: none; min-height: 48px; padding: 10px 6px 6px 12px; }
@@ -182,7 +212,7 @@
 :root[data-glass] .sheet-btn:active { background: var(--glass-3); color: var(--ink); }
 :root[data-glass] .sheet-btn .ic { color: var(--ink); }
 :root[data-glass] .dialog { border: 1px solid var(--glass-edge); border-radius: 28px; padding: 0 18px 18px; background: var(--glass-shine), var(--glass-sheet); box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
-  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); transform: scale(.92) translateY(14px); transition: transform .55s var(--spring); }
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); transform: scale(.94) translateY(10px); transition: transform .45s var(--spring); }
 :root[data-glass] .overlay.active .dialog { transform: none; }
 :root[data-glass] .dialog h2 { background: transparent; border: 0; color: var(--ink); font: 500 17px/1.3 var(--ui); letter-spacing: -.01em; text-transform: none; padding: 18px 0 0; margin: 0 0 10px; min-height: 0; }
 :root[data-glass] .win-title { background: transparent; border: 0; }
@@ -191,21 +221,20 @@
 
 /* ---------- a press you can feel: things sink a little and spring back ---------- */
 :root[data-glass] :is(.btn, .tb, .pill, .app, .tile, .tab, .tray button, .start, .chip, .seg, .round, .play-btn, .pb-btn, .home-search, .pill-btn, .upnext-text) {
-  transition: transform .55s var(--spring), background-color .25s, color .25s, opacity .25s; -webkit-tap-highlight-color: transparent; }
-:root[data-glass] :is(.btn, .tile, .home-search, .upnext-text):active { transform: scale(.97); transition-duration: .12s; filter: none; }
-:root[data-glass] :is(.tb, .pill, .app, .tab, .tray button, .start, .chip, .seg, .round, .play-btn, .pb-btn, .pill-btn):active { transform: scale(.9); transition-duration: .12s; filter: none; }
+  transition: transform .42s var(--spring), background-color .2s, color .2s, opacity .2s; -webkit-tap-highlight-color: transparent; }
+:root[data-glass] :is(.btn, .tile, .home-search, .upnext-text):active { transform: scale(.97); transition-duration: .08s; filter: none; }
+:root[data-glass] :is(.tb, .pill, .app, .tab, .tray button, .start, .chip, .seg, .round, .play-btn, .pb-btn, .pill-btn):active { transform: scale(.9); transition-duration: .08s; filter: none; }
 :root[data-glass] :is(.tile, .app):active { background: var(--hover); }
 
 /* ---------- a page that opens rises into place, its parts one after another ---------- */
-:root[data-glass] .view.gl-enter > * { animation: gl-rise .6s var(--ease) both; }
-:root[data-glass] .view.gl-enter > :nth-child(2) { animation-delay: .04s; }
-:root[data-glass] .view.gl-enter > :nth-child(3) { animation-delay: .08s; }
-:root[data-glass] .view.gl-enter > :nth-child(4) { animation-delay: .12s; }
-:root[data-glass] .view.gl-enter > :nth-child(5) { animation-delay: .16s; }
-:root[data-glass] .view.gl-enter > :nth-child(6) { animation-delay: .2s; }
-:root[data-glass] .view.gl-enter > :nth-child(n+7) { animation-delay: .24s; }
-@keyframes gl-rise { from { opacity: 0; transform: translateY(18px) scale(.985); } }
-:root[data-glass] .toast { animation: gl-drop .5s var(--spring) both; }
+:root[data-glass] .view.gl-enter > * { animation: gl-rise .4s var(--ease) both; }
+:root[data-glass] .view.gl-enter > :nth-child(2) { animation-delay: .025s; }
+:root[data-glass] .view.gl-enter > :nth-child(3) { animation-delay: .05s; }
+:root[data-glass] .view.gl-enter > :nth-child(4) { animation-delay: .075s; }
+:root[data-glass] .view.gl-enter > :nth-child(5) { animation-delay: .1s; }
+:root[data-glass] .view.gl-enter > :nth-child(n+6) { animation-delay: .12s; }
+@keyframes gl-rise { from { opacity: 0; transform: translate3d(0, 12px, 0); } }
+:root[data-glass] .toast { animation: gl-drop .42s var(--spring) both; }
 @keyframes gl-drop { from { opacity: 0; transform: translateY(-14px) scale(.96); } }
 
 @media (prefers-reduced-motion: reduce) {

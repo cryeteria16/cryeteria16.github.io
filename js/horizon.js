@@ -2,7 +2,13 @@
 // Minimal: no icons. A drawn grid with a horizon, the apps as large words in a script font, and a bubble that bends the grid and wraps around buttons (js/horizon-fx.js).
 // The same content as Classic: the profile and the Photos folder come from the always-on helper, Film is in img/film/,
 // Videos only talk to YouTube once play is pressed. No trackers, no blur; the one font (Imperial Script) is kept on this site.
-import './horizon-fx.js?v=3'; // the grid behind the page and the bubble around buttons (it redraws itself when the light changes)
+// The room behind the page: with a mouse, the still grid and the bubble (js/horizon-fx.js); on phones and tablets, the
+// grid gliding forward with a tick under the finger, like The Lair's glass look (js/glass.js and its room styles).
+if (matchMedia('(hover: hover) and (pointer: fine)').matches) import('./horizon-fx.js?v=3');
+else {
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'css/glass.css?v=3'; document.head.append(css);
+  import('./glass.js?v=3');
+}
 
 const query = new URLSearchParams(location.search);
 // (When trying the page on this computer, ?edge= can point it at a stand-in helper. Ignored on the real site.)
@@ -219,7 +225,7 @@ function openApp(id, el) {
   if (!calm) {
     const t = win.style.transform || 'translate3d(0,0,0)';
     win.style.transformOrigin = originFrom(from);
-    win.animate([{ transform: `${t} scale(.3)`, opacity: 0 }, { opacity: 1, offset: 0.45 }, { transform: `${t} scale(1)`, opacity: 1 }], { duration: 460, easing: 'cubic-bezier(.2, 1.15, .3, 1)' });
+    win.animate([{ transform: `${t} scale(.3)`, opacity: 0 }, { opacity: 1, offset: 0.45 }, { transform: `${t} scale(1)`, opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.22, 1.08, .32, 1)' });
   }
   win.focus({ preventScroll: true });
 }
@@ -231,7 +237,7 @@ function closeApp(byKey = false) { // byKey: closed with the keyboard, so the wo
   if (calm) { done(); return; }
   const t = win.style.transform || 'translate3d(0,0,0)';
   win.style.transformOrigin = originFrom(back);
-  win.animate([{ transform: `${t} scale(1)`, opacity: 1 }, { transform: `${t} scale(.4)`, opacity: 0 }], { duration: 220, easing: 'ease-in' }).onfinish = done;
+  win.animate([{ transform: `${t} scale(1)`, opacity: 1 }, { transform: `${t} scale(.4)`, opacity: 0 }], { duration: 190, easing: 'cubic-bezier(.4, 0, 1, 1)' }).onfinish = done;
 }
 $('win-close').addEventListener('click', (e) => closeApp(e.detail === 0));
 $('go-home').addEventListener('click', () => { closeViewer(); closeApp(); });
