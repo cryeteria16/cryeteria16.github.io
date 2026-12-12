@@ -6,7 +6,7 @@
    (the only live blur, it is small), a calm spring. Phones: the room glides forward (js/glass.js, like The Lair). */
 /* His own handwriting (Dec 2026, his ask): "Ibad Hand", a font made from his scanned alphabet (fonts/ibad-hand.woff2).
    Imperial Script stays behind it for any character his font does not have. */
-@font-face { font-family: "Ibad Hand"; font-style: normal; font-weight: 400; font-display: swap; src: url(../fonts/ibad-hand.woff2) format("woff2"); }
+@font-face { font-family: "Ibad Hand"; font-style: normal; font-weight: 400; font-display: swap; src: url(../fonts/ibad-hand.woff2?v=2) format("woff2"); }
 @font-face { font-family: "Imperial Script"; font-style: normal; font-weight: 400; font-display: swap; src: url(../fonts/imperial-script.woff2) format("woff2"); }
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
