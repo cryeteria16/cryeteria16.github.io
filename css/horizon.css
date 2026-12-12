@@ -4,11 +4,14 @@
    wraps around anything clickable (js/horizon-fx.js). One window at a time, a small floating bar.
    Glass (Dec 2026, his ask: the same glass as The Lair): tinted glass panels with a soft shine, a round-button glass dock
    (the only live blur, it is small), a calm spring. Phones: the room glides forward (js/glass.js, like The Lair). */
+/* His own handwriting (Dec 2026, his ask): "Ibad Hand", a font made from his scanned alphabet (fonts/ibad-hand.woff2).
+   Imperial Script stays behind it for any character his font does not have. */
+@font-face { font-family: "Ibad Hand"; font-style: normal; font-weight: 400; font-display: swap; src: url(../fonts/ibad-hand.woff2) format("woff2"); }
 @font-face { font-family: "Imperial Script"; font-style: normal; font-weight: 400; font-display: swap; src: url(../fonts/imperial-script.woff2) format("woff2"); }
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
   --ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --script: "Imperial Script", "Snell Roundhand", "Apple Chancery", "Segoe Script", cursive;
+  --script: "Ibad Hand", "Imperial Script", "Snell Roundhand", "Apple Chancery", "Segoe Script", cursive;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, monospace;
   /* night: the black room with the blue grid */
   --bg: #000; --ink: #f2f7fb; --soft: rgba(242, 247, 251, .64); --panel: rgba(4, 7, 13, .9); --edge: rgba(84, 190, 255, .42);
