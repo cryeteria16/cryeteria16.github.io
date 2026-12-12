@@ -29,11 +29,11 @@
     document.head.appendChild(skin);
     if (glass) {
       root.setAttribute('data-glass', '');
-      var gl = document.createElement('link'); gl.rel = 'stylesheet'; gl.href = '/css/glass.css?v=5';
+      var gl = document.createElement('link'); gl.rel = 'stylesheet'; gl.href = '/css/glass.css?v=6';
       gl.setAttribute('blocking', 'render');                       // the page never shows without its glass
       document.head.appendChild(gl);
       // fetched at once and run as soon as the page is read, so the room is there on the first frame
-      var gs = document.createElement('script'); gs.type = 'module'; gs.src = '/js/glass.js?v=5';
+      var gs = document.createElement('script'); gs.type = 'module'; gs.src = '/js/glass.js?v=6';
       document.head.appendChild(gs);
     } else document.addEventListener('DOMContentLoaded', function () {
       var fx = document.createElement('script'); fx.type = 'module'; fx.src = '/js/horizon-fx.js?v=3';

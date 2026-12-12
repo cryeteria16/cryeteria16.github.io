@@ -933,6 +933,9 @@ export async function init(helpers) {
   const waiting = readStore(PEND, []); pending = Array.isArray(waiting) ? waiting.filter((x) => x && typeof x.id === 'string') : [];
   bind();
   await readSaved();
+  // the last list kept on this device shows at once (Dec 2026: Music sat empty on his work laptop until the PC answered);
+  // it has no pass in it, so covers and songs wait for the PC's own answer a moment later
+  if (!S.loaded) { const old = await recall(); if (old) apply(old); }
   render();
   await load();
 }

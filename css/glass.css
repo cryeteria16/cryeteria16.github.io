@@ -61,9 +61,9 @@
 /* ---------- the room behind everything (drawn by js/glass.js) ---------- */
 :root[data-glass] body { background: transparent; overflow-x: clip; }   /* clip, not hidden: so the top really stays at the top while scrolling */
 .gl-world { position: fixed; inset: -24px; z-index: -1; pointer-events: none; overflow: hidden; will-change: transform; }
-.gl-world > canvas, .gl-fade { position: absolute; left: 24px; top: 24px; width: calc(100% - 48px); height: calc(100% - 48px); }
+.gl-world > canvas, .gl-world > img, .gl-fade { position: absolute; left: 24px; top: 24px; width: calc(100% - 48px); height: calc(100% - 48px); }
 .gl-clip { position: absolute; left: 0; width: 100%; overflow: hidden; }
-.gl-clip canvas { position: absolute; left: 0; width: 100%; will-change: transform; }   /* stretched by js/glass.js, never redrawn while moving */
+.gl-clip canvas, .gl-clip img { position: absolute; left: 0; width: 100%; will-change: transform; }   /* stretched by js/glass.js, never redrawn while moving */
 .gl-glow { position: absolute; left: 0; right: 0; height: 180px; margin-top: -90px; opacity: .8;
   background: radial-gradient(60% 50% at 50% 50%, rgba(64, 176, 240, .22), rgba(64, 176, 240, 0) 70%); animation: gl-breathe 7s ease-in-out infinite alternate; }
 :root[data-light="day"] .gl-glow { background: radial-gradient(60% 50% at 50% 50%, rgba(27, 86, 166, .12), rgba(27, 86, 166, 0) 70%); }

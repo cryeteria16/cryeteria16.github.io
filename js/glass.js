@@ -21,12 +21,16 @@ const touch = matchMedia('(pointer: coarse)');
 // rows 30 times a second looked a little steppy). The brightness fade is a mask on a box that does not move, so a row
 // keeps the right brightness wherever it is.
 const world = document.createElement('div'); world.className = 'gl-world'; world.setAttribute('aria-hidden', 'true');
+// The three drawings are made on canvases that stay off the page; the page shows still pictures of them (Dec 2026: a live
+// canvas is handed to the screen again on every frame, about a quarter of the work per frame on his work laptop; a picture is not).
 const still = document.createElement('canvas'), glow = document.createElement('div'), fadeBox = document.createElement('div'), veil = document.createElement('div');
+const pic = (cls) => { const i = new Image(); i.alt = ''; i.draggable = false; i.decoding = 'async'; i.className = cls; return i; };
+const stillPic = pic('gl-still'), floorPic = pic('gl-rows'), ceilPic = pic('gl-rows');
 const floorClip = document.createElement('div'), ceilClip = document.createElement('div');
 const floorRows = document.createElement('canvas'), ceilRows = document.createElement('canvas');
 glow.className = 'gl-glow'; fadeBox.className = 'gl-fade'; veil.className = 'gl-fade gl-veil'; floorClip.className = ceilClip.className = 'gl-clip';
-floorClip.append(floorRows); ceilClip.append(ceilRows); fadeBox.append(floorClip, ceilClip);
-world.append(fadeBox, veil, still, glow);           // rows, then the veil that fades them, then the still lines on top
+floorClip.append(floorPic); ceilClip.append(ceilPic); fadeBox.append(floorClip, ceilClip);
+world.append(fadeBox, veil, stillPic, glow);           // rows, then the veil that fades them, then the still lines on top
 document.body.prepend(world);
 const sg = still.getContext('2d');
 
@@ -65,6 +69,20 @@ function paint() {
     // drawn half a row along, so the stretch stays between 0.88 and 1.13 and the lines stay crisp
     for (let i = 0; ; i++) { const d = C * Math.pow(R, i + 0.5); if (d > h + 2) break; g.fillRect(0, (up ? h - d : d) - 0.5, W, 1); }
   }
+  for (const [cv, im] of [[still, stillPic], [floorRows, floorPic], [ceilRows, ceilPic]]) show(cv, im);
+}
+// a drawing becomes the picture on the page once it is ready (the old one stays until then, so nothing blinks)
+const urls = new Map();
+function show(cv, im) {
+  const n = (urls.get(im)?.n || 0) + 1; urls.set(im, { ...urls.get(im), n });
+  cv.toBlob(async (b) => {
+    if (!b || urls.get(im).n !== n) return;
+    const u = URL.createObjectURL(b); const next = new Image(); next.src = u;
+    try { await next.decode(); } catch {}
+    if (urls.get(im).n !== n) { URL.revokeObjectURL(u); return; }
+    const old = urls.get(im).url; im.src = u; urls.set(im, { n, url: u });
+    if (old) setTimeout(() => URL.revokeObjectURL(old), 1000);
+  });
 }
 function build() {
   W = innerWidth; H = innerHeight;
@@ -75,11 +93,11 @@ function build() {
   // floor: the clip starts at the horizon; the picture starts C above it (the point it stretches from)
   const fh = Math.ceil((H - hy + C) * 1.2 + 4);
   Object.assign(floorClip.style, { top: `${hy + 2}px`, height: `${H - hy - 2}px` });
-  Object.assign(floorRows.style, { top: `${-C}px`, height: `${fh}px`, transformOrigin: '50% 0' });
+  Object.assign(floorPic.style, { top: `${-C}px`, height: `${fh}px`, transformOrigin: '50% 0' });
   // ceiling: the same, upside down
   const ch = Math.ceil((top - 2 + C) * 1.2 + 4);
   Object.assign(ceilClip.style, { top: '0px', height: `${Math.max(0, top - 2)}px` });
-  Object.assign(ceilRows.style, { top: `${top - 2 + C - ch}px`, height: `${ch}px`, transformOrigin: '50% 100%' });
+  Object.assign(ceilPic.style, { top: `${top - 2 + C - ch}px`, height: `${ch}px`, transformOrigin: '50% 100%' });
   floorRows.width = ceilRows.width = Math.round(W * dpr);
   floorRows.height = Math.round(fh * dpr); ceilRows.height = Math.round(ch * dpr);
   glow.style.top = `${24 + (hy + top) / 2}px`;
@@ -95,8 +113,8 @@ const REST = mouse.matches ? Infinity : 45000;                          // compu
 const FRAMES = []; for (let k = 0; k <= 24; k++) FRAMES.push({ transform: `scale3d(1, ${(Math.pow(R, k / 24) / SQ).toFixed(5)}, 1)` });
 let anims = [];
 function start() {
-  if (calm) { for (const c of [floorRows, ceilRows]) c.style.transform = `scale3d(1, ${(1 / SQ).toFixed(5)}, 1)`; return; }
-  anims = [floorRows, ceilRows].map((c) => { const a = c.animate(FRAMES, { duration: ROW_MS, iterations: Infinity }); a.currentTime = ROW_MS * 2000; return a; }); // far from the start, so it can also play backwards
+  if (calm) { for (const c of [floorPic, ceilPic]) c.style.transform = `scale3d(1, ${(1 / SQ).toFixed(5)}, 1)`; return; }
+  anims = [floorPic, ceilPic].map((c) => { const a = c.animate(FRAMES, { duration: ROW_MS, iterations: Infinity }); a.currentTime = ROW_MS * 2000; return a; }); // far from the start, so it can also play backwards
 }
 const setRate = (r) => { for (const a of anims) a.playbackRate = r; };
 

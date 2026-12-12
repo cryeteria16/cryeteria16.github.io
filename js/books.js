@@ -84,18 +84,28 @@ async function keptList() {
   const cache = await caches.open(KEPT);
   return new Set((await cache.keys()).map((r) => decodeURIComponent(new URL(r.url).pathname.slice('/_book/'.length))));
 }
+// The last shelf is kept on this device and shown at once (Dec 2026: the shelf sat empty on his work laptop until the PC
+// answered). Its links carry the PC's pass, so a copy older than 12 hours is not used.
+const SHELF = 'lair.shelf';
+function recallShelf() {
+  try { const s = JSON.parse(localStorage.getItem(SHELF)); if (s && Array.isArray(s.books) && Date.now() - s.at < 12 * 3600_000) { books = s.books; covers = new Map(s.covers || []); } } catch {}
+}
+function keepShelf() { try { localStorage.setItem(SHELF, JSON.stringify({ at: Date.now(), books, covers: [...covers] })); } catch {} }
 async function loadShelf() {
+  if (!books) { recallShelf(); if (books) paintShelf(); }
   keptNames = await keptList().catch(() => new Set());
   sync(false).then(paintShelf).catch(() => {});
   try {
-    const d = await D.api(`/api/drive/list?path=${encodeURIComponent(DIR)}`).catch((e) => { if (e.status === 404) return { items: [] }; throw e; });
+    // both lists at once (the Covers folder may not be there yet)
+    const [d, c] = await Promise.all([
+      D.api(`/api/drive/list?path=${encodeURIComponent(DIR)}`).catch((e) => { if (e.status === 404) return { items: [] }; throw e; }),
+      D.api(`/api/drive/list?path=${encodeURIComponent(COVERS)}`).catch(() => ({ items: [] })),
+    ]);
     books = d.items.filter((it) => it.type === 'file' && IS_BOOK.test(it.name));
     pcOff = false;
     covers = new Map();
-    if (d.items.some((it) => it.type === 'folder' && it.name === 'Covers')) {
-      const c = await D.api(`/api/drive/list?path=${encodeURIComponent(COVERS)}`).catch(() => ({ items: [] }));
-      for (const it of c.items) if (it.type === 'file' && (it.thumb || it.url)) covers.set(it.name.replace(/\.jpg$/i, ''), D.PC + (it.preview || it.url));
-    }
+    for (const it of c.items) if (it.type === 'file' && (it.thumb || it.url)) covers.set(it.name.replace(/\.jpg$/i, ''), D.PC + (it.preview || it.url));
+    keepShelf();
   } catch (e) {
     if (!e.offline) { D.showToast(e.message, 'error'); return; }
     pcOff = true;

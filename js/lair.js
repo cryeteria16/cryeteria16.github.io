@@ -221,7 +221,7 @@ function signedIn() {
   if (!booted) { booted = true; boot(); }
 }
 function signedOut(message = '') {
-  session.clear(); store.del(WHO_KEY);
+  session.clear(); store.del(WHO_KEY); store.del('lair.clip'); store.del('lair.shelf');
   if (booted) { location.reload(); return; }
   $('signin-error').textContent = message;
   document.body.classList.add('signed-out'); document.body.classList.remove('auth-pending');
@@ -267,7 +267,7 @@ async function offerFaceId() {
 $('btn-signout').addEventListener('click', async () => {
   if (!(await showConfirm('Lock The Lair?', 'You will need your password to come back in on this device.', 'Lock'))) return;
   try { await fetchWithAuth(`${EDGE}/auth/logout`, { method: 'POST' }); } catch {}
-  session.clear(); store.del(WHO_KEY); location.reload();
+  session.clear(); store.del(WHO_KEY); store.del('lair.clip'); store.del('lair.shelf'); location.reload();
 });
 
 function boot() {
@@ -1220,11 +1220,13 @@ function backupFinished() {
 // Text and links he passes between his devices: put it in on the phone, pick it up on the PC.
 // Kept in the always-on helper (owner only), so it works with the PC off. Newest first, the last 40.
 let clips = [];
-async function loadClips() { const d = await edge('/data/clipboard'); clips = Array.isArray(d.value?.items) ? d.value.items.filter(c => c && typeof c.text === 'string') : []; }
+// a copy stays on this device so the sheet fills at once (Dec 2026: it said Loading… for a moment on his work laptop)
+async function loadClips() { const d = await edge('/data/clipboard'); clips = Array.isArray(d.value?.items) ? d.value.items.filter(c => c && typeof c.text === 'string') : []; store.set('lair.clip', clips); }
 async function saveClips() {
   clips = clips.slice(0, 40);
   while (clips.length > 1 && new Blob([JSON.stringify(clips)]).size > 90_000) clips.pop(); // the helper takes up to 100 KB
   await edgeJSON('PUT', '/data/clipboard', { value: { items: clips } });
+  store.set('lair.clip', clips);
 }
 const linkify = (text) => esc(text).replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
 function clipSheet() {
@@ -1242,7 +1244,9 @@ function clipSheet() {
       : '<p class="pk-more soft">Nothing here yet.</p>';
   };
   const fail = (e) => showToast(e.message, 'error');
-  loadClips().then(paint).catch((e) => { box.innerHTML = `<p class="pk-more soft">${esc(e.message)}</p>`; });
+  const kept = store.get('lair.clip', null);
+  if (Array.isArray(kept)) { clips = kept.filter(c => c && typeof c.text === 'string'); paint(); }
+  loadClips().then(paint).catch((e) => { if (!Array.isArray(kept)) box.innerHTML = `<p class="pk-more soft">${esc(e.message)}</p>`; else showToast(e.message, 'error'); });
   body.querySelector('#clip-paste')?.addEventListener('click', async () => {
     try { const t = await navigator.clipboard.readText(); if (t) input.value = t; else showToast('Nothing to paste.'); }
     catch { showToast('This browser did not allow it. Press and hold in the box, then Paste.'); input.focus(); }
@@ -1990,7 +1994,7 @@ function closeVideo() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=10';
+const MUSIC_JS = './music.js?v=11';
 let music = null; let musicReady = null;
 function initMusic() {
   if (musicReady) return musicReady; // already started from Home's Resume music
@@ -2023,7 +2027,7 @@ function loadDesk() {
 }
 
 // ================= Books (their own file, js/books.js, loaded the first time Books is opened) =================
-const BOOKS_JS = './books.js?v=2';
+const BOOKS_JS = './books.js?v=3';
 let booksReady = null; let booksMod = null;
 function loadBooks() {
   booksReady ||= import(BOOKS_JS).then((m) => {

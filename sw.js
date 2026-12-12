@@ -7,7 +7,7 @@
 // Second job: play videos that were saved on this device (lair.js keeps them in "lair-videos-v1" in
 // 8 MB pieces). The video player asks /_video/<id>/play for bits of the file; this answers from the pieces.
 
-const SHELL = 'lair-os-v31';
+const SHELL = 'lair-os-v32';
 const VIDEOS = 'lair-videos-v1';
 const VIDEO_PATH = /^\/_video\/([a-f0-9]{32})\/play$/;
 const SHELL_PATHS = /^\/(lair(\.html)?|manifest\.json|(css|js|icons)\/[^?]+)$/;
