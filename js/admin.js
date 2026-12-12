@@ -24,6 +24,15 @@ async function merge(key, patch, button) {
   setTimeout(() => { button.textContent = label; button.disabled = false; }, 1600);
 }
 
+// The Lair's glass look (Dec 2026, trial): kept on this device only, read by js/light.js when The Lair opens
+{
+  const box = $('lair-glass');
+  try { box.checked = localStorage.getItem('lair.look') === 'glass'; } catch {}
+  box.addEventListener('change', () => {
+    try { if (box.checked) localStorage.setItem('lair.look', 'glass'); else localStorage.removeItem('lair.look'); } catch {}
+  });
+}
+
 (async () => {
   // Settings are only for the owner; someone else he let in is sent back
   const me = await edge('/auth/check');

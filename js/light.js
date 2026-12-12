@@ -10,12 +10,29 @@
   var horizon = false;
   // His own pick on this device wins (os.look); otherwise the site's default from Settings, as last seen (os.look.default).
   try { var mine = localStorage.getItem('os.look'); horizon = mine === 'horizon' || (!mine && localStorage.getItem('os.look.default') === 'horizon'); } catch (e) {}
+  // The Lair's glass look (Dec 2026, trial): Horizon's colours, then frosted glass over a moving grid (css/glass.css,
+  // js/glass.js). Only The Lair, only on a device that switched it on: Settings › The Lair on this device, or
+  // /lair?look=glass (/lair?look=plain turns it off again).
+  var glass = false;
+  if (/^\/lair(\.html)?\/?$/.test(location.pathname)) {
+    try {
+      var ask = /[?&]look=(glass|plain)\b/.exec(location.search);
+      if (ask) { if (ask[1] === 'glass') localStorage.setItem('lair.look', 'glass'); else localStorage.removeItem('lair.look'); }
+      glass = localStorage.getItem('lair.look') === 'glass';
+    } catch (e) {}
+  }
+  if (glass) horizon = true;
   if (horizon) {
     root.setAttribute('data-look', 'horizon');
     var skin = document.createElement('link'); skin.rel = 'stylesheet'; skin.href = '/css/horizon-skin.css?v=3';
     document.head.appendChild(skin);
+    if (glass) {
+      root.setAttribute('data-glass', '');
+      var gl = document.createElement('link'); gl.rel = 'stylesheet'; gl.href = '/css/glass.css?v=1';
+      document.head.appendChild(gl);
+    }
     document.addEventListener('DOMContentLoaded', function () {
-      var fx = document.createElement('script'); fx.type = 'module'; fx.src = '/js/horizon-fx.js?v=3';
+      var fx = document.createElement('script'); fx.type = 'module'; fx.src = glass ? '/js/glass.js?v=1' : '/js/horizon-fx.js?v=3';
       document.body.appendChild(fx);
     });
   }
@@ -36,5 +53,5 @@
     try { localStorage.setItem(KEY, next); } catch (err) {}
   });
   // Another tab (or the homepage) flipped the switch
-  window.addEventListener('storage', function (e) { if (e.key === KEY) set(e.newValue === 'night' ? 'night' : 'day'); if (e.key === 'os.look' || e.key === 'os.look.default') location.reload(); });
+  window.addEventListener('storage', function (e) { if (e.key === KEY) set(e.newValue === 'night' ? 'night' : 'day'); if (e.key === 'os.look' || e.key === 'os.look.default' || e.key === 'lair.look') location.reload(); });
 })();
