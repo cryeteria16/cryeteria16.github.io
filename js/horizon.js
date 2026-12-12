@@ -6,8 +6,8 @@
 // grid gliding forward with a tick under the finger, like The Lair's glass look (js/glass.js and its room styles).
 if (matchMedia('(hover: hover) and (pointer: fine)').matches) import('./horizon-fx.js?v=3');
 else {
-  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'css/glass.css?v=3'; document.head.append(css);
-  import('./glass.js?v=3');
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'css/glass.css?v=4'; document.head.append(css);
+  import('./glass.js?v=4');
 }
 
 const query = new URLSearchParams(location.search);

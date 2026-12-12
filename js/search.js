@@ -147,7 +147,7 @@ function places() {
   const p = L.isPerson(); const may = L.may;
   const list = [
     { label: 'Home', words: 'home start dashboard', icon: 'home', go: 'home' },
-    { label: 'Photos', words: 'photos pictures library albums favourites gallery', icon: 'photos', go: 'photos', ok: may('photos') },
+    { label: 'Gallery', words: 'gallery photos pictures library albums favourites videos camera roll', icon: 'photos', go: 'photos', ok: may('photos') },
     { label: 'Vault', words: 'vault files folders drive storage', icon: 'folder', go: 'vault' },
     { label: 'Videos', words: 'videos movies films shows watch', icon: 'play', go: 'videos', ok: may('movies') },
     { label: 'Music', words: 'music songs playlists albums listen', icon: 'music', go: 'music', ok: may('music') },

@@ -25,6 +25,11 @@ const store = {
 };
 const tz = 'Asia/Dubai';
 const dayKey = (ms) => new Date(ms).toLocaleDateString('en-CA', { timeZone: tz });
+// a file's date with its time, in Dubai time (his ask, Dec 2026): "12 Dec, 14:05"; other years get the year too
+const whenLabel = (ms) => {
+  const d = new Date(ms), sameYear = d.toLocaleDateString('en-CA', { timeZone: tz }).slice(0, 4) === new Date().toLocaleDateString('en-CA', { timeZone: tz }).slice(0, 4);
+  return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }), timeZone: tz })}, ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz })}`;
+};
 const ago = (ms) => { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
 
 document.addEventListener('click', (e) => { if (navigator.vibrate && e.target.closest('button, .tab')) navigator.vibrate(8); });
@@ -134,6 +139,9 @@ const viewAllowed = (v) => (v === 'radar' || DESK_VIEWS.includes(v) || BOOK_VIEW
 function applyWho() {
   document.body.classList.toggle('person', isPerson());
   for (const a of ['photos', 'files', 'movies', 'documents', 'music']) document.body.classList.toggle(`no-${a}`, !may(a));
+  // Gallery (Dec 2026, his ask): photos and videos in one place. Someone with only videos lands on Videos.
+  document.body.classList.toggle('no-gallery', !may('photos') && !may('movies'));
+  $('tab-photos').dataset.target = may('photos') ? 'photos' : 'videos';
   $('topbar-title').textContent = isPerson() ? `The Lair · ${who.name || who.username}` : 'The Lair';
   if (isPerson()) { // words for someone who isn't the owner
     $('tile-vault-big').textContent = 'My folder'; $('tile-vault-label').textContent = 'Vault';
@@ -164,7 +172,7 @@ function openView(target) {
   if (!VIEWS.includes(target) || !viewAllowed(target)) target = 'home';
   if (current === 'reader' && target !== 'reader') booksMod?.leave(); // keep the place in the book
   current = target;
-  document.querySelectorAll('.tab[data-target]').forEach(t => { const on = t.dataset.target === target; t.classList.toggle('active', on); if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
+  document.querySelectorAll('.tab[data-target]').forEach(t => { const on = t.dataset.target === target || (t.dataset.also || '').split(' ').includes(target); t.classList.toggle('active', on); if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === `view-${target}`));
   if (onOpen[target]) { const fn = onOpen[target]; delete onOpen[target]; fn(); }
   if (target === 'home') { pollStatus(); paintBooksTile(); }
@@ -497,7 +505,7 @@ function renderDrive() {
     const thumb = item.thumb
       ? `<span class="thumb"><img src="${esc(TUNNEL_URL + item.thumb)}" alt="" loading="lazy" decoding="async"></span>`
       : `<span class="thumb ${folder ? 'folder' : `k-${esc(item.kind || 'other')}`}">${icon(folder ? 'folder' : KIND_ICON[item.kind] || 'box')}</span>`;
-    const meta = folder ? (item.used != null ? fmtBytes(item.used) : item.count != null ? `${item.count} items` : 'Folder') : [fmtBytes(item.size), item.modified ? new Date(item.modified).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''].filter(Boolean).join(' · ');
+    const meta = folder ? (item.used != null ? fmtBytes(item.used) : item.count != null ? `${item.count} items` : 'Folder') : [fmtBytes(item.size), item.modified ? whenLabel(item.modified) : ''].filter(Boolean).join(' · ');
     el.innerHTML = `
       <button class="item-main" title="${esc(item.name)}">${thumb}<span class="item-text"><span class="item-name">${esc(item.name)}</span><span class="item-meta">${esc(meta)}</span></span></button>
       ${!drivePath ? (grid ? '' : `<span class="item-more" aria-hidden="true">${icon('chev', 'chev')}</span>`) : `<button class="item-more" aria-label="More for ${esc(item.name)}">${icon('more')}</button>`}`;
@@ -644,7 +652,7 @@ function showLightboxItem() {
   const item = lbList[lbIndex]; if (!item) return closeLightbox();
   $('lightbox-img').src = TUNNEL_URL + item.preview;
   $('lightbox-img').alt = item.name;
-  $('lightbox-name').textContent = [lbSource === 'photos' && item.taken ? takenLabel(item.taken) : '', item.name, fmtBytes(item.size)].filter(Boolean).join(' · ');
+  $('lightbox-name').textContent = [lbSource === 'photos' && item.taken ? takenWhen(item.taken) : item.modified ? whenLabel(item.modified) : '', item.name, fmtBytes(item.size)].filter(Boolean).join(' · ');
   $('lb-prev').style.visibility = $('lb-next').style.visibility = lbList.length > 1 ? 'visible' : 'hidden';
   $('lb-original').onclick = () => window.open(TUNNEL_URL + item.url, '_blank', 'noopener');
   $('lb-delete').hidden = isPerson() && (lbSource === 'photos' || driveReadOnly);
@@ -797,10 +805,11 @@ let phAlbum = null;          // { id, name } when an album is open
 let phFrom = '';             // "2023-07" after Jump to: the Library starts at that month
 let selecting = false; const selected = new Set();
 const monthName = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }); };
+const takenWhen = (t) => { const hm = /T(\d{2}:\d{2})/.exec(t || ''); return `${takenLabel(t)}${hm ? `, ${hm[1]}` : ''}`; }; // the clock time it was taken, as the camera wrote it
 const takenLabel = (t) => { if (!t) return ''; const [y, m, d] = t.slice(0, 10).split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); };
 
 function initPhotos() {
-  document.querySelectorAll('#photos-seg .seg').forEach(b => b.addEventListener('click', () => setSeg(b.dataset.seg)));
+  document.querySelectorAll('#photos-seg .seg').forEach(b => b.addEventListener('click', () => (b.dataset.seg === 'videos' ? openView('videos') : setSeg(b.dataset.seg))));
   $('photos-select').addEventListener('click', () => setSelecting(!selecting));
   $('album-back').addEventListener('click', () => setSeg('albums'));
   $('album-menu').addEventListener('click', albumMenu);
@@ -823,7 +832,7 @@ function setSeg(seg) {
   $('photos-jump').hidden = seg !== 'all';
   document.querySelectorAll('#photos-seg .seg').forEach(b => { const on = b.dataset.seg === seg; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
   $('photos-seg').hidden = false; $('album-back').hidden = true; $('album-menu').hidden = true;
-  $('photos-title').textContent = 'Photos';
+  $('photos-title').textContent = 'Gallery';
   setSelecting(false);
   $('site-photos').hidden = seg !== 'site';
   if (seg === 'site') { $('photos-grid').hidden = true; $('albums-grid').hidden = true; $('photos-memories').hidden = true; $('photos-select').hidden = true; loadSitePhotos(); return; }
@@ -1396,7 +1405,7 @@ function renderDocs(q) {
   docs.forEach(item => {
     const el = document.createElement('div'); el.className = 'item';
     const thumb = item.thumb ? `<span class="thumb"><img src="${esc(TUNNEL_URL + item.thumb)}" alt="" loading="lazy" decoding="async"></span>` : `<span class="thumb k-${esc(item.docKind === 'image' ? 'image' : item.docKind === 'pdf' ? 'pdf' : 'text')}">${icon(DOC_ICON[item.docKind] || 'doc')}</span>`;
-    const meta = [item.folder, item.pages > 1 ? `${item.pages} pages` : '', item.modified ? new Date(item.modified).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''].filter(Boolean).join(' · ');
+    const meta = [item.folder, item.pages > 1 ? `${item.pages} pages` : '', item.modified ? whenLabel(item.modified) : ''].filter(Boolean).join(' · ');
     el.innerHTML = `<button class="item-main" title="${esc(item.name)}">${thumb}<span class="item-text"><span class="item-name">${esc(item.name)}</span><span class="item-meta">${esc(meta)}</span>${item.snippet ? `<span class="item-snip">${esc(item.snippet)}</span>` : ''}${item.expiryGuess ? `<span class="item-exp">Expires ${esc(longDate(item.expiryGuess))}</span>` : ''}</span></button><button class="item-more" aria-label="More for ${esc(item.name)}">${icon('more')}</button>`;
     el.querySelector('.item-main').addEventListener('click', () => window.open(TUNNEL_URL + item.url, '_blank', 'noopener'));
     el.querySelector('.item-more').addEventListener('click', () => docActions(item));
@@ -1871,7 +1880,7 @@ function loadBooks() {
   return booksReady;
 }
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=1';
+const SEARCH_JS = './search.js?v=2';
 let searchReady = null; let searchWant;
 function loadSearch() {
   searchReady ||= import(SEARCH_JS).then((m) => {
@@ -1898,6 +1907,9 @@ function openFolder(path) {
   if (onOpen.vault) openView('vault'); // the first time, the Vault opens at drivePath by itself
   else { openView('vault'); loadDrive(path); }
 }
+document.querySelectorAll('#videos-seg .seg[data-seg]').forEach(b => b.addEventListener('click', () => {
+  const first = !!onOpen.photos; openView('photos'); if (!first || b.dataset.seg !== 'all') setSeg(b.dataset.seg);
+}));
 function photosFrom(ym) {
   const first = !!onOpen.photos;
   openView('photos');

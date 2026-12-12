@@ -2,10 +2,12 @@
 // 1. The room: the Horizon grid with a horizon, gently gliding forward like a floor under you. Everything is drawn
 //    once; the rows across are moved by stretching them on the graphics chip, so nothing is redrawn while it moves. Scrolling
 //    pushes you forward, opening another page glides you on a little, and with a mouse the room leans with it.
-//    It stops by itself 20 seconds after the last touch and starts again with the next one (his iPhone runs hot).
+//    It runs as an animation the graphics chip plays by itself. On computers it keeps gliding while the page is on
+//    screen (his ask); phones let it rest 45 seconds after the last touch (his iPhone runs hot).
 // 2. The dock: a white dot slides to the page that is open.
 // 3. Pages rise into place; the top turns to glass once the page scrolls; a sheet can be pulled down to close.
 // 4. A tick under the finger: Android vibrates; iPhone (iOS 18 or newer) gets the light tick its own switches make.
+if (!document.body) await new Promise((r) => document.addEventListener('readystatechange', r, { once: true }));
 const root = document.documentElement;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const small = matchMedia('(max-width: 640px), (max-height: 480px)');
@@ -77,41 +79,52 @@ function build() {
   floorRows.width = ceilRows.width = Math.round(W * dpr);
   floorRows.height = Math.round(fh * dpr); ceilRows.height = Math.round(ch * dpr);
   glow.style.top = `${24 + (hy + top) / 2}px`;
-  paint(); place(true);
+  paint();
 }
-let phase = 0, goal = 0;                  // how far along the floor we are (1 = one row)
-let lean = 0, leanY = 0, leanGoal = 0, leanGoalY = 0;
-function place(force) {
-  const p = ((phase % 1) + 1) % 1, s = Math.pow(R, p) / SQ;
-  const t = `scale3d(1, ${s.toFixed(5)}, 1)`;
-  floorRows.style.transform = t; ceilRows.style.transform = t;
-  if (mouse.matches && (force || lean || leanY)) world.style.transform = `translate3d(${lean.toFixed(2)}px, ${leanY.toFixed(2)}px, 0)`;
+// The glide runs as an animation the graphics chip plays by itself, so it stays smooth even while The Lair is busy
+// building a page (Dec 2026: opening Music or Photos made a frame-by-frame glide stutter). One loop = one row; the
+// keyframes follow the stretch R^p closely enough that no one can tell. Pushes (scrolling, a new page) only change how
+// fast it plays for a moment.
+const DRIFT = 0.11;                                                     // rows a second when nobody touches anything
+const ROW_MS = 1000 / DRIFT;
+const REST = mouse.matches ? Infinity : 45000;                          // computers keep gliding while on screen (his ask); phones rest
+const FRAMES = []; for (let k = 0; k <= 24; k++) FRAMES.push({ transform: `scale3d(1, ${(Math.pow(R, k / 24) / SQ).toFixed(5)}, 1)` });
+let anims = [];
+function start() {
+  if (calm) { for (const c of [floorRows, ceilRows]) c.style.transform = `scale3d(1, ${(1 / SQ).toFixed(5)}, 1)`; return; }
+  anims = [floorRows, ceilRows].map((c) => { const a = c.animate(FRAMES, { duration: ROW_MS, iterations: Infinity }); a.currentTime = ROW_MS * 2000; return a; }); // far from the start, so it can also play backwards
 }
+const setRate = (r) => { for (const a of anims) a.playbackRate = r; };
 
-const DRIFT = 0.11;                       // rows a second when nobody touches anything
-const REST = 20000;                       // stop after this long without a touch
-let last = performance.now(), lastInput = last, running = false;
-function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  const awake = now - lastInput < REST;
-  if (awake) goal += DRIFT * dt;
-  const gap = goal - phase;
-  phase += gap * (1 - Math.exp(-dt * 6));                              // follows smoothly at any frame rate, never jumps
+let extra = 0, gliding = false, lastG = 0;                              // rows still to cover faster than the drift
+function glideFrame(now) {
+  const dt = Math.max(0.001, Math.min(0.05, (now - lastG) / 1000)); lastG = now;
+  const take = extra * (1 - Math.exp(-dt * 6)); extra -= take;
+  setRate(1 + take / (DRIFT * dt));
+  if (Math.abs(extra) > 0.003) requestAnimationFrame(glideFrame); else { extra = 0; gliding = false; setRate(1); }
+}
+const glide = (rowsAhead) => {
+  if (calm || !anims.length) return;
+  extra = Math.max(-3, Math.min(3, extra + rowsAhead)); wake();
+  if (!gliding) { gliding = true; lastG = performance.now(); requestAnimationFrame(glideFrame); }
+};
+
+let lean = 0, leanY = 0, leanGoal = 0, leanGoalY = 0, leaning = false, lastL = 0;
+function leanFrame(now) {
+  const dt = Math.min(0.05, (now - lastL) / 1000); lastL = now;
   lean += (leanGoal - lean) * (1 - Math.exp(-dt * 5)); leanY += (leanGoalY - leanY) * (1 - Math.exp(-dt * 5));
-  const busy = Math.abs(gap) > 0.002 || Math.abs(leanGoal - lean) > 0.05 || Math.abs(leanGoalY - leanY) > 0.05;
-  place();
-  if (awake || busy) requestAnimationFrame(frame);
-  else { running = false; world.classList.add('idle'); }
+  world.style.transform = `translate3d(${lean.toFixed(2)}px, ${leanY.toFixed(2)}px, 0)`;
+  if (Math.abs(leanGoal - lean) > 0.05 || Math.abs(leanGoalY - leanY) > 0.05) requestAnimationFrame(leanFrame); else leaning = false;
 }
-function wake() {
-  lastInput = performance.now();
-  if (calm || running || document.hidden) return;
-  running = true; world.classList.remove('idle');
-  last = performance.now(); requestAnimationFrame(frame);
-}
-const glide = (rowsAhead) => { if (calm) return; goal += rowsAhead; wake(); };
 
-build();
+let resting = false, restTimer = 0;
+function wake() {
+  if (calm) return;
+  if (resting) { resting = false; for (const a of anims) a.play(); world.classList.remove('idle'); }
+  if (REST !== Infinity) { clearTimeout(restTimer); restTimer = setTimeout(() => { resting = true; for (const a of anims) a.pause(); world.classList.add('idle'); }, REST); }
+}
+
+build(); start();
 let rs = 0; addEventListener('resize', () => { cancelAnimationFrame(rs); rs = requestAnimationFrame(build); });
 new MutationObserver(paint).observe(root, { attributes: true, attributeFilter: ['data-light'] });
 if (calm) world.classList.add('idle');
@@ -119,11 +132,14 @@ else {
   for (const t of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(t, wake, { passive: true });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
   let sy = scrollY;
-  addEventListener('scroll', () => { const d = scrollY - sy; sy = scrollY; glide(d * 0.0025); }, { passive: true });
+  addEventListener('scroll', () => {
+    const d = scrollY - sy; sy = scrollY;
+    if (Math.abs(d) < 160) glide(d * 0.0025);                           // a jump (a page opening at its top) is not a push backwards
+  }, { passive: true });
   addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse' || !mouse.matches) return;
     leanGoal = (0.5 - e.clientX / W) * 18; leanGoalY = (0.5 - e.clientY / H) * 10;
-    if (!running) wake();
+    if (!leaning) { leaning = true; lastL = performance.now(); requestAnimationFrame(leanFrame); }
   }, { passive: true });
   wake();
 }

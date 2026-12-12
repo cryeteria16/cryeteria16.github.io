@@ -12,8 +12,8 @@
 <script src="/js/icon.js?v=1"></script>
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
-<script src="/js/light.js?v=7"></script>
-<link rel="stylesheet" href="/css/lair.css?v=28">
+<script src="/js/light.js?v=8"></script>
+<link rel="stylesheet" href="/css/lair.css?v=29">
 </head>
 <body class="auth-pending signed-out">
 
@@ -248,11 +248,11 @@
   </section>
 
   <!-- ================= PHOTOS ================= -->
-  <section id="view-photos" class="view" aria-label="Photos">
+  <section id="view-photos" class="view" aria-label="Gallery">
     <div class="page-head">
       <div class="page-title-wrap">
         <button class="round" id="album-back" aria-label="All albums" hidden><svg class="ic"><use href="#i-back"/></svg></button>
-        <h1 class="page-title" id="photos-title">Photos</h1>
+        <h1 class="page-title" id="photos-title">Gallery</h1>
       </div>
       <div class="head-actions">
         <button class="pill-btn" id="photos-jump">Jump to</button>
@@ -265,6 +265,7 @@
       <button role="tab" class="seg active" data-seg="all" aria-selected="true">Library</button>
       <button role="tab" class="seg" data-seg="albums" aria-selected="false">Albums</button>
       <button role="tab" class="seg" data-seg="favs" aria-selected="false">Favourites</button>
+      <button role="tab" class="seg need-movies" data-seg="videos" aria-selected="false">Videos</button>
       <button role="tab" class="seg owner-only" data-seg="site" aria-selected="false">Homepage</button>
     </div>
     <p class="soft page-sub" id="photos-sub"></p>
@@ -328,10 +329,17 @@
   </section>
 
   <!-- ================= VIDEOS ================= -->
-  <section id="view-videos" class="view" aria-label="Videos">
+  <section id="view-videos" class="view" aria-label="Gallery: Videos">
     <div class="page-head">
-      <div class="page-title-wrap"><h1 class="page-title">Videos</h1></div>
+      <div class="page-title-wrap"><h1 class="page-title">Gallery</h1></div>
       <div class="head-actions"><button class="round owner-only" id="videos-link" aria-label="Save from link" title="Save from link"><svg class="ic"><use href="#i-link"/></svg></button><button class="round accent owner-only" id="videos-add" aria-label="Add videos"><svg class="ic"><use href="#i-plus"/></svg></button></div>
+    </div>
+    <div class="segmented" role="tablist" id="videos-seg" aria-label="Gallery">
+      <button role="tab" class="seg need-photos" data-seg="all" aria-selected="false">Library</button>
+      <button role="tab" class="seg need-photos" data-seg="albums" aria-selected="false">Albums</button>
+      <button role="tab" class="seg need-photos" data-seg="favs" aria-selected="false">Favourites</button>
+      <button role="tab" class="seg active" aria-selected="true">Videos</button>
+      <button role="tab" class="seg owner-only" data-seg="site" aria-selected="false">Homepage</button>
     </div>
     <div class="card player-card" id="video-card" hidden>
       <video id="video-el" class="video-el" controls preload="metadata"></video>
@@ -516,9 +524,8 @@
   <a class="start" href="/" aria-label="Back to the desktop"><svg aria-hidden="true"><use href="#i-bulb"/></svg>start</a>
   <div class="tabs app-only">
     <button class="tab active" data-target="home" id="tab-home"><svg class="ic"><use href="#i-home"/></svg><span>Home</span></button>
-    <button class="tab need-photos" data-target="photos" id="tab-photos"><svg class="ic"><use href="#i-photos"/></svg><span>Photos</span></button>
+    <button class="tab need-gallery" data-target="photos" data-also="videos" id="tab-photos"><svg class="ic"><use href="#i-photos"/></svg><span>Gallery</span></button>
     <button class="tab" data-target="vault" id="tab-vault"><svg class="ic"><use href="#i-folder"/></svg><span>Vault</span></button>
-    <button class="tab need-movies" data-target="videos" id="tab-videos"><svg class="ic"><use href="#i-play"/></svg><span>Videos</span></button>
     <a class="tab owner-only" href="/admin" id="tab-settings"><svg class="ic"><use href="#i-settings"/></svg><span>Settings</span></a>
   </div>
   <div class="tray"><button type="button" data-lamp aria-label="Switch between day and night"><svg aria-hidden="true"><use href="#i-bulb"/></svg></button></div>
@@ -625,6 +632,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=30"></script>
+<script type="module" src="/js/lair.js?v=31"></script>
 </body>
 </html>

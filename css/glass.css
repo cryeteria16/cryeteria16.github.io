@@ -49,6 +49,14 @@
   :root[data-glass] { --spring: linear(0, 0.015 2.5%, 0.055 5.0%, 0.114 7.5%, 0.185 10.0%, 0.265 12.5%, 0.348 15.0%, 0.432 17.5%, 0.514 20.0%, 0.592 22.5%, 0.665 25.0%, 0.732 27.5%, 0.792 30.0%, 0.845 32.5%, 0.891 35.0%, 0.930 37.5%, 0.962 40.0%, 0.989 42.5%, 1.010 45.0%, 1.026 47.5%, 1.038 50.0%, 1.046 52.5%, 1.051 55.0%, 1.054 57.5%, 1.054 60.0%, 1.053 62.5%, 1.050 65.0%, 1.047 67.5%, 1.043 70.0%, 1.039 72.5%, 1.034 75.0%, 1.030 77.5%, 1.025 80.0%, 1.021 82.5%, 1.017 85.0%, 1.014 87.5%, 1.010 90.0%, 1.008 92.5%, 1.005 95.0%, 1.003 97.5%, 1); }
 }
 
+/* going between The Lair, Settings and Phone backup: a soft fade instead of a hard page swap (browsers that know it) */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: gl-vt-out .2s var(--ease, ease) both; }
+::view-transition-new(root) { animation: gl-vt-in .32s var(--ease, ease) both; }
+@keyframes gl-vt-out { to { opacity: 0; } }
+@keyframes gl-vt-in { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }
+
 /* ---------- the room behind everything (drawn by js/glass.js) ---------- */
 :root[data-glass] body { background: transparent; overflow-x: clip; }   /* clip, not hidden: so the top really stays at the top while scrolling */
 .gl-world { position: fixed; inset: -24px; z-index: -1; pointer-events: none; overflow: hidden; will-change: transform; }
@@ -155,6 +163,10 @@
 :root[data-glass] .btn-danger { background: transparent; border-color: var(--err); color: var(--err); }
 :root[data-glass] .round { width: 44px; height: 44px; border: 1px solid var(--glass-edge); border-radius: 50%; background: var(--glass-2); box-shadow: none; }
 :root[data-glass] .round.accent { background: var(--solid-on); border-color: var(--solid-on); color: var(--solid-ink); }
+/* a row of sections slides sideways when it is wider than a phone (Gallery has five) */
+:root[data-glass] .segmented { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -14px; padding: 2px 14px; border: 0; scroll-padding-inline: 14px; }
+:root[data-glass] .segmented::-webkit-scrollbar { display: none; }
+:root[data-glass] .segmented .seg { flex: none; }
 :root[data-glass] :is(.chip, .seg, .pill-btn) { border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass-2); box-shadow: none; margin-bottom: 0; }
 :root[data-glass] :is(.seg.active, .pill-btn.on, .chip.on, .chip.active) { background: var(--solid-on); border-color: var(--solid-on); color: var(--solid-ink); border-top-width: 1px; min-height: 34px; }
 :root[data-glass] :is(input[type=text], input[type=password], input[type=search], input[type=url], input[type=date], input[type=time], select, textarea) {
