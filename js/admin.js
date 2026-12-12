@@ -264,6 +264,7 @@ function openPersonForm(p = null) {
   $('person-pass-label').textContent = p ? 'New password (leave blank to keep theirs)' : 'Password (8 or more characters)';
   document.querySelectorAll('#person-areas input').forEach((c) => { c.checked = p ? p.areas.includes(c.value) : false; });
   shareList = p ? (p.folders || []).map((f) => ({ ...f })) : [];
+  document.querySelectorAll('#person-extras input').forEach((c) => { c.checked = p ? (p.extras || []).includes(c.value) : false; });
   renderShares(); $('folder-pick').hidden = true; $('person-add-folder').hidden = false;
   $('person-save').textContent = p ? 'Save' : 'Add';
   $('person-more').hidden = !p;
@@ -278,16 +279,17 @@ $('person-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = $('person-save'); const err = $('person-error'); err.textContent = '';
   const areas = [...document.querySelectorAll('#person-areas input:checked')].map((c) => c.value);
+  const extras = [...document.querySelectorAll('#person-extras input:checked')].map((c) => c.value);
   const password = $('person-password').value;
   if (password && password.length < 8) { err.textContent = 'The password must be at least 8 characters.'; return; }
   btn.disabled = true;
   try {
     if (editing) {
-      const body = { name: $('person-name').value.trim(), areas, folders: shareList };
+      const body = { name: $('person-name').value.trim(), areas, folders: shareList, extras };
       if (password) body.password = password;
       await edge(`/people/${encodeURIComponent(editing.id)}`, { method: 'PATCH', body: JSON.stringify(body) });
     } else {
-      await edge('/people', { method: 'POST', body: JSON.stringify({ name: $('person-name').value.trim(), username: $('person-username').value.trim(), password, areas, folders: shareList }) });
+      await edge('/people', { method: 'POST', body: JSON.stringify({ name: $('person-name').value.trim(), username: $('person-username').value.trim(), password, areas, folders: shareList, extras }) });
     }
     closePersonForm(); loadPeople();
   } catch (e2) { err.textContent = e2.message; }

@@ -13,7 +13,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
 <script src="/js/light.js?v=9"></script>
-<link rel="stylesheet" href="/css/lair.css?v=29">
+<link rel="stylesheet" href="/css/lair.css?v=30">
 </head>
 <body class="auth-pending signed-out">
 
@@ -125,9 +125,12 @@
 
   <!-- ================= HOME ================= -->
   <section id="view-home" class="view active" aria-label="Home">
+    <!-- Dec 2026 (his ask): on wide screens, widgets either side of Home, iPad style (js/widgets.js) -->
+    <aside class="wcol" id="wcol-left" aria-label="Widgets" hidden></aside>
+    <div class="home-main">
     <div class="hero">
       <div class="clock" id="clock-dxb">--:--</div>
-      <div class="hero-sub"><span id="today-date"></span> · Dubai <span class="hero-alt">· Pakistan <span id="clock-pkt">--:--</span></span></div>
+      <div class="hero-sub"><span id="today-date"></span> · Dubai<button type="button" class="wx-chip" id="wx-chip" hidden></button> <span class="hero-alt">· Pakistan <span id="clock-pkt">--:--</span></span></div>
     </div>
 
     <button type="button" class="search card home-search" data-go="search" aria-label="Search everything">
@@ -152,10 +155,9 @@
     </div>
 
     <div class="tiles">
-      <button class="card tile" id="tile-vault" data-go="vault">
-        <span class="tile-icon blue"><svg class="ic"><use href="#i-folder"/></svg></span>
+      <button class="card tile ring-tile" id="tile-vault" data-go="vault">
+        <span class="ring" aria-hidden="true"><svg viewBox="0 0 44 44"><circle class="ring-track" cx="22" cy="22" r="18"/><g id="vault-ring"></g></svg><span class="ring-pct" id="vault-ring-pct"></span></span>
         <span class="tile-body"><span class="tile-big" id="tile-vault-big">--</span><span class="tile-label" id="tile-vault-label">Vault</span></span>
-        <span class="tile-bar"><span class="tile-bar-fill" id="tile-vault-fill"></span></span>
       </button>
       <button class="card tile owner-only" id="tile-pc">
         <span class="tile-icon teal"><svg class="ic"><use href="#i-pc"/></svg></span>
@@ -163,14 +165,31 @@
         <span class="tile-bar"><span class="tile-bar-fill" id="tile-pc-fill"></span></span>
       </button>
 
+      <!-- Continue watching (Dec 2026, his ask): plays right here, with play/pause, without leaving Home -->
       <div class="card wide upnext need-movies" id="tile-videos">
-        <div class="poster-sm vid-poster" aria-hidden="true"><svg class="ic"><use href="#i-film"/></svg></div>
-        <button class="upnext-text" data-go="videos">
+        <div class="poster-sm vid-poster cw-frame" id="cw-frame"><svg class="ic" aria-hidden="true"><use href="#i-film"/></svg><video id="cw-video" preload="none" disablepictureinpicture></video></div>
+        <button class="upnext-text" id="upnext-open">
           <span class="tile-label" id="upnext-kicker">Videos</span>
           <span class="upnext-title" id="upnext-title">Your videos</span>
           <span class="tile-label soft" id="upnext-sub">Films and clips from your PC</span>
+          <span class="cw-line" id="cw-line" hidden><span id="cw-fill"></span></span>
         </button>
+        <button class="round cw-small" id="cw-full" aria-label="Full screen" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+        <button class="round cw-small" id="cw-close" aria-label="Stop" hidden><svg class="ic"><use href="#i-x"/></svg></button>
         <button class="play-btn" id="upnext-play" aria-label="Play"><svg class="ic fill" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></button>
+      </div>
+      <!-- Resume music (Dec 2026, his ask): his last song, where it stopped. Others only if he switches it on for them. -->
+      <div class="card wide full upnext music-card" id="tile-resume" hidden>
+        <div class="poster-sm mc-art" id="mc-art"><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg></div>
+        <button class="upnext-text" id="mc-open">
+          <span class="tile-label" id="mc-kicker">Resume music</span>
+          <span class="upnext-title" id="mc-title">Music</span>
+          <span class="tile-label soft" id="mc-sub"></span>
+          <span class="cw-line" id="mc-line"><span id="mc-fill"></span></span>
+        </button>
+        <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <button class="round cw-small" id="mc-next" aria-label="Next song" hidden><svg class="ic"><use href="#i-next"/></svg></button>
+        <button class="play-btn" id="mc-play" aria-label="Resume music"><svg class="ic fill" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></button>
       </div>
     </div>
 
@@ -228,6 +247,8 @@
       <a class="chip" href="https://dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare</a>
       <a class="chip" href="/" target="_blank" rel="noopener">ibadhasan.com</a>
     </div>
+    </div>
+    <aside class="wcol" id="wcol-right" aria-label="More widgets" hidden></aside>
   </section>
 
   <!-- ================= SEARCH (js/search.js) ================= -->
@@ -632,6 +653,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=32"></script>
+<script type="module" src="/js/lair.js?v=33"></script>
 </body>
 </html>

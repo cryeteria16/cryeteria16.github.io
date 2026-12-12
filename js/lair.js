@@ -147,9 +147,10 @@ function applyWho() {
   $('topbar-title').textContent = isPerson() ? `The Lair · ${who.name || who.username}` : 'The Lair';
   if (isPerson()) { // words for someone who isn't the owner
     $('tile-vault-big').textContent = 'My folder'; $('tile-vault-label').textContent = 'Vault';
-    document.querySelector('#tile-music .tile-label').textContent = 'Listen, and save songs on your phone';
-    $('docs-sub').textContent = 'Search and open documents';
-    document.querySelector('#tile-backup .tile-label').textContent = 'Send photos, videos and files to your folder';
+    const sub = (id) => document.querySelector(`#${id} .app-sub, #${id} .tile-label`) || {}; // never stop start-up over a missing word
+    sub('tile-music').textContent = 'Listen and save songs';
+    ($('docs-sub') || {}).textContent = 'Search and open documents';
+    sub('tile-backup').textContent = 'Send photos, videos and files to your folder';
   }
 }
 applyWho();
@@ -159,7 +160,7 @@ async function checkWho() {
   if (r.status === 401) return false;
   if (!r.ok) return true;
   const d = await r.json().catch(() => ({}));
-  const next = d.role === 'person' && d.person ? { role: 'person', username: d.person.username, name: d.person.name, areas: d.person.areas || [], folders: d.person.folders || [] } : { role: 'owner' };
+  const next = d.role === 'person' && d.person ? { role: 'person', username: d.person.username, name: d.person.name, areas: d.person.areas || [], folders: d.person.folders || [], extras: d.person.extras || [] } : { role: 'owner' };
   const changed = JSON.stringify(next) !== JSON.stringify(who);
   who = next; store.set(WHO_KEY, who); applyWho();
   if (changed && booted) location.reload(); // what they may see changed: start again with the right parts
@@ -170,14 +171,17 @@ async function checkWho() {
 const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', 'search', ...DESK_VIEWS, ...BOOK_VIEWS];
 const onOpen = {}; // view -> run once when first shown
 let current = 'home';
+document.body.dataset.view = 'home'; // css/lair.css widens Home for the widget columns
 function openView(target) {
   if (!VIEWS.includes(target) || !viewAllowed(target)) target = 'home';
   if (current === 'reader' && target !== 'reader') booksMod?.leave(); // keep the place in the book
   current = target;
+  document.body.dataset.view = target;
+  if (target !== 'home' && cw) $('cw-video').pause(); // the Home tile's video stops when Home is left
   document.querySelectorAll('.tab[data-target]').forEach(t => { const on = t.dataset.target === target || (t.dataset.also || '').split(' ').includes(target); t.classList.toggle('active', on); if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === `view-${target}`));
   if (onOpen[target]) { const fn = onOpen[target]; delete onOpen[target]; fn(); }
-  if (target === 'home') { pollStatus(); paintBooksTile(); }
+  if (target === 'home') { pollStatus(); paintBooksTile(); showResume(); widgetsMod?.shown(); }
   if (target === 'radar') loadRadar();
   if (target === 'documents' && docsReady) { renderDates(); loadDocs(); }
   if (target === 'music' && music) music.shown();
@@ -269,7 +273,9 @@ $('btn-signout').addEventListener('click', async () => {
 function boot() {
   if (!isPerson()) loadRadar();
   pollStatus();
-  if (may('movies')) showContinue();
+  if (may('movies')) { bindContinue(); showContinue(); }
+  showResume();
+  loadWidgets();
   onOpen.vault = initDrive;
   onOpen.videos = initVideos;
   onOpen.photos = initPhotos;
@@ -290,6 +296,7 @@ function boot() {
 let statusTimer = null;
 let pcOnline = null; // null = not known yet
 let lastStatus = null;
+const pcHist = []; // CPU and RAM each time Home asked (every 30 s on Home), for the PC widget's little graph
 async function pollStatus() {
   clearTimeout(statusTimer);
   if (!booted || document.visibilityState !== 'visible') return;
@@ -312,6 +319,8 @@ async function pollStatus() {
       if (r.online) { $('tile-pc-big').textContent = `${st.cpu ?? '--'}%`; $('tile-pc-label').textContent = `CPU · RAM ${st.ram ?? '--'}%`; }
       else { $('tile-pc-big').textContent = 'Asleep'; $('tile-pc-label').textContent = `Seen ${ago(st.lastSeen)}`; }
       $('tile-pc-fill').style.width = r.online && Number.isFinite(Number(st.cpu)) ? `${Math.min(100, Math.max(0, Number(st.cpu)))}%` : '0%';
+      if (r.online && Number.isFinite(Number(st.cpu))) { pcHist.push({ at: Date.now(), cpu: Number(st.cpu), ram: Number(st.ram) || 0 }); if (pcHist.length > 60) pcHist.shift(); }
+      window.dispatchEvent(new Event('lair-pc'));
       renderUsage(st.usage);
     }
   } catch (e) {
@@ -321,11 +330,32 @@ async function pollStatus() {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pollStatus(); });
 
+// The Vault tile is a ring (Dec 2026, his ask): one coloured part per folder (Files, Photos, Videos, Music, Backups, People)
+const RING_NAMES = { Movies: 'Videos', Backups: 'Phone backups' };
+let lastUsage = null;
+function paintRing(u, pct) {
+  const g = $('vault-ring'); if (!g) return;
+  const C = 2 * Math.PI * 18;
+  const parts = !isPerson() && u.parts ? Object.entries(u.parts).filter(([, n]) => n > 0) : [['', u.used]];
+  let off = 0; let html = '';
+  for (const [name, n] of parts) {
+    const len = Math.min(C - off, (n / u.quota) * C); if (len < 0.25) continue;
+    html += `<circle class="ring-seg ${name ? `rs-${name.toLowerCase()}` : ''}" cx="22" cy="22" r="18" stroke-dasharray="${len.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"/>`;
+    off += len;
+  }
+  g.innerHTML = html;
+  $('vault-ring-pct').textContent = `${pct < 1 && pct > 0 ? '<1' : Math.round(pct)}%`;
+  $('tile-vault').classList.toggle('ring-warn', pct > 90);
+  $('tile-vault').title = parts.filter(([name]) => name).map(([name, n]) => `${RING_NAMES[name] || name}: ${fmtBytes(n)}`).join('\n');
+}
 function renderUsage(u) {
   if (!u) return;
+  lastUsage = u;
   const pct = Math.min(100, (u.used / u.quota) * 100);
   const color = pct > 90 ? 'var(--err)' : pct > 75 ? 'var(--warn)' : 'var(--accent)';
-  for (const id of ['tile-vault-fill', 'drive-usage-fill']) { $(id).style.width = `${pct.toFixed(1)}%`; $(id).style.background = color; }
+  $('drive-usage-fill').style.width = `${pct.toFixed(1)}%`; $('drive-usage-fill').style.background = color;
+  paintRing(u, pct);
+  window.dispatchEvent(new Event('lair-usage'));
   if (!isPerson()) {
     $('tile-vault-big').textContent = fmtBytes(u.used);
     $('tile-vault-label').textContent = `Vault · of ${fmtBytes(u.quota)}`;
@@ -1634,19 +1664,126 @@ function savePlaying() { const el = $('video-el'); if (playing && el.duration) s
 const fmtLeft = (s) => { const m = Math.max(1, Math.round(s / 60)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min left` : `${m} min left`; };
 const lastWatched = () => { const e = Object.entries(positions()).sort((a, b) => b[1].at - a[1].at)[0]; return e ? { path: e[0], ...e[1] } : null; };
 
-// Home tile: carry on with the last video, or just open Videos
+// Home tile: Continue watching, played right in the tile with play/pause (Dec 2026, his ask), or just open Videos.
+// On iPhone the video opens in the iPhone's own full-screen player, as in Videos.
+let cw = null; // { path, title } while the tile has a video
+const PLAY_SVG = '<svg class="ic fill" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>';
 function showContinue() {
-  const last = lastWatched();
-  $('upnext-kicker').textContent = last ? 'Continue watching' : 'Videos';
+  const el = $('cw-video');
+  const last = cw ? { path: cw.path, title: cw.title, t: el.currentTime || 0, d: el.duration || 0, ...(Number.isFinite(el.duration) ? {} : positions()[cw.path]) } : lastWatched();
+  $('upnext-kicker').textContent = cw ? (el.paused ? 'Paused' : 'Now watching') : last ? 'Continue watching' : 'Videos';
   $('upnext-title').textContent = last ? (last.title || videoTitle(last.path.split('/').pop())) : 'Your videos';
-  $('upnext-sub').textContent = last ? fmtLeft(last.d - last.t) : isPerson() ? 'Films and clips to watch' : 'Films and clips from your PC';
-  $('upnext-play').onclick = async () => {
-    openView('videos');
-    if (!last) return;
+  $('upnext-sub').textContent = last && last.d ? fmtLeft(last.d - last.t) : isPerson() ? 'Films and clips to watch' : 'Films and clips from your PC';
+  $('cw-line').hidden = !(last && last.d);
+  if (last && last.d) $('cw-fill').style.width = `${Math.min(100, (last.t / last.d) * 100)}%`;
+  const on = !!cw && !el.paused;
+  $('upnext-play').innerHTML = on ? icon('pause') : PLAY_SVG;
+  $('upnext-play').setAttribute('aria-label', on ? 'Pause' : last ? 'Play here' : 'Open Videos');
+  $('cw-full').hidden = $('cw-close').hidden = !cw;
+  $('tile-videos').classList.toggle('cw-on', !!cw);
+}
+async function cwStart() {
+  const el = $('cw-video');
+  if (cw) { if (el.paused) el.play().catch(() => {}); else el.pause(); return; }
+  const last = lastWatched();
+  if (!last) return openView('videos');
+  $('upnext-play').disabled = true;
+  try {
     if (!videos) await loadVideos();
     const v = (videos || []).find(x => x.path === last.path);
-    if (v) playVideo(v, false); else showToast(videosOffline ? 'That video needs your PC, and it is asleep.' : 'That video is no longer there.');
-  };
+    if (!v) return showToast(videosOffline ? 'That video needs your PC, and it is asleep.' : 'That video is no longer there.');
+    const k = kept.get(v.path);
+    let src = '';
+    if (k?.done && navigator.serviceWorker?.controller) src = `/_video/${k.id}/play`;
+    else if (k?.done) src = await keptSrc(k);
+    else if (v.url) src = TUNNEL_URL + v.url;
+    else return showToast('That video needs your PC, and it is asleep.', 'error');
+    if (playing) closeVideo(); // one video at a time
+    cw = { path: v.path, title: last.title || videoTitle(v.name || v.path.split('/').pop()) };
+    el.dataset.resume = last.t || '';
+    el.src = src;
+    el.play().catch(() => {});
+    showContinue();
+  } finally { $('upnext-play').disabled = false; }
+}
+function cwStop() {
+  const el = $('cw-video');
+  if (cw && el.duration) savePos(cw.path, el.currentTime, el.duration, cw.title);
+  el.pause(); cw = null;
+  if (el.src.startsWith('blob:')) URL.revokeObjectURL(el.src);
+  el.removeAttribute('src'); el.load();
+  showContinue();
+}
+function bindContinue() {
+  const el = $('cw-video'); let saved = 0;
+  el.addEventListener('loadedmetadata', () => { const t = Number(el.dataset.resume); el.dataset.resume = ''; if (t && t < el.duration - 30) el.currentTime = t; });
+  el.addEventListener('timeupdate', () => { if (!cw) return; if (Date.now() - saved > 5000) { saved = Date.now(); savePos(cw.path, el.currentTime, el.duration, cw.title); } if (el.duration) $('cw-fill').style.width = `${(el.currentTime / el.duration) * 100}%`; });
+  el.addEventListener('play', showContinue);
+  el.addEventListener('pause', () => { if (cw && el.duration) savePos(cw.path, el.currentTime, el.duration, cw.title); showContinue(); });
+  el.addEventListener('ended', () => { if (cw) savePos(cw.path, 0, 0); cwStop(); });
+  el.addEventListener('error', () => { if (cw) { showToast('That video could not play here. Opening Videos.'); const p = cw.path; cwStop(); openView('videos'); const v = (videos || []).find(x => x.path === p); if (v) playVideo(v, false); } });
+  $('upnext-play').addEventListener('click', cwStart);
+  $('upnext-open').addEventListener('click', () => { if (cw) return cwFull(); openView('videos'); });
+  $('cw-full').addEventListener('click', cwFull);
+  $('cw-close').addEventListener('click', cwStop);
+}
+function cwFull() { const el = $('cw-video'); if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); else el.webkitEnterFullscreen?.(); }
+
+// ================= Resume music on Home (Dec 2026, his ask) =================
+// The last song, where it stopped (music.js keeps lair.music.last:<who> on the device). The owner always;
+// someone else only when he switched it on for them in Settings › People (extra "music-resume").
+const musicKey = () => `lair.music.last:${whoKey()}`;
+const resumeAllowed = () => may('music') && (!isPerson() || (who.extras || []).includes('music-resume'));
+let mcState = null; // what music.js last said: playing or not, the song, how far
+function showResume() {
+  const card = $('tile-resume');
+  card.hidden = !resumeAllowed(); if (card.hidden) return;
+  const last = store.get(musicKey());
+  const t = mcState || last;
+  const on = !!mcState?.playing;
+  card.classList.toggle('playing', on);
+  $('mc-kicker').textContent = mcState ? (on ? 'Now playing' : 'Paused') : last ? 'Resume music' : 'Music';
+  $('mc-title').textContent = t ? t.title : 'Play something';
+  $('mc-sub').textContent = t ? t.artist : 'Your songs and playlists';
+  const cur = mcState ? mcState.cur : last?.t || 0; const dur = mcState ? mcState.dur : last?.dur || 0;
+  $('mc-line').hidden = !(t && dur);
+  $('mc-fill').style.width = dur ? `${Math.min(100, (cur / dur) * 100)}%` : '0%';
+  const art = $('mc-art'); const src = t?.cover || '';
+  if (art.dataset.src !== src) {
+    art.dataset.src = src;
+    art.innerHTML = icon('music');
+    if (src) { const img = new Image(); img.alt = ''; img.className = 'm-art'; img.onload = () => art.prepend(img); img.src = src; }
+  }
+  $('mc-play').innerHTML = on ? icon('pause') : PLAY_SVG;
+  $('mc-play').setAttribute('aria-label', on ? 'Pause' : 'Resume music');
+  $('mc-next').hidden = !mcState;
+}
+async function musicNow() {
+  if (!musicReady) initMusic();
+  try { return await musicReady; } catch { return null; }
+}
+$('mc-play').addEventListener('click', async () => {
+  if (!mcState && !store.get(musicKey())) return openView('music');
+  if (cw) $('cw-video').pause();
+  $('mc-play').disabled = true;
+  try { const m = await musicNow(); if (m && !(await m.resume())) openView('music'); }
+  finally { $('mc-play').disabled = false; }
+});
+$('mc-open').addEventListener('click', () => openView('music'));
+$('mc-next').addEventListener('click', () => music?.nextSong());
+window.addEventListener('lair-music', (e) => { mcState = e.detail; if (current === 'home') showResume(); });
+
+// ================= Widgets either side of Home on wide screens, and the weather (js/widgets.js) =================
+const WIDGETS_JS = './widgets.js?v=1';
+let widgetsMod = null;
+function loadWidgets() {
+  const go = () => import(WIDGETS_JS).then((m) => {
+    widgetsMod = m;
+    m.init({ $, esc, icon, store, api, edge, fmtBytes, ago, dayKey, TUNNEL_URL, openView, showToast, actionSheet, openSheet, closeSheet,
+      isPerson, may, who: whoKey(), current: () => current, status: () => lastStatus, usage: () => lastUsage, pcHist: () => pcHist, loadDesk, RING_NAMES,
+      openPhoto: (items, i) => openLightbox(items[i], items, 'photos') });
+  }).catch(() => {});
+  if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 1500 }); else setTimeout(go, 400);
 }
 
 function initVideos() {
@@ -1843,19 +1980,21 @@ function closeVideo() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=9';
+const MUSIC_JS = './music.js?v=10';
 let music = null; let musicReady = null;
 function initMusic() {
+  if (musicReady) return musicReady; // already started from Home's Resume music
+  delete onOpen.music;
   musicReady = import(MUSIC_JS).then(async (m) => {
     music = m;
-    await m.init({ $, esc, icon, fmtBytes, api, postJSON, fetchWithAuth, PC: TUNNEL_URL, showToast, showConfirm, askText, openSheet, closeSheet, actionSheet, openView, queueUploads, lookOnly: isPerson() });
+    await m.init({ $, esc, icon, fmtBytes, api, postJSON, fetchWithAuth, PC: TUNNEL_URL, showToast, showConfirm, askText, openSheet, closeSheet, actionSheet, openView, queueUploads, lookOnly: isPerson(), who: whoKey() });
     return m;
   });
   musicReady.catch(() => { onOpen.music = initMusic; musicReady = null; showToast('Could not open Music. Check your connection.', 'error'); });
 }
 
 // ================= Calendar, Journal, Whiteboard, Wishlist (their own file, js/desk.js) =================
-const DESK_JS = './desk.js?v=3';
+const DESK_JS = './desk.js?v=4';
 let deskReady = null;
 // one picture or file straight to a folder on the PC, without the upload list
 async function sendFile(file, dir) {
@@ -1944,7 +2083,7 @@ paintBooksTile();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, ...mine] });
   }).catch(() => {});
 }
 

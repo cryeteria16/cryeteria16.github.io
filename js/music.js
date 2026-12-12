@@ -316,6 +316,24 @@ function render() {
     }).join('')}</div>` : played ? '' : empty('list', 'blue', 'No playlists yet', 'Make one, then add songs to it from Songs.'));
 }
 
+// ---------- where the music was (Dec 2026, his ask: a Resume music button on Home) ----------
+// Kept on this device per person (lair.music.last:<who>), so Home can show it before Music is loaded.
+const lastKey = () => `lair.music.last:${(L && L.who) || 'owner'}`;
+let lastWrite = 0; let lastTell = 0; let resumeAt = 0;
+function nowState() {
+  const t = current();
+  return t ? { id: t.id, title: t.title, artist: artistOf(t), cover: coverUrl(t), playing: !audio.paused || (wantPlay && audio.readyState < 3), cur: audio.currentTime || 0, dur: (Number.isFinite(audio.duration) && audio.duration) || t.dur || 0 } : null;
+}
+function rememberPlace(force = false) {
+  const t = current(); if (!t || !L) return;
+  const now = Date.now();
+  if (force || now - lastTell > 1000) { lastTell = now; window.dispatchEvent(new CustomEvent('lair-music', { detail: nowState() })); }
+  if (!force && now - lastWrite < 5000) return;
+  lastWrite = now;
+  const from = Math.max(0, S.pos - 200);
+  writeStore(lastKey(), { queue: S.queue.slice(from, S.pos + 300), pos: S.pos - from, id: t.id, t: Math.floor(audio.currentTime || 0), dur: Math.round((Number.isFinite(audio.duration) && audio.duration) || t.dur || 0), title: t.title, artist: artistOf(t), cover: coverUrl(t), shuffle: S.shuffle, at: now });
+}
+
 // ---------- the player ----------
 const audio = new Audio();
 audio.preload = 'auto';
@@ -470,7 +488,10 @@ audio.addEventListener('play', paintNow);
 audio.addEventListener('pause', paintNow);
 audio.addEventListener('timeupdate', paintTime);
 audio.addEventListener('timeupdate', heard);
-audio.addEventListener('loadedmetadata', () => { paintTime(); positionState(); });
+audio.addEventListener('loadedmetadata', () => { if (resumeAt && resumeAt < audio.duration - 5) audio.currentTime = resumeAt; resumeAt = 0; paintTime(); positionState(); });
+audio.addEventListener('play', () => rememberPlace(true));
+audio.addEventListener('pause', () => rememberPlace(true));
+audio.addEventListener('timeupdate', () => rememberPlace());
 audio.addEventListener('seeked', positionState);
 audio.addEventListener('error', () => {
   if (!audio.getAttribute('src') || !wantPlay) return;
@@ -922,6 +943,23 @@ export async function playFound(ids, startId) {
   if (!S.byId.has(startId)) return L.showToast(S.pcOn === false ? ASLEEP : 'That song is not in the library any more.', 'error');
   playList(ids, startId);
 }
+// Home's Resume music: carry on with the last song, where it stopped, with what was lined up after it
+export async function resume() {
+  if (current()) { toggle(); return true; }
+  const last = readStore(lastKey(), null);
+  if (!last || !Array.isArray(last.queue)) return false;
+  if (loading) await loading;
+  const q = last.queue.filter((id) => typeof id === 'string' && S.byId.has(id));
+  if (!q.length) { L.showToast(S.pcOn === false ? ASLEEP : 'That song is not in the library any more.', 'error'); return false; }
+  S.queue = q; S.source = [...q]; S.shuffle = !!last.shuffle;
+  const pos = Math.max(0, q.indexOf(last.id));
+  resumeAt = q[pos] === last.id ? Number(last.t) || 0 : 0;
+  await playAt(pos);
+  return true;
+}
+export const nowPlaying = nowState;
+export function togglePlay() { toggle(); }
+export function nextSong() { if (current()) next(); }
 // lair.js calls this each time Music is opened again
 export function shown() {
   render();

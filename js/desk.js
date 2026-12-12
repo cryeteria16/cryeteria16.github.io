@@ -99,8 +99,11 @@ function paintHome() {
   const next = upcoming(14, 1)[0];
   D.$('cal-sub').textContent = next ? `${rel(next.day)}: ${next.title}` : 'Nothing coming up';
   const want = wanted();
+  window.dispatchEvent(new Event('lair-desk'));
   D.$('wl-sub').textContent = want.length ? [things(want.length), wishTotal(want)].filter(Boolean).join(' · ') : 'Things to buy';
 }
+// The Coming up widget on Home (js/widgets.js): what is next, already worded ("Tomorrow", "Fri 18 Dec")
+export function comingUp(days = 60, max = 5) { return upcoming(days, max).map((o) => ({ day: o.day, title: o.title, when: rel(o.day), kind: o.kind })); }
 function showCalendar(first) {
   if (first) {
     calSel = today(); calYm = calSel.slice(0, 7);
