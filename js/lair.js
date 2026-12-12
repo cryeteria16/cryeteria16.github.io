@@ -193,7 +193,6 @@ let current = 'home';
 document.body.dataset.view = 'home'; // css/lair.css widens Home for the widget columns
 function openView(target) {
   if (target === 'drives#start') { openView('drives'); driveCommand('start'); return; } // Search › Start a drive
-  if (target === 'drives#phone') { openView('drives'); driveCommand('phone'); return; } // Search › iPhone Shortcuts and widget
   if (!VIEWS.includes(target) || !viewAllowed(target)) target = 'home';
   if (current === 'reader' && target !== 'reader') booksMod?.leave(); // keep the place in the book
   current = target;
@@ -2050,7 +2049,7 @@ function loadBooks() {
   return booksReady;
 }
 // ================= Drives (their own file, js/drives.js, loaded the first time Drives is opened) =================
-const DRIVES_JS = './drives.js?v=3';
+const DRIVES_JS = './drives.js?v=4';
 let drivesReady = null; let drivesMod = null;
 function loadDrives() {
   drivesReady ||= import(DRIVES_JS).then((m) => {
@@ -2086,7 +2085,7 @@ function driveFromHash() {
 window.addEventListener('hashchange', () => { if (booted) driveFromHash(); });
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=6';
+const SEARCH_JS = './search.js?v=7';
 let searchReady = null; let searchWant;
 function loadSearch() {
   searchReady ||= import(SEARCH_JS).then((m) => {

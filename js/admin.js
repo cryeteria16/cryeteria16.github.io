@@ -422,10 +422,9 @@ async function pc(path, options = {}) {
 async function loadKeys() {
   const box = $('key-list');
   let data;
-  try { data = await pc('/api/photos/backup/keys'); data.keys = Array.isArray(data.keys) ? data.keys : []; } catch (e) { box.innerHTML = `<div class="row"><span class="soft">${e.message}</span></div>`; $('btn-new-key').disabled = !!e.offline; return; }
-  $('btn-new-key').disabled = false;
+  try { data = await pc('/api/photos/backup/keys'); data.keys = Array.isArray(data.keys) ? data.keys : []; } catch { $('old-keys').hidden = true; return; }
+  $('old-keys').hidden = !data.keys.length; // only shown while an older key is still around
   box.innerHTML = '';
-  if (!data.keys.length) box.innerHTML = '<div class="row"><span class="soft">No Shortcut keys yet.</span></div>';
   data.keys.forEach((k) => {
     const row = document.createElement('div'); row.className = 'row';
     const meta = document.createElement('span'); meta.className = 'meta';
@@ -434,22 +433,26 @@ async function loadKeys() {
     meta.append(name, when);
     const rm = document.createElement('button'); rm.className = 'remove'; rm.textContent = 'Remove';
     rm.addEventListener('click', async () => {
-      if (!confirm('Remove this key? The Shortcut using it will stop working until you give it a new key.')) return;
+      if (!confirm('Remove this key? A Shortcut still using it will stop working until you give it the key above.')) return;
       try { await pc(`/api/photos/backup/keys/${encodeURIComponent(k.id)}`, { method: 'DELETE' }); loadKeys(); } catch (e) { alert(e.message); }
     });
     row.append(meta, rm); box.appendChild(row);
   });
 }
-$('btn-new-key').addEventListener('click', async (e) => {
-  const btn = e.currentTarget; btn.disabled = true;
-  try {
-    const { key } = await pc('/api/photos/backup/keys', { method: 'POST', body: JSON.stringify({ name: 'iPhone Shortcut' }) });
-    $('new-key-text').textContent = key; $('new-key').hidden = false;
-    loadKeys();
-  } catch (err) { alert(err.message); }
-  btn.disabled = false;
-});
-$('btn-copy-key').addEventListener('click', async (e) => {
-  try { await navigator.clipboard.writeText($('new-key-text').textContent); e.currentTarget.textContent = 'Copied'; }
-  catch { const r = document.createRange(); r.selectNodeContents($('new-key-text')); getSelection().removeAllRanges(); getSelection().addRange(r); e.currentTarget.textContent = 'Selected: tap Copy'; }
-});
+// ---- iPhone: the one key and its Shortcuts (js/phone.js, loaded when opened; /admin#iphone opens it) ----
+{
+  const det = $('iphone'); let drawn = false;
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ago = (ms) => { const m = Math.round((Date.now() - ms) / 60000); return m < 2 ? 'just now' : m < 60 ? `${m} minutes ago` : m < 2880 ? `${Math.round(m / 60)} hours ago` : fmtDate(ms); };
+  const draw = async () => {
+    if (drawn) return; drawn = true;
+    try {
+      const [mod, carsDoc] = await Promise.all([import('./phone.js?v=2'), getValue('cars').catch(() => ({}))]);
+      await mod.mount($('iphone-box'), { edge, esc, ago }, { cars: Array.isArray(carsDoc.cars) ? carsDoc.cars : [], section: new URLSearchParams(location.search).get('open') || '' });
+    } catch (e) { drawn = false; $('iphone-box').innerHTML = '<p class="note">Could not load. Check your connection and open this again.</p>'; }
+  };
+  det.addEventListener('toggle', () => { if (det.open) draw(); });
+  const fromLink = () => { if (location.hash === '#iphone') { det.open = true; draw(); setTimeout(() => det.scrollIntoView({ block: 'start' }), 300); } };
+  window.addEventListener('hashchange', fromLink); fromLink();
+}
+

@@ -109,9 +109,8 @@ export async function show() {
 function bind() {
   bound = true;
   D.$('dr-more').addEventListener('click', () => D.actionSheet('Drives', [
-    { label: 'iPhone: background, car, share, widget', icon: 'phone', run: () => phoneSheet() },
+    { label: 'Record in the background (set up in Settings)', icon: 'phone', run: () => { location.href = '/admin#iphone'; } },
     { label: 'Cars', icon: 'car', run: carsSheet },
-    { label: 'Start and stop this page with the car', icon: 'link', run: shortcutSheet },
     { label: 'Import a route (GPX file)', icon: 'upload', run: () => D.$('dr-gpxin').click() },
     { label: 'Download all drives (CSV)', icon: 'save', run: downloadCsv },
   ]));
@@ -180,7 +179,7 @@ function paintRec() {
   box.innerHTML = carsDoc.cars.length
     ? `<div class="dr-cars" role="group" aria-label="Car">${carChips(sel)}</div>
        <button class="btn btn-primary btn-block dr-startbtn" id="dr-start">${D.icon('car')}Start a drive</button>
-       <p class="soft dr-hint">Tap Start when you set off and keep The Lair open on screen, like a sat-nav. To record in the background (other apps, phone locked): ⋯ › iPhone.</p>`
+       <p class="soft dr-hint">Tap Start when you set off and keep The Lair open on screen, like a sat-nav. To record in the background (other apps, phone locked): ⋯ › Record in the background.</p>`
     : `<p><b>Add your car first</b>, then tap Start when you drive.</p><button class="btn btn-primary btn-block" id="dr-addcar">+ Add a car</button>`;
 }
 function paintFilters() {
@@ -402,7 +401,6 @@ export async function command(what, car = '') {
   try { await loadCars(); } catch { /* the copy on the device will do */ }
   if (what === 'start') start(!!rec && watchId === null && Date.now() - (rec.moved || rec.started) < 30 * 60e3, car);
   else if (what === 'stop') { if (rec) await stop(); else D.showToast('No drive was being recorded.', 'info'); }
-  else if (what === 'phone') phoneSheet();
 }
 export const recording = () => !!rec && watchId !== null;
 
@@ -529,11 +527,6 @@ function gpx(d, pts) {
 // ---------- Overland: records in the background and sends the drive to the helper (12 Dec 2026, his ask) ----------
 // Overland is a free iPhone app (overland.p3k.app). It posts points to the helper's /drives/in with a key made here;
 // each trip it records becomes a drive. A website can't get the location in the background; an app can.
-// The phone key, Overland, the car Shortcuts, Share to The Lair and the widget: js/phone.js (loaded when opened)
-function phoneSheet(section = '') {
-  import('./phone.js?v=1').then((m) => m.open(D, section, { cars: carsDoc.cars || [] })).catch(() => D.showToast('Could not open it. Check your connection.', 'error'));
-}
-
 // ---------- a route from a GPX file (any GPS app, Overland's own export, a sports watch) ----------
 async function importGpx(files) {
   const car = carOf(carsDoc.last) ? carsDoc.last : carsDoc.cars[0]?.id || '';
@@ -566,24 +559,4 @@ async function importGpx(files) {
   if (!done) return;
   D.showToast(`Imported ${done === 1 ? 'a route' : `${done} routes`}: ${fmtKm(km)} km in ${carName(car)}. Tap it to change the car.`, 'success');
   await loadDrives().catch(() => {}); pathsFor = ''; span = 'all'; paint(); paintMap();
-}
-
-// ---------- the iPhone Shortcut (start and stop with the car's Bluetooth or CarPlay) ----------
-function shortcutSheet() {
-  const base = `${location.origin}/lair`;
-  const startUrl = (c) => `${base}#drive-start:${encodeURIComponent(c.name)}`;
-  const body = D.openSheet('Start and stop this page with the car', `
-    <p>Your iPhone can open The Lair and start recording when it joins the car's Bluetooth (or CarPlay), and stop when it leaves. This page only records while it is on screen; to record in the background use ⋯ › Record in the background. Set it up once per car in the Shortcuts app:</p>
-    <ol class="dr-steps">
-      <li>Shortcuts › <b>Automation</b> › <b>+</b> › <b>Bluetooth</b> (or <b>CarPlay</b>) › pick your car › <b>Is Connected</b> › <b>Run Immediately</b>.</li>
-      <li>Add the action <b>Open URLs</b> and paste the car's Start link below.</li>
-      <li>Make a second automation the same way with <b>Is Disconnected</b> and the Stop link.</li>
-    </ol>
-    <div class="card group">${carsDoc.cars.map((c) => `<div class="r-row"><span class="dr-sw" style="background:${D.esc(c.colour)}"></span><span class="r-text"><span class="r-place">${D.esc(c.name)}: Start</span></span><button class="btn" data-copy="${D.esc(startUrl(c))}">Copy</button></div>`).join('')}
-      <div class="r-row"><span class="dr-sw"></span><span class="r-text"><span class="r-place">Stop (any car)</span></span><button class="btn" data-copy="${D.esc(`${base}#drive-stop`)}">Copy</button></div></div>
-    <p class="soft">Good to know: the links open in Safari, so sign in to The Lair in Safari once (the Home Screen app keeps its own sign-in). In Settings › Apps › Safari › Location choose <b>Allow</b>, so it doesn't ask each time. Recording only runs while The Lair is on screen; if the screen goes off, that stretch is joined with a straight line when it comes back. A drive also ends by itself after 15 minutes parked.</p>`);
-  body.addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-copy]'); if (!b) return;
-    try { await navigator.clipboard.writeText(b.dataset.copy); D.showToast('Copied', 'success'); } catch { D.showToast(b.dataset.copy, 'info'); }
-  });
 }

@@ -1,63 +1,57 @@
 // js/phone.js
-// The phone key and everything on the iPhone that uses it (Dec 2026, his ask), opened from Drives › ⋯ or Search:
-// Overland (background recording), one Shortcut per car (its Bluetooth names the car), Share to The Lair (the share
-// sheet: Clipboard, Journal or the Vault) and a Home Screen widget (the free Scriptable app). One key for all of them,
-// kept by the helper (doc 'drivekey'); the owner can see it again here, switch it off or make a new one.
+// Settings › iPhone (Dec 2026, his ask; moved here from Drives when The Lair was tidied): ONE key for everything his
+// iPhone does with The Lair, kept by the helper (doc 'drivekey'): Overland (drives in the background), one Shortcut per
+// car (its Bluetooth names the car), Share to The Lair (the share sheet), the photo backup Shortcut, and a Home Screen
+// widget (the free Scriptable app). The owner can see the key again here, switch it off or make a new one.
+// Drawn with the Settings page's own styles (css/admin.css).
 const API = 'https://api.ibadhasan.com';
 const VAULT = 'https://vault.ibadhasan.com';
 
-const SECTIONS = [
-  ['overland', 'Record drives in the background'],
-  ['cars', 'The right car by itself'],
-  ['share', 'Share to The Lair'],
-  ['widget', 'Home Screen widget'],
-];
-
-export async function open(D, section = '', { cars = [] } = {}) {
-  const body = D.openSheet('iPhone: key, Shortcuts and widget', '<p class="soft">Checking…</p>');
+// el: where to draw. D: { edge(path, options) -> JSON, esc, ago(ms) }. cars: [{ name }]
+export async function mount(el, D, { cars = [], section = '' } = {}) {
+  el.innerHTML = '<p class="note">Checking…</p>';
   let k = { on: false };
-  try { k = await D.edge('/drives/key'); } catch (e) { body.innerHTML = `<p class="soft">${D.esc(e.message)}</p>`; return; }
+  try { k = await D.edge('/drives/key'); } catch (e) { el.innerHTML = `<p class="note">${D.esc(e.message)}</p>`; return; }
   let openSec = section;
   const esc = D.esc;
-  const copyRow = (label, value, note = '') => `<div class="r-row"><span class="r-text"><span class="r-place">${esc(label)}</span><span class="r-when dr-mono">${esc(value)}</span>${note ? `<span class="r-when">${note}</span>` : ''}</span><button class="btn" data-copy="${esc(value)}">Copy</button></div>`;
+  const copyRow = (label, value, note = '') => `<div class="row"><span class="meta"><span>${esc(label)}</span><small class="ph-mono">${esc(value)}</small>${note ? `<small>${note}</small>` : ''}</span><button class="edit" type="button" data-copy="${esc(value)}">Copy</button></div>`;
 
   const paint = () => {
     const tok = k.token || '';
     const auth = tok ? `Bearer ${tok}` : 'Bearer (your key)';
-    const keyBox = !k.on ? `<p>One key lets your iPhone send drives, shared things and widget questions to The Lair. It can't open anything else.</p><button class="btn btn-primary btn-block" id="ph-new">Make the key</button>`
-      : `<div class="card group">${tok ? copyRow('Your key', tok, k.used ? `last used ${esc(D.ago(k.used))}` : 'not used yet') : '<div class="r-row"><span class="r-text"><span class="r-place">Key is on</span><span class="r-when">Made before it could be shown again: make a new key to see it here.</span></span></div>'}</div>
-        <div class="dr-row2"><button class="btn" id="ph-new">Make a new key</button><button class="btn danger-text" id="ph-off">Switch off</button></div>`;
-    const sec = (id, title, inner) => `<details class="ph-sec" data-sec="${id}"${openSec === id ? ' open' : ''}><summary>${esc(title)}</summary><div class="ph-in">${inner}</div></details>`;
-    const need = k.on && tok ? '' : '<p class="soft dr-hint">Make the key above first: the steps then show it filled in.</p>';
+    const keyBox = !k.on ? `<p class="note">One key lets your iPhone send drives, shared things, new photos and widget questions to The Lair. It can't open or delete anything.</p><button class="btn" type="button" id="ph-new">Make the key</button>`
+      : `<section class="group">${tok ? copyRow('Your key', tok, k.used ? `last used ${esc(D.ago(k.used))}` : 'not used yet') : '<div class="row"><span class="meta"><span>Key is on</span><small>Made before it could be shown again: make a new key to see it here.</small></span></div>'}</section>
+        <div class="ph-two"><button class="btn btn-glass" type="button" id="ph-new">Make a new key</button><button class="btn btn-glass danger" type="button" id="ph-off">Switch off</button></div>`;
+    const sec = (id, title, inner) => `<details class="howto ph-sec" data-sec="${id}"${openSec === id ? ' open' : ''}><summary>${esc(title)}</summary>${inner}</details>`;
+    const need = k.on && tok ? '' : '<p><i>Make the key above first: the steps then show it filled in.</i></p>';
 
     const setup = tok ? `overland://setup?url=${encodeURIComponent(`${API}/drives/in`)}&token=${encodeURIComponent(tok)}` : '';
-    const overland = `${need}<p>A website stops getting your location when you switch apps or lock the phone. <b>Overland</b>, a free iPhone app, keeps recording in the background (music, other apps, phone locked) and sends each drive here.</p>
-      <ol class="dr-steps">
+    const overland = `${need}<p>A website stops getting your location when you switch apps or lock the phone. <b>Overland</b>, a free iPhone app, keeps recording in the background (music, other apps, phone locked) and sends each drive to Drives.</p>
+      <ol>
         <li>Install <a href="https://overland.p3k.app/download" target="_blank" rel="noopener">Overland</a> from the App Store.</li>
-        <li>On this iPhone, tap <b>Set up Overland</b>. It fills in where to send and the key. Leave <b>Tracking Enabled</b> off, so only drives are recorded. Allow its location <b>Always</b>.</li>
+        <li>On your iPhone, tap <b>Set up Overland</b> below. It fills in where to send and the key. Leave <b>Tracking Enabled</b> off, so only drives are recorded. Allow its location <b>Always</b>.</li>
         <li>Then set up <b>The right car by itself</b> below: it starts and ends the trip with the car.</li>
       </ol>
-      ${tok ? `<a class="btn btn-primary btn-block" href="${esc(setup)}">Set up Overland</a>
-        <div class="card group">${copyRow('Server URL', `${API}/drives/in`)}${copyRow('Access token', tok)}</div>` : ''}
-      <p class="soft dr-hint">Drives show up every couple of minutes while you drive and are finished when the trip ends. Background GPS uses some battery, less than keeping the screen on.</p>`;
+      ${tok ? `<a class="btn" href="${esc(setup)}">Set up Overland</a>
+        <section class="group">${copyRow('Server URL', `${API}/drives/in`)}${copyRow('Access token', tok)}</section>` : ''}
+      <p>Drives show up every couple of minutes while you drive and are finished when the trip ends. Background GPS uses some battery, less than keeping the screen on.</p>`;
 
     const names = cars.length ? cars : [{ name: 'Your car' }];
-    const carRows = names.map((c) => copyRow(c.name, c.name)).join('');
-    const carsHtml = `${need}<p>Overland can't tell your cars apart by itself. One automation per car fixes it: when that car's Bluetooth connects, the phone names the car here, then starts the trip. Use <b>Bluetooth</b> (not CarPlay), so each car has its own.</p>
-      <ol class="dr-steps">
+    const carsHtml = `${need}<p>Overland can't tell your cars apart by itself. One automation per car fixes it: when that car's Bluetooth connects, the phone names the car, then starts the trip. Use <b>Bluetooth</b> (not CarPlay), so each car has its own.</p>
+      <ol>
         <li>Shortcuts › <b>Automation</b> › <b>+</b> › <b>Bluetooth</b> › pick the car › <b>Is Connected</b> › <b>Run Immediately</b> › <b>New Blank Automation</b>.</li>
         <li>Add <b>Get Contents of URL</b>. URL: the one below. Tap <b>›</b>: Method <b>POST</b>, Headers: <b>Authorization</b> = the value below, Request Body <b>JSON</b>, add a <b>Text</b> field named <b>car</b> with the car's name.</li>
         <li>Add Overland's <b>Start Trip</b> (mode <b>Car</b>).</li>
         <li>A second automation for the same car: <b>Is Disconnected</b> › Overland's <b>End Trip</b>.</li>
         <li>The same for each car.</li>
       </ol>
-      <div class="card group">${copyRow('URL', `${API}/phone/car`)}${copyRow('Authorization', auth)}</div>
-      <p class="soft dr-hint">Car names (as in Drives › Cars; the plate works too):</p>
-      <div class="card group">${carRows}</div>
-      <p class="soft dr-hint">If a trip starts first, it still moves to the car named a moment later. Without these, drives go to the car you used last.</p>`;
+      <section class="group">${copyRow('URL', `${API}/phone/car`)}${copyRow('Authorization', auth)}</section>
+      <p>Car names (as in Drives › Cars; the plate works too):</p>
+      <section class="group">${names.map((c) => copyRow(c.name, c.name)).join('')}</section>
+      <p>If a trip starts first, it still moves to the car named a moment later. Without these, drives go to the car you used last.</p>`;
 
     const share = `${need}<p>One Shortcut in the iPhone's share sheet: a link or text goes to <b>Clipboard</b> or onto today's <b>Journal</b> page; a photo, PDF or any file goes to the Vault, in <b>Files › From iPhone</b> (that one needs the PC on). Up to about 95 MB a file.</p>
-      <ol class="dr-steps">
+      <ol>
         <li>Shortcuts › <b>+</b>, name it <b>The Lair</b>. Tap <b>ⓘ</b>: turn on <b>Show in Share Sheet</b>. Tap the input line: <b>Text, URLs, Images, Media, Files</b>; if there's no input: <b>Get Clipboard</b>.</li>
         <li>Add <b>Choose from Menu</b> with three items: <b>Clipboard</b>, <b>Journal</b>, <b>Vault</b>.</li>
         <li>Under <b>Clipboard</b>: <b>Get Contents of URL</b> with the Clipboard URL below. Method <b>POST</b>, Header <b>Authorization</b> = the value below, Request Body <b>JSON</b>, a <b>Text</b> field named <b>text</b> = <b>Shortcut Input</b>.</li>
@@ -65,45 +59,63 @@ export async function open(D, section = '', { cars = [] } = {}) {
         <li>Under <b>Vault</b>: <b>Get Contents of URL</b> with the Vault URL, then put <b>Shortcut Input</b> right after it and tap it › <b>Name</b>. Method <b>POST</b>, the same header, Request Body <b>File</b> = <b>Shortcut Input</b>.</li>
         <li>After the menu: <b>Show Notification</b> "Sent to The Lair".</li>
       </ol>
-      <div class="card group">${copyRow('Clipboard URL', `${API}/phone/note?to=clipboard`)}${copyRow('Journal URL', `${API}/phone/note?to=journal`)}${copyRow('Vault URL', `${VAULT}/api/phone/file?name=`)}${copyRow('Authorization', auth)}</div>
-      <p class="soft dr-hint">Then in any app: Share › <b>The Lair</b> › pick where. Clipboard and Journal work with the PC off.</p>`;
+      <section class="group">${copyRow('Clipboard URL', `${API}/phone/note?to=clipboard`)}${copyRow('Journal URL', `${API}/phone/note?to=journal`)}${copyRow('Vault URL', `${VAULT}/api/phone/file?name=`)}${copyRow('Authorization', auth)}</section>
+      <p>Then in any app: Share › <b>The Lair</b> › pick where. Clipboard and Journal work with the PC off.</p>`;
 
-    const widget = `${need}<p>A widget for your iPhone's Home Screen: km driven this month, what's next in your Calendar, and whether the PC is on. Tap it to open The Lair. It only reads, and iOS decides when it refreshes (about every half hour), so it's light on battery.</p>
-      <ol class="dr-steps">
+    const backup = `${need}<p>A one-tap Shortcut that sends every photo taken since its last run to your PC, into Photos › iPhone › its month, at full quality. Ones already there are skipped. Your PC needs to be on.</p>
+      <ol>
+        <li>Shortcuts › <b>+</b>, name it <b>Back up to Lair</b>.</li>
+        <li>Add <b>Get Contents of URL</b> with the Since URL below. Show More, Headers: <b>Authorization</b> = the value below.</li>
+        <li>Add <b>Get Dates from Input</b> (input: Contents of URL).</li>
+        <li>Add <b>Find Photos</b> with the filter <b>Date Taken is after</b> the <i>Dates</i> variable, sorted by Date Taken.</li>
+        <li>Add <b>Repeat with Each</b> (Photos). Inside it: <b>Format Date</b> (Repeat Item's Date Taken, <b>ISO 8601</b>, include time), then <b>Get Contents of URL</b> with the Upload URL, then Repeat Item's <i>Name</i>, then <code>&amp;taken=</code>, then the Formatted Date. Method <b>POST</b>, the same header, Request Body <b>File</b> = Repeat Item.</li>
+        <li>After the repeat: <b>Get Contents of URL</b> with the Finish URL, method <b>POST</b>, the same header.</li>
+        <li>Add <b>Show Notification</b> "Backed up to The Lair". Then share › <b>Add to Home Screen</b>.</li>
+      </ol>
+      <section class="group">${copyRow('Since URL', `${VAULT}/api/photos/backup/since`)}${copyRow('Upload URL', `${VAULT}/api/photos/backup/upload?name=`)}${copyRow('Finish URL', `${VAULT}/api/photos/backup/finish`)}${copyRow('Authorization', auth)}</section>
+      <p>Videos over about 95 MB can't go through the Shortcut: use Back up in The Lair for those.</p>`;
+
+    const widget = `${need}<p>A widget for your iPhone's Home Screen: km driven this month, what's next in your Calendar, and whether the PC is on. A tap opens The Lair. It only reads, and iOS decides when it refreshes (about every half hour), so it's light on battery.</p>
+      <ol>
         <li>Install <a href="https://apps.apple.com/app/scriptable/id1405459188" target="_blank" rel="noopener">Scriptable</a> (free) from the App Store.</li>
         <li>Tap <b>Copy the script</b> below. In Scriptable tap <b>+</b>, paste, and name it <b>The Lair</b> (tap the title).</li>
-        <li>On the Home Screen: press and hold › <b>Edit</b> › <b>Add Widget</b> › <b>Scriptable</b> › a size › add it. Press and hold it › <b>Edit Widget</b> › Script: <b>The Lair</b>. A tap on it opens The Lair.</li>
+        <li>On the Home Screen: press and hold › <b>Edit</b> › <b>Add Widget</b> › <b>Scriptable</b> › a size › add it. Press and hold it › <b>Edit Widget</b> › Script: <b>The Lair</b>.</li>
       </ol>
-      ${tok ? '<button class="btn btn-primary btn-block" id="ph-script">Copy the script</button>' : ''}
-      <p class="soft dr-hint">The script holds your key. A new key means pasting the script again.</p>`;
+      ${tok ? '<button class="btn" type="button" id="ph-script">Copy the script</button>' : ''}
+      <p>The script holds your key. A new key means pasting the script again.</p>`;
 
-    body.innerHTML = `${keyBox}
-      ${sec('overland', SECTIONS[0][1], overland)}
-      ${sec('cars', SECTIONS[1][1], carsHtml)}
-      ${sec('share', SECTIONS[2][1], share)}
-      ${sec('widget', SECTIONS[3][1], widget)}`;
+    el.innerHTML = `${keyBox}
+      ${sec('overland', 'Record drives in the background', overland)}
+      ${sec('cars', 'The right car by itself', carsHtml)}
+      ${sec('share', 'Share to The Lair', share)}
+      ${sec('backup', 'Back up new photos', backup)}
+      ${sec('widget', 'Home Screen widget', widget)}`;
   };
   paint();
-  body.addEventListener('toggle', (e) => { const d = e.target.closest?.('.ph-sec'); if (d?.open) openSec = d.dataset.sec; }, true);
-  const copy = async (text, what = 'Copied') => { try { await navigator.clipboard.writeText(text); D.showToast(what, 'success'); } catch { D.showToast('This browser did not allow copying.', 'error'); } };
-  body.addEventListener('click', async (e) => {
+  el.addEventListener('toggle', (e) => { const d = e.target.closest?.('.ph-sec'); if (d?.open) openSec = d.dataset.sec; }, true);
+  const copy = async (text, btn, done = 'Copied') => {
+    try { await navigator.clipboard.writeText(text); const was = btn.textContent; btn.textContent = done; setTimeout(() => { btn.textContent = was; }, 1500); }
+    catch { alert('This browser did not allow copying.'); }
+  };
+  el.addEventListener('click', async (e) => {
     const c = e.target.closest('[data-copy]');
-    if (c) return copy(c.dataset.copy);
-    if (e.target.closest('#ph-script')) return copy(widgetScript(k.token), 'Script copied. Paste it in Scriptable.');
+    if (c) return copy(c.dataset.copy, c);
+    const s = e.target.closest('#ph-script');
+    if (s) return copy(widgetScript(k.token), s, 'Copied. Paste it in Scriptable.');
     if (e.target.closest('#ph-new')) {
-      if (k.on && !(await D.showConfirm('Make a new key?', 'The old key stops working: Overland, the car and share Shortcuts and the widget all need the new one.', 'Make a new key'))) return;
-      try { const fresh = await D.edgeJSON('POST', '/drives/key', {}); k = { on: true, token: fresh.token, used: 0 }; paint(); D.showToast('Key made', 'success'); } catch (err) { D.showToast(err.message, 'error'); }
+      if (k.on && !confirm('Make a new key? The old key stops working: Overland, the Shortcuts and the widget all need the new one.')) return;
+      try { const fresh = await D.edge('/drives/key', { method: 'POST', body: '{}' }); k = { on: true, token: fresh.token, used: 0 }; paint(); } catch (err) { alert(err.message); }
     }
     if (e.target.closest('#ph-off')) {
-      if (!(await D.showConfirm('Switch off the key?', 'Overland, the Shortcuts and the widget stop working until you make a new key.', 'Switch off'))) return;
-      try { await D.edge('/drives/key', { method: 'DELETE' }); k = { on: false }; paint(); D.showToast('Switched off', 'success'); } catch (err) { D.showToast(err.message, 'error'); }
+      if (!confirm('Switch off the key? Overland, the Shortcuts and the widget stop working until you make a new key.')) return;
+      try { await D.edge('/drives/key', { method: 'DELETE' }); k = { on: false }; paint(); } catch (err) { alert(err.message); }
     }
   });
 }
 
 // The widget, for Scriptable (plain JavaScript that runs on the iPhone). The key is put in when copied.
 function widgetScript(key) {
-  return `// The Lair: a Home Screen widget (Scriptable). Made in The Lair › Drives › ⋯ › iPhone.
+  return `// The Lair: a Home Screen widget (Scriptable). Made in The Lair › Settings › iPhone.
 // Read only: km driven this month, what is next in your Calendar, and whether the PC is on. A tap opens The Lair.
 const KEY = ${JSON.stringify(key || '')};
 const API = "${API}/phone/widget";
