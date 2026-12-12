@@ -1021,7 +1021,7 @@ body.h-editing #view-home .home-main > [data-hk]:not([hidden])::before {
 .h-hole { opacity: .22; }
 .h-ghost { position: fixed !important; left: 0; top: 0; z-index: 95; margin: 0 !important; pointer-events: none; opacity: .97; box-shadow: 0 26px 60px rgba(0, 0, 0, .42); animation: none !important; transition: none !important; }
 .h-ghost::before { display: none !important; }
-.h-bar { position: fixed; z-index: 96; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 10px); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 16px; border-radius: 99px; background: var(--paper, #fff); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0, 0, 0, .28); font-size: 13px; animation: hbar .35s cubic-bezier(.2, .8, .2, 1) both; }
+.h-bar { position: fixed; z-index: 96; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 66px); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 16px; border-radius: 99px; background: var(--paper, #fff); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0, 0, 0, .28); font-size: 13px; animation: hbar .35s cubic-bezier(.2, .8, .2, 1) both; }
 .h-bar span { color: var(--soft); margin-right: 6px; white-space: nowrap; }
 .h-bar button { border: 0; border-radius: 99px; padding: 8px 14px; font: 700 13px/1 inherit; cursor: pointer; background: transparent; color: var(--ink); }
 .h-bar .h-done { background: var(--link, #2f6fde); color: #fff; }
