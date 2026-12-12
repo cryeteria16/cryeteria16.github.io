@@ -109,7 +109,7 @@ export async function show() {
 function bind() {
   bound = true;
   D.$('dr-more').addEventListener('click', () => D.actionSheet('Drives', [
-    { label: 'Record in the background (Overland app)', icon: 'phone', run: overlandSheet },
+    { label: 'iPhone: background, car, share, widget', icon: 'phone', run: () => phoneSheet() },
     { label: 'Cars', icon: 'car', run: carsSheet },
     { label: 'Start and stop this page with the car', icon: 'link', run: shortcutSheet },
     { label: 'Import a route (GPX file)', icon: 'upload', run: () => D.$('dr-gpxin').click() },
@@ -180,7 +180,7 @@ function paintRec() {
   box.innerHTML = carsDoc.cars.length
     ? `<div class="dr-cars" role="group" aria-label="Car">${carChips(sel)}</div>
        <button class="btn btn-primary btn-block dr-startbtn" id="dr-start">${D.icon('car')}Start a drive</button>
-       <p class="soft dr-hint">Tap Start when you set off and keep The Lair open on screen, like a sat-nav. To record in the background (other apps, phone locked): ⋯ › Record in the background.</p>`
+       <p class="soft dr-hint">Tap Start when you set off and keep The Lair open on screen, like a sat-nav. To record in the background (other apps, phone locked): ⋯ › iPhone.</p>`
     : `<p><b>Add your car first</b>, then tap Start when you drive.</p><button class="btn btn-primary btn-block" id="dr-addcar">+ Add a car</button>`;
 }
 function paintFilters() {
@@ -402,6 +402,7 @@ export async function command(what, car = '') {
   try { await loadCars(); } catch { /* the copy on the device will do */ }
   if (what === 'start') start(!!rec && watchId === null && Date.now() - (rec.moved || rec.started) < 30 * 60e3, car);
   else if (what === 'stop') { if (rec) await stop(); else D.showToast('No drive was being recorded.', 'info'); }
+  else if (what === 'phone') phoneSheet();
 }
 export const recording = () => !!rec && watchId !== null;
 
@@ -528,42 +529,9 @@ function gpx(d, pts) {
 // ---------- Overland: records in the background and sends the drive to the helper (12 Dec 2026, his ask) ----------
 // Overland is a free iPhone app (overland.p3k.app). It posts points to the helper's /drives/in with a key made here;
 // each trip it records becomes a drive. A website can't get the location in the background; an app can.
-async function overlandSheet() {
-  const body = D.openSheet('Record in the background', '<p class="soft">Checking…</p>');
-  let k = { on: false };
-  try { k = await D.edge('/drives/key'); } catch (e) { body.innerHTML = `<p class="soft">${D.esc(e.message)}</p>`; return; }
-  const paint = (fresh) => {
-    const setup = fresh ? `overland://setup?url=${encodeURIComponent(fresh.url)}&token=${encodeURIComponent(fresh.token)}` : '';
-    body.innerHTML = `
-      <p>A website stops getting your location when you switch apps or lock the phone. <b>Overland</b>, a free iPhone app, keeps recording in the background (music, other apps, phone locked) and sends each drive here.</p>
-      <ol class="dr-steps">
-        <li>Install <a href="https://overland.p3k.app/download" target="_blank" rel="noopener">Overland</a> from the App Store.</li>
-        <li>${fresh ? 'On this iPhone, tap <b>Set up Overland</b> below.' : 'Tap <b>Make a key</b> below, then <b>Set up Overland</b> on your iPhone.'} It fills in where to send and the key. Leave <b>Tracking Enabled</b> off in Overland, so only drives are recorded. Allow its location <b>Always</b> when it asks.</li>
-        <li>In the Shortcuts app: <b>Automation</b> › <b>+</b> › <b>CarPlay</b> (or <b>Bluetooth</b> › your car) › <b>Connects</b> › <b>Run Immediately</b>, with Overland's action <b>Start Trip</b> (mode Car). A second one: <b>Disconnects</b> › <b>End Trip</b>.</li>
-      </ol>
-      ${fresh ? `<a class="btn btn-primary btn-block" href="${D.esc(setup)}">Set up Overland</a>
-        <p class="soft dr-hint">Not on the iPhone? In Overland › Settings › Server URL, enter these two:</p>
-        <div class="card group"><div class="r-row"><span class="r-text"><span class="r-place">Server URL</span><span class="r-when dr-mono">${D.esc(fresh.url)}</span></span><button class="btn" data-copy="${D.esc(fresh.url)}">Copy</button></div>
-          <div class="r-row"><span class="r-text"><span class="r-place">Access token</span><span class="r-when dr-mono">${D.esc(fresh.token)}</span></span><button class="btn" data-copy="${D.esc(fresh.token)}">Copy</button></div></div>
-        <p class="soft dr-hint">The key is shown only now. Lost it? Make a new one.</p>`
-      : k.on ? `<p class="dr-ok">Key is on${k.used ? ` · last heard from ${D.esc(D.ago(k.used))}` : ' · not used yet'}.</p>
-        <div class="dr-row2"><button class="btn" id="dr-newkey">Make a new key</button><button class="btn danger-text" id="dr-offkey">Switch off</button></div>`
-      : '<button class="btn btn-primary btn-block" id="dr-newkey">Make a key</button>'}
-      <p class="soft dr-hint">Drives show up here every couple of minutes while you drive and are finished when the trip ends (or after 10 minutes parked). The car is the one named like the trip mode, else the one you used last; you can change it on the drive. Background GPS uses some battery, less than keeping the screen on. Overland sends your location only to your own Lair.</p>`;
-  };
-  paint(null);
-  body.addEventListener('click', async (e) => {
-    const c = e.target.closest('[data-copy]');
-    if (c) { try { await navigator.clipboard.writeText(c.dataset.copy); D.showToast('Copied', 'success'); } catch { D.showToast(c.dataset.copy, 'info'); } return; }
-    if (e.target.closest('#dr-newkey')) {
-      if (k.on && !(await D.showConfirm('Make a new key?', 'The old key stops working, so Overland needs the new one.', 'Make a new key'))) return;
-      try { const fresh = await D.edgeJSON('POST', '/drives/key', {}); k = { on: true }; paint(fresh); } catch (err) { D.showToast(err.message, 'error'); }
-    }
-    if (e.target.closest('#dr-offkey')) {
-      if (!(await D.showConfirm('Switch off the key?', 'Overland can no longer send drives here until you make a new key.', 'Switch off'))) return;
-      try { await D.edge('/drives/key', { method: 'DELETE' }); k = { on: false }; paint(null); D.showToast('Switched off', 'success'); } catch (err) { D.showToast(err.message, 'error'); }
-    }
-  });
+// The phone key, Overland, the car Shortcuts, Share to The Lair and the widget: js/phone.js (loaded when opened)
+function phoneSheet(section = '') {
+  import('./phone.js?v=1').then((m) => m.open(D, section, { cars: carsDoc.cars || [] })).catch(() => D.showToast('Could not open it. Check your connection.', 'error'));
 }
 
 // ---------- a route from a GPX file (any GPS app, Overland's own export, a sports watch) ----------

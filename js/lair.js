@@ -184,6 +184,7 @@ let current = 'home';
 document.body.dataset.view = 'home'; // css/lair.css widens Home for the widget columns
 function openView(target) {
   if (target === 'drives#start') { openView('drives'); driveCommand('start'); return; } // Search › Start a drive
+  if (target === 'drives#phone') { openView('drives'); driveCommand('phone'); return; } // Search › iPhone Shortcuts and widget
   if (!VIEWS.includes(target) || !viewAllowed(target)) target = 'home';
   if (current === 'reader' && target !== 'reader') booksMod?.leave(); // keep the place in the book
   current = target;
@@ -1515,6 +1516,10 @@ async function saveScan() {
 // where each video was stopped, per person on this device (Dec 2026: someone else's Home showed the owner's last video)
 const posKey = () => (isPerson() ? `lair.videoPos:${whoKey()}` : 'lair.videoPos');
 const NATIVE_OK = /\.(mp4|m4v|mov|webm)$/i; // what every phone and computer can play
+// MKV / AVI: the PC makes an MP4 copy by itself (lair-server playable.js); v.play is that copy, v.playSize its size
+const playSrc = (v) => v.play || v.url;
+const playSize = (v) => (v.play ? v.playSize || v.size : v.size);
+const playsHere = (v) => NATIVE_OK.test(v.name || v.path || '') || !!v.play;
 let videos = null; let videoQuery = ''; let playing = null; let lastSave = 0; let videosOffline = false;
 
 // ---- videos saved on this device ----
@@ -1570,9 +1575,10 @@ async function runSaves() {
 }
 async function saveOne(v) {
   const id = await keepId(v.path, v.size); const cache = await caches.open(VCACHE);
-  const chunks = Math.max(1, Math.ceil(v.size / VCHUNK));
+  const size = playSize(v);
+  const chunks = Math.max(1, Math.ceil(size / VCHUNK));
   const ext = (v.name.split('.').pop() || '').toLowerCase();
-  const m = { id, path: v.path, name: v.name, folder: v.folder || '', size: v.size, chunk: VCHUNK, chunks, type: MIME[ext] || 'video/mp4', by: whoKey(), savedAt: Date.now(), done: false };
+  const m = { id, path: v.path, name: v.name, folder: v.folder || '', size, chunk: VCHUNK, chunks, type: v.play ? 'video/mp4' : MIME[ext] || 'video/mp4', copy: !!v.play, by: whoKey(), savedAt: Date.now(), done: false };
   if (v.subs?.length) { // its subtitles come along (as text, they are tiny)
     m.subs = [];
     for (const s of v.subs.slice(0, 4)) { try { m.subs.push({ label: s.label, lang: s.lang, vtt: await subText(s) }); } catch {} }
@@ -1585,11 +1591,11 @@ async function saveOne(v) {
     if (vdl.stop) throw Object.assign(new Error('Stopped'), { stopped: true });
     const key = `/_video/${id}/${n}`;
     if (!have.has(key)) {
-      const from = n * VCHUNK, to = Math.min(v.size, from + VCHUNK) - 1;
+      const from = n * VCHUNK, to = Math.min(size, from + VCHUNK) - 1;
       for (let tries = 0; ; tries++) {
         try {
           let r;
-          try { r = await fetch(TUNNEL_URL + v.url, { headers: { Range: `bytes=${from}-${to}` } }); }
+          try { r = await fetch(TUNNEL_URL + playSrc(v), { headers: { Range: `bytes=${from}-${to}` } }); }
           catch { throw Object.assign(new Error('offline'), { offline: true }); }
           if (r.status !== 206) { r.body?.cancel?.(); throw new Error(r.status === 403 ? 'The link ran out. Open Videos again and tap Save.' : `The PC said no (${r.status}).`); }
           const b = await r.blob();
@@ -1680,7 +1686,7 @@ async function cwStart() {
     let src = '';
     if (k?.done && navigator.serviceWorker?.controller) src = `/_video/${k.id}/play`;
     else if (k?.done) src = await keptSrc(k);
-    else if (v.url) src = TUNNEL_URL + v.url;
+    else if (v.url) src = TUNNEL_URL + playSrc(v);
     else return showToast('That video needs your PC, and it is asleep.', 'error');
     if (playing) closeVideo(); // one video at a time
     cw = { path: v.path, title: last.title || videoTitle(v.name || v.path.split('/').pop()) };
@@ -1811,7 +1817,7 @@ function initVideos() {
   el.textTracks.addEventListener?.('change', () => { if (!el.querySelector('track')) return; store.set(SUBS_KEY, [...el.textTracks].some(t => t.mode === 'showing') ? 'on' : 'off'); });
   el.addEventListener('error', () => {
     if (!playing || !el.getAttribute('src')) return;
-    showToast(NATIVE_OK.test(playing.path) ? (kept.get(playing.path)?.done ? "Couldn't play the copy on this device. Remove it and save it again." : "Couldn't play this video. Is your PC on?") : "This phone or computer can't play this kind of file. Use Download instead, or save it as MP4.", 'error');
+    showToast(NATIVE_OK.test(playing.path) || playing.copy ? (kept.get(playing.path)?.done ? "Couldn't play the copy on this device. Remove it and save it again." : "Couldn't play this video. Is your PC on?") : "This phone or computer can't play this kind of file. Use Download instead, or save it as MP4.", 'error');
   });
   $('video-close').addEventListener('click', closeVideo);
   $('videos-search').addEventListener('input', (e) => { videoQuery = e.target.value.trim().toLowerCase(); renderVideos(); });
@@ -1861,7 +1867,7 @@ function videoRow(v, { progress = false } = {}) {
   const k = kept.get(v.path); const here = !!k?.done; const saving = vdl.active?.path === v.path || vdl.queue.some(q => q.path === v.path);
   const sub = v.folder && v.folder !== videoShow ? (videoShow && v.folder.startsWith(`${videoShow}/`) ? v.folder.slice(videoShow.length + 1) : v.folder) : '';
   const meta = saving ? `Saving on this device… ${vdl.active?.path === v.path ? Math.floor((vdl.active.done / vdl.active.total) * 100) : 0}%`
-    : [p ? fmtLeft(p.d - p.t) : '', fmtBytes(v.size), sub, v.subs?.length ? 'subtitles' : '', NATIVE_OK.test(v.name) ? '' : 'may not play on iPhone', k && !k.done ? 'part saved' : ''].filter(Boolean).join(' · ');
+    : [p ? fmtLeft(p.d - p.t) : '', fmtBytes(v.size), sub, v.subs?.length ? 'subtitles' : '', playsHere(v) || kept.get(v.path)?.copy ? '' : v.ipc === 'making' ? `getting ready for iPhone ${v.ipcPct || 0}%` : v.ipc === 'waiting' ? 'getting ready for iPhone' : 'may not play on iPhone', k && !k.done ? 'part saved' : ''].filter(Boolean).join(' · ');
   const row = document.createElement('div'); row.className = `item${playing && playing.path === v.path ? ' now' : ''}`; row.dataset.path = v.path;
   row.innerHTML = `<button class="item-main" title="${esc(v.name)}"><span class="thumb k-video v-poster">${icon('film')}${v.thumb ? `<img src="${esc(TUNNEL_URL + v.thumb)}" alt="" loading="lazy" decoding="async">` : ''}${p && p.d ? `<i class="v-prog" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></i>` : ''}</span><span class="item-text"><span class="item-name">${esc(title)}</span><span class="item-meta">${here ? `<span class="m-saved" title="On this device">${icon('check')}</span>` : ''}${esc(meta)}</span>${progress && p ? `<span class="v-bar"><span style="width:${Math.min(100, Math.round((p.t / p.d) * 100))}%"></span></span>` : ''}</span></button>
     <button class="item-more" aria-label="More for ${esc(title)}">${icon('more')}</button>`;
@@ -1967,7 +1973,7 @@ function playVideo(v, autoplay = true) {
   if (current !== 'videos') openView('videos');
   const el = $('video-el');
   if (playing && playing.path !== v.path) savePlaying();
-  playing = { path: v.path, title: v.title || videoTitle(v.name || v.path.split('/').pop()) };
+  playing = { path: v.path, title: v.title || videoTitle(v.name || v.path.split('/').pop()), copy: !!v.play || !!kept.get(v.path)?.copy };
   if (v.preview) el.poster = TUNNEL_URL + v.preview; else el.removeAttribute('poster');
   $('video-title').textContent = playing.title;
   $('video-card').hidden = false;
@@ -1975,7 +1981,7 @@ function playVideo(v, autoplay = true) {
   const k = kept.get(v.path);
   if (k?.done && navigator.serviceWorker?.controller) el.src = `/_video/${k.id}/play`; // straight away, so the tap still counts
   else if (k?.done) { keptSrc(k).then((src) => { el.src = src; if (autoplay) el.play().catch(() => {}); }); autoplay = false; }
-  else if (v.url) el.src = TUNNEL_URL + v.url;
+  else if (v.url) el.src = TUNNEL_URL + playSrc(v);
   else { showToast('That video needs your PC, and it is asleep.', 'error'); return; }
   if (autoplay) el.play().catch(() => {});
   loadSubs(v);
@@ -2035,7 +2041,7 @@ function loadBooks() {
   return booksReady;
 }
 // ================= Drives (their own file, js/drives.js, loaded the first time Drives is opened) =================
-const DRIVES_JS = './drives.js?v=2';
+const DRIVES_JS = './drives.js?v=3';
 let drivesReady = null; let drivesMod = null;
 function loadDrives() {
   drivesReady ||= import(DRIVES_JS).then((m) => {
@@ -2071,7 +2077,7 @@ function driveFromHash() {
 window.addEventListener('hashchange', () => { if (booted) driveFromHash(); });
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=5';
+const SEARCH_JS = './search.js?v=6';
 let searchReady = null; let searchWant;
 function loadSearch() {
   searchReady ||= import(SEARCH_JS).then((m) => {

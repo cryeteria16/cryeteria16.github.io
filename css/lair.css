@@ -1095,3 +1095,12 @@ body.h-editing #view-home .home-main > [data-hk]:not([hidden])::before {
 [data-light="night"] .dr-map .leaflet-tile-pane, [data-light="night"] .dr-sheetmap .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.85) saturate(.6); }
 .dr-mono { font-family: var(--mono); font-size: 11.5px; word-break: break-all; white-space: normal; }
 .dr-ok { color: var(--ok); font-weight: 700; }
+/* iPhone: key, Shortcuts and widget (js/phone.js) */
+.ph-sec { border-top: 1px solid var(--line); }
+.ph-sec:first-of-type { margin-top: 14px; }
+.ph-sec > summary { cursor: pointer; padding: 13px 2px; font-weight: 700; list-style: none; display: flex; align-items: center; gap: 8px; }
+.ph-sec > summary::-webkit-details-marker { display: none; }
+.ph-sec > summary::after { content: '›'; margin-left: auto; font-size: 20px; line-height: 1; transition: transform .2s; opacity: .6; }
+.ph-sec[open] > summary::after { transform: rotate(90deg); }
+.ph-in { padding: 0 2px 14px; }
+.ph-in .card.group { margin: 10px 0; }
