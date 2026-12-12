@@ -21,12 +21,12 @@ const touch = matchMedia('(pointer: coarse)');
 // rows 30 times a second looked a little steppy). The brightness fade is a mask on a box that does not move, so a row
 // keeps the right brightness wherever it is.
 const world = document.createElement('div'); world.className = 'gl-world'; world.setAttribute('aria-hidden', 'true');
-const still = document.createElement('canvas'), glow = document.createElement('div'), fadeBox = document.createElement('div');
+const still = document.createElement('canvas'), glow = document.createElement('div'), fadeBox = document.createElement('div'), veil = document.createElement('div');
 const floorClip = document.createElement('div'), ceilClip = document.createElement('div');
 const floorRows = document.createElement('canvas'), ceilRows = document.createElement('canvas');
-glow.className = 'gl-glow'; fadeBox.className = 'gl-fade'; floorClip.className = ceilClip.className = 'gl-clip';
+glow.className = 'gl-glow'; fadeBox.className = 'gl-fade'; veil.className = 'gl-fade gl-veil'; floorClip.className = ceilClip.className = 'gl-clip';
 floorClip.append(floorRows); ceilClip.append(ceilRows); fadeBox.append(floorClip, ceilClip);
-world.append(still, glow, fadeBox);
+world.append(fadeBox, veil, still, glow);           // rows, then the veil that fades them, then the still lines on top
 document.body.prepend(world);
 const sg = still.getContext('2d');
 
@@ -52,9 +52,13 @@ function paint() {
     sg.moveTo(at(top - 2, top), top - 2); sg.lineTo(at(-20, top), -20);                   // the ceiling
   }
   sg.lineWidth = 1; sg.strokeStyle = f; sg.stroke();
-  // the rows, solid; the fade box's mask gives them the same brightness as the lines above
-  const mask = `linear-gradient(to bottom, ${stops().map(([at, k]) => `rgba(0,0,0,${a[k] * DIM}) ${(at * 100).toFixed(2)}%`).join(', ')})`;
-  fadeBox.style.webkitMaskImage = fadeBox.style.maskImage = mask;
+  // The rows are drawn solid; a still veil in the room's own colour lies over them, thick where they should be faint, so
+  // they end up exactly as bright as the lines above. (A mask did the same but cost a slower laptop about a third of
+  // every frame, Dec 2026; the veil is a plain picture the graphics chip only lays on top.)
+  let bg = getComputedStyle(root).backgroundColor;
+  if (!bg || /rgba\(0, 0, 0, 0\)|transparent/.test(bg)) bg = night() ? 'rgb(0, 0, 0)' : 'rgb(243, 241, 234)';
+  const [r0, g0, b0] = (bg.match(/[\d.]+/g) || [0, 0, 0]).map(Number);
+  veil.style.background = `linear-gradient(to bottom, ${stops().map(([at, k]) => `rgba(${r0},${g0},${b0},${(1 - a[k] * DIM).toFixed(3)}) ${(at * 100).toFixed(2)}%`).join(', ')})`;
   for (const [cv, up] of [[floorRows, false], [ceilRows, true]]) {
     const g = cv.getContext('2d'), h = cv.height / dpr;
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, h); g.fillStyle = `rgb(${rgb})`;
@@ -64,7 +68,7 @@ function paint() {
 }
 function build() {
   W = innerWidth; H = innerHeight;
-  dpr = Math.min(devicePixelRatio || 1, 2);
+  dpr = Math.min(devicePixelRatio || 1, W * H > 600000 ? 1.25 : 2);   // big screens: lighter pictures to move, the thin lines look the same
   hy = Math.round(H * (small.matches ? 0.17 : 0.24));
   top = hy - Math.round(H * 0.035);
   still.width = Math.round(W * dpr); still.height = Math.round(H * dpr); sg.setTransform(dpr, 0, 0, dpr, 0, 0);

@@ -41,8 +41,9 @@
 }
 @media (hover: hover) and (pointer: fine) {
   /* computers: a touch more see-through than phones, still no blur on the big panels */
-  :root[data-glass] { --glass: rgba(16, 21, 27, .8); --glass-sheet: rgba(14, 18, 24, .96); --bar-blur: blur(14px) saturate(1.4); }
-  :root[data-glass][data-light="day"] { --glass: rgba(255, 255, 255, .82); --glass-sheet: rgba(252, 252, 250, .97); }
+  /* and no live blur at all: over the moving room it cost a slower laptop a third of every frame (Dec 2026) */
+  :root[data-glass] { --glass: rgba(16, 21, 27, .8); --glass-sheet: rgba(14, 18, 24, .96); --glass-bar: rgba(20, 26, 33, .86); --bar-blur: none; }
+  :root[data-glass][data-light="day"] { --glass: rgba(255, 255, 255, .82); --glass-sheet: rgba(252, 252, 250, .97); --glass-bar: rgba(255, 255, 255, .88); }
 }
 @supports (transition-timing-function: linear(0, 1)) {
   /* a real spring: a touch past the end (about 5%), then settles; calm, not wobbly (Dec 2026: it felt a bit clunky) */
