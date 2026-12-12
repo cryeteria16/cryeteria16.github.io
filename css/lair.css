@@ -692,6 +692,16 @@ body.m-picking #view-music { padding-bottom: 120px; }
 .clip-note { font-size: 13px; margin: 0 2px 8px; }
 .clip-actions { display: flex; justify-content: flex-end; gap: 8px; margin: 8px 0 14px; }
 .clip-actions .btn { gap: 6px; }
+#grab-url { width: 100%; min-height: 44px; padding: 0 12px; font: 16px var(--ui); color: var(--ink); background: var(--paper); border: 1px solid var(--field); border-radius: 3px; }
+.grab-ready { padding: 8px 10px; border: 1px solid var(--rule); border-radius: 4px; background: var(--paper); }
+.grab-ready code { font-size: 12px; user-select: all; }
+.grab-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; }
+.grab-row .bar { grid-column: 1; }
+.grab-row .btn { grid-column: 2; grid-row: 1 / span 2; }
+.grab-row .up-text { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.grab-row .up-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grab-row .up-text span:last-child { font-size: 12.5px; color: var(--soft); }
+.grab-row.failed .up-text span:last-child { color: var(--err); white-space: normal; }
 .clip { border: 1px solid var(--rule); background: var(--paper); padding: 9px 11px; margin-bottom: 8px; }
 .clip-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14.5px; line-height: 1.4; max-height: 9.8em; overflow: auto; -webkit-user-select: text; user-select: text; }
 .clip-text a { color: var(--link); }

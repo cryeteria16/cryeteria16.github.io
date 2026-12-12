@@ -1186,6 +1186,84 @@ function clipSheet() {
   });
 }
 
+// ================= SAVE FROM LINK (Videos, owner only) =================
+// He pastes a link to a video page; his PC fetches it into Movies › Downloads (lair-server grab.js) and it shows in Videos.
+// The list is asked for every 2 s while this panel is open and something is moving, every 15 s while it is closed, never when nothing is.
+let grabTimer = 0, grabOpen = false, grabJobs = [];
+const grabMoving = () => grabJobs.some(j => j.status === 'queued' || j.status === 'running');
+function grabSchedule() {
+  clearTimeout(grabTimer);
+  if (!grabMoving() || document.visibilityState === 'hidden') return;
+  grabTimer = setTimeout(grabPoll, grabOpen ? 2000 : 15000);
+}
+async function grabPoll() {
+  let d;
+  try { d = await api('/api/grab'); } catch (e) { if (grabOpen) grabPaint(null, e.message); return; }
+  const was = new Map(grabJobs.map(j => [j.id, j.status]));
+  grabJobs = d.jobs || [];
+  const fresh = grabJobs.filter(j => j.status === 'done' && was.has(j.id) && was.get(j.id) !== 'done');
+  if (fresh.length) { showToast(fresh.length === 1 ? `Saved: ${fresh[0].name}` : `${fresh.length} videos saved`, 'success'); loadVideos(); }
+  if (grabOpen) grabPaint(d);
+  grabSchedule();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && grabMoving()) grabPoll(); });
+function grabPaint(d, err) {
+  const box = $('grab-list'); if (!box) return;
+  if (d) {
+    const note = $('grab-ready');
+    note.hidden = d.ready && d.ffmpeg;
+    note.innerHTML = !d.ready ? '<strong>yt-dlp is not on your PC yet.</strong> On the PC, run <code>winget install yt-dlp.yt-dlp</code>, then try again.'
+      : 'FFmpeg is not on your PC, so most videos come in at up to 720p. On the PC, run <code>winget install Gyan.FFmpeg</code> for 1080p.';
+    $('grab-go').disabled = !d.ready;
+  }
+  if (err && !grabJobs.length) { box.innerHTML = `<p class="pk-more soft">${esc(err)}</p>`; return; }
+  box.innerHTML = grabJobs.length ? grabJobs.map(j => {
+    const label = j.status === 'queued' ? 'Waiting…'
+      : j.status === 'running' ? `${Math.round(j.pct || 0)}%${j.size ? ` of ${esc(j.size)}` : ''}${j.eta && j.eta !== 'Unknown' ? ` · ${esc(j.eta)} left` : ''}`
+      : j.status === 'done' ? `Saved in Movies › Downloads · ${esc(ago(j.done || 0))}` : esc(j.error || 'Could not save it.');
+    return `<div class="up-row grab-row ${j.status === 'done' ? 'done' : j.status === 'error' ? 'failed' : ''}">
+      <div class="up-text"><span class="up-name">${esc(j.name || j.title || j.url)}</span><span>${label}</span></div>
+      ${j.status === 'running' || j.status === 'queued' ? `<div class="bar"><div class="bar-fill" style="width:${Math.max(2, j.pct || 0)}%"></div></div>` : ''}
+      <button class="btn${j.status === 'done' ? '' : ' danger-text'}" data-grab="${esc(j.id)}" aria-label="${j.status === 'running' || j.status === 'queued' ? 'Cancel' : 'Take off the list'}">${j.status === 'running' || j.status === 'queued' ? 'Cancel' : icon('x')}</button>
+    </div>`;
+  }).join('') : '<p class="pk-more soft">Nothing saved from a link yet.</p>';
+}
+function grabSheet() {
+  const body = openSheet('Save from link', `<p class="soft clip-note">Paste a link to a video page. Your PC saves it in Movies › Downloads (up to 1080p), and it shows here in Videos. Only while your PC is on.</p>
+    <p class="soft clip-note grab-ready" id="grab-ready" hidden></p>
+    <input type="url" id="grab-url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…" aria-label="Link to the video">
+    <div class="clip-actions">${navigator.clipboard?.readText ? `<button class="btn" id="grab-paste">${icon('doc')}Paste</button>` : ''}<button class="btn btn-primary" id="grab-go">${icon('cloudup')}Save</button></div>
+    <div class="clip-list" id="grab-list"><p class="pk-more soft">Loading…</p></div>`);
+  grabOpen = true;
+  const input = body.querySelector('#grab-url'), go = body.querySelector('#grab-go');
+  const stop = () => { grabOpen = false; grabSchedule(); $('sheet-cancel').removeEventListener('click', stop); $('sheet').removeEventListener('click', outside); };
+  const outside = (e) => { if (e.target.id === 'sheet') stop(); };
+  $('sheet-cancel').addEventListener('click', stop); $('sheet').addEventListener('click', outside);
+  grabPoll();
+  body.querySelector('#grab-paste')?.addEventListener('click', async () => {
+    try { const t = (await navigator.clipboard.readText() || '').trim(); if (t) input.value = t; else showToast('Nothing to paste.'); }
+    catch { showToast('This browser did not allow it. Press and hold in the box, then Paste.'); input.focus(); }
+  });
+  const send = async () => {
+    const url = input.value.trim(); if (!url) return input.focus();
+    go.disabled = true;
+    try {
+      const r = await postJSON('/api/grab', { url });
+      input.value = ''; showToast(r.already ? 'That link is already being saved.' : 'Your PC is saving it. You can close this.', 'success');
+      await grabPoll();
+    } catch (e) { showToast(e.message, 'error'); }
+    go.disabled = false;
+  };
+  go.addEventListener('click', send);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
+  body.querySelector('#grab-list').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-grab]'); if (!b) return;
+    const j = grabJobs.find(x => x.id === b.dataset.grab);
+    if (j && j.status === 'running' && !(await showConfirm('Stop saving this video?', 'What was fetched so far is thrown away.', 'Stop'))) return;
+    try { await postJSON('/api/grab/cancel', { id: b.dataset.grab }); await grabPoll(); } catch (err) { showToast(err.message, 'error'); }
+  });
+}
+
 // ================= DOCUMENTS =================
 // Scans become PDFs on your PC, search reads the text inside them, and the important dates live in the helper (so they show even when the PC is off).
 const DOC_PRESETS = ['Emirates ID', 'Passport', 'Residence visa', 'Driving licence', 'Car registration', 'Car insurance', 'Health insurance', 'Tenancy (Ejari)'];
@@ -1548,6 +1626,7 @@ function initVideos() {
   $('video-close').addEventListener('click', closeVideo);
   $('videos-search').addEventListener('input', (e) => { videoQuery = e.target.value.trim().toLowerCase(); renderVideos(); });
   $('videos-add').addEventListener('click', () => $('videos-input').click());
+  $('videos-link').addEventListener('click', grabSheet);
   $('videos-input').addEventListener('change', (e) => { queueUploads([...e.target.files], 'Movies'); e.target.value = ''; });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') savePlaying(); });
   loadVideos();
@@ -1558,7 +1637,7 @@ async function loadVideos() {
   await readKept();
   try { videos = (await api('/api/videos')).items || []; videosOffline = false; }
   catch (e) {
-    $('videos-add').disabled = !!e.offline;
+    $('videos-add').disabled = !!e.offline; $('videos-link').disabled = !!e.offline;
     const mine = [...kept.values()].filter(m => m.done);
     if (e.offline && mine.length) { // PC asleep or no signal: what is saved here still plays
       videosOffline = true;
@@ -1572,7 +1651,7 @@ async function loadVideos() {
     $('btn-retry-videos')?.addEventListener('click', loadVideos);
     return;
   }
-  $('videos-add').disabled = false;
+  $('videos-add').disabled = false; $('videos-link').disabled = false;
   renderVideos(); showKeptSpace();
 }
 // A folder inside Movies is a show: its videos are the episodes, in name order ("S01E02" before "S01E10").
