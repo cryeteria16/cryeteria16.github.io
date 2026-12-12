@@ -58,6 +58,11 @@ export function initMail(o) {
       readKnown = true; saveRead();
     }
   }
+  // back on screen: with a list under 10 minutes old only the small "anything new?" look; the whole list otherwise
+  function wake() {
+    const live = A && typeof A.changed === 'function';
+    if (!data || Date.now() - (data.at || 0) > (live ? 600_000 : 60_000)) refresh(); else if (live) poll(); else schedule();
+  }
   async function refresh() {
     if (busy) return; busy = true; err = ''; drawStatus();
     try {
@@ -413,18 +418,20 @@ export function initMail(o) {
   pane.addEventListener('change', (e) => { if (e.target.name === 'all') { const w = pane.querySelector('#m-who'); if (w) w.textContent = e.target.checked ? 'Senders whose files come in at once' : 'Only e-mails from these senders'; } });
   $('m-refresh').addEventListener('click', () => lookNow());
   $('m-gear').addEventListener('click', () => (setting ? closeThread() : openSettings()));
-  document.addEventListener('visibilitychange', () => { if (!shown) return; if (document.hidden) clearTimeout(timer); else if (!data || Date.now() - (data.at || 0) > 60_000) refresh(); else poll(); });
+  document.addEventListener('visibilitychange', () => { if (!shown) return; if (document.hidden) clearTimeout(timer); else wake(); });
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && shown && (openT || setting) && narrow.matches && !e.defaultPrevented && document.querySelector('.qs[hidden]')) closeThread(); });
 
   // ---------- from hub.js ----------
   return {
     async show() {
       shown = true; root.hidden = false;
-      if (!A) await addon();
-      const ph = A && A.search; if (ph) qBox.placeholder = ph;
+      // the list kept on the device first, at once; the add-on (a request) after it
       if (!data) { const c = await copyGet(); if (c && c.mails && !data) take(c); }
+      if (!shown) return;
       draw();
-      if (!data || Date.now() - (data.at || 0) > 60_000) refresh(); else schedule();
+      if (!A) { await addon(); if (!shown) return; draw(); }
+      const ph = A && A.search; if (ph) qBox.placeholder = ph;
+      wake();
     },
     hide() { shown = false; root.hidden = true; clearTimeout(timer); if (pushed) { pushed = false; openT = ''; setting = false; } },
     reset() { data = null; A = null; openT = ''; setting = false; folder = 'inbox'; q = ''; qBox.value = ''; days = 7; read = new Set(); readKnown = false; marks = {}; Object.keys(full).forEach((k) => delete full[k]); try { localStorage.removeItem(READ); localStorage.removeItem(MARKS); } catch (e) {} clearTimeout(timer); },

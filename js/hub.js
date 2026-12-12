@@ -7,7 +7,7 @@
 // Speed: the last copy of the Hub's page is kept on the device (Cache Storage 'hub-v1') and opens at once; a newer one
 // is fetched behind it for next time. The health light in the bar shows whether every call to Google worked.
 import './horizon-fx.js?v=6'; // the grid behind the page (no bubble here)
-import { initMail } from './hub-mail.js?v=3'; // the Inbox, laid out like Outlook
+import { initMail } from './hub-mail.js?v=4'; // the Inbox, laid out like Outlook
 
 const EDGE = 'https://api.ibadhasan.com';
 const KEY = 'hub.session';
@@ -501,7 +501,10 @@ function drawChart(fig) {
   const box = $('d-chart');
   const W = Math.max(260, Math.round(box.clientWidth || 400)), Hh = Math.max(170, Math.min(300, Math.round(box.clientHeight || 170)));
   const sig = chartView + W + 'x' + Hh + JSON.stringify(cols);
-  if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+  if (box.dataset.sig === sig) return;
+  const shape = chartView + W + 'x' + Hh + cols.length;       // the same chart with new numbers: the bars do not grow again
+  box.classList.toggle('settled', box.dataset.shape === shape); box.dataset.shape = shape;
+  box.dataset.sig = sig;
   if (!cols.length) { box.innerHTML = '<div class="cx-ghost" style="min-height:190px;border-radius:14px"></div>'; return; }
   const top = 16, bottom = 28, max = Math.max(1, ...cols.map((c) => c.v));
   const bw = W / cols.length, gap = Math.min(10, bw * 0.28);
@@ -531,6 +534,7 @@ function drawMachines() {
   const sig = JSON.stringify(cards);
   if (box.dataset.sig === sig) return;
   const before = box.dataset.sig ? JSON.parse(box.dataset.sig) : [];
+  box.classList.toggle('settled', !!box.dataset.sig);   // only the first drawing slides in; later ones change in place
   box.dataset.sig = sig;
   box.innerHTML = cards.slice(0, 4).map((c, i) => machineHtml(c, i, before.find((b) => b.id === c.id))).join('');
 }
@@ -570,6 +574,14 @@ const mailView = initMail({ run: (fn, args) => hubCall(fn, args), addon: loadAdd
 async function pulse() {
   clearTimeout(addonTimer);
   if (mode !== 'dash' || document.hidden || !token) return;
+  if (pulse.busy) return;                          // one at a time: a quick switch back and forth does not ask twice
+  if (!pulse.first && !(loadedAt && Date.now() - loadedAt > 1500) && (pulse.waits = (pulse.waits || 0) + 1) <= 8) {
+    loadAddon(); addonTimer = setTimeout(pulse, 600); return;   // the Hub page is still opening: it asks the same things itself
+  }
+  pulse.first = true; pulse.busy = true;
+  try { await pulseNow(); } finally { pulse.busy = false; }
+}
+async function pulseNow() {
   const a = await loadAddon();
   if (!a || typeof a.live !== 'function') { addonOut = { cards: [], kpis: [], done: true }; drawMachines(); return; }
   try {

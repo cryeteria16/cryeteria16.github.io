@@ -108,6 +108,7 @@ html.fading, html.fading *:not(canvas) { transition: background-color .45s ease,
   border: 1px solid color-mix(in srgb, var(--edge) 70%, transparent); box-shadow: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 18px 40px -24px rgba(0, 0, 0, .6);
   animation: cx-in .55s cubic-bezier(.2, .9, .3, 1) both; animation-delay: calc(var(--d, 0) * 60ms); }
 [data-light="day"] .cx { background: linear-gradient(160deg, #fff, color-mix(in srgb, #fff 80%, var(--bg) 20%)); box-shadow: 0 18px 40px -26px rgba(13, 19, 32, .35); }
+.settled > .cx, .settled .bar { animation: none; }
 @keyframes cx-in { from { opacity: 0; transform: translateY(14px) scale(.985); } }
 .cx-h { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .cx-h h2 { flex: 1; font: 600 11px/1.4 var(--mono); letter-spacing: .2em; text-transform: uppercase; }
