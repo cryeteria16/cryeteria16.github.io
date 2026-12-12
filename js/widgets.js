@@ -219,9 +219,12 @@ const PAINT = {
     const r = W.status(); const st = r?.status; const h = W.pcHist();
     if (!r) { b.innerHTML = '<p class="w-soft">Checking…</p>'; return; }
     if (!r.paired) { b.innerHTML = '<p class="w-soft">Not connected.</p>'; return; }
-    if (!r.online) { b.innerHTML = `<div class="w-big">Asleep</div><p class="w-soft">Seen ${esc(st ? W.ago(st.lastSeen) : 'a while ago')}</p>`; return; }
+    const remote = '<div class="w-row"><button type="button" class="pill-btn w-remote">Remote Desktop</button></div>';
+    const bind = () => b.querySelector('.w-remote').addEventListener('click', () => W.openRemote());
+    if (!r.online) { b.innerHTML = `<div class="w-big">Asleep</div><p class="w-soft">Seen ${esc(st ? W.ago(st.lastSeen) : 'a while ago')}</p>${remote}`; bind(); return; }
     const up = st?.uptime > 86400 ? `${Math.floor(st.uptime / 86400)} days` : st?.uptime > 3600 ? `${Math.floor(st.uptime / 3600)} hours` : `${Math.floor((st?.uptime || 0) / 60)} min`;
-    b.innerHTML = `<div class="w-pair"><div><small>CPU</small><div class="w-big">${esc(st?.cpu ?? '--')}%</div>${spark(h.map((x) => x.cpu))}</div><div><small>Memory</small><div class="w-big">${esc(st?.ram ?? '--')}%</div>${spark(h.map((x) => x.ram))}</div></div><p class="w-soft">On for ${esc(up)}${h.length < 3 ? ' · the lines fill in while Home is open' : ''}</p>`;
+    b.innerHTML = `<div class="w-pair"><div><small>CPU</small><div class="w-big">${esc(st?.cpu ?? '--')}%</div>${spark(h.map((x) => x.cpu))}</div><div><small>Memory</small><div class="w-big">${esc(st?.ram ?? '--')}%</div>${spark(h.map((x) => x.ram))}</div></div><p class="w-soft">On for ${esc(up)}${h.length < 3 ? ' · the lines fill in while Home is open' : ''}</p>${remote}`;
+    bind();
   },
   storage: (b) => {
     const u = W.usage();

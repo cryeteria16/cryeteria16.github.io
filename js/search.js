@@ -160,6 +160,7 @@ function places() {
     { label: 'Wishlist', words: 'wishlist wish buy shopping want', icon: 'gift', go: 'wishlist', ok: !p },
     { label: 'Clipboard', words: 'clipboard copy paste text links', icon: 'clip', run: () => L.clipSheet(), ok: !p },
     { label: 'Visitors', words: 'visitors radar website who visited', icon: 'radar', go: 'radar', ok: !p },
+    { label: 'Remote PC', words: 'remote desktop pc computer access control chrome screen', icon: 'pc', run: () => L.openRemote(), ok: !p },
     { label: 'Phone backup', words: 'phone backup back up upload samsung iphone', icon: 'cloudup', href: '/backup' },
     { label: 'Settings', words: 'settings wallpaper people password face id security homepage', icon: 'settings', href: '/admin', ok: !p },
     { label: 'Back to the desktop', words: 'desktop homepage website ibadhasan start', icon: 'globe', href: '/' },

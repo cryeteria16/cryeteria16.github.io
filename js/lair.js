@@ -318,6 +318,7 @@ async function pollStatus() {
       $('pc-offline-text').textContent = `Last seen ${ago(st.lastSeen)}. Files and movies come back when it's on. Everything else works.`;
       if (r.online) { $('tile-pc-big').textContent = `${st.cpu ?? '--'}%`; $('tile-pc-label').textContent = `CPU · RAM ${st.ram ?? '--'}%`; }
       else { $('tile-pc-big').textContent = 'Asleep'; $('tile-pc-label').textContent = `Seen ${ago(st.lastSeen)}`; }
+      $('remote-sub').textContent = r.online ? 'PC is on · open it from here' : 'PC is asleep right now';
       $('tile-pc-fill').style.width = r.online && Number.isFinite(Number(st.cpu)) ? `${Math.min(100, Math.max(0, Number(st.cpu)))}%` : '0%';
       if (r.online && Number.isFinite(Number(st.cpu))) { pcHist.push({ at: Date.now(), cpu: Number(st.cpu), ram: Number(st.ram) || 0 }); if (pcHist.length > 60) pcHist.shift(); }
       window.dispatchEvent(new Event('lair-pc'));
@@ -363,6 +364,14 @@ function renderUsage(u) {
   $('drive-usage-text').textContent = `${fmtBytes(u.used)} of ${fmtBytes(u.quota)}${u.counting ? ' (counting…)' : ''}`;
 }
 
+// Remote PC (Dec 2026, his ask): Chrome Remote Desktop is set up on the PC. The Lair only opens it (new tab;
+// on Android the Chrome Remote Desktop app takes the link if installed). Its own Google sign-in and PIN guard it.
+const REMOTE_URL = 'https://remotedesktop.google.com/access';
+function openRemote() {
+  if (pcOnline === false) showToast('Your PC looks asleep. Remote Desktop needs it on.');
+  window.open(REMOTE_URL, '_blank', 'noopener');
+}
+$('tile-remote').addEventListener('click', (e) => { e.preventDefault(); openRemote(); });
 function showPcSheet() {
   const r = lastStatus; const st = r?.status;
   if (!r?.paired) return openView('home');
@@ -376,8 +385,9 @@ function showPcSheet() {
     ['Server version', st?.version || 'unknown'],
   ];
   const log = st?.log?.length ? st.log.map(l => l.replace(/^\S+T(\d\d:\d\d)\S* \[updater\] /, '$1  ')).join('\n') : 'No updates yet.';
-  openSheet('Home PC', `<div class="sheet-group">${rows.map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><span>${esc(v)}</span></div>`).join('')}</div>
+  const body = openSheet('Home PC', `<div class="sheet-group"><button class="sheet-btn" id="pc-remote">${icon('pc')}Open in Remote Desktop</button></div><div class="sheet-group">${rows.map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><span>${esc(v)}</span></div>`).join('')}</div>
     <div class="sheet-group"><div class="kv"><span>Recent updates</span></div><div class="log">${esc(log)}</div></div>`);
+  body.querySelector('#pc-remote').addEventListener('click', () => { closeSheet(); openRemote(); });
 }
 $('pc-pill').addEventListener('click', () => { if (!isPerson()) showPcSheet(); });
 $('tile-pc').addEventListener('click', showPcSheet);
@@ -1774,13 +1784,13 @@ $('mc-next').addEventListener('click', () => music?.nextSong());
 window.addEventListener('lair-music', (e) => { mcState = e.detail; if (current === 'home') showResume(); });
 
 // ================= Widgets either side of Home on wide screens, and the weather (js/widgets.js) =================
-const WIDGETS_JS = './widgets.js?v=1';
+const WIDGETS_JS = './widgets.js?v=2';
 let widgetsMod = null;
 function loadWidgets() {
   const go = () => import(WIDGETS_JS).then((m) => {
     widgetsMod = m;
     m.init({ $, esc, icon, store, api, edge, fmtBytes, ago, dayKey, TUNNEL_URL, openView, showToast, actionSheet, openSheet, closeSheet,
-      isPerson, may, who: whoKey(), current: () => current, status: () => lastStatus, usage: () => lastUsage, pcHist: () => pcHist, loadDesk, RING_NAMES,
+      isPerson, may, who: whoKey(), openRemote, current: () => current, status: () => lastStatus, usage: () => lastUsage, pcHist: () => pcHist, loadDesk, RING_NAMES,
       openPhoto: (items, i) => openLightbox(items[i], items, 'photos') });
   }).catch(() => {});
   if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 1500 }); else setTimeout(go, 400);
@@ -2024,11 +2034,11 @@ function loadBooks() {
   return booksReady;
 }
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=2';
+const SEARCH_JS = './search.js?v=3';
 let searchReady = null; let searchWant;
 function loadSearch() {
   searchReady ||= import(SEARCH_JS).then((m) => {
-    m.init({ $, esc, icon, fmtBytes, ago, store, api, edge, PC: TUNNEL_URL, showToast, openView, isPerson, may, clipSheet, openFolder, photosFrom, openLightbox, playVideo, openItem, videoTitle, openDesk, playSongs,
+    m.init({ $, esc, icon, fmtBytes, ago, store, api, edge, PC: TUNNEL_URL, showToast, openView, isPerson, may, clipSheet, openRemote, openFolder, photosFrom, openLightbox, playVideo, openItem, videoTitle, openDesk, playSongs,
       openBook: (it) => loadBooks().then((b) => b.openFile(it)) });
     return m;
   });
