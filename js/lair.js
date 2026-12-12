@@ -2035,11 +2035,11 @@ function loadBooks() {
   return booksReady;
 }
 // ================= Drives (their own file, js/drives.js, loaded the first time Drives is opened) =================
-const DRIVES_JS = './drives.js?v=1';
+const DRIVES_JS = './drives.js?v=2';
 let drivesReady = null; let drivesMod = null;
 function loadDrives() {
   drivesReady ||= import(DRIVES_JS).then((m) => {
-    m.init({ $, esc, icon, store, newId, edge, edgeJSON, showToast, showConfirm, openSheet, closeSheet, actionSheet, onSheetClose, openView, current: () => current });
+    m.init({ $, esc, icon, ago, store, newId, edge, edgeJSON, showToast, showConfirm, openSheet, closeSheet, actionSheet, onSheetClose, openView, current: () => current });
     drivesMod = m; return m;
   });
   drivesReady.catch(() => { drivesReady = null; });
