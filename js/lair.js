@@ -958,6 +958,9 @@ let phSeg = 'all';           // which tab of the switch: all | site
 let phItems = [];            // what's shown, in order
 let phNext = null; let phLoading = false; let phTotal = 0;
 let phCounts = null;         // { photos, videos } from the PC (older PCs send only the total)
+const ph = { kind: '', dir: '', hidden: false }; // filter button, open folder, Hidden (js/gallery.js)
+const GALLERY_JS = './gallery.js?v=1'; let gal = null; let galReady = null;
+const phQuery = () => { const q = new URLSearchParams({ view: ph.hidden ? 'hidden' : phView }); if (ph.dir) q.set('dir', ph.dir); if (ph.kind) q.set('kind', ph.kind); return q; };
 let phFrom = '';             // "2023-07" after Jump to: the Library starts at that month
 let selecting = false; const selected = new Set();
 const monthName = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }); };
@@ -976,17 +979,25 @@ function initPhotos() {
   $('site-input').addEventListener('change', (e) => { uploadToSite([...e.target.files]); e.target.value = ''; });
   // Load more as you scroll near the bottom
   new IntersectionObserver((es) => { if (es[0].isIntersecting && phNext && !phLoading && current === 'photos' && phSeg !== 'site') loadPhotos(true); }, { rootMargin: '600px' }).observe($('photos-more'));
+  galReady = import(GALLERY_JS).then((m) => {
+    m.init({ $, api, edge, esc, icon, PC: TUNNEL_URL, openSheet, showToast, isPerson, ph, query: phQuery, from: () => phFrom, setFrom: (v) => { phFrom = v; },
+      reload: () => loadPhotos(false), clear: () => { phToken++; phItems = []; phNext = null; $('photos-grid').innerHTML = ''; $('photos-sub').textContent = ''; paintPhotoFoot(); } });
+    gal = m; if (phSeg === 'all' && phItems.length) m.scrub(true);
+  }).catch(() => {});
   setSeg('all');
 }
 
 function setSeg(seg) {
-  phSeg = seg; phFrom = '';
+  phSeg = seg; phFrom = ''; ph.dir = ''; ph.hidden = false;
   $('photos-jump').hidden = seg !== 'all';
+  $('photos-folders').hidden = seg !== 'folders'; $('photos-filters').hidden = seg !== 'all';
+  if (seg !== 'all') { $('photos-memories').hidden = true; gal?.scrub(false); }
   document.querySelectorAll('#photos-seg .seg').forEach(b => { const on = b.dataset.seg === seg; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
   $('photos-title').textContent = 'Gallery';
   setSelecting(false);
   $('site-photos').hidden = seg !== 'site';
   if (seg === 'site') { $('photos-grid').hidden = true; $('photos-memories').hidden = true; $('photos-select').hidden = true; loadSitePhotos(); return; }
+  if (seg === 'folders') { $('photos-grid').hidden = true; $('photos-select').hidden = true; $('photos-sub').textContent = ''; galReady?.then(() => { if (phSeg === 'folders' && gal) gal.openFolder(''); }); return; }
   $('photos-grid').hidden = false; $('photos-select').hidden = false;
   loadPhotos(false); loadMemories();
 }
@@ -999,7 +1010,7 @@ async function loadPhotos(more) {
   const me = more ? phToken : ++phToken;
   phLoading = true;
   try {
-    const q = new URLSearchParams({ view: phView, limit: '120' }); if (more && phNext) q.set('before', phNext); else if (phFrom) q.set('from', phFrom);
+    const q = phQuery(); q.set('limit', '120'); if (more && phNext) q.set('before', phNext); else if (phFrom) q.set('from', phFrom);
     const data = await api(`/api/photos/list?${q}`);
     if (me !== phToken) return;
     if (!Array.isArray(data.items)) data.items = [];
@@ -1014,8 +1025,9 @@ async function loadPhotos(more) {
     appendPhotos(data.items);
     phItems.push(...data.items);
     if (phSeg !== 'site') $('photos-sub').textContent = phTotal ? countText() + (data.scanning ? ' · still reading dates…' : '') : '';
-    if (!phItems.length) grid.innerHTML = emptyPhotos();
+    if (!phItems.length) grid.innerHTML = ph.kind || ph.dir || ph.hidden ? '<p class="ph-empty">Nothing here.</p>' : emptyPhotos();
     paintPhotoFoot();
+    if (!more) gal?.scrub(true);
   } catch (e) {
     if (me !== phToken) return;
     if (!more) grid.innerHTML = e.offline
@@ -1094,7 +1106,7 @@ async function jumpSheet() {
   const body = openSheet('Jump to', '<div id="jump-box"><p class="pk-more soft">Loading…</p></div>');
   const box = body.querySelector('#jump-box');
   let months;
-  try { months = (await api('/api/photos/months')).months || []; }
+  try { months = (await api(`/api/photos/months?${phQuery()}`)).months || []; }
   catch (e) { box.innerHTML = `<p class="pk-more soft">${esc(e.offline ? 'Your PC is asleep. Photos come back when it is on.' : e.message)}</p>`; return; }
   if (!months.length) { box.innerHTML = '<p class="pk-more soft">No photos yet.</p>'; return; }
   const years = new Map();
@@ -2350,7 +2362,7 @@ paintBooksTile();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, ...mine] });
   }).catch(() => {});
 }
 
