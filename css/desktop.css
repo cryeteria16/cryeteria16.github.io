@@ -1,6 +1,6 @@
 /* ibadhasan.com homepage, "IbadOS": the site dressed as an early-2000s home PC.
-   Day = blue bars, green start button, beige windows. Night (pull the bulb) = AMOLED black (13 Dec 2026, his ask): the wallpaper all but gone behind black, stars and the bulb's glow, glossy
-   near-black bars, black windows, amber text and start button. */
+   Day = blue bars, green start button, beige windows. Night (pull the bulb) = OLED black (13 Dec 2026, his ask): every surface exactly #000 (wallpaper hidden, bars, windows, buttons),
+   XP shapes drawn with thin grey lines; only the stars, the bulb, text, icons and the start button stay lit. */
 :root {
   --tb: 36px; --safe: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
   --winedge: #0b4fd0; --titletext: #fff; --titleshadow: #0a2f8a;
@@ -20,15 +20,15 @@
 }
 [data-light="night"] {
   --winedge: #2e2e2e; --titletext: #ffd9a0; --titleshadow: #000;
-  --title: linear-gradient(180deg, #4a4a4a 0%, #2a2a2a 8%, #161616 45%, #080808 100%);
+  --title: #000;
   --face: #000; --paper: #000; --ink: #f3e6cf; --soft: #a39684; --line: #2c2c2c;
-  --btn: linear-gradient(180deg, #2e2e2e, #141414 80%, #0a0a0a); --btnedge: #555;
-  --tbtn: linear-gradient(180deg, #6a6a6a, #333 45%, #1e1e1e); --tbedge: #8a8a8a;
+  --btn: #000; --btnedge: #555;
+  --tbtn: #000; --tbedge: #8a8a8a;
   --sel: #b8742f; --seltext: #fff;
-  --bar: linear-gradient(180deg, #3a3a3a 0%, #1c1c1c 8%, #0a0a0a 40%, #000 100%);
+  --bar: #000;
   --start: linear-gradient(180deg, #ffcb85 0%, #f19c3e 10%, #de7f25 55%, #c56a1c 86%, #8f4a10 100%);
-  --tray: linear-gradient(180deg, #2a2a2a, #050505); --trayedge: #000;
-  --task: linear-gradient(180deg, #2c2c2c, #151515); --taskon: linear-gradient(180deg, #000, #0e0e0e);
+  --tray: #000; --trayedge: #3a3a3a;
+  --task: #000; --taskon: #000;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; overflow: hidden; background: #000; }
@@ -56,7 +56,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .wall { position: absolute; inset: 0; background: #5b5148 url(../img/wall.webp) center / cover; }
 .night { position: absolute; inset: 0; opacity: 0; transition: opacity var(--slow);
   background: linear-gradient(180deg, rgba(16, 18, 52, .88) 0%, rgba(38, 30, 80, .78) 45%, rgba(110, 58, 70, .62) 80%, rgba(210, 130, 70, .5) 100%); }
-[data-light="night"] .night { opacity: 1; background: rgba(0, 0, 0, .96); }
+[data-light="night"] .night { opacity: 1; background: #000; }
 .stars span { position: absolute; border-radius: 50%; background: #fff4d8; }
 /* only at night: in the day the stars are not seen, so they rest (Dec 2026) */
 [data-light="night"] .stars .tw { animation: twinkle 3.6s ease-in-out infinite alternate; }
@@ -73,7 +73,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 [data-light="night"] .filament { stroke: #fff6d6; }
 .bulb-halo { position: absolute; left: 50%; bottom: 22%; width: 300px; height: 300px; transform: translate(-50%, 50%); border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity .7s;
   background: radial-gradient(circle, rgba(255, 206, 128, .6), rgba(255, 176, 92, .18) 36%, rgba(255, 176, 92, 0) 70%); }
-[data-light="night"] .bulb-halo { opacity: 1; }
+[data-light="night"] .bulb-halo { opacity: 0; } /* off for OLED black (13 Dec 2026); the bulb itself still glows */
 .bulb.tug { animation: sway 6s ease-in-out infinite alternate, tug .55s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes sway { from { transform: rotate(-1.4deg); } to { transform: rotate(1.4deg); } }
 @keyframes tug { 0% { top: 0; } 35% { top: 18px; } 70% { top: -4px; } 100% { top: 0; } }
@@ -109,6 +109,12 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .menu span:first-letter { text-decoration: underline; }
 .wbody { flex: 1; min-height: 0; overflow: auto; background: var(--face); color: var(--ink); scrollbar-color: #c1d2ee var(--paper); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 [data-light="night"] .wbody { scrollbar-color: #3a3a3a var(--paper); }
+[data-light="night"] .tbar { box-shadow: inset 0 -1px 0 #3a3a3a; }
+[data-light="night"] .taskbar { box-shadow: inset 0 1px 0 #3a3a3a; }
+[data-light="night"] .task { box-shadow: inset 0 0 0 1px #2a2a2a; }
+[data-light="night"] .task.active { box-shadow: inset 0 0 0 1px #6a6a6a; color: #ffc27a; }
+[data-light="night"] .tray { box-shadow: none; }
+[data-light="night"] .startmenu footer { box-shadow: inset 0 1px 0 #3a3a3a; }
 .status { flex: 0 0 auto; display: flex; justify-content: space-between; gap: 12px; padding: 4px 20px 3px 8px; font-size: 11.5px; color: var(--soft); background: var(--face); border-top: 1px solid var(--line); }
 
 .btn { display: inline-block; min-width: 74px; padding: 4px 12px 5px; text-align: center; border: 1px solid var(--btnedge); border-radius: 3px; background: var(--btn); color: var(--ink); box-shadow: inset -1px -1px 0 rgba(0, 0, 0, .08); }
@@ -245,7 +251,7 @@ a.btn { text-decoration: none; }
 .ctx button:disabled { color: var(--soft); opacity: .7; }
 .ctx hr { border: 0; border-top: 1px solid var(--line); margin: 3px 2px; }
 .balloon { position: fixed; right: 8px; bottom: calc(var(--tb) + var(--safe) + 10px); z-index: 96; padding: 8px 12px; background: #ffffe1; color: #1b1b1b; border: 1px solid #8a8566; border-radius: 8px; box-shadow: 2px 3px 8px rgba(0, 0, 0, .3); font-size: 13px; }
-[data-light="night"] .balloon { background: #0c0c0c; color: #f3e6cf; border-color: #4a4a4a; }
+[data-light="night"] .balloon { background: #000; color: #f3e6cf; border-color: #4a4a4a; }
 .about { min-height: 100%; padding: 14px 16px 18px; background: var(--face); }
 .about-top { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
 .about-top svg { width: 44px; height: 44px; flex: 0 0 auto; }
