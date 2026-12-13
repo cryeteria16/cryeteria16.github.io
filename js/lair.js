@@ -195,6 +195,7 @@ function openView(target) {
   if (target === 'drives#start') { openView('drives'); driveCommand('start'); return; } // Search › Start a drive
   if (!VIEWS.includes(target) || !viewAllowed(target)) target = 'home';
   if (current === 'reader' && target !== 'reader') booksMod?.leave(); // keep the place in the book
+  if (target === 'videos' && current !== 'videos') videosFrom = current; // Watchables' Back goes where he came from
   current = target;
   document.body.dataset.view = target;
   if (target !== 'home' && cw) $('cw-video').pause(); // the Home tile's video stops when Home is left
@@ -2012,6 +2013,8 @@ function initVideos() {
   // a picture that does not come (PC asleep, an old file) leaves the film icon showing instead of a broken image
   $('video-list').addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);
   $('videos-search').addEventListener('input', (e) => { videoQuery = e.target.value.trim().toLowerCase(); renderVideos(); });
+  // Back: out of a show first, then to the page he came from (the Gallery, Home or Search)
+  $('videos-back').addEventListener('click', () => { if (videoShow) { videoShow = ''; renderVideos(); window.scrollTo({ top: 0 }); return; } openView(videosFrom && videosFrom !== 'videos' ? videosFrom : may('photos') ? 'photos' : 'home'); });
   $('videos-cats').addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (!b) return; videoCat = b.dataset.cat; renderVideos(); });
   $('videos-add').addEventListener('click', () => $('videos-input').click());
   $('videos-link').addEventListener('click', grabSheet);
@@ -2060,6 +2063,7 @@ function nextEpisode(path) {
   return i >= 0 && i < eps.length - 1 ? eps[i + 1] : null;
 }
 let videoShow = ''; // the show that is open, '' for the top list
+let videosFrom = ''; // the page Watchables was opened from
 let videoCat = ''; // Watchables' buttons: '' (everything, in rows) | shows | films | links | mine
 const videoSeason = {}; // show -> the season picked on its page
 

@@ -1354,3 +1354,43 @@ html:has(body.tv-on) { overflow: hidden; }
 :root[data-glass] .ve-name { font-weight: 600; font-size: 15.5px; }
 :root[data-glass] .ve.up .ve-name { color: var(--ink); }
 @media (hover: hover) { :root[data-glass] .vc { transition: transform .22s cubic-bezier(.2, .8, .2, 1); } :root[data-glass] .vs-track .vc:hover, :root[data-glass] .vs-grid .vc:hover { transform: scale(1.045); z-index: 2; } }
+
+/* ---------- Watchables as its own place (13 Dec 2026, his ask: "take more space ... its own atmosphere, with a back button") ----------
+   Its own top row (Back, the name, the kinds, search, the buttons) and the whole width of the screen on computers.
+   Classic stays XP, only wider. Under glass at night the grid room steps back for a dark cinema backdrop. No blur. */
+.w-head { flex-wrap: wrap; row-gap: 8px; margin-bottom: 10px; }
+.w-head .page-title-wrap { flex: 1 1 0; }
+.w-head .page-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w-head .head-actions { flex: none; }
+.w-head .v-cats { order: 3; flex: 1 1 100%; margin: 0; }
+.w-head .w-search { order: 4; flex: 1 1 100%; margin: 0; }
+@media (min-width: 900px) {
+  body[data-view="videos"] main { max-width: 1800px; padding-left: clamp(14px, 3vw, 56px); padding-right: clamp(14px, 3vw, 56px); }
+  .w-head { flex-wrap: nowrap; gap: 14px; }
+  .w-head .v-cats { order: 0; flex: 1 1 auto; flex-wrap: nowrap; }
+  .w-head .page-title-wrap { flex: none; }
+  .w-head .w-search { order: 0; flex: 0 1 300px; margin-left: auto; }
+  body[data-view="videos"] .vs-track { grid-auto-columns: clamp(210px, 17vw, 330px); gap: 12px; }
+  body[data-view="videos"] .vs-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+  body[data-view="videos"] .player-card { max-width: 1400px; margin-left: auto; margin-right: auto; }
+  body[data-view="videos"] .video-el { max-height: 78vh; }
+  body[data-view="videos"] .vs-hero-body { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: center; }
+}
+@media (min-width: 1300px) { body[data-view="videos"] .ve-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; } body[data-view="videos"] .ve + .ve { border-top: 0; } body[data-view="videos"] .ve { border-bottom: 1px solid var(--rule); } }
+:root[data-glass] body[data-view="videos"] .w-search { min-height: 40px; border-radius: 999px; }
+:root[data-glass][data-light="night"] body[data-view="videos"] .gl-world { opacity: 0; transition: opacity .5s; }
+:root[data-glass][data-light="night"] body[data-view="videos"] { background: radial-gradient(120% 70% at 50% -10%, #23181a 0, #0d0b0d 46%, #060607 100%) fixed #060607; }
+@media (min-width: 900px) {
+  :root[data-glass] body[data-view="videos"] .page-title { font-size: 30px; }
+  :root[data-glass] body[data-view="videos"] .vs-hero { aspect-ratio: auto; height: min(72vh, 46vw); max-height: none; min-height: 420px; border-radius: 26px; }
+  :root[data-glass] body[data-view="videos"] .vs-hero-body { display: block; }
+  :root[data-glass] body[data-view="videos"] .vs-hero-pic::after { background: linear-gradient(to top, rgba(0, 0, 0, .9) 0, rgba(0, 0, 0, .5) 34%, rgba(0, 0, 0, 0) 68%), linear-gradient(to right, rgba(0, 0, 0, .55) 0, rgba(0, 0, 0, 0) 55%); }
+  :root[data-glass] body[data-view="videos"] .vs-hero-text { padding: 44px 48px; max-width: 760px; gap: 10px; }
+  :root[data-glass] body[data-view="videos"] .vs-hero-title { font-size: clamp(40px, 5.2vw, 84px); line-height: 1; letter-spacing: -.02em; }
+  :root[data-glass] body[data-view="videos"] .vs-hero-meta { font-size: 16px; }
+  :root[data-glass] body[data-view="videos"] .vs-hero-btns .btn { min-height: 50px; padding: 0 26px; font-size: 16px; }
+  :root[data-glass] body[data-view="videos"] .vs-row { margin-top: 26px; }
+  :root[data-glass] body[data-view="videos"] .vs-head .section-title { font-size: 20px; }
+  :root[data-glass] body[data-view="videos"] .vc-title { font-size: 15px; }
+}
+@media (max-width: 560px) { .w-head .page-title { font-size: 19px; letter-spacing: 0; } .w-head { gap: 8px; } .w-head .head-actions { gap: 4px; } }

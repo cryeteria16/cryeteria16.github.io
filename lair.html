@@ -13,7 +13,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
 <script src="/js/light.js?v=18"></script>
-<link rel="stylesheet" href="/css/lair.css?v=50">
+<link rel="stylesheet" href="/css/lair.css?v=51">
 </head>
 <body class="auth-pending signed-out">
 
@@ -369,14 +369,15 @@
 
   <!-- ================= VIDEOS ================= -->
   <section id="view-videos" class="view" aria-label="Watchables">
-    <div class="page-head">
-      <div class="page-title-wrap"><h1 class="page-title">Watchables</h1></div>
+    <div class="page-head w-head">
+      <div class="page-title-wrap"><button class="round" id="videos-back" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Watchables</h1></div>
+      <div class="ph-filters v-cats" id="videos-cats" aria-label="Show"></div>
+      <label class="search card w-search">
+        <svg class="ic"><use href="#i-search"/></svg>
+        <span class="sr">Search Watchables</span>
+        <input type="search" id="videos-search" placeholder="Search shows, films and clips" autocomplete="off">
+      </label>
       <div class="head-actions"><button class="round tv-open" id="videos-tv" aria-label="TV" title="TV mode, or connect a TV"><svg class="ic"><use href="#i-tv"/></svg></button><button class="round owner-only" id="videos-link" aria-label="Save from link" title="Save from link"><svg class="ic"><use href="#i-link"/></svg></button><button class="round accent owner-only" id="videos-add" aria-label="Add videos"><svg class="ic"><use href="#i-plus"/></svg></button></div>
-    </div>
-    <div class="segmented" role="tablist" id="videos-seg" aria-label="Gallery">
-      <button role="tab" class="seg need-photos" data-seg="all" aria-selected="false">Library</button>
-      <button role="tab" class="seg active" aria-selected="true">Watchables</button>
-      <button role="tab" class="seg owner-only" data-seg="site" aria-selected="false">Homepage</button>
     </div>
     <div class="card player-card" id="video-card" hidden>
       <video id="video-el" class="video-el" controls preload="metadata"></video>
@@ -385,12 +386,6 @@
         <button class="round" id="video-close" aria-label="Close the player"><svg class="ic"><use href="#i-x"/></svg></button>
       </div>
     </div>
-    <label class="search card">
-      <svg class="ic"><use href="#i-search"/></svg>
-      <span class="sr">Search Watchables</span>
-      <input type="search" id="videos-search" placeholder="Search shows, films and clips" autocomplete="off">
-    </label>
-    <div class="ph-filters v-cats" id="videos-cats" aria-label="Show"></div>
     <div class="card notice" id="videos-asleep" hidden><span class="tile-icon violet"><svg class="ic"><use href="#i-moon"/></svg></span><div class="notice-text"><strong>Your PC is asleep</strong><span>Showing what's saved on this device. It all still plays.</span></div></div>
     <div id="video-list" class="drive list"><p class="empty">Loading…</p></div>
     <p class="soft videos-note" id="videos-space"></p>
@@ -728,6 +723,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=53"></script>
+<script type="module" src="/js/lair.js?v=54"></script>
 </body>
 </html>
