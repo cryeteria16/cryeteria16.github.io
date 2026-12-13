@@ -1244,8 +1244,9 @@ body.h-editing #view-home .home-main > [data-hk]:not([hidden])::before {
 @media (min-width: 900px) { .pm-net { display: grid; grid-template-columns: 1fr 1fr; } .pm-net .pm-dev + .pm-dev { border-top: 0; } .pm-net .pm-dev { border-bottom: 1px solid var(--rule); } .pm-net > .empty { grid-column: 1 / -1; } }
 
 /* TV mode (js/tv.js): Videos for a TV or a laptop on HDMI. Always black, whatever the look; no blur, nothing moving by itself. */
-.tv-open { display: none; }
-@media (min-width: 900px) { .tv-open { display: inline-flex; } }
+.sheet-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+.sheet-row + .sheet-row { border-top: 1px solid var(--rule); }
+.sheet-row .grow { flex: 1; min-width: 0; }
 body.tv-on { overflow: hidden; }
 html:has(body.tv-on) { overflow: hidden; }
 .tv { position: fixed; inset: 0; z-index: 400; display: flex; flex-direction: column; background: #000; color: #fff; font-family: var(--ui, system-ui, sans-serif); }

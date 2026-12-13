@@ -1900,7 +1900,14 @@ function initVideos() {
   $('videos-search').addEventListener('input', (e) => { videoQuery = e.target.value.trim().toLowerCase(); renderVideos(); });
   $('videos-add').addEventListener('click', () => $('videos-input').click());
   $('videos-link').addEventListener('click', grabSheet);
-  $('videos-tv').addEventListener('click', openTv);
+  $('videos-tv').addEventListener('click', () => {
+    if (isPerson()) return openTv();
+    actionSheet('TV', [
+      { label: 'TV mode on this screen', icon: 'tv', run: openTv },
+      { label: 'Connect a TV (type its code)', icon: 'plus', run: connectTv },
+      { label: 'Connected TVs', icon: 'list', run: tvList },
+    ]);
+  });
   $('videos-input').addEventListener('change', (e) => { queueUploads([...e.target.files], 'Movies'); e.target.value = ''; });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') savePlaying(); });
   loadVideos();
@@ -2157,6 +2164,26 @@ async function openTv() {
       subsOn: () => store.get(SUBS_KEY) !== 'off',
       onClose: () => { if (current === 'videos') renderVideos(); showContinue(); } });
   } catch { showToast('Could not open TV mode. Check your connection.', 'error'); }
+}
+
+// A real TV (13 Dec 2026, his ask): ibadhasan.com/tv (tv.html) is a Videos-only page for an old TV's browser. It shows
+// a code; typed here, the PC gives that TV a key that only opens the list of videos (lair-server tv.js). Owner only.
+async function connectTv() {
+  const code = await askText('Code on the TV', '', 'Connect', 'Open ibadhasan.com/tv on the TV');
+  if (!code) return;
+  const name = await askText('A name for this TV', 'Living room TV', 'Save');
+  try { await postJSON('/api/tv/approve', { code, name: name || 'TV' }); showToast('Connected. The TV carries on by itself.', 'success'); }
+  catch (e) { showToast(e.offline ? 'Your PC is asleep.' : e.message, 'error'); }
+}
+async function tvList() {
+  let d; try { d = await api('/api/tv'); } catch (e) { return showToast(e.offline ? 'Your PC is asleep.' : e.message, 'error'); }
+  const draw = () => {
+    const body = openSheet('Connected TVs', `<p class="sheet-note">A connected TV can watch your videos at ibadhasan.com/tv and nothing else. Remove one to stop it at once.</p>${d.tvs.length ? `<div class="sheet-group">${d.tvs.map(t => `<div class="sheet-row"><span class="grow"><b>${esc(t.name)}</b><br><span class="soft">${t.last ? `last watched ${ago(t.last)}` : 'not used yet'}</span></span><button class="pill-btn" data-tv="${esc(t.id)}">Remove</button></div>`).join('')}</div>` : '<p class="empty">No TV is connected.</p>'}`);
+    body.querySelectorAll('[data-tv]').forEach(b => b.addEventListener('click', async () => {
+      try { d = await postJSON('/api/tv/forget', { id: b.dataset.tv }); draw(); } catch (e) { showToast(e.message, 'error'); }
+    }));
+  };
+  draw();
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
