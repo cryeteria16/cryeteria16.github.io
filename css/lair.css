@@ -1199,3 +1199,31 @@ body.h-editing #view-home .home-main > [data-hk]:not([hidden])::before {
 .pc-job-text .item-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-job.done .item-meta { color: var(--ok); } .pc-job.failed .item-meta { color: var(--err); }
 .pc-job .bar { height: 11px; }
+
+/* Arriving on the PC (js/transfers.js): Home card and the Control room's list */
+.tx-home { display: flex; flex-direction: column; gap: 8px; width: 100%; padding: 12px 14px; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.tx-home .memories-head { margin: 0; }
+.tx-home #home-xfer-list { display: flex; flex-direction: column; gap: 10px; }
+.tx { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.tx-list .tx { padding: 12px 14px; }
+.tx-list .tx + .tx { border-top: 1px solid var(--rule); }
+.tx-top { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.tx-name { flex: 1; min-width: 0; font-weight: 600; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-state { flex-shrink: 0; font-size: 12.5px; color: var(--soft); }
+.tx-state.copying { color: var(--accent); font-weight: 600; }
+.tx-state.stalled { color: var(--warn); font-weight: 600; }
+.tx-state.done { color: var(--ok); font-weight: 600; }
+.tx-fill.stalled { background: var(--warn); }
+.tx-fill.done { background: var(--ok); }
+.tx-sub, .tx-file, .tx-hint { font-size: 12.5px; color: var(--soft); min-width: 0; overflow-wrap: anywhere; }
+.tx-file { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-hint { color: var(--warn); }
+.tx-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.tx-size { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; font-size: 14px; }
+.tx-size input { width: 90px; height: 36px; padding: 0 8px; font: inherit; font-size: 16px; }
+/* no size yet: a block that slides along while it copies, like the old copy windows */
+.tx-bar { position: relative; }
+.tx-flow { position: absolute; top: 1px; bottom: 1px; left: 0; width: 22%; background: var(--accent); animation: tx-flow 1.8s linear infinite;
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 10px); mask: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 10px); }
+@keyframes tx-flow { from { transform: translateX(-100%); } to { transform: translateX(460%); } }
+@media (prefers-reduced-motion: reduce) { .tx-flow { animation: none; left: 39%; } }

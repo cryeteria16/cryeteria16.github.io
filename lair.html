@@ -13,7 +13,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
 <script src="/js/light.js?v=18"></script>
-<link rel="stylesheet" href="/css/lair.css?v=44">
+<link rel="stylesheet" href="/css/lair.css?v=45">
 </head>
 <body class="auth-pending signed-out">
 
@@ -146,6 +146,11 @@
       </div>
       <button class="btn btn-primary" id="btn-connect-pc">Connect</button>
     </div>
+    <!-- Arriving on the PC (js/transfers.js): only while something is coming in; opens the Control room -->
+    <button class="card tx-home owner-only" id="home-xfer" data-go="control" hidden aria-label="Arriving on your PC. Opens the Control room.">
+      <span class="memories-head"><span class="tile-label">Arriving on your PC</span><span class="tile-label link">Control room</span></span>
+      <span id="home-xfer-list"></span>
+    </button>
     <div id="pc-offline-note" class="card notice muted" hidden>
       <div class="tile-icon violet"><svg class="ic"><use href="#i-moon"/></svg></div>
       <div class="notice-text"><strong>Your PC is asleep</strong><span id="pc-offline-text">Files and movies come back when it's on. Everything else works.</span></div>
@@ -526,6 +531,7 @@
     </div>
     <div class="card notice" id="ct-asleep" hidden><span class="tile-icon violet"><svg class="ic"><use href="#i-moon"/></svg></span><div class="notice-text"><strong>Your PC is asleep</strong><span id="ct-asleep-text"></span></div><button class="btn" id="ct-remote-asleep" hidden>Remote PC</button></div>
     <div id="ct-body">
+      <div id="ct-xfer-wrap" hidden><h2 class="section-title">Arriving on the PC</h2><div class="card ct-list tx-list" id="ct-xfer"></div></div>
       <div class="ct-gauges" id="ct-gauges"></div>
       <div class="ct-cols">
         <div>
@@ -709,6 +715,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=46"></script>
+<script type="module" src="/js/lair.js?v=47"></script>
 </body>
 </html>

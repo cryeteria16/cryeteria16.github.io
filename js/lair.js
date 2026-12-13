@@ -358,6 +358,7 @@ async function pollStatus() {
       window.dispatchEvent(new Event('lair-pc'));
       renderUsage(st.usage);
     }
+    if (r.online && !isPerson()) pollTransfers(); else $('home-xfer').hidden = true;
   } catch (e) {
     if (e.offline) $('pc-pill-text').textContent = 'No internet';
   }
@@ -365,6 +366,22 @@ async function pollStatus() {
   if (current === 'home') statusTimer = setTimeout(pollStatus, 30000);
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && current === 'home') pollStatus(); });
+
+// Arriving on the PC (13 Dec 2026, his ask: live progress of copies to the home PC), js/transfers.js. A card on Home only
+// while something is coming in: asked with Home's own 30 s check, then every 5 s while a copy moves, only on Home and on screen.
+const TRANSFERS_JS = './transfers.js?v=1';
+let txMod = null; let txTimer = null;
+async function pollTransfers() {
+  clearTimeout(txTimer);
+  if (current !== 'home' || document.visibilityState !== 'visible') return;
+  try {
+    txMod ||= await import(TRANSFERS_JS);
+    const d = await api('/api/transfers');
+    const on = txMod.busy(d);
+    $('home-xfer').hidden = !on;
+    if (on) { $('home-xfer-list').innerHTML = txMod.render(d, esc, false); txTimer = setTimeout(pollTransfers, 5000); }
+  } catch { $('home-xfer').hidden = true; }
+}
 
 // The Vault tile is a ring (Dec 2026, his ask): one coloured part per folder (Files, Photos, Videos, Music, Backups, People)
 const RING_NAMES = { Movies: 'Videos', Backups: 'Phone backups' };
@@ -2112,7 +2129,7 @@ function loadBooks() {
 }
 // ================= Drives (their own file, js/drives.js, loaded the first time Drives is opened) =================
 // ================= Control room (its own file, js/control.js, loaded the first time it is opened) =================
-const CONTROL_JS = './control.js?v=1';
+const CONTROL_JS = './control.js?v=2';
 let controlReady = null;
 function loadControl() {
   controlReady ||= import(CONTROL_JS).then((m) => {

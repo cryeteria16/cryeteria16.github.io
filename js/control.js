@@ -3,10 +3,15 @@
 // from anywhere: Restart Lair, Restart tunnel, Close a heavy app. No remote restart, sleep or shut down of the PC itself
 // (13 Dec 2026): it cannot be switched back on from outside.
 // It asks the PC again every 15 seconds, only while this page is open and on screen.
+import { render as txRender, wire as txWire, busy as txBusy } from './transfers.js?v=1';
+
 let C; // what lair.js hands over
 let timer = null; let data = null; let bound = false;
 
 const REFRESH_MS = 15000;
+// Arriving on the PC (js/transfers.js): every 3 s while a copy moves, else with the rest
+const XFER_FAST_MS = 3000;
+let xfer = null; let xTimer = null;
 const pct = (used, total) => (total > 0 ? Math.min(100, Math.max(0, (used / total) * 100)) : 0);
 const level = (p) => (p >= 90 ? 'bad' : p >= 75 ? 'warn' : '');
 function span(ms) {
@@ -28,10 +33,26 @@ export function init(deps) {
   C.$('ct-tunnel').addEventListener('click', restartTunnel);
   C.$('ct-remote').addEventListener('click', () => C.openRemote());
   C.$('ct-remote-asleep').addEventListener('click', () => C.openRemote());
+  txWire(C.$('ct-xfer'), { postJSON: C.postJSON, showToast: C.showToast, onData: (d) => { xfer = d; paintXfer(true); } });
   C.$('ct-apps').addEventListener('click', (e) => { const b = e.target.closest('[data-close]'); if (b) closeApp(b.dataset.close); });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && C.current() === 'control') load(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && C.current() === 'control') { load(); loadXfer(); } });
 }
-export function show() { paintFromHelper(); load(); }
+export function show() { paintFromHelper(); load(); loadXfer(); }
+
+async function loadXfer() {
+  clearTimeout(xTimer);
+  if (C.current() !== 'control') return;
+  try { xfer = await C.api('/api/transfers'); paintXfer(); }
+  catch { xfer = null; C.$('ct-xfer-wrap').hidden = true; } // PC asleep, or not updated yet
+  finally { if (C.current() === 'control' && document.visibilityState === 'visible') xTimer = setTimeout(loadXfer, txBusy(xfer) ? XFER_FAST_MS : REFRESH_MS); }
+}
+// Not while he is typing a size: that would wipe the box
+function paintXfer(force = false) {
+  const box = C.$('ct-xfer');
+  if (!force && box.querySelector('.tx-size:not([hidden])')) return;
+  C.$('ct-xfer-wrap').hidden = !xfer;
+  box.innerHTML = txRender(xfer, C.esc, true);
+}
 
 async function load(byHand = false) {
   clearTimeout(timer);
