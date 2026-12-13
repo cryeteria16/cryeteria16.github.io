@@ -1621,3 +1621,7 @@ body.theatre #video-card:not(.pl-on) .video-now { position: absolute; left: 0; r
 @media (max-width: 560px) { .pl-time { font-size: 12.5px; margin-left: 2px; } .pl-b { min-width: 40px; height: 40px; padding: 0 4px; } .pl-i { width: 23px; height: 23px; } .pl-vol { display: none; } .pl-big { width: 72px; height: 72px; margin: -36px 0 0 -36px; } }
 @media (prefers-reduced-motion: reduce) { .pl-top, .pl-bot, .pl-big, .pl-b, .pl-pill { transition: none; } .pl-flash.go, .pl-next { animation: none; } }
 .pl-count .pl-big { display: none; }
+/* Tiles keep their slot (13 Dec 2026, his screenshot: tiles shrunk to the size of the little film icon in his browser, not reproduced in Chromium or WebKit here). The tile, its button and its picture box are told their width outright instead of leaving it to how a browser sizes a <button>. */
+.vs-track > .vc, .vs-grid > .vc { box-sizing: border-box; width: 100%; min-width: 100%; justify-self: stretch; }
+.vc > .vc-main { box-sizing: border-box; width: 100%; min-width: 100%; }
+.vc-main > .vc-art { box-sizing: border-box; flex: none; width: 100%; min-width: 100%; }
