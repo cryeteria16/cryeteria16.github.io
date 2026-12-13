@@ -1,5 +1,5 @@
 /* The Lair, in the same look as the homepage ("IbadOS", an early-2000s home PC).
-   Day = blue bars, beige windows. Night (the bulb) = indigo and amber. The switch is shared with the homepage (js/light.js).
+   Day = blue bars, beige windows. Night (the bulb) = AMOLED black with amber (since 13 Dec 2026). The switch is shared with the homepage (js/light.js).
    Light on battery: no blur anywhere, nothing animates on its own. */
 
 :root {
@@ -31,24 +31,27 @@
   --safe-t: env(safe-area-inset-top, 0px);
 }
 [data-light="night"] {
+  /* AMOLED black (13 Dec 2026, his ask: "for night mode id rather have a proper amoled black"). Pages, windows and panels are
+     pure #000 so an OLED phone switches those pixels off; edges and the XP chrome (title bars, buttons, taskbar) are glossy
+     near-black so the early-2000s shapes still read; text and accents stay warm amber. */
   color-scheme: dark;
-  --winedge: #1a1735; --titletext: #ffe2b0; --titleshadow: #0f0c22;
-  --title: linear-gradient(180deg, #6257a6 0%, #463b82 18%, #2c2558 100%);
-  --face: #2a2646; --paper: #1e1b37; --ink: #f3e6cf; --soft: #b3a58f; --line: #463f6d; --field: #6257a6;
-  --btn: linear-gradient(180deg, #4d4479, #352e5a); --btnedge: #0f0c22; --ring: #c9873a;
-  --tabface: linear-gradient(180deg, #3a3360, #2f2952);
-  --sel: #b8742f; --seltext: #fff; --hover: #2b2650; --link: #ffc27a; --headink: #ffd9a0;
-  --bar: linear-gradient(180deg, #40386f 0%, #2c2553 14%, #1b1638 100%);
+  --winedge: #2e2e2e; --titletext: #ffd9a0; --titleshadow: #000;
+  --title: linear-gradient(180deg, #4a4a4a 0%, #2a2a2a 8%, #161616 45%, #080808 100%);
+  --face: #000; --paper: #000; --ink: #f3e6cf; --soft: #a39684; --line: #2c2c2c; --field: #4a4a4a;
+  --btn: linear-gradient(180deg, #2e2e2e, #141414 80%, #0a0a0a); --btnedge: #555; --ring: #c9873a;
+  --tabface: linear-gradient(180deg, #1e1e1e, #0c0c0c);
+  --sel: #b8742f; --seltext: #fff; --hover: #161616; --link: #ffc27a; --headink: #ffd9a0;
+  --bar: linear-gradient(180deg, #3a3a3a 0%, #1c1c1c 8%, #0a0a0a 40%, #000 100%);
   --start: linear-gradient(180deg, #ffcb85 0%, #f19c3e 10%, #de7f25 55%, #c56a1c 86%, #8f4a10 100%); --startedge: #8f4a10;
-  --tray: linear-gradient(180deg, #332b5e, #16122e); --trayedge: #0f0c22;
-  --task: linear-gradient(180deg, #4d4484, #372f66); --taskon: linear-gradient(180deg, #17132f, #262048);
-  --tip: #3b345f; --tipink: #f3e6cf; --tipedge: #6257a6;
-  --well: rgba(255, 255, 255, .09); --rule: rgba(255, 255, 255, .09); --shade: 2px 3px 12px rgba(0, 0, 0, .5);
+  --tray: linear-gradient(180deg, #2a2a2a, #050505); --trayedge: #000;
+  --task: linear-gradient(180deg, #2c2c2c, #151515); --taskon: linear-gradient(180deg, #000, #0e0e0e);
+  --tip: #0c0c0c; --tipink: #f3e6cf; --tipedge: #4a4a4a;
+  --well: rgba(255, 255, 255, .08); --rule: rgba(255, 255, 255, .1); --shade: 0 0 0 1px #1c1c1c;
   --accent: #f19c3e;
   --ok: #5fd98a; --warn: #ffc24d; --err: #ff8a80;
   --ok-bg: rgba(95, 217, 138, .15); --warn-bg: rgba(255, 194, 77, .16); --err-bg: rgba(255, 138, 128, .16);
-  --blue: #9db8ff; --blue-bg: rgba(124, 150, 255, .2); --teal: #6fe3d0; --teal-bg: rgba(80, 220, 200, .16); --violet: #c3b2ff; --violet-bg: rgba(170, 140, 255, .2);
-  --amber: #ffd27a; --amber-bg: rgba(255, 194, 77, .17); --rose: #ff9bab; --rose-bg: rgba(255, 120, 140, .17); --folder: #f1c24f; --folderedge: #7a5200; --folder-bg: rgba(247, 215, 116, .14);
+  --blue: #9db8ff; --blue-bg: rgba(124, 150, 255, .18); --teal: #6fe3d0; --teal-bg: rgba(80, 220, 200, .15); --violet: #c3b2ff; --violet-bg: rgba(170, 140, 255, .18);
+  --amber: #ffd27a; --amber-bg: rgba(255, 194, 77, .16); --rose: #ff9bab; --rose-bg: rgba(255, 120, 140, .16); --folder: #f1c24f; --folderedge: #c99a2e; --folder-bg: rgba(247, 215, 116, .12);
   --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23f3e6cf' stroke-width='3.5' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
@@ -71,7 +74,7 @@ button { background: none; border: none; cursor: pointer; touch-action: manipula
 body.signed-out .wallpaper { display: block; }
 .wallpaper::after { content: ""; position: absolute; inset: 0; opacity: 0;
   background: linear-gradient(180deg, rgba(16, 18, 52, .88) 0%, rgba(38, 30, 80, .78) 45%, rgba(110, 58, 70, .62) 80%, rgba(210, 130, 70, .5) 100%); }
-[data-light="night"] .wallpaper::after { opacity: 1; }
+[data-light="night"] .wallpaper::after { opacity: 1; background: rgba(0, 0, 0, .86); }
 
 /* Panels */
 .card { background: var(--paper); border: 1px solid var(--line); border-radius: 4px; box-shadow: 1px 1px 0 rgba(0, 0, 0, .05); }
@@ -114,9 +117,9 @@ input:focus, select:focus { border-color: var(--sel); box-shadow: 0 0 0 1px var(
 .win-title .ic { width: 16px; height: 16px; }
 .tb { flex: 0 0 auto; width: 24px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #fff; border-radius: 3px; color: #fff; font: 700 14px/1 var(--ui); text-shadow: none;
   background: linear-gradient(180deg, #ee9a7c, #d2482a 45%, #b5341a); box-shadow: inset 1px 1px 1px rgba(255, 255, 255, .35), inset -1px -1px 2px rgba(0, 0, 0, .25); }
-[data-light="night"] .tb { border-color: #a79cd8; }
+[data-light="night"] .tb { border-color: #8a8a8a; }
 .tb.tb-blue { background: linear-gradient(180deg, #8fb6f7, #2c6fe0 45%, #1d52c0); } /* like a window's other title buttons: only the lock is red */
-[data-light="night"] .tb.tb-blue { background: linear-gradient(180deg, #7d72c4, #4a3f92 45%, #362c74); }
+[data-light="night"] .tb.tb-blue { background: linear-gradient(180deg, #6a6a6a, #333 45%, #1e1e1e); }
 .tb:active { filter: brightness(.82); }
 
 /* Signed out / signed in */
@@ -522,7 +525,7 @@ body.selecting-photos .tabbar { visibility: hidden; }
 
 /* ================= Music ================= */
 :root { --lcd: #0e1c13; --lcdink: #8fe39a; --lcddim: #4f8f5c; }
-[data-light="night"] { --lcd: #120f26; --lcdink: #ffc27a; --lcddim: #a37a4c; }
+[data-light="night"] { --lcd: #000; --lcdink: #ffc27a; --lcddim: #a37a4c; }
 
 .m-list .thumb, .album-cover, .pb-art, .np-art { position: relative; }
 .m-list .thumb { color: var(--rose); }

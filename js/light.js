@@ -46,7 +46,7 @@
   function set(mode) {
     root.setAttribute('data-light', mode);
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = horizon ? (mode === 'night' ? '#000000' : '#f3f1ea') : mode === 'night' ? '#463b82' : '#0f55d0';
+    if (meta) meta.content = horizon ? (mode === 'night' ? '#000000' : '#f3f1ea') : mode === 'night' ? '#000000' : '#0f55d0';
     var lamps = document.querySelectorAll('[data-lamp]');
     for (var i = 0; i < lamps.length; i++) lamps[i].setAttribute('aria-pressed', String(mode === 'night'));
   }

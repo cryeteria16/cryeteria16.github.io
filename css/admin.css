@@ -16,14 +16,15 @@
   --mono: "Lucida Console", "Courier New", Courier, monospace;
 }
 [data-light="night"] {
+  /* AMOLED black, like The Lair (13 Dec 2026, his ask) */
   color-scheme: dark;
-  --winedge: #1a1735; --titletext: #ffe2b0; --titleshadow: #0f0c22;
-  --title: linear-gradient(180deg, #6257a6 0%, #463b82 18%, #2c2558 100%);
-  --face: #2a2646; --paper: #1e1b37; --ink: #f3e6cf; --soft: #b3a58f; --line: #463f6d; --field: #6257a6;
-  --btn: linear-gradient(180deg, #4d4479, #352e5a); --btnedge: #0f0c22; --ring: #c9873a;
-  --tbtn: linear-gradient(180deg, #6c60b0, #40367a); --tbedge: #a79cd8;
+  --winedge: #2e2e2e; --titletext: #ffd9a0; --titleshadow: #000;
+  --title: linear-gradient(180deg, #4a4a4a 0%, #2a2a2a 8%, #161616 45%, #080808 100%);
+  --face: #000; --paper: #000; --ink: #f3e6cf; --soft: #a39684; --line: #2c2c2c; --field: #4a4a4a;
+  --btn: linear-gradient(180deg, #2e2e2e, #141414 80%, #0a0a0a); --btnedge: #555; --ring: #c9873a;
+  --tbtn: linear-gradient(180deg, #6a6a6a, #333 45%, #1e1e1e); --tbedge: #8a8a8a;
   --sel: #b8742f; --link: #ffc27a; --headink: #ffd9a0;
-  --well: rgba(255, 255, 255, .09); --rule: rgba(255, 255, 255, .09);
+  --well: rgba(255, 255, 255, .08); --rule: rgba(255, 255, 255, .1);
   --accent: #f19c3e;
   --ok: #5fd98a; --warn: #ffc24d; --err: #ff8a80;
 }
