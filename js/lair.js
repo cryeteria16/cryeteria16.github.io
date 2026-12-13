@@ -657,7 +657,7 @@ const shareUrl = (id) => `${location.origin}/share#${id}`;
 const SHARE_WHAT = {
   file: 'Anyone with the link can download this file.',
   folder: 'Anyone with the link can see what is in this folder and download it.',
-  drop: "Anyone with the link can send files into this folder. They can't see what is in it. Files count toward your 300 GB.",
+  drop: "Anyone with the link can send files into this folder. They can't see what is in it. Files count toward your Lair storage.",
 };
 const runsOut = (s) => (s.expires ? `until ${new Date(s.expires).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : 'with no end date');
 function makeShare(item, kind) {
