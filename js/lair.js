@@ -1063,11 +1063,12 @@ let phSeg = 'all';           // which tab of the switch: all | site
 let phItems = [];            // what's shown, in order
 let phNext = null; let phLoading = false; let phTotal = 0;
 let phCounts = null;         // { photos, videos } from the PC (older PCs send only the total)
-const ph = { kind: '', dir: '', hidden: false }; // filter button, open folder, Hidden (js/gallery.js)
-const GALLERY_JS = './gallery.js?v=1'; let gal = null; let galReady = null;
+const ph = { kind: '', dir: '', hidden: false, zoom: 'all', cards: false }; // filter button, open folder, Hidden (js/gallery.js)
+const GALLERY_JS = './gallery.js?v=2'; let gal = null; let galReady = null;
 const phQuery = () => { const q = new URLSearchParams({ view: ph.hidden ? 'hidden' : phView }); if (ph.dir) q.set('dir', ph.dir); if (ph.kind) q.set('kind', ph.kind); return q; };
 let phFrom = '';             // "2023-07" after Jump to: the Library starts at that month
 let selecting = false; const selected = new Set();
+const dayName = (ymd) => new Date(`${ymd}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const monthName = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }); };
 const takenWhen = (t) => { const hm = /T(\d{2}:\d{2})/.exec(t || ''); return `${takenLabel(t)}${hm ? `, ${hm[1]}` : ''}`; }; // the clock time it was taken, as the camera wrote it
 const takenLabel = (t) => { if (!t) return ''; const [y, m, d] = t.slice(0, 10).split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); };
@@ -1084,9 +1085,9 @@ function initPhotos() {
   $('site-add').addEventListener('click', () => $('site-input').click());
   $('site-input').addEventListener('change', (e) => { uploadToSite([...e.target.files]); e.target.value = ''; });
   // Load more as you scroll near the bottom
-  new IntersectionObserver((es) => { if (es[0].isIntersecting && phNext && !phLoading && current === 'photos' && phSeg !== 'site') loadPhotos(true); }, { rootMargin: '600px' }).observe($('photos-more'));
+  new IntersectionObserver((es) => { if (es[0].isIntersecting && phNext && !phLoading && !ph.cards && current === 'photos' && phSeg !== 'site') loadPhotos(true); }, { rootMargin: '600px' }).observe($('photos-more'));
   galReady = import(GALLERY_JS).then((m) => {
-    m.init({ $, api, edge, esc, icon, PC: TUNNEL_URL, openSheet, showToast, isPerson, ph, query: phQuery, from: () => phFrom, setFrom: (v) => { phFrom = v; },
+    m.init({ $, api, edge, esc, icon, PC: TUNNEL_URL, openSheet, showToast, isPerson, ph, cancelSelect: () => { if (selecting) setSelecting(false); }, query: phQuery, from: () => phFrom, setFrom: (v) => { phFrom = v; },
       reload: () => loadPhotos(false), clear: () => { phToken++; phItems = []; phNext = null; $('photos-grid').innerHTML = ''; $('photos-sub').textContent = ''; paintPhotoFoot(); } });
     gal = m; if (phSeg === 'all' && phItems.length) m.scrub(true);
   }).catch(() => {});
@@ -1095,6 +1096,7 @@ function initPhotos() {
 
 function setSeg(seg) {
   phSeg = seg; phFrom = ''; ph.dir = ''; ph.hidden = false;
+  gal?.reset();
   $('photos-jump').hidden = seg !== 'all';
   $('photos-folders').hidden = seg !== 'folders'; $('photos-filters').hidden = seg !== 'all';
   if (seg !== 'all') gal?.scrub(false);
@@ -1163,12 +1165,14 @@ function appendPhotos(items) {
   const grid = $('photos-grid');
   let monthGrid = grid.lastElementChild?.classList.contains('ph-grid') ? grid.lastElementChild : null;
   let curMonth = monthGrid?.dataset.month || '';
+  const days = ph.zoom === 'days';
   const frag = document.createDocumentFragment();
   for (const it of items) {
-    const ym = (it.taken || '').slice(0, 7);
+    const ym = (it.taken || '').slice(0, days ? 10 : 7); // Days: a heading per day, as on an iPhone
     if (ym !== curMonth || !monthGrid) {
       curMonth = ym;
-      const h = document.createElement('h2'); h.className = 'ph-month'; h.textContent = ym ? monthName(ym) : 'Undated';
+      const h = document.createElement('h2'); h.className = 'ph-month'; h.textContent = !ym ? 'Undated' : days && ym.length === 10 ? dayName(ym) : monthName(ym.slice(0, 7));
+      if (days && ym.length === 10) { const w = document.createElement('small'); w.textContent = new Date(`${ym}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }); h.appendChild(w); }
       monthGrid = document.createElement('div'); monthGrid.className = 'ph-grid'; monthGrid.dataset.month = ym;
       frag.append(h, monthGrid);
     }

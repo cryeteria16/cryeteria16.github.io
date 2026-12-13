@@ -3,7 +3,7 @@
 // folders of the Gallery as a tree, each with who it is shared with, and Hidden (a folder named Hidden in Photos
 // that only he sees). Loaded by lair.js the first time the Gallery opens. PC side: lair-server photos.js
 // (/api/photos/list and /months take ?kind= ?dir= ?view=hidden, /api/photos/folders). An older PC ignores them.
-let D; let years = []; let months = []; let scrubKey = ''; let folder = { dir: '', hidden: false };
+let D; let level = 'all'; let dens = 1; let cardsToken = 0; let years = []; let months = []; let scrubKey = ''; let folder = { dir: '', hidden: false };
 
 const KINDS = [['', 'All'], ['photo', 'Photos'], ['video', 'Videos'], ['shot', 'Screenshots']];
 const TOP = { Backups: 'Phone backups' };
@@ -18,8 +18,10 @@ export function init(deps) {
     const b = e.target.closest('[data-kind]'); if (!b || b.dataset.kind === D.ph.kind) return;
     D.ph.kind = b.dataset.kind;
     box.querySelectorAll('[data-kind]').forEach((x) => x.classList.toggle('on', x === b));
-    D.setFrom(''); D.reload(); window.scrollTo(0, 0);
+    if (D.ph.cards) drawCards(); else { D.setFrom(''); D.reload(); }
+    window.scrollTo(0, 0);
   });
+  initZoom(box);
   const s = D.$('ph-scrub');
   let dragging = false;
   const yearAt = (y) => { const els = [...s.querySelectorAll('[data-y]')]; return els.find((el) => { const r = el.getBoundingClientRect(); return y >= r.top && y < r.bottom; }) || (els.length && y < els[0].getBoundingClientRect().top ? els[0] : els[els.length - 1]); };
@@ -30,6 +32,7 @@ export function init(deps) {
     if (!dragging) return; dragging = false; D.$('ph-scrub-tip').hidden = true;
     const el = e.type === 'pointerup' ? yearAt(e.clientY) : null; if (!el) return mark(null);
     const first = months.find((m) => m.ym.startsWith(el.dataset.y)); if (!first) return;
+    if (D.ph.cards) { mark(el); document.getElementById(`phy-${el.dataset.y}`)?.scrollIntoView({ block: 'start' }); return; }
     D.setFrom(first.ym === months[0].ym ? '' : first.ym); D.reload(); window.scrollTo(0, 0);
   };
   s.addEventListener('pointerup', end); s.addEventListener('pointercancel', end);
@@ -53,9 +56,102 @@ export async function scrub(show) {
   s.querySelectorAll('[data-y]').forEach((el) => el.classList.toggle('on', el.dataset.y === cur));
 }
 
+// ---------- zoom: Years, Months, Days, All (13 Dec 2026, his ask: "add zoom to the gallery ... more like the photos app on iphone") ----------
+// Years and Months are big cards (a picture, the name, how many) drawn from /api/photos/months, which gives each month a
+// cover since that day (an older PC gives none: the cards are plain). Days and All are the grid itself: a heading per
+// day or per month, and four tile sizes. − and + (also a pinch, or Ctrl + the wheel) walk through all of it in one line:
+// Years · Months · All small ... All large.
+const LEVELS_Z = [['years', 'Years'], ['months', 'Months'], ['days', 'Days'], ['all', 'All']];
+const monthOf = (ym, month = 'long') => new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1)).toLocaleDateString('en-GB', { month, timeZone: 'UTC' });
+function paintZoom() {
+  document.querySelectorAll('#ph-zoom [data-level]').forEach((b) => { const on = b.dataset.level === level; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  const g = D.$('photos-grid'); g.classList.remove('z0', 'z1', 'z2', 'z3'); g.classList.add(`z${dens}`); g.classList.toggle('days', level === 'days');
+  const out = document.querySelector('#ph-zoom [data-z="-1"]'); const inn = document.querySelector('#ph-zoom [data-z="1"]');
+  if (out) out.disabled = level === 'years'; if (inn) inn.disabled = !D.ph.cards && dens === 0;
+}
+// back to the plain Library without loading anything (another section, a folder)
+export function reset() {
+  if (!D) return;
+  level = 'all'; D.ph.zoom = 'all'; D.ph.cards = false; cardsToken++;
+  D.$('ph-levels').hidden = true; D.$('ph-levels').innerHTML = '';
+  paintZoom();
+}
+const again = (el) => { el.classList.remove('zin'); void el.offsetWidth; el.classList.add('zin'); };
+export function setLevel(l, from = '', year = '') {
+  level = l; D.ph.zoom = l; D.ph.cards = l === 'years' || l === 'months';
+  const grid = D.$('photos-grid'); const box = D.$('ph-levels');
+  grid.hidden = D.ph.cards; box.hidden = !D.ph.cards;
+  D.$('photos-jump').hidden = D.ph.cards; if (!D.isPerson()) D.$('photos-select').hidden = D.ph.cards;
+  paintZoom();
+  if (D.ph.cards) { D.cancelSelect(); D.$('photos-foot').hidden = true; again(box); drawCards(year); }
+  else { cardsToken++; D.setFrom(from); again(grid); D.reload(); window.scrollTo(0, 0); }
+}
+async function drawCards(year = '') {
+  const box = D.$('ph-levels'); const mine = ++cardsToken;
+  if (!box.innerHTML) box.innerHTML = '<p class="ph-empty">Loading…</p>';
+  await scrub(true);
+  if (mine !== cardsToken || !D.ph.cards) return;
+  D.$('ph-scrub').hidden = level !== 'months' || years.length < 2;
+  const ms = months.filter((m) => /^\d{4}-\d{2}$/.test(m.ym));
+  if (!ms.length) { box.innerHTML = '<p class="ph-empty">Nothing here.</p>'; return; }
+  const pic = (m, big) => (m && (m.big || m.cover) ? `<img src="${D.esc(D.PC + ((big ? m.big : m.cover) || m.cover || m.big))}" alt="" loading="lazy" decoding="async">` : '');
+  const byYear = new Map(); for (const m of ms) { const y = m.ym.slice(0, 4); (byYear.get(y) || byYear.set(y, []).get(y)).push(m); }
+  if (level === 'years') {
+    box.innerHTML = `<div class="phc-grid phc-years">${[...byYear].map(([y, list]) => `<button class="phc" data-year="${y}" aria-label="${y}, ${n(list.reduce((a, m) => a + m.n, 0))} items">${D.icon('photos')}${pic(list.find((m) => m.big || m.cover), true)}<span class="phc-t">${y}</span><span class="phc-n">${n(list.reduce((a, m) => a + m.n, 0))}</span></button>`).join('')}</div>`;
+  } else {
+    box.innerHTML = [...byYear].map(([y, list]) => `<h2 class="ph-month phc-y" id="phy-${y}">${y}<small>${n(list.reduce((a, m) => a + m.n, 0))}</small></h2><div class="phc-grid phc-months">${list.map((m) => `<button class="phc" data-ym="${m.ym}" aria-label="${monthOf(m.ym)} ${y}, ${n(m.n)} items">${D.icon('photos')}${pic(m)}<span class="phc-t">${monthOf(m.ym)}</span><span class="phc-n">${n(m.n)}</span></button>`).join('')}</div>`).join('');
+  }
+  const at = year && document.getElementById(`phy-${year}`);
+  if (at) at.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
+}
+// one step closer (+1) or further away (−1)
+function step(dir) {
+  if (level === 'years') { if (dir > 0) setLevel('months'); return; }
+  if (level === 'months') { if (dir > 0) { dens = 3; keep(); setLevel('all'); } else setLevel('years'); return; }
+  const next = dens - dir;
+  if (next < 0) return;
+  if (next > 3) { const top = [...document.querySelectorAll('#photos-grid .ph-grid')].find((g) => g.getBoundingClientRect().bottom > 140); setLevel('months', '', (top?.dataset.month || '').slice(0, 4)); return; }
+  // the photo at the top of the screen stays where it is while the tiles change size
+  const mark = [...document.querySelectorAll('#photos-grid .ph')].find((t) => t.getBoundingClientRect().bottom > 120); const was = mark?.getBoundingClientRect().top;
+  dens = next; keep(); paintZoom();
+  if (mark) window.scrollBy(0, mark.getBoundingClientRect().top - was);
+}
+const keep = () => { try { localStorage.setItem('lair.gal.z', String(dens)); } catch { /* private mode */ } };
+function initZoom(box) {
+  const saved = Number(localStorage.getItem('lair.gal.z')); if ([0, 1, 2, 3].includes(saved) && localStorage.getItem('lair.gal.z') !== null) dens = saved;
+  const z = document.createElement('span'); z.className = 'ph-zoom'; z.id = 'ph-zoom';
+  z.innerHTML = `<button class="pill-btn ph-zb" data-z="-1" aria-label="Zoom out" title="Zoom out">−</button>${LEVELS_Z.map(([k, label]) => `<button class="pill-btn" data-level="${k}">${label}</button>`).join('')}<button class="pill-btn ph-zb" data-z="1" aria-label="Zoom in" title="Zoom in">+</button>`;
+  box.appendChild(z);
+  z.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.z) step(Number(b.dataset.z)); else if (b.dataset.level !== level) setLevel(b.dataset.level);
+  });
+  D.$('ph-levels').addEventListener('click', (e) => {
+    const b = e.target.closest('.phc'); if (!b) return;
+    if (b.dataset.year) setLevel('months', '', b.dataset.year);
+    else setLevel('days', b.dataset.ym === months[0]?.ym ? '' : b.dataset.ym);
+  });
+  // a pinch (two fingers) or Ctrl + the wheel (a trackpad pinch on a computer) zooms the Gallery, not the page
+  let d0 = 0; let last = 0;
+  const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  for (const el of [D.$('photos-grid'), D.$('ph-levels')]) {
+    el.addEventListener('touchstart', (e) => { if (e.touches.length === 2) d0 = dist(e.touches); }, { passive: true });
+    el.addEventListener('touchmove', (e) => {
+      if (e.touches.length !== 2 || !d0) return;
+      e.preventDefault();
+      const r = dist(e.touches) / d0; if (Date.now() - last < 320) return;
+      if (r > 1.3) { last = Date.now(); d0 = dist(e.touches); step(1); } else if (r < 0.77) { last = Date.now(); d0 = dist(e.touches); step(-1); }
+    }, { passive: false });
+    el.addEventListener('touchend', () => { d0 = 0; }, { passive: true });
+    el.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); if (Date.now() - last < 260) return; last = Date.now(); step(e.deltaY < 0 ? 1 : -1); }, { passive: false });
+  }
+  paintZoom();
+}
+
 // ---------- Folders ----------
 export async function openFolder(dir, hidden = false) {
   folder = { dir, hidden };
+  reset();
   const box = D.$('photos-folders');
   const inside = !!dir || hidden;
   D.ph.dir = dir; D.ph.hidden = hidden; D.setFrom('');

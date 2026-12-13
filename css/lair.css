@@ -1625,3 +1625,48 @@ body.theatre #video-card:not(.pl-on) .video-now { position: absolute; left: 0; r
 .vs-track > .vc, .vs-grid > .vc { box-sizing: border-box; width: 100%; min-width: 100%; justify-self: stretch; }
 .vc > .vc-main { box-sizing: border-box; width: 100%; min-width: 100%; }
 .vc-main > .vc-art { box-sizing: border-box; flex: none; width: 100%; min-width: 100%; }
+
+/* ---------- Gallery zoom: Years, Months, Days, All (js/gallery.js; 13 Dec 2026, his ask: "add zoom ... more like the photos app on iphone") ---------- */
+.ph-filters { align-items: center; }
+.ph-zoom { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.ph-zoom .ph-zb { width: 30px; padding: 0; justify-content: center; font-size: 17px; line-height: 1; }
+.ph-zoom .pill-btn:disabled { opacity: .4; cursor: default; }
+#photos-grid, #ph-levels { touch-action: pan-y; }
+/* tile sizes: z0 large ... z3 tiny (z1 is the size it always had) */
+.ph-wrap.z0 .ph-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ph-wrap.z2 .ph-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.ph-wrap.z3 .ph-grid { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 1px; }
+.ph-wrap.z2 .ph-badge, .ph-wrap.z3 .ph-badge { width: 14px; height: 14px; right: 3px; bottom: 3px; } .ph-wrap.z2 .ph-badge .ic, .ph-wrap.z3 .ph-badge .ic { width: 8px; height: 8px; }
+.ph-wrap.z3 .ph-badge { display: none; }
+.ph-wrap.z3 .ph-month { padding-top: 10px; font-size: 14px; }
+.ph-wrap.days .ph-month { display: flex; align-items: baseline; gap: 2px; }
+.ph-levels { margin-top: 2px; }
+.phc-grid { display: grid; gap: 8px; }
+.phc-years { grid-template-columns: minmax(0, 1fr); }
+.phc-months { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.phc { position: relative; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; min-width: 0; padding: 0; aspect-ratio: 16 / 10; overflow: hidden; background: var(--well); color: var(--violet); border: 1px solid var(--field); box-shadow: 1px 1px 0 rgba(0, 0, 0, .12); cursor: pointer; }
+.phc-months .phc { aspect-ratio: 1; }
+.phc > .ic { width: 30px; height: 30px; }
+.phc img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.phc::after { content: ""; position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: linear-gradient(rgba(0, 0, 0, .5) 0, rgba(0, 0, 0, 0) 38%, rgba(0, 0, 0, 0) 66%, rgba(0, 0, 0, .5) 100%); pointer-events: none; }
+.phc-t, .phc-n { position: absolute; z-index: 1; left: 12px; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, .7); }
+.phc-t { top: 9px; font: 700 22px var(--head); }
+.phc-years .phc-t { font-size: 30px; }
+.phc-n { bottom: 8px; font-size: 12.5px; font-weight: 600; }
+.phc-y { scroll-margin-top: 110px; }
+.phc:focus-visible { outline: 2px solid var(--sel); outline-offset: 2px; }
+@media (min-width: 760px) {
+  .ph-wrap.z0 .ph-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+  .ph-wrap.z2 .ph-grid { grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 3px; }
+  .ph-wrap.z3 .ph-grid { grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 2px; }
+  .phc-years { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .phc-months { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+}
+@media (min-width: 1300px) { .phc-years { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+:root[data-glass] .phc { border: 0; border-radius: 16px; box-shadow: none; background: var(--glass-2); color: var(--soft); }
+:root[data-glass] .phc-t { font-family: inherit; font-weight: 700; letter-spacing: -.01em; }
+:root[data-glass] .ph-zoom .pill-btn.on { background: var(--solid-on); color: var(--solid-ink); }
+@keyframes ph-zin { from { opacity: 0; transform: scale(.975); } to { opacity: 1; transform: none; } }
+:root[data-glass] .ph-wrap.zin, :root[data-glass] .ph-levels.zin { animation: ph-zin .32s cubic-bezier(.2, .8, .2, 1); transform-origin: 50% 120px; }
+@media (hover: hover) { :root[data-glass] .phc { transition: transform .25s cubic-bezier(.2, .8, .2, 1); } :root[data-glass] .phc:hover { transform: scale(1.02); } :root[data-glass] .phc img { transition: transform .4s ease; } }
+@media (prefers-reduced-motion: reduce) { :root[data-glass] .ph-wrap.zin, :root[data-glass] .ph-levels.zin { animation: none; } :root[data-glass] .phc { transition: none; } }
