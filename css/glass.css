@@ -293,3 +293,12 @@
 :root[data-glass] .vc-bar { height: 3px; margin-top: -5px; padding: 0; border: 0; border-radius: 0 0 2px 2px; background: rgba(255, 255, 255, .25); position: relative; z-index: 1; }
 :root[data-glass] .vc-here { border: 0; border-radius: 50%; background: rgba(0, 0, 0, .6); }
 :root[data-glass] .vc-count { border: 0; border-radius: 99px; background: rgba(0, 0, 0, .65); color: #fff; }
+
+/* My Computer (Grab from PC): the Explorer bits as glass */
+:root[data-glass] .pc-addr { border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass-2); padding: 4px 5px 4px 14px; }
+:root[data-glass] .pc-addr-box { border: 0; border-radius: 999px; background: transparent; box-shadow: none; }
+:root[data-glass] .pc-up { border-radius: 999px; }
+:root[data-glass] .pc-group { padding: 4px 14px 2px; background: none; color: var(--soft); font-family: inherit; font-weight: 600; letter-spacing: .02em; }
+:root[data-glass] .pc-jobs { border: 1px solid var(--glass-edge); border-radius: 18px; background: var(--glass-shine), var(--glass); box-shadow: var(--glass-shadow); overflow: hidden; }
+:root[data-glass] .pc-jobs-head { background: none; color: var(--ink); text-shadow: none; font-family: inherit; }
+:root[data-glass] .thumb.pc-drive { border: 0; background: var(--glass-2); }

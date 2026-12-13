@@ -1170,3 +1170,32 @@ body.h-editing #view-home .home-main > [data-hk]:not([hidden])::before {
 .letter-card { padding: 16px 18px; margin: 14px 0; }
 .letter-card h3 { margin: 0 0 8px; font-size: 15px; }
 .letter-card p { margin: 0; white-space: pre-wrap; line-height: 1.55; }
+
+/* ---------- My Computer, Grab from PC (13 Dec 2026, js/pcfiles.js): Windows XP Explorer, an Address bar with Up, and
+   My Computer's "Places" and "Hard Disk Drives" groups with each drive's free space ---------- */
+.pc-addr { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; padding: 4px 5px 4px 8px; border: 1px solid var(--line); border-radius: 2px; background: var(--face); }
+.pc-addr-label { font-size: 12.5px; color: var(--soft); }
+.pc-addr-box { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px; border: 1px solid var(--field); background: var(--paper); box-shadow: inset 1px 1px 2px rgba(0, 0, 0, .14); font-size: 13.5px; }
+#pc-addr-ic { display: flex; color: var(--folderedge); } #pc-addr-ic .ic { width: 17px; height: 17px; }
+.pc-addr-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; direction: rtl; text-align: left; } /* a long path keeps its end in view */
+.pc-up { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 10px; }
+.pc-up .ic { width: 16px; height: 16px; color: var(--ok); }
+.pc-up:disabled .ic { color: inherit; }
+.pc-tools .search { flex: 1; margin: 0; }
+.pc-group { margin: 14px 2px 4px; padding: 0 0 4px; font: 700 13.5px/1.3 var(--head); color: var(--headink); background: linear-gradient(90deg, var(--field), transparent 85%) left bottom / 100% 1px no-repeat; }
+.pc-group:first-child { margin-top: 2px; }
+.pc-list .pc-group + .item::before { display: none; }
+.thumb.pc-drive { color: var(--soft); background: var(--paper); border: 1px solid var(--line); }
+.pc-dbar { width: min(240px, 100%); height: 11px; margin-top: 4px; }
+.pc-dbar.full .bar-fill { background: var(--err); }
+.pc-list .item-text { min-width: 0; }
+.pc-list > .empty { margin: 14px 4px; }
+.pc-jobs { margin: 0 0 12px; border: 2px solid var(--winedge); border-radius: 3px 3px 0 0; background: var(--paper); }
+.pc-jobs-head { display: flex; align-items: center; gap: 7px; min-height: 26px; padding: 3px 8px; background: var(--title); color: var(--titletext); font: 700 13px/1.2 var(--head); text-shadow: 1px 1px 0 var(--titleshadow); }
+.pc-jobs-head .ic { width: 15px; height: 15px; }
+.pc-job { display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
+.pc-job + .pc-job { border-top: 1px solid var(--rule); }
+.pc-job-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pc-job-text .item-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-job.done .item-meta { color: var(--ok); } .pc-job.failed .item-meta { color: var(--err); }
+.pc-job .bar { height: 11px; }

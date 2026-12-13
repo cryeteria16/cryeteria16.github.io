@@ -147,7 +147,7 @@ const may = (area) => !isPerson() || (who.areas || []).includes(area) || (area =
 const VIEW_AREA = { photos: 'photos', videos: 'movies', documents: 'documents', music: 'music' };
 const DESK_VIEWS = ['calendar', 'board', 'wishlist']; // his own desk things (js/desk.js), owner only
 const BOOK_VIEWS = ['books', 'reader']; // his ebooks (js/books.js), owner only
-const viewAllowed = (v) => (v === 'radar' || v === 'drives' || v === 'control' || DESK_VIEWS.includes(v) || BOOK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
+const viewAllowed = (v) => (v === 'radar' || v === 'drives' || v === 'control' || v === 'pc' || DESK_VIEWS.includes(v) || BOOK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
 function applyWho() {
   document.body.classList.toggle('person', isPerson());
   for (const a of ['photos', 'files', 'movies', 'documents', 'music']) document.body.classList.toggle(`no-${a}`, !may(a));
@@ -187,7 +187,7 @@ async function checkWho() {
 }
 
 // ================= navigation =================
-const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', 'search', 'drives', 'control', ...DESK_VIEWS, ...BOOK_VIEWS];
+const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', 'search', 'drives', 'control', 'pc', ...DESK_VIEWS, ...BOOK_VIEWS];
 const onOpen = {}; // view -> run once when first shown
 let current = 'home';
 document.body.dataset.view = 'home'; // css/lair.css widens Home for the widget columns
@@ -208,6 +208,7 @@ function openView(target) {
   if (target === 'music' && music) music.shown();
   if (DESK_VIEWS.includes(target)) loadDesk().then((m) => { if (current === target) m.show(target); }).catch(() => showToast('Could not open that. Check your connection.', 'error'));
   if (target === 'control') loadControl().then((m) => { if (current === 'control') m.show(); }).catch(() => showToast('Could not open the Control room. Check your connection.', 'error'));
+  if (target === 'pc') loadPc().then((m) => { if (current === 'pc') m.show(); }).catch(() => showToast('Could not open My Computer. Check your connection.', 'error'));
   if (target === 'drives') loadDrives().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Drives. Check your connection.', 'error'));
   if (BOOK_VIEWS.includes(target)) loadBooks().then((m) => { if (current === target) m.show(target); }).catch(() => showToast('Could not open Books. Check your connection.', 'error'));
   if (target === 'search') { const q = searchWant; searchWant = undefined; loadSearch().then((m) => { if (current === 'search') m.show(q); }).catch(() => showToast('Could not open Search. Check your connection.', 'error')); }
@@ -738,7 +739,7 @@ function showLightboxItem() {
   $('lb-original').querySelector('span').textContent = item.kind === 'video' ? 'Download' : 'Original';
   $('lb-original').onclick = () => window.open(TUNNEL_URL + item.url, '_blank', 'noopener');
   // others: Delete only on a Vault folder they may change (a photo opened from Search may be the owner's; Dec 2026)
-  $('lb-delete').hidden = isPerson() && (lbSource !== 'vault' || driveCan !== 'edit');
+  $('lb-delete').hidden = lbSource === 'pc' || (isPerson() && (lbSource !== 'vault' || driveCan !== 'edit')); // nothing on the PC is deleted from My Computer
   $('lb-delete').onclick = async () => {
     if (!(await deleteItem(item, lbSource === 'photos' ? () => photosRemoved([item.path]) : undefined))) return;
     lbList.splice(lbIndex, 1);
@@ -2122,6 +2123,18 @@ function loadControl() {
   return controlReady;
 }
 
+// ================= My Computer, Grab from PC (its own file, js/pcfiles.js, loaded the first time it is opened) =================
+const PC_JS = './pcfiles.js?v=1';
+let pcReady = null;
+function loadPc() {
+  pcReady ||= import(PC_JS).then((m) => {
+    m.init({ $, esc, icon, fmtBytes, when: whenLabel, PC: TUNNEL_URL, api, postJSON, showToast, actionSheet, openLightbox, openFolder, current: () => current });
+    return m;
+  });
+  pcReady.catch(() => { pcReady = null; });
+  return pcReady;
+}
+
 const DRIVES_JS = './drives.js?v=4';
 let drivesReady = null; let drivesMod = null;
 function loadDrives() {
@@ -2158,7 +2171,7 @@ function driveFromHash() {
 window.addEventListener('hashchange', () => { if (booted) driveFromHash(); });
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=8';
+const SEARCH_JS = './search.js?v=9';
 let searchReady = null; let searchWant;
 function loadSearch() {
   searchReady ||= import(SEARCH_JS).then((m) => {
@@ -2217,7 +2230,7 @@ paintBooksTile();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, ...mine] });
   }).catch(() => {});
 }
 
