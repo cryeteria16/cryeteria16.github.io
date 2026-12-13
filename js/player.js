@@ -1,0 +1,164 @@
+// The Watchables player (13 Dec 2026, his ask: "a proper player ... i want watchables to be cinematic").
+// Horizon only, and not on iPhone (it always opens a video in its own full-screen player; Classic keeps the plain one).
+// The video fills the window on black. Over it: the name and Back at the top; at the bottom a line to drag through the
+// film, play, 10 s back and on, sound, the time, subtitles, speed, next episode, full screen. They fade after 3 s
+// without the pointer. Keys: Space or K play, arrows 10 s and sound, F full screen, M mute, C subtitles, N next,
+// Esc leaves. When an episode ends the next one counts down from 8 and can be stopped.
+// Only opacity moves. No blur. js/lair.js owns the <video> (source, subtitles, saving the place); this file only drives it.
+
+const I = {
+  play: '<svg viewBox="0 0 24 24" class="pl-i fill"><path d="M7 4.5v15l13-7.5z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" class="pl-i fill"><path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z"/></svg>',
+  back: '<svg viewBox="0 0 24 24" class="pl-i"><path d="M15 5l-7 7 7 7"/></svg>',
+  rew: '<svg viewBox="0 0 24 24" class="pl-i"><path d="M12 5a7.5 7.5 0 1 1-7.1 5.1"/><path d="M12 2.2L8.6 5 12 7.8"/><text x="12" y="15.6" text-anchor="middle" class="pl-n">10</text></svg>',
+  fwd: '<svg viewBox="0 0 24 24" class="pl-i"><path d="M12 5a7.5 7.5 0 1 0 7.1 5.1"/><path d="M12 2.2L15.4 5 12 7.8"/><text x="12" y="15.6" text-anchor="middle" class="pl-n">10</text></svg>',
+  vol: '<svg viewBox="0 0 24 24" class="pl-i"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></svg>',
+  mute: '<svg viewBox="0 0 24 24" class="pl-i"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>',
+  cc: '<svg viewBox="0 0 24 24" class="pl-i"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M10.5 10.6a2.2 2.2 0 1 0 0 2.8M17 10.6a2.2 2.2 0 1 0 0 2.8"/></svg>',
+  next: '<svg viewBox="0 0 24 24" class="pl-i fill"><path d="M5 5v14l10-7zM17 5h2.5v14H17z"/></svg>',
+  full: '<svg viewBox="0 0 24 24" class="pl-i"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+  small: '<svg viewBox="0 0 24 24" class="pl-i"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
+};
+const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
+const clock = (s) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
+
+// Can this device use it? (lair.js asks before loading nothing more)
+export const fits = () => document.documentElement.hasAttribute('data-glass') && !/iPhone|iPod/.test(navigator.userAgent);
+
+let P = null; // the one player
+
+export function attach({ card, video, onClose, onNext, esc }) {
+  if (P) return P;
+  const ui = document.createElement('div'); ui.className = 'pl'; ui.innerHTML = `
+    <div class="pl-top"><button class="pl-b pl-back" data-a="close" aria-label="Back to Watchables">${I.back}</button><div class="pl-names"><b class="pl-title"></b><span class="pl-sub"></span></div></div>
+    <button class="pl-big" data-a="play" aria-label="Play or pause">${I.play}</button>
+    <div class="pl-wait" hidden><i></i></div>
+    <div class="pl-flash" aria-hidden="true"></div>
+    <div class="pl-next" hidden><span class="pl-next-k">Next episode in <b class="pl-next-n">8</b></span><b class="pl-next-t"></b><span class="pl-next-b"><button class="pl-pill on" data-a="next-now">${I.play}Play now</button><button class="pl-pill" data-a="next-stop">Cancel</button></span></div>
+    <div class="pl-bot">
+      <div class="pl-line" role="slider" tabindex="0" aria-label="Place in the video" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="pl-buf"></i><i class="pl-done"></i><i class="pl-knob"></i><span class="pl-tip" hidden></span></div>
+      <div class="pl-row">
+        <button class="pl-b" data-a="play" aria-label="Play or pause">${I.play}</button>
+        <button class="pl-b" data-a="rew" aria-label="Back 10 seconds">${I.rew}</button>
+        <button class="pl-b" data-a="fwd" aria-label="On 10 seconds">${I.fwd}</button>
+        <span class="pl-vol"><button class="pl-b" data-a="mute" aria-label="Sound">${I.vol}</button><input class="pl-vol-in" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume"></span>
+        <span class="pl-time"><b class="pl-now">0:00</b> / <span class="pl-all">0:00</span></span>
+        <span class="pl-gap"></span>
+        <button class="pl-b pl-nextb" data-a="next" aria-label="Next episode" hidden>${I.next}</button>
+        <button class="pl-b pl-ccb" data-a="cc" aria-label="Subtitles" hidden>${I.cc}</button>
+        <button class="pl-b pl-speed" data-a="speed" aria-label="Speed">1×</button>
+        <button class="pl-b" data-a="full" aria-label="Full screen">${I.full}</button>
+      </div>
+    </div>`;
+  card.appendChild(ui);
+  const q = (c) => ui.querySelector(c);
+  const line = q('.pl-line'); const tip = q('.pl-tip');
+  let hideT = 0; let dragging = false; let countT = 0; let nextUp = null; let has = false;
+
+  const show = () => { card.classList.add('pl-show'); clearTimeout(hideT); if (!video.paused && !dragging && q('.pl-next').hidden) hideT = setTimeout(() => card.classList.remove('pl-show'), 3000); };
+  const flash = (html) => { const f = q('.pl-flash'); f.innerHTML = html; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); };
+  const paint = () => {
+    const d = video.duration || 0; const t = dragging ? P._dragT : video.currentTime || 0;
+    q('.pl-done').style.width = q('.pl-knob').style.left = d ? `${Math.min(100, (t / d) * 100)}%` : '0%';
+    let end = 0; for (let i = 0; i < video.buffered.length; i++) if (video.buffered.start(i) <= t + 1) end = Math.max(end, video.buffered.end(i));
+    q('.pl-buf').style.width = d ? `${Math.min(100, (end / d) * 100)}%` : '0%';
+    q('.pl-now').textContent = clock(t); q('.pl-all').textContent = clock(d);
+    line.setAttribute('aria-valuenow', d ? Math.round((t / d) * 100) : 0); line.setAttribute('aria-valuetext', `${clock(t)} of ${clock(d)}`);
+  };
+  const state = () => {
+    const on = !video.paused && !video.ended;
+    ui.querySelectorAll('[data-a="play"]').forEach((b) => { b.innerHTML = on ? I.pause : I.play; });
+    card.classList.toggle('pl-paused', !on);
+    q('[data-a="mute"]').innerHTML = video.muted || !video.volume ? I.mute : I.vol; q('.pl-vol-in').value = video.muted ? 0 : video.volume;
+    q('[data-a="full"]').innerHTML = isFull() ? I.small : I.full;
+    const tracks = [...video.textTracks].filter((t) => t.kind === 'subtitles' || t.kind === 'captions');
+    q('.pl-ccb').hidden = !tracks.length; q('.pl-ccb').classList.toggle('on', tracks.some((t) => t.mode === 'showing'));
+    q('.pl-speed').textContent = `${video.playbackRate}×`;
+    show();
+  };
+  const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  const full = () => { if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else (card.requestFullscreen || card.webkitRequestFullscreen)?.call(card)?.catch?.(() => {}); };
+  const seek = (dt) => { if (!video.duration) return; video.currentTime = Math.max(0, Math.min(video.duration - 0.5, video.currentTime + dt)); flash(dt < 0 ? I.rew : I.fwd); paint(); show(); };
+  const toggle = () => { if (video.paused || video.ended) video.play().catch(() => {}); else video.pause(); };
+  const cc = () => { const tracks = [...video.textTracks].filter((t) => t.kind === 'subtitles' || t.kind === 'captions'); if (!tracks.length) return; const on = tracks.some((t) => t.mode === 'showing'); tracks.forEach((t, i) => { t.mode = !on && i === 0 ? 'showing' : 'hidden'; }); state(); };
+  const speed = () => { video.playbackRate = SPEEDS[(SPEEDS.indexOf(video.playbackRate) + 1) % SPEEDS.length] || 1; state(); };
+  const stopCount = () => { clearInterval(countT); countT = 0; q('.pl-next').hidden = true; card.classList.remove('pl-count'); };
+  const act = {
+    close: () => { stopCount(); if (isFull()) full(); onClose(); },
+    play: toggle, rew: () => seek(-10), fwd: () => seek(10),
+    mute: () => { video.muted = !video.muted; if (!video.muted && !video.volume) video.volume = 0.6; state(); },
+    cc, speed, full,
+    next: () => { if (nextUp) { stopCount(); onNext(nextUp); } },
+    'next-now': () => { if (nextUp) { stopCount(); onNext(nextUp); } },
+    'next-stop': () => { stopCount(); show(); },
+  };
+  ui.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-a]');
+    if (b) { e.stopPropagation(); act[b.dataset.a]?.(); return; }
+    if (e.target.closest('.pl-bot, .pl-top, .pl-next')) return;
+    if (matchMedia('(hover: none)').matches) { if (card.classList.contains('pl-show') && !video.paused) card.classList.remove('pl-show'); else show(); } // a finger: show or hide
+    else toggle();
+  });
+  ui.addEventListener('dblclick', (e) => { if (!e.target.closest('.pl-bot, .pl-top, .pl-next, [data-a]')) full(); });
+  ui.addEventListener('pointermove', show);
+  q('.pl-vol-in').addEventListener('input', (e) => { video.muted = false; video.volume = Number(e.target.value); state(); });
+  // the line: drag, or hover for the time
+  const at = (e) => { const r = line.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
+  line.addEventListener('pointerdown', (e) => { if (!video.duration) return; dragging = true; line.setPointerCapture(e.pointerId); P._dragT = at(e) * video.duration; card.classList.add('pl-drag'); paint(); });
+  line.addEventListener('pointermove', (e) => {
+    if (!video.duration) return; const f = at(e);
+    tip.hidden = false; tip.textContent = clock(f * video.duration); tip.style.left = `${f * 100}%`;
+    if (dragging) { P._dragT = f * video.duration; paint(); }
+  });
+  const drop = () => { if (!dragging) return; dragging = false; card.classList.remove('pl-drag'); video.currentTime = Math.min(video.duration - 0.5, P._dragT); paint(); show(); };
+  line.addEventListener('pointerup', drop); line.addEventListener('pointercancel', drop);
+  line.addEventListener('pointerleave', () => { tip.hidden = true; });
+  line.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); seek(-10); } else if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); seek(10); } });
+
+  for (const ev of ['play', 'pause', 'ended', 'volumechange', 'ratechange', 'loadedmetadata']) video.addEventListener(ev, () => { if (has) state(); });
+  for (const ev of ['timeupdate', 'progress', 'durationchange', 'seeked']) video.addEventListener(ev, () => { if (has) paint(); });
+  video.addEventListener('waiting', () => { q('.pl-wait').hidden = false; });
+  for (const ev of ['playing', 'canplay', 'pause', 'seeked', 'emptied']) video.addEventListener(ev, () => { q('.pl-wait').hidden = true; });
+  video.textTracks.addEventListener?.('addtrack', () => { if (has) state(); });
+  document.addEventListener('fullscreenchange', () => { if (has) state(); });
+  document.addEventListener('webkitfullscreenchange', () => { if (has) state(); });
+  document.addEventListener('keydown', (e) => {
+    if (!has || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.overlay.active')) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !e.target.classList.contains('pl-vol-in')) return;
+    const k = e.key.toLowerCase();
+    const run = { ' ': toggle, k: toggle, arrowleft: () => seek(-10), arrowright: () => seek(10), j: () => seek(-10), l: () => seek(10),
+      arrowup: () => { video.muted = false; video.volume = Math.min(1, video.volume + 0.1); state(); }, arrowdown: () => { video.volume = Math.max(0, video.volume - 0.1); state(); },
+      f: full, m: act.mute, c: cc, n: act.next, escape: () => { if (!isFull()) act.close(); } }[k];
+    if (!run) return;
+    if (k === ' ' && e.target.closest?.('button')) return; // Space on a button presses that button
+    e.preventDefault(); e.stopImmediatePropagation(); run();
+  }, true);
+
+  P = {
+    _dragT: 0,
+    // a video starts: its names, and the episode after it (or null)
+    open({ title, sub, next }) {
+      has = true; stopCount(); nextUp = next || null;
+      q('.pl-title').textContent = title || ''; q('.pl-sub').textContent = sub || '';
+      q('.pl-nextb').hidden = !nextUp;
+      video.controls = false; card.classList.add('pl-on'); document.body.classList.add('theatre');
+      paint(); state();
+    },
+    // the episode ended: count down to the next one. false = there is none, lair.js carries on as before
+    ended() {
+      if (!has || !nextUp) return false;
+      let n = 8; const box = q('.pl-next'); box.hidden = false; q('.pl-next-n').textContent = n; q('.pl-next-t').textContent = nextUp.label || '';
+      card.classList.add('pl-show', 'pl-count'); clearTimeout(hideT); tip.hidden = true;
+      clearInterval(countT); countT = setInterval(() => { n--; q('.pl-next-n').textContent = n; if (n <= 0) act['next-now'](); }, 1000);
+      return true;
+    },
+    close() {
+      has = false; stopCount(); clearTimeout(hideT);
+      if (isFull()) full();
+      card.classList.remove('pl-on', 'pl-show', 'pl-paused', 'pl-drag'); document.body.classList.remove('theatre'); video.controls = true;
+    },
+    get on() { return has; },
+  };
+  void esc;
+  return P;
+}
