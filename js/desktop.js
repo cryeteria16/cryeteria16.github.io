@@ -49,7 +49,7 @@ if (touch.matches) $('boot-go').textContent = 'Tap anywhere to start';
 function setLight(mode) {
   root.setAttribute('data-light', mode);
   bulb.setAttribute('aria-pressed', String(mode === 'night'));
-  document.querySelector('meta[name="theme-color"]').content = mode === 'night' ? '#1b1638' : '#245bcb';
+  document.querySelector('meta[name="theme-color"]').content = mode === 'night' ? '#000000' : '#245bcb';
 }
 function flip() {
   const next = root.getAttribute('data-light') === 'night' ? 'day' : 'night';
