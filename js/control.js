@@ -1,0 +1,136 @@
+// Control room (Dec 2026, his ask: "a control room for home pc"). Owner only. Loaded by lair.js the first time it opens.
+// How the home PC is doing (lair-server control.js, GET /api/control) and the three things he chose to be able to do
+// from anywhere: Restart Lair, Restart tunnel, Close a heavy app. No remote restart, sleep or shut down of the PC itself
+// (13 Dec 2026): it cannot be switched back on from outside.
+// It asks the PC again every 15 seconds, only while this page is open and on screen.
+let C; // what lair.js hands over
+let timer = null; let data = null; let bound = false;
+
+const REFRESH_MS = 15000;
+const pct = (used, total) => (total > 0 ? Math.min(100, Math.max(0, (used / total) * 100)) : 0);
+const level = (p) => (p >= 90 ? 'bad' : p >= 75 ? 'warn' : '');
+function span(ms) {
+  const m = Math.max(0, Math.floor(ms / 60000));
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60); if (h < 48) return `${h} hour${h === 1 ? '' : 's'}${h < 10 && m % 60 ? ` ${m % 60} min` : ''}`;
+  return `${Math.floor(h / 24)} days`;
+}
+const day = (ms) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Dubai' });
+// The tunnel's one-time OK (see lair-server control.js), pasted into PowerShell run as administrator on the PC. It names the
+// Windows user The Lair runs as (sent by the PC), so it is right even when the admin window belongs to another account.
+const tunnelOk = (sid) => `$sd = ((sc.exe sdshow Cloudflared) -join '').Trim(); sc.exe sdset Cloudflared ($sd -replace '^D:', 'D:(A;;LCRPWPRC;;;${sid})')`;
+
+export function init(deps) {
+  C = deps;
+  if (bound) return; bound = true;
+  C.$('ct-refresh').addEventListener('click', () => load(true));
+  C.$('ct-lair').addEventListener('click', restartLair);
+  C.$('ct-tunnel').addEventListener('click', restartTunnel);
+  C.$('ct-remote').addEventListener('click', () => C.openRemote());
+  C.$('ct-remote-asleep').addEventListener('click', () => C.openRemote());
+  C.$('ct-apps').addEventListener('click', (e) => { const b = e.target.closest('[data-close]'); if (b) closeApp(b.dataset.close); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && C.current() === 'control') load(); });
+}
+export function show() { paintFromHelper(); load(); }
+
+async function load(byHand = false) {
+  clearTimeout(timer);
+  if (C.current() !== 'control') return;
+  const btn = C.$('ct-refresh'); if (byHand) btn.disabled = true;
+  try {
+    data = await C.api('/api/control');
+    paint();
+  } catch (e) {
+    if (e.offline || e.status >= 500) paintAsleep(); else C.showToast(e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    if (C.current() === 'control' && document.visibilityState === 'visible') timer = setTimeout(load, REFRESH_MS);
+  }
+}
+
+// What the always-on helper knows (last seen, recent updates), shown at once and when the PC does not answer
+function paintFromHelper() {
+  const st = C.status()?.status;
+  const log = st?.log?.length ? st.log.map((l) => l.replace(/^\S+T(\d\d:\d\d)\S* \[updater\] /, '$1  ')).join('\n') : 'No updates yet.';
+  C.$('ct-log').textContent = log;
+  if (!data) C.$('ct-gauges').innerHTML = '<p class="empty">Asking your PC…</p>';
+}
+function paintAsleep() {
+  const r = C.status(); const st = r?.status;
+  C.$('ct-asleep').hidden = false;
+  C.$('ct-asleep-text').textContent = st?.lastSeen ? `Last seen ${C.ago(st.lastSeen)}. Everything here comes back when it's on.` : "Everything here comes back when it's on.";
+  C.$('ct-body').hidden = true;
+  C.$('ct-remote-asleep').hidden = false;
+}
+
+function gauge(label, big, p, sub, cls = '') {
+  return `<div class="card ct-g ${cls}"><span class="ct-label">${C.esc(label)}</span><span class="ct-big">${C.esc(big)}</span>
+    <span class="bar"><span class="bar-fill ct-fill ${level(p)}" style="width:${p.toFixed(1)}%"></span></span><span class="ct-sub">${C.esc(sub)}</span></div>`;
+}
+function row(k, v, cls = '') { return `<div class="kv ${cls}"><span>${C.esc(k)}</span><span>${C.esc(v)}</span></div>`; }
+
+function paint() {
+  const d = data;
+  C.$('ct-asleep').hidden = true; C.$('ct-body').hidden = false;
+  paintFromHelper();
+  const memUsed = d.memory.total - d.memory.free;
+  const g = [gauge('CPU', `${d.cpu ?? '--'}%`, Number(d.cpu) || 0, 'In use right now'),
+    gauge('Memory', `${Math.round(pct(memUsed, d.memory.total))}%`, pct(memUsed, d.memory.total), `${C.fmtBytes(memUsed)} of ${C.fmtBytes(d.memory.total)}`)];
+  if (d.gpu) g.push(gauge('Graphics', d.gpu.temp != null ? `${Math.round(d.gpu.temp)}°C` : `${d.gpu.load ?? '--'}%`, Number(d.gpu.load) || 0, `${d.gpu.load ?? '--'}% busy · ${C.fmtBytes(d.gpu.memUsed || 0)} / ${C.fmtBytes(d.gpu.memTotal || 0)}`, d.gpu.temp >= 83 ? 'hot' : ''));
+  for (const k of d.disks) g.push(gauge(`Free on ${k.id}${k.name ? ` (${k.name})` : ''}`, C.fmtBytes(k.free), pct(k.size - k.free, k.size), `${Math.round(pct(k.size - k.free, k.size))}% full of ${C.fmtBytes(k.size)}`));
+  C.$('ct-gauges').innerHTML = g.join('');
+
+  const t = d.tunnel; const lr = t.lastRestart;
+  const tunnel = `${t.state === 'Running' ? 'Running' : t.state}${lr?.at ? ` · restarted ${C.ago(lr.at)}${lr.ok ? '' : ' (did not come back by itself)'}` : ''}`;
+  const sd = d.shutdowns;
+  const rows = [
+    row('Windows running for', d.boot ? span(Date.now() - d.boot) : 'unknown'),
+    row('Unexpected shutdowns', sd.count ? `${sd.count} in 30 days · last on ${day(sd.last)}` : 'None in 30 days', sd.count && Date.now() - sd.last < 7 * 864e5 ? 'warn' : ''),
+    row('Windows updates', d.updatesWaiting ? 'Waiting for a restart' : 'No restart needed', d.updatesWaiting ? 'warn' : ''),
+    row('Tunnel', tunnel, t.state !== 'Running' ? 'warn' : ''),
+    row('Lair server', `Running for ${span(d.lair.uptime * 1000)} · ${C.fmtBytes(d.lair.memory)}${d.lair.version ? ` · ${d.lair.version}` : ''}`),
+    row('Last phone backup', d.lastBackup?.at ? `${C.ago(d.lastBackup.at)}${d.lastBackup.phone ? ` · ${d.lastBackup.phone}` : ''}` : 'None yet'),
+  ];
+  if (d.usage) rows.push(row('Lair storage', `${C.fmtBytes(d.usage.used)} of ${C.fmtBytes(d.usage.quota)}`, pct(d.usage.used, d.usage.quota) > 90 ? 'warn' : ''));
+  C.$('ct-health').innerHTML = rows.join('');
+
+  C.$('ct-apps').innerHTML = d.apps.length ? d.apps.map((a) => `<div class="ct-app"><span class="ct-app-text"><b>${C.esc(a.label)}</b><small>${C.esc(C.fmtBytes(a.mem))} of memory${a.count > 1 ? ` · ${a.count} parts` : ''}</small></span>
+      <button class="btn" data-close="${C.esc(a.name)}">Close</button></div>`).join('')
+    : '<p class="empty">No apps open on the PC.</p>';
+  C.$('ct-tunnel-sub').textContent = t.canRestart ? 'If The Lair is slow or keeps dropping from outside' : 'Needs a one-time OK on the PC';
+  C.$('ct-updated').textContent = `Updated ${new Date(d.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Dubai' })}`;
+}
+
+// After a restart The Lair is away for a few seconds: ask again once it should be back
+function comeBack(seconds) {
+  clearTimeout(timer); data = null;
+  C.$('ct-gauges').innerHTML = `<p class="empty">Back in about ${seconds} seconds…</p>`;
+  timer = setTimeout(load, seconds * 1000);
+}
+async function restartLair() {
+  if (!(await C.showConfirm('Restart The Lair?', 'The Lair server on your PC starts again. Music, videos and uploads pause for about 10 seconds; a video being saved from a link stops.', 'Restart'))) return;
+  try { const r = await C.postJSON('/api/control/restart-lair', {}); C.showToast('Restarting The Lair…'); comeBack(r.back || 10); }
+  catch (e) { C.showToast(e.message, 'error'); }
+}
+async function restartTunnel() {
+  if (data && !data.tunnel.canRestart) return tunnelSetup();
+  if (!(await C.showConfirm('Restart the tunnel?', 'The tunnel connects your PC to the internet. The Lair is away for about 15 seconds while it starts again.', 'Restart'))) return;
+  try { const r = await C.postJSON('/api/control/restart-tunnel', {}); C.showToast('Restarting the tunnel…'); comeBack(r.back || 15); }
+  catch (e) { if (e.status === 409) tunnelSetup(); else C.showToast(e.message, 'error'); }
+}
+function tunnelSetup() {
+  const sid = data?.tunnel?.user; if (!/^S-1-[0-9-]+$/.test(sid || '')) return C.showToast('Open the Control room again while the PC is on.', 'error');
+  const cmd = tunnelOk(sid);
+  const body = C.openSheet('One-time OK for the tunnel', `<div class="sheet-group ct-setup"><p>Windows only lets an administrator restart the tunnel. Do this once at the PC, and the button works from anywhere after that. It only allows starting and stopping the tunnel, nothing else.</p>
+    <ol><li>On the PC, right-click Start › <b>Terminal (Admin)</b> and say Yes.</li><li>Paste this and press Enter:</li></ol>
+    <pre class="log ct-code">${C.esc(cmd)}</pre><button class="btn" id="ct-copy">Copy</button><p class="soft">It should say <b>SUCCESS</b>. Then open the Control room again.</p></div>`);
+  body.querySelector('#ct-copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(cmd); C.showToast('Copied', 'success'); } catch { C.showToast("Couldn't copy. Select the text instead.", 'error'); }
+  });
+}
+async function closeApp(name) {
+  const a = data?.apps.find((x) => x.name === name); if (!a) return;
+  if (!(await C.showConfirm(`Close ${a.label}?`, 'It closes on the PC straight away. Anything not saved in it is lost.', 'Close'))) return;
+  try { const r = await C.postJSON('/api/control/close-app', { name }); C.showToast(`Closed ${a.label} · ${C.fmtBytes(r.freed || a.mem)} freed`, 'success'); load(); }
+  catch (e) { C.showToast(e.message, 'error'); load(); }
+}

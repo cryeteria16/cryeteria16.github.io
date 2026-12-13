@@ -145,9 +145,9 @@ const isPerson = () => who.role === 'person';
 const sharedGallery = () => (who.folders || []).some((f) => /^(Photos|Backups)(\/|$)/.test(f.path));
 const may = (area) => !isPerson() || (who.areas || []).includes(area) || (area === 'photos' && sharedGallery());
 const VIEW_AREA = { photos: 'photos', videos: 'movies', documents: 'documents', music: 'music' };
-const DESK_VIEWS = ['calendar', 'journal', 'board', 'wishlist']; // his own desk things (js/desk.js), owner only
+const DESK_VIEWS = ['calendar', 'board', 'wishlist']; // his own desk things (js/desk.js), owner only
 const BOOK_VIEWS = ['books', 'reader']; // his ebooks (js/books.js), owner only
-const viewAllowed = (v) => (v === 'radar' || v === 'drives' || DESK_VIEWS.includes(v) || BOOK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
+const viewAllowed = (v) => (v === 'radar' || v === 'drives' || v === 'control' || DESK_VIEWS.includes(v) || BOOK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
 function applyWho() {
   document.body.classList.toggle('person', isPerson());
   for (const a of ['photos', 'files', 'movies', 'documents', 'music']) document.body.classList.toggle(`no-${a}`, !may(a));
@@ -187,7 +187,7 @@ async function checkWho() {
 }
 
 // ================= navigation =================
-const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', 'search', 'drives', ...DESK_VIEWS, ...BOOK_VIEWS];
+const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', 'search', 'drives', 'control', ...DESK_VIEWS, ...BOOK_VIEWS];
 const onOpen = {}; // view -> run once when first shown
 let current = 'home';
 document.body.dataset.view = 'home'; // css/lair.css widens Home for the widget columns
@@ -207,6 +207,7 @@ function openView(target) {
   if (target === 'documents' && docsReady) { renderDates(); loadDocs(); }
   if (target === 'music' && music) music.shown();
   if (DESK_VIEWS.includes(target)) loadDesk().then((m) => { if (current === target) m.show(target); }).catch(() => showToast('Could not open that. Check your connection.', 'error'));
+  if (target === 'control') loadControl().then((m) => { if (current === 'control') m.show(); }).catch(() => showToast('Could not open the Control room. Check your connection.', 'error'));
   if (target === 'drives') loadDrives().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Drives. Check your connection.', 'error'));
   if (BOOK_VIEWS.includes(target)) loadBooks().then((m) => { if (current === target) m.show(target); }).catch(() => showToast('Could not open Books. Check your connection.', 'error'));
   if (target === 'search') { const q = searchWant; searchWant = undefined; loadSearch().then((m) => { if (current === 'search') m.show(q); }).catch(() => showToast('Could not open Search. Check your connection.', 'error')); }
@@ -243,7 +244,7 @@ function signedIn() {
   if (!booted) { booted = true; boot(); }
 }
 // On Lock or being signed out: the copies of private things kept for speed leave this device; they are all kept safe in
-// the helper or on the PC (Dec 2026). What exists only on this device stays: the whiteboard, journal words not saved yet,
+// the helper or on the PC (Dec 2026). What exists only on this device stays: the whiteboard,
 // where videos were stopped and unfinished uploads.
 function forgetDevice() {
   for (const k of ['lair.clip', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars']) store.del(k);
@@ -405,25 +406,10 @@ function openRemote() {
   window.open(REMOTE_URL, '_blank', 'noopener');
 }
 $('tile-remote').addEventListener('click', (e) => { e.preventDefault(); openRemote(); });
-function showPcSheet() {
-  const r = lastStatus; const st = r?.status;
-  if (!r?.paired) return openView('home');
-  const up = st?.uptime > 86400 ? `${Math.floor(st.uptime / 86400)} days` : st?.uptime > 3600 ? `${Math.floor(st.uptime / 3600)} hours` : `${Math.floor((st?.uptime || 0) / 60)} min`;
-  const rows = [
-    ['Status', r.online ? 'Online' : `Asleep · seen ${ago(st?.lastSeen || Date.now())}`],
-    ...(r.online && st ? [['CPU', `${st.cpu ?? '--'}%`], ['Memory', `${st.ram ?? '--'}%`], ['Running for', up]] : []),
-    ...(st?.usage ? [['Storage', `${fmtBytes(st.usage.used)} of ${fmtBytes(st.usage.quota)}`]] : []),
-    ...(st?.usage?.parts ? Object.entries(st.usage.parts).map(([name, n]) => [`· ${name === 'Backups' ? 'Phone backups' : name}`, fmtBytes(n)]) : []),
-    ...(st?.usage?.diskFree != null ? [['Free on PC', fmtBytes(st.usage.diskFree)]] : []),
-    ['Server version', st?.version || 'unknown'],
-  ];
-  const log = st?.log?.length ? st.log.map(l => l.replace(/^\S+T(\d\d:\d\d)\S* \[updater\] /, '$1  ')).join('\n') : 'No updates yet.';
-  const body = openSheet('Home PC', `<div class="sheet-group"><button class="sheet-btn" id="pc-remote">${icon('pc')}Open in Remote Desktop</button></div><div class="sheet-group">${rows.map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><span>${esc(v)}</span></div>`).join('')}</div>
-    <div class="sheet-group"><div class="kv"><span>Recent updates</span></div><div class="log">${esc(log)}</div></div>`);
-  body.querySelector('#pc-remote').addEventListener('click', () => { closeSheet(); openRemote(); });
-}
-$('pc-pill').addEventListener('click', () => { if (!isPerson()) showPcSheet(); });
-$('tile-pc').addEventListener('click', showPcSheet);
+// The PC pill and tile open the Control room (Dec 2026, his ask; it replaced the Home PC sheet). Not connected yet: Home shows Connect PC.
+const openControl = () => { if (isPerson()) return; if (lastStatus && !lastStatus.paired) return openView('home'); openView('control'); };
+$('pc-pill').addEventListener('click', openControl);
+$('tile-pc').addEventListener('click', openControl);
 
 // Connect PC: the helper gives a one-time code, the PC swaps it for its own key
 $('btn-connect-pc').addEventListener('click', async () => {
@@ -1427,7 +1413,7 @@ const DOC_ICON = { pdf: 'doc', image: 'image', text: 'doc' };
 function renderDocs(q) {
   const list = $('docs-list');
   if (!docs.length) { list.innerHTML = `<p class="empty">${q ? 'Nothing found. Scans take a moment before they can be searched.' : 'No documents yet. Tap the camera to scan one, or put files in Vault › Documents.'}</p>`; return; }
-  list.innerHTML = '';
+  list.innerHTML = ''; list.classList.remove('shelf');
   const frag = document.createDocumentFragment();
   docs.forEach(item => {
     const el = document.createElement('div'); el.className = 'item';
@@ -1632,9 +1618,12 @@ async function removeFromDevice(path) {
 }
 // the row of a video being saved shows how far it has got, without redrawing the list
 function showSaving(path) {
-  const row = [...document.querySelectorAll('#video-list .item')].find(r => r.dataset.path === path);
-  const meta = row?.querySelector('.item-meta'); if (!meta || !vdl.active) return;
-  meta.textContent = `Saving on this device… ${Math.floor((vdl.active.done / vdl.active.total) * 100)}%`;
+  if (!vdl.active) return;
+  for (const el of document.querySelectorAll('#video-list [data-path]')) {
+    if (el.dataset.path !== path) continue;
+    const meta = el.querySelector('.item-meta, .vc-meta');
+    if (meta) meta.textContent = `Saving on this device… ${Math.floor((vdl.active.done / vdl.active.total) * 100)}%`;
+  }
 }
 async function showKeptSpace() {
   const box = $('videos-space'); const done = [...kept.values()].filter(m => m.done);
@@ -1828,6 +1817,8 @@ function initVideos() {
     showToast(NATIVE_OK.test(playing.path) || playing.copy ? (kept.get(playing.path)?.done ? "Couldn't play the copy on this device. Remove it and save it again." : "Couldn't play this video. Is your PC on?") : "This phone or computer can't play this kind of file. Use Download instead, or save it as MP4.", 'error');
   });
   $('video-close').addEventListener('click', closeVideo);
+  // a picture that does not come (PC asleep, an old file) leaves the film icon showing instead of a broken image
+  $('video-list').addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);
   $('videos-search').addEventListener('input', (e) => { videoQuery = e.target.value.trim().toLowerCase(); renderVideos(); });
   $('videos-add').addEventListener('click', () => $('videos-input').click());
   $('videos-link').addEventListener('click', grabSheet);
@@ -1880,17 +1871,20 @@ function videoRow(v, { progress = false } = {}) {
   row.innerHTML = `<button class="item-main" title="${esc(v.name)}"><span class="thumb k-video v-poster">${icon('film')}${v.thumb ? `<img src="${esc(TUNNEL_URL + v.thumb)}" alt="" loading="lazy" decoding="async">` : ''}${p && p.d ? `<i class="v-prog" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></i>` : ''}</span><span class="item-text"><span class="item-name">${esc(title)}</span><span class="item-meta">${here ? `<span class="m-saved" title="On this device">${icon('check')}</span>` : ''}${esc(meta)}</span>${progress && p ? `<span class="v-bar"><span style="width:${Math.min(100, Math.round((p.t / p.d) * 100))}%"></span></span>` : ''}</span></button>
     <button class="item-more" aria-label="More for ${esc(title)}">${icon('more')}</button>`;
   row.querySelector('.item-main').addEventListener('click', () => playVideo(v));
-  row.querySelector('.item-more').addEventListener('click', () => {
-    const acts = [{ label: p ? 'Carry on watching' : 'Play', icon: 'play', run: () => playVideo(v) }];
-    if (p) acts.push({ label: 'Play from the start', icon: 'prev', run: () => { savePos(v.path, 0, 0); playVideo(v); } });
-    if (canKeep && saving) acts.push({ label: 'Stop saving', icon: 'x', run: () => removeFromDevice(v.path) });
-    else if (canKeep && here) acts.push({ label: 'Remove from this device', icon: 'x', run: () => removeFromDevice(v.path) });
-    else if (canKeep && v.url) acts.push({ label: k ? 'Finish saving on this device' : 'Save on this device', icon: 'phone', run: () => saveOnDevice(v) });
-    if (v.url) acts.push({ label: 'Download the file', icon: 'save', run: () => downloadItem(v) });
-    if (!isPerson() && v.url) acts.push({ label: 'Delete from your PC', icon: 'x', danger: true, run: () => deleteItem(v, loadVideos) });
-    actionSheet(title, acts);
-  });
+  row.querySelector('.item-more').addEventListener('click', () => videoActions(v));
   return row;
+}
+function videoActions(v) {
+  const p = positions()[v.path]; const title = v.title || videoTitle(v.name);
+  const k = kept.get(v.path); const here = !!k?.done; const saving = vdl.active?.path === v.path || vdl.queue.some(q => q.path === v.path);
+  const acts = [{ label: p ? 'Carry on watching' : 'Play', icon: 'play', run: () => playVideo(v) }];
+  if (p) acts.push({ label: 'Play from the start', icon: 'prev', run: () => { savePos(v.path, 0, 0); playVideo(v); } });
+  if (canKeep && saving) acts.push({ label: 'Stop saving', icon: 'x', run: () => removeFromDevice(v.path) });
+  else if (canKeep && here) acts.push({ label: 'Remove from this device', icon: 'x', run: () => removeFromDevice(v.path) });
+  else if (canKeep && v.url) acts.push({ label: k ? 'Finish saving on this device' : 'Save on this device', icon: 'phone', run: () => saveOnDevice(v) });
+  if (v.url) acts.push({ label: 'Download the file', icon: 'save', run: () => downloadItem(v) });
+  if (!isPerson() && v.url) acts.push({ label: 'Delete from your PC', icon: 'x', danger: true, run: () => deleteItem(v, loadVideos) });
+  actionSheet(title, acts);
 }
 function renderVideos() {
   const list = $('video-list'); if (!videos) return;
@@ -1919,24 +1913,90 @@ function renderVideos() {
     list.innerHTML = `<p class="empty">${isPerson() ? 'No videos yet.' : 'No videos yet. Tap + to add some, or put them in the Movies folder on your PC.'}</p>`;
     return;
   }
-  // Continue watching: what was started and not finished, latest first
-  const pos = positions();
-  const going = videos.filter(v => pos[v.path]).sort((a, b) => pos[b.path].at - pos[a.path].at).slice(0, 5);
-  if (going.length) { frag.appendChild(head('Continue watching')); going.forEach(v => frag.appendChild(videoRow(v, { progress: true }))); frag.appendChild(head('All videos')); }
-  // shows (folders) and single videos together, newest first
-  const shows = new Map();
-  for (const v of videos) { const s = showOf(v); if (!s) continue; const g = shows.get(s) || { show: s, n: 0, size: 0, modified: 0 }; g.n++; g.size += v.size || 0; g.modified = Math.max(g.modified, v.modified || 0); shows.set(s, g); }
-  const top = [...shows.values(), ...videos.filter(v => !showOf(v))].sort((a, b) => (b.modified || 0) - (a.modified || 0));
-  for (const it of top) {
-    if (!it.show) { frag.appendChild(videoRow(it)); continue; }
-    const started = episodes(it.show).filter(v => pos[v.path]).length;
-    const row = document.createElement('div'); row.className = 'item';
-    const cover = episodes(it.show).find(v => v.thumb);
-    row.innerHTML = `<button class="item-main"><span class="thumb k-folder v-poster v-show">${icon('folder')}${cover ? `<img src="${esc(TUNNEL_URL + cover.thumb)}" alt="" loading="lazy" decoding="async">` : ''}</span><span class="item-text"><span class="item-name">${esc(it.show)}</span><span class="item-meta">${it.n} ${it.n === 1 ? 'video' : 'videos'} · ${esc(fmtBytes(it.size))}${started ? ' · watching' : ''}</span></span></button><span class="item-more">${icon('chev')}</span>`;
-    row.querySelector('button').addEventListener('click', () => { videoShow = it.show; renderVideos(); });
-    frag.appendChild(row);
-  }
+  list.classList.add('shelf');
+  renderShelf(frag);
   list.appendChild(frag);
+}
+
+// ---- the shelf (Dec 2026, his ask: "a Netflix-style shelf for videos") ----
+// One big picture at the top (what he was last watching, else the newest), then rows that scroll sideways:
+// Continue watching, Recently added, Shows (folders), Films (single videos), Saved from links (Movies › Downloads)
+// and On this device. Pictures are 16:9 cards the PC makes (size=wide); an older PC sends its square ones.
+const SHELF_LINKS = 'Downloads'; // where Save from link puts videos (lair-server grab.js)
+const wideOf = (v) => (v?.thumb ? TUNNEL_URL + v.thumb.replace('size=thumb', 'size=wide') : '');
+function shelfCard(v, { progress = true } = {}) {
+  const p = progress ? positions()[v.path] : null; const title = v.title || videoTitle(v.name);
+  const here = !!kept.get(v.path)?.done;
+  const saving = vdl.active?.path === v.path || vdl.queue.some(q => q.path === v.path);
+  const meta = saving ? 'Saving on this device…' : p ? `${fmtLeft(p.d - p.t)}` : [showOf(v) && showOf(v) !== SHELF_LINKS ? v.folder.split('/').pop() : '', fmtBytes(v.size)].filter(Boolean).join(' · ');
+  const el = document.createElement('div'); el.className = `vc${playing && playing.path === v.path ? ' now' : ''}`; el.dataset.path = v.path; el.setAttribute('role', 'listitem');
+  el.innerHTML = `<button class="vc-main" title="${esc(v.name)}"><span class="vc-art">${icon('film')}${v.thumb ? `<img src="${esc(wideOf(v))}" alt="" loading="lazy" decoding="async">` : ''}${p && p.d ? `<i class="vc-prog"><b style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></b></i>` : ''}${here ? `<span class="vc-here" title="On this device">${icon('check')}</span>` : ''}</span>
+    <span class="vc-title">${esc(title)}</span><span class="vc-meta">${esc(meta)}</span></button><button class="vc-more" aria-label="More for ${esc(title)}">${icon('more')}</button>`;
+  el.querySelector('.vc-main').addEventListener('click', () => playVideo(v));
+  el.querySelector('.vc-more').addEventListener('click', () => videoActions(v));
+  return el;
+}
+function showCard(g) {
+  const eps = episodes(g.show); const cover = eps.find(v => v.thumb); const pos = positions();
+  const started = eps.filter(v => pos[v.path]).length;
+  const el = document.createElement('div'); el.className = 'vc vc-show'; el.setAttribute('role', 'listitem');
+  el.innerHTML = `<button class="vc-main"><span class="vc-art">${icon('folder')}${cover ? `<img src="${esc(wideOf(cover))}" alt="" loading="lazy" decoding="async">` : ''}<span class="vc-count">${g.n}</span></span>
+    <span class="vc-title">${esc(g.show)}</span><span class="vc-meta">${g.n} ${g.n === 1 ? 'video' : 'videos'}${started ? ' · watching' : ''}</span></button>`;
+  el.querySelector('.vc-main').addEventListener('click', () => { videoShow = g.show; renderVideos(); window.scrollTo({ top: 0 }); });
+  return el;
+}
+function shelfRow(title, cards) {
+  const sec = document.createElement('section'); sec.className = 'vs-row';
+  sec.innerHTML = `<div class="vs-head"><h2 class="section-title tight">${esc(title)}</h2><span class="vs-arrows"><button class="round" data-dir="-1" aria-label="Scroll back">${icon('chev', 'vs-flip')}</button><button class="round" data-dir="1" aria-label="Scroll on">${icon('chev')}</button></span></div><div class="vs-track" role="list" aria-label="${esc(title)}"></div>`;
+  const track = sec.querySelector('.vs-track');
+  cards.forEach(c => track.appendChild(c));
+  sec.querySelectorAll('[data-dir]').forEach(b => b.addEventListener('click', () => track.scrollBy({ left: Number(b.dataset.dir) * track.clientWidth * 0.85, behavior: 'smooth' })));
+  return sec;
+}
+function shelfHero(v, kicker) {
+  const p = positions()[v.path]; const title = v.title || videoTitle(v.name);
+  const show = showOf(v) && showOf(v) !== SHELF_LINKS ? showOf(v) : '';
+  const el = document.createElement('div'); el.className = 'vs-hero card';
+  const pic = v.preview ? TUNNEL_URL + v.preview : wideOf(v);
+  el.innerHTML = `${pic ? `<img class="vs-hero-img" src="${esc(pic)}" alt="" decoding="async" fetchpriority="high">` : ''}<div class="vs-hero-text">
+    <span class="vs-kicker">${esc(kicker)}</span><h2 class="vs-hero-title">${esc(title)}</h2>
+    <span class="vs-hero-meta">${esc([show, p ? fmtLeft(p.d - p.t) : '', fmtBytes(v.size)].filter(Boolean).join(' · '))}</span>
+    ${p && p.d ? `<span class="vs-hero-bar"><b style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></b></span>` : ''}
+    <span class="vs-hero-btns"><button class="btn btn-primary vs-play">${icon('playf')}${p ? 'Resume' : 'Play'}</button>${show ? `<button class="btn vs-eps">${icon('list')}Episodes</button>` : ''}<button class="round vs-more" aria-label="More for ${esc(title)}">${icon('more')}</button></span></div>`;
+  el.querySelector('.vs-play').addEventListener('click', () => playVideo(v));
+  el.querySelector('.vs-eps')?.addEventListener('click', () => { videoShow = show; renderVideos(); window.scrollTo({ top: 0 }); });
+  el.querySelector('.vs-more').addEventListener('click', () => videoActions(v));
+  return el;
+}
+function renderShelf(frag) {
+  const pos = positions();
+  const going = videos.filter(v => pos[v.path]).sort((a, b) => pos[b.path].at - pos[a.path].at).slice(0, 12);
+  const newest = [...videos].sort((a, b) => (b.modified || 0) - (a.modified || 0));
+  const shows = new Map();
+  for (const v of videos) {
+    const s = showOf(v); if (!s || s === SHELF_LINKS) continue;
+    const g = shows.get(s) || { show: s, n: 0, modified: 0 }; g.n++; g.modified = Math.max(g.modified, v.modified || 0); shows.set(s, g);
+  }
+  const showList = [...shows.values()].sort((a, b) => b.modified - a.modified);
+  const films = newest.filter(v => !showOf(v));
+  const links = newest.filter(v => showOf(v) === SHELF_LINKS);
+  // Recently added: the newest single videos and shows (a show once, by its newest episode)
+  const recent = []; const seenShow = new Set();
+  for (const v of newest) {
+    if (recent.length >= 14) break;
+    const s = showOf(v);
+    if (s && s !== SHELF_LINKS) { if (!seenShow.has(s)) { seenShow.add(s); recent.push(showCard(shows.get(s))); } }
+    else recent.push(shelfCard(v, { progress: false }));
+  }
+  const hero = going[0] || newest[0];
+  if (hero) frag.appendChild(shelfHero(hero, going[0] ? 'Continue watching' : 'Newest'));
+  if (going.length) frag.appendChild(shelfRow('Continue watching', going.map(v => shelfCard(v))));
+  if (recent.length > 1 && !videosOffline) frag.appendChild(shelfRow('Recently added', recent));
+  if (showList.length) frag.appendChild(shelfRow('Shows', showList.map(showCard)));
+  if (films.length) frag.appendChild(shelfRow('Films', films.map(v => shelfCard(v))));
+  if (links.length) frag.appendChild(shelfRow('Saved from links', links.map(v => shelfCard(v))));
+  const mine = videosOffline ? [] : videos.filter(v => kept.get(v.path)?.done);
+  if (mine.length) frag.appendChild(shelfRow('On this device', mine.map(v => shelfCard(v))));
 }
 
 // ---- subtitles: a .srt or .vtt file beside the video on the PC ----
@@ -2018,8 +2078,8 @@ function initMusic() {
   musicReady.catch(() => { onOpen.music = initMusic; musicReady = null; showToast('Could not open Music. Check your connection.', 'error'); });
 }
 
-// ================= Calendar, Journal, Whiteboard, Wishlist (their own file, js/desk.js) =================
-const DESK_JS = './desk.js?v=5';
+// ================= Calendar, Whiteboard, Wishlist (their own file, js/desk.js) =================
+const DESK_JS = './desk.js?v=6';
 let deskReady = null;
 // one picture or file straight to a folder on the PC, without the upload list
 async function sendFile(file, dir) {
@@ -2049,6 +2109,18 @@ function loadBooks() {
   return booksReady;
 }
 // ================= Drives (their own file, js/drives.js, loaded the first time Drives is opened) =================
+// ================= Control room (its own file, js/control.js, loaded the first time it is opened) =================
+const CONTROL_JS = './control.js?v=1';
+let controlReady = null;
+function loadControl() {
+  controlReady ||= import(CONTROL_JS).then((m) => {
+    m.init({ $, esc, ago, fmtBytes, api, postJSON, showToast, showConfirm, openSheet, openRemote, status: () => lastStatus, current: () => current });
+    return m;
+  });
+  controlReady.catch(() => { controlReady = null; });
+  return controlReady;
+}
+
 const DRIVES_JS = './drives.js?v=4';
 let drivesReady = null; let drivesMod = null;
 function loadDrives() {
@@ -2085,7 +2157,7 @@ function driveFromHash() {
 window.addEventListener('hashchange', () => { if (booted) driveFromHash(); });
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=7';
+const SEARCH_JS = './search.js?v=8';
 let searchReady = null; let searchWant;
 function loadSearch() {
   searchReady ||= import(SEARCH_JS).then((m) => {
@@ -2144,7 +2216,7 @@ paintBooksTile();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, ...mine] });
   }).catch(() => {});
 }
 

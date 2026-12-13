@@ -1,5 +1,5 @@
-// Small things for the desk, owner only: Calendar, Journal, Whiteboard, Wishlist.
-// Loaded by lair.js. Calendar, Journal and Wishlist are kept in the always-on helper, so they work with the PC off.
+// Small things for the desk, owner only: Calendar, Whiteboard, Wishlist.
+// Loaded by lair.js. Calendar and Wishlist are kept in the always-on helper, so they work with the PC off.
 // The Whiteboard's drawing stays on this device until he saves it as a picture (to the PC, or to the device).
 let D; // what lair.js hands over
 
@@ -28,12 +28,10 @@ export function wantDay(view, day) { if (isDay(day)) askedDay[view] = day; }
 export function show(view) {
   const first = !bound[view]; bound[view] = true;
   if (view === 'calendar') showCalendar(first);
-  if (view === 'journal') showJournal(first);
   if (view === 'board') showBoard(first);
   if (view === 'wishlist') showWishlist(first);
   const day = askedDay[view]; delete askedDay[view];
   if (day && view === 'calendar') { calSel = day; calYm = day.slice(0, 7); paintCal(); }
-  if (day && view === 'journal' && day <= today()) openDay(day);
 }
 
 // ================= Calendar =================
@@ -182,144 +180,6 @@ function eventSheet(existing, day = today()) {
     if (!(await D.showConfirm(`Remove ${existing.title}?`, existing.every ? 'It goes from every day it repeats on.' : 'It goes from the calendar on all your devices.', 'Remove'))) return;
     try { await changeCal((list) => list.filter((x) => x.id !== existing.id)); D.closeSheet(); } catch (err) { D.showToast(err.message, 'error'); }
   });
-}
-
-// ================= Journal =================
-// One entry a day. Kept by month in the helper: journal-YYYY-MM = { days: { 'YYYY-MM-DD': { text, at, photo } } }.
-// One small photo a day, kept beside it (/journal/photo/<day>), fetched only when that day is opened.
-// What he typed and has not saved yet, on this device, one per day (Dec 2026: there was one slot, so typing on another
-// day lost the first day's unsaved words). The old single slot is read once and moved over.
-const DRAFT = 'lair.journal.drafts';
-function drafts() {
-  const all = D.store.get(DRAFT) || {};
-  const old = D.store.get('lair.journal.draft');
-  if (old?.day && old.text && !all[old.day]) { all[old.day] = old.text; D.store.set(DRAFT, all); }
-  if (old) D.store.del('lair.journal.draft');
-  return all;
-}
-const draftOf = (day) => drafts()[day] || '';
-function setDraft(day, text) { const all = drafts(); if (text) all[day] = text; else delete all[day]; D.store.set(DRAFT, all); }
-const jrMonths = new Map(); // ym -> { days }
-let jrDay = ''; let jrYm = ''; let jrKnown = [];
-let jrPic = { blob: null, gone: false, url: '' }; // a new photo waiting for Save, or the saved one taken off
-const jrUrls = new Map(); // `${day}:${version}` -> a link to the photo on this device
-async function jrMonth(ym, fresh = false) {
-  if (!fresh && jrMonths.has(ym)) return jrMonths.get(ym);
-  const d = await D.edge(`/data/journal-${ym}`);
-  const v = { days: d.value?.days && typeof d.value.days === 'object' ? d.value.days : {} };
-  jrMonths.set(ym, v); return v;
-}
-async function jrPhotoUrl(day, version) {
-  const key = `${day}:${version}`;
-  if (jrUrls.has(key)) return jrUrls.get(key);
-  const r = await D.fetchWithAuth(`${D.EDGE}/journal/photo/${day}`);
-  if (!r.ok) throw new Error('The photo could not be opened.');
-  const url = URL.createObjectURL(await r.blob()); jrUrls.set(key, url); return url;
-}
-function showJournal(first) {
-  if (first) {
-    D.$('jr-date').addEventListener('change', (e) => { const v = e.target.value; if (isDay(v) && v <= today()) openDay(v); else { e.target.value = jrDay; D.showToast('The journal is for today and days gone by.'); } });
-    D.$('jr-today').addEventListener('click', () => openDay(today()));
-    D.$('jr-text').addEventListener('input', () => { setDraft(jrDay, D.$('jr-text').value); jrNote('Not saved yet'); });
-    D.$('jr-save').addEventListener('click', saveDay);
-    D.$('jr-addpic').addEventListener('click', () => D.$('jr-file').click());
-    D.$('jr-file').addEventListener('change', async (e) => {
-      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-      try { const blob = await shrink(f); if (jrPic.url) URL.revokeObjectURL(jrPic.url); jrPic = { blob, gone: false, url: URL.createObjectURL(blob) }; paintPic(jrPic.url); jrNote('Not saved yet'); }
-      catch (err) { D.showToast(err.message, 'error'); }
-    });
-    D.$('jr-droppic').addEventListener('click', () => { if (jrPic.url) URL.revokeObjectURL(jrPic.url); jrPic = { blob: null, gone: true, url: '' }; paintPic(''); jrNote('Not saved yet'); });
-    D.$('jr-months').addEventListener('change', (e) => { jrYm = e.target.value; paintList(); });
-    D.$('jr-list').addEventListener('click', (e) => { const b = e.target.closest('[data-day]'); if (b) { openDay(b.dataset.day); window.scrollTo({ top: 0 }); } });
-    jrYm = today().slice(0, 7);
-    openDay(today());
-    D.edge('/journal/months').then((d) => { jrKnown = Array.isArray(d.months) ? d.months : []; paintMonths(); }).catch(() => {});
-    return;
-  }
-  if (jrDay !== today() && !D.$('jr-text').value.trim()) openDay(today()); // a new day since it was last open
-}
-const jrNote = (t) => { D.$('jr-note').textContent = t; };
-function paintPic(url) {
-  D.$('jr-pic').hidden = !url;
-  if (url) D.$('jr-img').src = url; else D.$('jr-img').removeAttribute('src');
-  D.$('jr-addpic').lastChild.textContent = url ? 'Change photo' : 'Add a photo';
-}
-async function openDay(day) {
-  jrDay = day; const t = today();
-  D.$('jr-date').value = day; D.$('jr-date').max = t;
-  D.$('jr-day').textContent = day === t ? `Today, ${fmt(day, { weekday: 'long', day: 'numeric', month: 'long' })}` : fmt(day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  D.$('jr-today').hidden = day === t;
-  if (jrPic.url) URL.revokeObjectURL(jrPic.url);
-  jrPic = { blob: null, gone: false, url: '' }; paintPic('');
-  const ta = D.$('jr-text'); const draft = draftOf(day);
-  ta.value = draft; ta.disabled = true; jrNote('Opening…');
-  try {
-    const m = await jrMonth(day.slice(0, 7));
-    if (jrDay !== day) return; // he moved on while it loaded
-    const entry = m.days[day];
-    const saved = entry?.text || '';
-    if (draft && draft !== saved) { ta.value = draft; jrNote('Not saved yet'); }
-    else { ta.value = saved; jrNote(entry ? `Saved ${D.ago(entry.at || 0)}` : day === t ? 'Nothing written today yet' : 'Nothing written on this day'); }
-    if (entry?.photo) jrPhotoUrl(day, entry.photo).then((url) => { if (jrDay === day && !jrPic.blob && !jrPic.gone) paintPic(url); }).catch(() => {});
-  } catch (e) { if (jrDay === day) jrNote(e.message); }
-  finally { if (jrDay === day) ta.disabled = false; }
-  if (day.slice(0, 7) !== jrYm) { jrYm = day.slice(0, 7); paintMonths(); } else paintList();
-}
-async function saveDay() {
-  const day = jrDay; const ym = day.slice(0, 7); const btn = D.$('jr-save');
-  const text = D.$('jr-text').value.trim().slice(0, 6000);
-  btn.disabled = true;
-  try {
-    const m = await jrMonth(ym, true);
-    const had = m.days[day];
-    const pic = jrPic.blob ? Date.now() : had?.photo && !jrPic.gone ? had.photo : 0;
-    if (!text && !pic) {
-      if (!had) { D.showToast('Write something first.'); return; }
-      if (!(await D.showConfirm('Remove this entry?', `${fmt(day, { day: 'numeric', month: 'long', year: 'numeric' })} will be empty again.`, 'Remove'))) return;
-      delete m.days[day];
-    } else m.days[day] = { text, at: Date.now(), ...(pic ? { photo: pic } : {}) };
-    if (jrPic.blob) await D.edge(`/journal/photo/${day}`, { method: 'POST', headers: { 'Content-Type': jrPic.blob.type }, body: jrPic.blob });
-    else if (had?.photo && !pic) await D.edge(`/journal/photo/${day}`, { method: 'DELETE' });
-    await D.edgeJSON('PUT', `/data/journal-${ym}`, { value: { days: m.days } });
-    if (jrPic.blob) { jrUrls.set(`${day}:${pic}`, jrPic.url); jrPic = { blob: null, gone: false, url: '' }; }
-    setDraft(day, '');
-    if (m.days[day] && !jrKnown.includes(ym)) jrKnown.push(ym);
-    jrNote(m.days[day] ? 'Saved just now' : 'Removed'); D.showToast(m.days[day] ? 'Saved' : 'Removed', 'success');
-    paintMonths();
-  } catch (e) { D.showToast(e.offline ? 'No internet. Your words are kept on this device; press Save again later.' : e.message, 'error'); }
-  finally { btn.disabled = false; }
-}
-function paintMonths() {
-  const all = [...new Set([...jrKnown, today().slice(0, 7), jrYm])].sort().reverse();
-  D.$('jr-months').innerHTML = all.map((ym) => `<option value="${ym}"${ym === jrYm ? ' selected' : ''}>${monthTitle(ym)}</option>`).join('');
-  paintList();
-}
-async function paintList() {
-  const ym = jrYm; const box = D.$('jr-list');
-  try {
-    const m = await jrMonth(ym);
-    if (ym !== jrYm) return;
-    const days = Object.keys(m.days).filter(isDay).sort().reverse();
-    box.innerHTML = days.length ? days.map((day) => { const en = m.days[day]; return `<button class="card jr-entry${day === jrDay ? ' on' : ''}" data-day="${day}">
-        <span class="jr-when"><b>${Number(day.slice(8))}</b>${fmt(day, { weekday: 'short' })}</span>
-        <span class="jr-words">${en.text ? D.esc(en.text.length > 400 ? `${en.text.slice(0, 400)}…` : en.text) : '<i class="soft">A photo</i>'}</span>
-        ${en.photo ? `<span class="jr-haspic" aria-label="Has a photo">${D.icon('image')}</span>` : ''}</button>`; }).join('')
-      : `<p class="empty">Nothing written in ${monthTitle(ym)}.</p>`;
-  } catch (e) { if (ym === jrYm) box.innerHTML = `<p class="empty">${D.esc(e.message)}</p>`; }
-}
-// a photo small enough for the helper (under 550 KB)
-async function shrink(file) {
-  const img = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => null);
-  if (!img) throw new Error("That isn't a photo this browser can read.");
-  for (const [side, q] of [[1280, 0.8], [1000, 0.76], [800, 0.7], [640, 0.6]]) {
-    const k = Math.min(1, side / Math.max(img.width, img.height));
-    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', q));
-    if (blob && blob.size < 550_000) { img.close?.(); return blob; }
-  }
-  img.close?.();
-  throw new Error('That photo is too big for the journal.');
 }
 
 // ================= Wishlist =================

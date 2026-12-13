@@ -2,8 +2,8 @@
 // One box looks through:
 //   - on the PC (/api/search): names of files and folders in every area the user may see, songs (title,
 //     artist, album), and (/api/docs/search) the words inside documents and scans
-//   - in the always-on helper (owner only, works with the PC off): calendar, journal, wishlist, clipboard
-//   - The Lair itself: its places and quick actions ("journal", "scan", "settings")
+//   - in the always-on helper (owner only, works with the PC off): calendar, wishlist, clipboard
+//   - The Lair itself: its places and quick actions ("scan", "settings", "calendar")
 // Smart bits: typos and word starts are fine, words in any order; "photos", "videos", "songs", "pdf",
 // "folders" narrow the search; dates like "march 2024", "last month", "yesterday", "photos 2023" too.
 // Results come grouped, the best group first. Arrow keys and Enter work; Ctrl+K or / opens it anywhere.
@@ -43,7 +43,7 @@ function wordScore(t, w) {
   return 0;
 }
 function bestIn(t, words) { let best = 0; for (const w of words) { const s = wordScore(t, w); if (s > best) { best = s; if (s === 100) break; } } return best; }
-// For longer text (a journal day, a note): every typed word must be in it somewhere
+// For longer text (a note, a calendar entry): every typed word must be in it somewhere
 function scoreText(tokens, phrase, text, nameBoost = '') {
   const name = norm(nameBoost); const body = norm(text);
   const nw = name ? name.split(' ') : []; const bw = body.split(' ');
@@ -155,7 +155,7 @@ function places() {
     { label: 'Scan a document', words: 'scan camera document pdf new', icon: 'camera', run: () => { L.openView('documents'); setTimeout(() => L.$('docs-scan')?.click(), 250); }, ok: !p },
     { label: 'Books', words: 'books ebooks read reader epub', icon: 'book', go: 'books', ok: !p },
     { label: 'Calendar', words: 'calendar dates events birthdays reminders', icon: 'cal', go: 'calendar', ok: !p },
-    { label: "Write today's journal", words: 'journal diary today write entry', icon: 'book', go: 'journal', ok: !p },
+    { label: 'Control room', words: 'control room pc computer health restart tunnel lair apps memory ram cpu disk drive temperature gpu', icon: 'pc', go: 'control', ok: !p },
     { label: 'Whiteboard', words: 'whiteboard draw sketch board', icon: 'edit', go: 'board', ok: !p },
     { label: 'Drives', words: 'drives driving car cars km kilometres mileage odometer map routes trips', icon: 'car', go: 'drives', ok: !p },
     { label: 'Start a drive', words: 'start drive record driving trip car', icon: 'car', run: () => L.openView('drives#start'), ok: !p },
@@ -173,30 +173,17 @@ function places() {
 
 // ================= the helper's data (owner only), read once and kept for a few minutes =================
 let notes = null; let notesAt = 0; let notesLoading = null;
-// Journal months are fetched once per visit; later reads only ask for this month and last month again (Dec 2026: it
-// fetched every month of the journal again every 5 minutes, a lot of data on a phone after a few years).
-const monthCache = new Map();
 async function loadNotes() {
   if (L.isPerson()) return null;
   if (notes && Date.now() - notesAt < 5 * 60_000) return notes;
   if (notesLoading) return notesLoading;
   notesLoading = (async () => {
     const get = (p) => L.edge(p).then((d) => d.value || {}).catch(() => ({}));
-    const [cal, wish, clip, months] = await Promise.all([get('/data/calendar'), get('/data/wishlist'), get('/data/clipboard'), L.edge('/journal/months').then((d) => d.months || []).catch(() => [])]);
-    const journal = {};
-    const list = months.filter((m) => /^\d{4}-\d{2}$/.test(m));
-    const now = L.dayKey(Date.now()).slice(0, 7), prev = L.dayKey(Date.now() - 32 * 86400000).slice(0, 7);
-    const need = list.filter((ym) => !monthCache.has(ym) || ym === now || ym === prev);
-    for (let i = 0; i < need.length; i += 6) {
-      const got = await Promise.all(need.slice(i, i + 6).map((ym) => get(`/data/journal-${ym}`)));
-      got.forEach((v, j) => monthCache.set(need[i + j], v.days && typeof v.days === 'object' ? v.days : {}));
-    }
-    for (const ym of list) Object.assign(journal, monthCache.get(ym) || {});
+    const [cal, wish, clip] = await Promise.all([get('/data/calendar'), get('/data/wishlist'), get('/data/clipboard')]);
     notes = {
       cal: Array.isArray(cal.items) ? cal.items.filter((e) => e && e.title && e.date) : [],
       wish: Array.isArray(wish.items) ? wish.items.filter((w) => w && w.name) : [],
       clip: Array.isArray(clip.items) ? clip.items.filter((c) => c && typeof c.text === 'string') : [],
-      journal,
     };
     notesAt = Date.now();
     return notes;
@@ -208,7 +195,7 @@ async function loadNotes() {
 const S = { q: null, filter: 'all', seq: 0, groups: [], flat: [], sel: -1, open: {}, pcNote: '', busy: false };
 let ctrl = null; let timer = 0;
 // which groups each filter button keeps
-const TAB_GROUPS = { image: ['photos', 'jump'], video: ['videos'], audio: ['songs', 'files'], files: ['folders', 'files', 'books'], doc: ['docs', 'files'], notes: ['journal', 'cal', 'wish', 'clip'] };
+const TAB_GROUPS = { image: ['photos', 'jump'], video: ['videos'], audio: ['songs', 'files'], files: ['folders', 'files', 'books'], doc: ['docs', 'files'], notes: ['cal', 'wish', 'clip'] };
 const FILTERS = [['all', 'All'], ['image', 'Photos'], ['video', 'Videos'], ['audio', 'Music'], ['files', 'Files'], ['doc', 'Documents'], ['notes', 'Notes']];
 
 export function init(deps) {
@@ -307,10 +294,6 @@ async function run() {
     if (hits.length) groups.push({ key: 'docs', title: 'Inside documents', hits });
   }
   if (n && p.tokens.length) {
-    const jr = Object.entries(n.journal).filter(([day, en]) => en && typeof en.text === 'string' && (!p.date || (day >= p.date.from && day <= p.date.to)))
-      .map(([day, en]) => ({ type: 'journal', day, text: en.text, s: scoreText(p.tokens, p.phrase, en.text, fmtDay(day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })) }))
-      .filter((h) => h.s >= 40).sort((a, b) => b.s - a.s || b.day.localeCompare(a.day));
-    if (jr.length) groups.push({ key: 'journal', title: 'Journal', hits: jr });
     const cal = n.cal.filter((e) => !p.date || (e.date >= p.date.from && e.date <= p.date.to) || e.every)
       .map((e) => ({ type: 'cal', e, s: scoreText(p.tokens, p.phrase, `${e.note || ''}`, e.title) })).filter((h) => h.s >= 40).sort((a, b) => b.s - a.s);
     if (cal.length) groups.push({ key: 'cal', title: 'Calendar', hits: cal });
@@ -319,8 +302,6 @@ async function run() {
     const cl = n.clip.map((c) => ({ type: 'clip', c, s: scoreText(p.tokens, p.phrase, c.text) })).filter((h) => h.s >= 40).sort((a, b) => b.s - a.s);
     if (cl.length) groups.push({ key: 'clip', title: 'Clipboard', hits: cl });
   } else if (n && p.date && !p.tokens.length && !p.kind) {
-    const jr = Object.entries(n.journal).filter(([day, en]) => en?.text && day >= p.date.from && day <= p.date.to).sort((a, b) => b[0].localeCompare(a[0])).map(([day, en]) => ({ type: 'journal', day, text: en.text, s: 60 }));
-    if (jr.length) groups.push({ key: 'journal', title: 'Journal', hits: jr });
     const cal = n.cal.filter((e) => e.date >= p.date.from && e.date <= p.date.to).sort((a, b) => a.date.localeCompare(b.date)).map((e) => ({ type: 'cal', e, s: 60 }));
     if (cal.length) groups.push({ key: 'cal', title: 'Calendar', hits: cal });
   }
@@ -361,10 +342,6 @@ function row(h, tokens, i) {
     title = hl(it.name); meta = L.esc([it.folder || 'Documents', when(it.modified)].filter(Boolean).join(' · '));
     extra = ''; side = '';
     return wrapRow(i, thumb, title, meta, `<span class="item-snip">${hl(it.snippet)}</span>`, extra, side);
-  } else if (h.type === 'journal') {
-    thumb = `<span class="thumb sx-amber">${L.icon('book')}</span>`;
-    title = L.esc(fmtDay(h.day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
-    return wrapRow(i, thumb, title, 'Journal', `<span class="item-snip">${hl(snippet(h.text, tokens))}</span>`, '', '');
   } else if (h.type === 'cal') {
     const e = h.e; thumb = `<span class="thumb sx-blue">${L.icon('cal')}</span>`;
     title = hl(e.title);
@@ -420,7 +397,7 @@ function paintEmpty() {
   L.$('sx-empty').innerHTML = `${recent.length ? `<div class="toolbar"><h2 class="section-title tight">Recent</h2></div><div class="drive list">${recent.map((q) => `<div class="item"><button type="button" class="item-main" data-q="${L.esc(q)}"><span class="thumb">${L.icon('search')}</span><span class="item-text"><span class="item-name">${L.esc(q)}</span></span></button><button type="button" class="item-more" data-forget="${L.esc(q)}" aria-label="Forget ${L.esc(q)}">${L.icon('x')}</button></div>`).join('')}</div>` : ''}
     <div class="toolbar"><h2 class="section-title tight">Try</h2></div>
     <div class="sx-tips">${tips.map((t) => `<button type="button" class="chip" data-q="${L.esc(t)}">${L.esc(t)}</button>`).join('')}</div>
-    <p class="sx-help soft">Searches file and folder names in the Vault, your photos, videos and songs, the words inside documents${L.isPerson() ? '' : ', and your journal, calendar, wishlist and clipboard'}. Small typos are fine. Add “photos”, “videos”, “songs”, “pdf” or a date (“march 2024”, “last week”) to narrow it down.${window.matchMedia('(hover: hover)').matches ? ' Press Ctrl+K or / to search from anywhere in The Lair.' : ''}</p>`;
+    <p class="sx-help soft">Searches file and folder names in the Vault, your photos, videos and songs, the words inside documents${L.isPerson() ? '' : ', and your calendar, wishlist and clipboard'}. Small typos are fine. Add “photos”, “videos”, “songs”, “pdf” or a date (“march 2024”, “last week”) to narrow it down.${window.matchMedia('(hover: hover)').matches ? ' Press Ctrl+K or / to search from anywhere in The Lair.' : ''}</p>`;
   L.$('sx-empty').hidden = false;
 }
 function paintSel() {
@@ -467,7 +444,6 @@ async function openHit(h) {
       return L.playSongs(ids, h.t.id);
     }
     case 'doc': return window.open(L.PC + h.it.url, '_blank', 'noopener');
-    case 'journal': return L.openDesk('journal', h.day);
     case 'cal': return L.openDesk('calendar', h.e.date);
     case 'wish': return L.openView('wishlist');
     case 'clip': {

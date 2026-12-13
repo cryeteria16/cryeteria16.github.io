@@ -84,7 +84,7 @@
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 :root[data-glass] :is(.clip, .grab-ready, .cal-day) { background: var(--glass-2); border: 1px solid var(--glass-edge); border-radius: 16px; }
 :root[data-glass] .cal-day { border-radius: 12px; }
-:root[data-glass] :is(.drive.grid .thumb, .album-cover, .bk-cover, .sx-ph, .scan-page, .jr-pic img, .m-art) { border-radius: 14px; }
+:root[data-glass] :is(.drive.grid .thumb, .album-cover, .bk-cover, .sx-ph, .scan-page, .m-art) { border-radius: 14px; }
 :root[data-glass] .rd-page { border-radius: 24px; }
 :root[data-glass] .lb-actions { border-radius: 999px; }
 :root[data-glass] .r-day { background: transparent; }

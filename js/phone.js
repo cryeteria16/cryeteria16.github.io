@@ -50,17 +50,16 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
       <section class="group">${names.map((c) => copyRow(c.name, c.name)).join('')}</section>
       <p>If a trip starts first, it still moves to the car named a moment later. Without these, drives go to the car you used last.</p>`;
 
-    const share = `${need}<p>One Shortcut in the iPhone's share sheet: a link or text goes to <b>Clipboard</b> or onto today's <b>Journal</b> page; a photo, PDF or any file goes to the Vault, in <b>Files › From iPhone</b> (that one needs the PC on). Up to about 95 MB a file.</p>
+    const share = `${need}<p>One Shortcut in the iPhone's share sheet: a link or text goes to <b>Clipboard</b>; a photo, PDF or any file goes to the Vault, in <b>Files › From iPhone</b> (that one needs the PC on). Up to about 95 MB a file.</p>
       <ol>
         <li>Shortcuts › <b>+</b>, name it <b>The Lair</b>. Tap <b>ⓘ</b>: turn on <b>Show in Share Sheet</b>. Tap the input line: <b>Text, URLs, Images, Media, Files</b>; if there's no input: <b>Get Clipboard</b>.</li>
-        <li>Add <b>Choose from Menu</b> with three items: <b>Clipboard</b>, <b>Journal</b>, <b>Vault</b>.</li>
+        <li>Add <b>Choose from Menu</b> with two items: <b>Clipboard</b>, <b>Vault</b>.</li>
         <li>Under <b>Clipboard</b>: <b>Get Contents of URL</b> with the Clipboard URL below. Method <b>POST</b>, Header <b>Authorization</b> = the value below, Request Body <b>JSON</b>, a <b>Text</b> field named <b>text</b> = <b>Shortcut Input</b>.</li>
-        <li>Under <b>Journal</b>: the same, with the Journal URL.</li>
         <li>Under <b>Vault</b>: <b>Get Contents of URL</b> with the Vault URL, then put <b>Shortcut Input</b> right after it and tap it › <b>Name</b>. Method <b>POST</b>, the same header, Request Body <b>File</b> = <b>Shortcut Input</b>.</li>
         <li>After the menu: <b>Show Notification</b> "Sent to The Lair".</li>
       </ol>
-      <section class="group">${copyRow('Clipboard URL', `${API}/phone/note?to=clipboard`)}${copyRow('Journal URL', `${API}/phone/note?to=journal`)}${copyRow('Vault URL', `${VAULT}/api/phone/file?name=`)}${copyRow('Authorization', auth)}</section>
-      <p>Then in any app: Share › <b>The Lair</b> › pick where. Clipboard and Journal work with the PC off.</p>`;
+      <section class="group">${copyRow('Clipboard URL', `${API}/phone/note?to=clipboard`)}${copyRow('Vault URL', `${VAULT}/api/phone/file?name=`)}${copyRow('Authorization', auth)}</section>
+      <p>Then in any app: Share › <b>The Lair</b> › pick where. Clipboard works with the PC off.</p>`;
 
     const backup = `${need}<p>A one-tap Shortcut that sends every photo taken since its last run to your PC, into Photos › iPhone › its month, at full quality. Ones already there are skipped. Your PC needs to be on.</p>
       <ol>
