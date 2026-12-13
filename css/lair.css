@@ -1502,3 +1502,21 @@ html:has(body.tv-on) { overflow: hidden; }
 .tx-x { position: relative; }
 :root[data-glass] .tx-x { border: 0; border-radius: 50%; background: var(--glass-2); font-weight: 400; font-size: 17px; }
 :root[data-glass] .tx-x:hover, :root[data-glass] .tx-x:focus-visible { background: var(--glass-3); }
+
+/* ---------- Watchables: quick and calm (13 Dec 2026, his ask: "load and run a bit faster and smoother ... premium") ----------
+   While the very first list comes: Classic says Loading, Horizon shows the page's shape. Fingers get free rows (no hard snap). */
+.vsk-hero, .vsk-row { display: none; }
+:root[data-glass] .vsk .empty { display: none; }
+:root[data-glass] .vsk-hero { display: block; height: min(46vh, 420px); border-radius: 14px; background: var(--glass-2); animation: vsk 1.4s ease-in-out infinite alternate; }
+:root[data-glass] .vsk-row { display: flex; gap: 8px; margin-top: 30px; overflow: hidden; }
+:root[data-glass] .vsk-row i { flex: 0 0 clamp(150px, 17.5vw, 340px); aspect-ratio: 16 / 9; border-radius: 10px; background: var(--glass-2); animation: vsk 1.4s ease-in-out infinite alternate; }
+:root[data-glass] .vsk-row i:nth-child(2n) { animation-delay: .2s; }
+@keyframes vsk { from { opacity: .45; } to { opacity: 1; } }
+:root[data-glass] body[data-view="videos"] #video-list:has(.vsk) { border: 0; background: none; box-shadow: none; }
+@media (hover: none) { :root[data-glass] body[data-view="videos"] .vs-track { scroll-snap-type: x proximity; scroll-behavior: auto; } }
+:root[data-glass] body[data-view="videos"] .vs-track { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+:root[data-glass] body[data-view="videos"] .vc-main:active { transform: scale(.975); transition: transform .12s; }
+:root[data-glass] body[data-view="videos"] .vs-hero-btns .btn:active { transform: scale(.96); }
+:root[data-glass] body[data-view="videos"] .wt-search { transition: flex-basis .3s cubic-bezier(.4, 0, .2, 1), box-shadow .2s; }
+@media (min-width: 900px) { :root[data-glass] body[data-view="videos"] .wt-search:focus-within { flex-basis: 420px; box-shadow: 0 0 0 2px var(--glass-edge); } }
+@media (prefers-reduced-motion: reduce) { .vsk-hero, .vsk-row i { animation: none !important; } }
