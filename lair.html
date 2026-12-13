@@ -13,7 +13,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
 <script src="/js/light.js?v=18"></script>
-<link rel="stylesheet" href="/css/lair.css?v=49">
+<link rel="stylesheet" href="/css/lair.css?v=50">
 </head>
 <body class="auth-pending signed-out">
 
@@ -149,7 +149,7 @@
     </div>
     <!-- Arriving on the PC (js/transfers.js): only while something is coming in; opens the Control room -->
     <button class="card tx-home owner-only" id="home-xfer" data-go="control" hidden aria-label="Arriving on your PC. Opens the Control room.">
-      <span class="memories-head"><span class="tile-label">Arriving on your PC</span><span class="tile-label link">Control room</span></span>
+      <span class="memories-head"><span class="tile-label" id="home-xfer-title">Arriving on your PC</span><span class="tile-label link">Control room</span></span>
       <span id="home-xfer-list"></span>
     </button>
     <div id="pc-offline-note" class="card notice muted" hidden>
@@ -177,7 +177,7 @@
       <div class="card wide upnext need-movies" id="tile-videos" data-hk="videos">
         <div class="poster-sm vid-poster cw-frame" id="cw-frame"><svg class="ic" aria-hidden="true"><use href="#i-film"/></svg><video id="cw-video" preload="none" disablepictureinpicture></video></div>
         <button class="upnext-text" id="upnext-open">
-          <span class="tile-label" id="upnext-kicker">Videos</span>
+          <span class="tile-label" id="upnext-kicker">Watchables</span>
           <span class="upnext-title" id="upnext-title">Your videos</span>
           <span class="tile-label soft" id="upnext-sub">Films and clips from your PC</span>
           <span class="cw-line" id="cw-line" hidden><span id="cw-fill"></span></span>
@@ -303,7 +303,7 @@
     <div class="segmented" role="tablist" id="photos-seg">
       <button role="tab" class="seg active" data-seg="all" aria-selected="true">Library</button>
       <button role="tab" class="seg" data-seg="folders" aria-selected="false">Folders</button>
-      <button role="tab" class="seg need-movies" data-seg="videos" aria-selected="false">Videos</button>
+      <button role="tab" class="seg need-movies" data-seg="videos" aria-selected="false">Watchables</button>
       <button role="tab" class="seg owner-only" data-seg="site" aria-selected="false">Homepage</button>
     </div>
     <div id="photos-folders" hidden></div>
@@ -368,14 +368,14 @@
   </section>
 
   <!-- ================= VIDEOS ================= -->
-  <section id="view-videos" class="view" aria-label="Gallery: Videos">
+  <section id="view-videos" class="view" aria-label="Watchables">
     <div class="page-head">
-      <div class="page-title-wrap"><h1 class="page-title">Gallery</h1></div>
+      <div class="page-title-wrap"><h1 class="page-title">Watchables</h1></div>
       <div class="head-actions"><button class="round tv-open" id="videos-tv" aria-label="TV" title="TV mode, or connect a TV"><svg class="ic"><use href="#i-tv"/></svg></button><button class="round owner-only" id="videos-link" aria-label="Save from link" title="Save from link"><svg class="ic"><use href="#i-link"/></svg></button><button class="round accent owner-only" id="videos-add" aria-label="Add videos"><svg class="ic"><use href="#i-plus"/></svg></button></div>
     </div>
     <div class="segmented" role="tablist" id="videos-seg" aria-label="Gallery">
       <button role="tab" class="seg need-photos" data-seg="all" aria-selected="false">Library</button>
-      <button role="tab" class="seg active" aria-selected="true">Videos</button>
+      <button role="tab" class="seg active" aria-selected="true">Watchables</button>
       <button role="tab" class="seg owner-only" data-seg="site" aria-selected="false">Homepage</button>
     </div>
     <div class="card player-card" id="video-card" hidden>
@@ -387,9 +387,10 @@
     </div>
     <label class="search card">
       <svg class="ic"><use href="#i-search"/></svg>
-      <span class="sr">Search videos</span>
-      <input type="search" id="videos-search" placeholder="Search videos" autocomplete="off">
+      <span class="sr">Search Watchables</span>
+      <input type="search" id="videos-search" placeholder="Search shows, films and clips" autocomplete="off">
     </label>
+    <div class="ph-filters v-cats" id="videos-cats" aria-label="Show"></div>
     <div class="card notice" id="videos-asleep" hidden><span class="tile-icon violet"><svg class="ic"><use href="#i-moon"/></svg></span><div class="notice-text"><strong>Your PC is asleep</strong><span>Showing what's saved on this device. It all still plays.</span></div></div>
     <div id="video-list" class="drive list"><p class="empty">Loading…</p></div>
     <p class="soft videos-note" id="videos-space"></p>
@@ -727,6 +728,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=52"></script>
+<script type="module" src="/js/lair.js?v=53"></script>
 </body>
 </html>

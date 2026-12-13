@@ -13,8 +13,10 @@ function left(s) {
 }
 const since = (t) => { const m = Math.max(1, Math.round((Date.now() - t) / 60000)); return m < 60 ? `${m} min` : `${Math.round(m / 60)} h`; };
 const STATE = { copying: 'Copying', stalled: 'Stopped', done: 'Finished', quiet: 'Nothing new' };
-const JOB = { iphone: 'Making an iPhone copy', link: 'Saving from a link', copy: 'Copying into the Vault' };
+const JOB = { iphone: 'Converting to MP4', link: 'Saving from a link', copy: 'Copying into the Vault' };
 
+// Home's card: files coming in, or only the PC's own jobs (converting films is not a download)?
+export const title = (d) => (d && !d.items.some((i) => i.state === 'copying' || i.state === 'stalled') && d.jobs.length ? 'Working on your PC' : 'Arriving on your PC');
 // Is there anything worth a card on Home?
 export const busy = (d) => !!d && (d.items.some((i) => i.state === 'copying' || i.state === 'stalled') || d.jobs.length > 0);
 
@@ -47,7 +49,7 @@ function itemHtml(it, esc, full) {
 }
 function jobHtml(j, esc) {
   const pct = j.pct != null ? j.pct : j.size ? (j.done / j.size) * 100 : null;
-  const sub = [j.size ? `${size(j.done)} of ${size(j.size)}` : '', pct != null ? `${Math.floor(pct)}%` : 'waiting', j.speed || '', j.eta ? `${j.eta} left` : ''].filter(Boolean).join(' · ');
+  const sub = [j.size ? `${size(j.done)} of ${size(j.size)}` : '', pct != null ? `${Math.floor(pct)}%` : 'waiting', j.speed || '', j.eta ? `${j.eta} left` : '', j.left ? `${j.left} more waiting` : ''].filter(Boolean).join(' · ');
   return `<div class="tx job"><div class="tx-top"><b class="tx-name">${esc(j.name || '')}</b><span class="tx-state">${JOB[j.kind] || ''}</span></div>
     ${pct != null ? `<span class="bar tx-bar"><span class="bar-fill tx-fill copying" style="width:${Math.min(100, pct).toFixed(1)}%"></span></span>` : ''}<span class="tx-sub">${esc(sub)}</span></div>`;
 }

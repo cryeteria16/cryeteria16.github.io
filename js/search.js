@@ -149,7 +149,7 @@ function places() {
     { label: 'Home', words: 'home start dashboard', icon: 'home', go: 'home' },
     { label: 'Gallery', words: 'gallery photos pictures library albums favourites videos camera roll', icon: 'photos', go: 'photos', ok: may('photos') },
     { label: 'Vault', words: 'vault files folders drive storage', icon: 'folder', go: 'vault' },
-    { label: 'Videos', words: 'videos movies films shows watch', icon: 'play', go: 'videos', ok: may('movies') },
+    { label: 'Watchables', words: 'watchables videos movies films shows watch series episodes', icon: 'play', go: 'videos', ok: may('movies') },
     { label: 'Music', words: 'music songs playlists albums listen', icon: 'music', go: 'music', ok: may('music') },
     { label: 'Documents', words: 'documents docs scans pdf important dates passport emirates id visa', icon: 'doc', go: 'documents', ok: may('documents') },
     { label: 'Scan a document', words: 'scan camera document pdf new', icon: 'camera', run: () => { L.openView('documents'); setTimeout(() => L.$('docs-scan')?.click(), 250); }, ok: !p },

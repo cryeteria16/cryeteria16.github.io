@@ -369,7 +369,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 // Arriving on the PC (13 Dec 2026, his ask: live progress of copies to the home PC), js/transfers.js. A card on Home only
 // while something is coming in: asked with Home's own 30 s check, then every 5 s while a copy moves, only on Home and on screen.
-const TRANSFERS_JS = './transfers.js?v=2';
+const TRANSFERS_JS = './transfers.js?v=3';
 let txMod = null; let txTimer = null;
 async function pollTransfers() {
   clearTimeout(txTimer);
@@ -379,7 +379,7 @@ async function pollTransfers() {
     const d = await api('/api/transfers');
     const on = txMod.busy(d);
     $('home-xfer').hidden = !on;
-    if (on) { $('home-xfer-list').innerHTML = txMod.render(d, esc, false); txTimer = setTimeout(pollTransfers, 5000); }
+    if (on) { $('home-xfer-title').textContent = txMod.title(d); $('home-xfer-list').innerHTML = txMod.render(d, esc, false); txTimer = setTimeout(pollTransfers, 5000); }
   } catch { $('home-xfer').hidden = true; }
 }
 
@@ -1817,6 +1817,21 @@ function videoTitle(name) {
   const t = (y ? y[1] : base.replace(/[ ._-]+(\d{3,4}p|web|webrip|bluray|brrip|hdrip|x26[45]|h26[45]|hevc|\[).*$/i, '')).replace(/[._]+/g, ' ').replace(/\s+/g, ' ').trim() || base;
   return y ? `${t} (${y[2]})` : t;
 }
+// An episode's file name: "Some.Show.S02E16.The.Name.1080p.WEB-DL.x265.mkv" -> season 2, episode 16, "The Name"
+function epOf(v) {
+  const base = String(v.name || '').replace(/\.[^.]+$/, '');
+  const m = base.match(/(?:^|[ ._-])S(\d{1,2})[ ._-]?E(\d{1,3})(?:[ ._-]+(.*))?$/i);
+  const fs = String(v.folder || '').match(/season[ ._-]*(\d{1,2})/i);
+  if (!m) return { s: fs ? Number(fs[1]) : 0, e: 0, name: v.title || videoTitle(v.name) };
+  const name = ` ${m[3] || ''}`.replace(/[ ._-]+(\d{3,4}p|web|webrip|web-dl|bluray|brrip|hdrip|hdtv|dvdrip|x26[45]|h\.?26[45]|hevc|repack|proper|\[).*$/i, '').replace(/[._]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return { s: Number(m[1]), e: Number(m[2]), name: name || `Episode ${Number(m[2])}` };
+}
+// What a card says: an episode goes by its show, with "S2 E16 · The Name" under it
+function niceOf(v) {
+  const show = showOf(v) && showOf(v) !== SHELF_LINKS ? showOf(v) : ''; const ep = show ? epOf(v) : null;
+  if (ep && ep.e) return { title: show, sub: `${ep.s ? `S${ep.s} ` : ''}E${ep.e} · ${ep.name}`, full: `${show}: ${ep.s ? `S${ep.s} ` : ''}E${ep.e} ${ep.name}` };
+  const t = v.title || videoTitle(v.name); return { title: t, sub: show, full: t };
+}
 const positions = () => store.get(posKey()) || {};
 function savePos(path, t, d, title) {
   const all = positions();
@@ -1835,8 +1850,8 @@ const PLAY_SVG = '<svg class="ic fill" viewBox="0 0 24 24"><path d="M7 4v16l13-8
 function showContinue() {
   const el = $('cw-video');
   const last = cw ? { path: cw.path, title: cw.title, t: el.currentTime || 0, d: el.duration || 0, ...(Number.isFinite(el.duration) ? {} : positions()[cw.path]) } : lastWatched();
-  $('upnext-kicker').textContent = cw ? (el.paused ? 'Paused' : 'Now watching') : last ? 'Continue watching' : 'Videos';
-  $('upnext-title').textContent = last ? (last.title || videoTitle(last.path.split('/').pop())) : 'Your videos';
+  $('upnext-kicker').textContent = cw ? (el.paused ? 'Paused' : 'Now watching') : 'Watchables';
+  $('upnext-title').textContent = last ? (last.title || videoTitle(last.path.split('/').pop())) : 'Shows, films and clips';
   $('upnext-sub').textContent = last && last.d ? fmtLeft(last.d - last.t) : isPerson() ? 'Films and clips to watch' : 'Films and clips from your PC';
   $('cw-line').hidden = !(last && last.d);
   if (last && last.d) $('cw-fill').style.width = `${Math.min(100, (last.t / last.d) * 100)}%`;
@@ -1997,6 +2012,7 @@ function initVideos() {
   // a picture that does not come (PC asleep, an old file) leaves the film icon showing instead of a broken image
   $('video-list').addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);
   $('videos-search').addEventListener('input', (e) => { videoQuery = e.target.value.trim().toLowerCase(); renderVideos(); });
+  $('videos-cats').addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (!b) return; videoCat = b.dataset.cat; renderVideos(); });
   $('videos-add').addEventListener('click', () => $('videos-input').click());
   $('videos-link').addEventListener('click', grabSheet);
   $('videos-tv').addEventListener('click', () => {
@@ -2044,6 +2060,8 @@ function nextEpisode(path) {
   return i >= 0 && i < eps.length - 1 ? eps[i + 1] : null;
 }
 let videoShow = ''; // the show that is open, '' for the top list
+let videoCat = ''; // Watchables' buttons: '' (everything, in rows) | shows | films | links | mine
+const videoSeason = {}; // show -> the season picked on its page
 
 function videoRow(v, { progress = false } = {}) {
   const pos = positions(); const p = pos[v.path];
@@ -2060,7 +2078,7 @@ function videoRow(v, { progress = false } = {}) {
   return row;
 }
 function videoActions(v) {
-  const p = positions()[v.path]; const title = v.title || videoTitle(v.name);
+  const p = positions()[v.path]; const title = niceOf(v).full;
   const k = kept.get(v.path); const here = !!k?.done; const saving = vdl.active?.path === v.path || vdl.queue.some(q => q.path === v.path);
   const acts = [{ label: p ? 'Carry on watching' : 'Play', icon: 'play', run: () => playVideo(v) }];
   if (p) acts.push({ label: 'Play from the start', icon: 'prev', run: () => { savePos(v.path, 0, 0); playVideo(v); } });
@@ -2075,8 +2093,14 @@ function renderVideos() {
   const list = $('video-list'); if (!videos) return;
   $('videos-asleep').hidden = !videosOffline;
   const head = (text) => { const h = document.createElement('h2'); h.className = 'section-title tight v-head'; h.textContent = text; return h; };
-  list.innerHTML = '';
+  list.innerHTML = ''; list.classList.remove('shelf');
   const frag = document.createDocumentFragment();
+  const cats = $('videos-cats'); cats.hidden = !!videoQuery || !!videoShow || !videos.length;
+  if (!cats.hidden) {
+    const has = { shows: videos.some(v => showOf(v) && showOf(v) !== SHELF_LINKS), films: videos.some(v => !showOf(v)), links: videos.some(v => showOf(v) === SHELF_LINKS), mine: !videosOffline && videos.some(v => kept.get(v.path)?.done) };
+    if (videoCat && !has[videoCat]) videoCat = '';
+    cats.innerHTML = [['', 'All'], ['shows', 'Shows'], ['films', 'Films'], ['links', 'From links'], ['mine', 'On this device']].filter(([k]) => !k || has[k]).map(([k, label]) => `<button class="pill-btn${k === videoCat ? ' on' : ''}" data-cat="${k}">${label}</button>`).join('');
+  }
 
   if (videoQuery) { // a search looks through everything, shows included
     const hits = videos.filter(v => `${videoTitle(v.name)} ${v.name} ${v.folder}`.toLowerCase().includes(videoQuery));
@@ -2085,15 +2109,7 @@ function renderVideos() {
     list.appendChild(frag); return;
   }
   if (videoShow && !episodes(videoShow).length) videoShow = '';
-  if (videoShow) { // inside a show: its episodes in order
-    const eps = episodes(videoShow);
-    const back = document.createElement('div'); back.className = 'item v-show-head';
-    back.innerHTML = `<button class="item-main"><span class="thumb">${icon('back')}</span><span class="item-text"><span class="item-name">${esc(videoShow)}</span><span class="item-meta">${eps.length} ${eps.length === 1 ? 'video' : 'videos'} · back to all videos</span></span></button>`;
-    back.querySelector('button').addEventListener('click', () => { videoShow = ''; renderVideos(); });
-    frag.appendChild(back);
-    eps.forEach(v => frag.appendChild(videoRow(v, { progress: true })));
-    list.appendChild(frag); return;
-  }
+  if (videoShow) { frag.appendChild(showPage(videoShow)); list.appendChild(frag); return; } // a show's own page
   if (!videos.length) {
     list.innerHTML = `<p class="empty">${isPerson() ? 'No videos yet.' : 'No videos yet. Tap + to add some, or put them in the Movies folder on your PC.'}</p>`;
     return;
@@ -2103,6 +2119,44 @@ function renderVideos() {
   list.appendChild(frag);
 }
 
+// ---- a show's page (13 Dec 2026, his ask: "a netflix-like interface", "name the section watchables") ----
+// The big picture with where he is in it and Play / Resume, a button per season, then that season's episodes:
+// picture, "16. The Name", how much is left, the line of progress. Names come from the file names (epOf).
+function showPage(show) {
+  const eps = episodes(show); const pos = positions();
+  const seasons = [...new Set(eps.map(v => epOf(v).s))].sort((x, y) => x - y);
+  const going = eps.filter(v => pos[v.path]).sort((x, y) => pos[y.path].at - pos[x.path].at)[0];
+  const up = going || eps[0]; const ui = epOf(up); const p = pos[up.path];
+  let season = videoSeason[show] ?? ui.s; if (!seasons.includes(season)) season = seasons[0];
+  const tag = (e) => `${e.s ? `S${e.s} ` : ''}${e.e ? `E${e.e}` : ''}`.trim();
+  const pic = up.preview ? TUNNEL_URL + up.preview : wideOf(up) || wideOf(eps.find(v => v.thumb));
+  const el = document.createElement('div'); el.className = 'vshow';
+  el.innerHTML = `<div class="vs-hero"><div class="vs-hero-head">${icon('film')}${esc(show)}</div><div class="vs-hero-body"><span class="vs-hero-pic">${icon('film')}${pic ? `<img class="vs-hero-img" src="${esc(pic)}" alt="" decoding="async" fetchpriority="high">` : ''}</span><div class="vs-hero-text">
+    <button class="vshow-back">${icon('back')}Watchables</button><h2 class="vs-hero-title">${esc(show)}</h2>
+    <span class="vs-hero-meta">${esc([seasons.length > 1 ? `${seasons.length} seasons` : '', `${eps.length} ${eps.length === 1 ? 'episode' : 'episodes'}`, p ? `${tag(ui)} · ${fmtLeft(p.d - p.t)}` : ''].filter(Boolean).join(' · '))}</span>
+    ${p && p.d ? `<span class="bar vs-hero-prog"><span class="bar-fill" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></span></span>` : ''}
+    <span class="vs-hero-btns"><button class="btn btn-primary vs-play">${icon('playf')}${p ? 'Resume' : 'Play'}${tag(ui) ? ` ${esc(tag(ui))}` : ''}</button></span></div></div></div>
+    ${seasons.length > 1 ? `<div class="ph-filters vshow-seasons">${seasons.map(n => `<button class="pill-btn${n === season ? ' on' : ''}" data-season="${n}">${n ? `Season ${n}` : 'Extras'}</button>`).join('')}</div>` : ''}
+    <div class="ve-list"></div>`;
+  el.querySelector('.vshow-back').addEventListener('click', () => { videoShow = ''; renderVideos(); window.scrollTo({ top: 0 }); });
+  el.querySelector('.vs-play').addEventListener('click', () => playVideo(up));
+  el.querySelectorAll('[data-season]').forEach(b => b.addEventListener('click', () => { videoSeason[show] = Number(b.dataset.season); renderVideos(); }));
+  const box = el.querySelector('.ve-list');
+  eps.filter(v => epOf(v).s === season).forEach((v, i) => {
+    const e = epOf(v); const q = pos[v.path]; const k = kept.get(v.path);
+    const saving = vdl.active?.path === v.path || vdl.queue.some(x => x.path === v.path);
+    const meta = [q ? fmtLeft(q.d - q.t) : '', saving ? 'saving on this device…' : k?.done ? 'on this device' : '', v.subs?.length ? 'subtitles' : '',
+      playsHere(v) || k?.copy ? '' : v.ipc === 'making' ? `converting to MP4 ${v.ipcPct || 0}%` : v.ipc === 'waiting' ? 'waiting to be converted to MP4' : 'may not play on iPhone'].filter(Boolean).join(' · ');
+    const row = document.createElement('div'); row.className = `ve${playing && playing.path === v.path ? ' now' : ''}${up === v ? ' up' : ''}`; row.dataset.path = v.path;
+    row.innerHTML = `<button class="ve-main" title="${esc(v.name)}"><span class="ve-art">${icon('film')}${v.thumb ? `<img src="${esc(wideOf(v))}" alt="" loading="lazy" decoding="async">` : ''}<span class="ve-play">${icon('playf')}</span>${q && q.d ? `<span class="bar vc-bar"><span class="bar-fill" style="width:${Math.min(100, (q.t / q.d) * 100).toFixed(1)}%"></span></span>` : ''}</span>
+      <span class="ve-text"><span class="ve-name">${e.e || i + 1}. ${esc(e.name)}</span><span class="ve-meta">${esc(meta)}</span></span></button><button class="item-more" aria-label="More for ${esc(e.name)}">${icon('more')}</button>`;
+    row.querySelector('.ve-main').addEventListener('click', () => playVideo(v));
+    row.querySelector('.item-more').addEventListener('click', () => videoActions(v));
+    box.appendChild(row);
+  });
+  return el;
+}
+
 // ---- the shelf (Dec 2026, his ask: "a Netflix-style shelf for videos") ----
 // One big picture at the top (what he was last watching, else the newest), then rows that scroll sideways:
 // Continue watching, Recently added, Shows (folders), Films (single videos), Saved from links (Movies › Downloads)
@@ -2110,10 +2164,10 @@ function renderVideos() {
 const SHELF_LINKS = 'Downloads'; // where Save from link puts videos (lair-server grab.js)
 const wideOf = (v) => (v?.thumb ? TUNNEL_URL + v.thumb.replace('size=thumb', 'size=wide') : '');
 function shelfCard(v, { progress = true } = {}) {
-  const p = progress ? positions()[v.path] : null; const title = v.title || videoTitle(v.name);
+  const p = progress ? positions()[v.path] : null; const nice = niceOf(v); const title = nice.title;
   const here = !!kept.get(v.path)?.done;
   const saving = vdl.active?.path === v.path || vdl.queue.some(q => q.path === v.path);
-  const meta = saving ? 'Saving on this device…' : p ? `${fmtLeft(p.d - p.t)}` : [showOf(v) && showOf(v) !== SHELF_LINKS ? v.folder.split('/').pop() : '', fmtBytes(v.size)].filter(Boolean).join(' · ');
+  const meta = saving ? 'Saving on this device…' : [nice.sub !== title ? nice.sub : '', p ? fmtLeft(p.d - p.t) : ''].filter(Boolean).join(' · ');
   const el = document.createElement('div'); el.className = `vc${playing && playing.path === v.path ? ' now' : ''}`; el.dataset.path = v.path; el.setAttribute('role', 'listitem');
   el.innerHTML = `<button class="vc-main" title="${esc(v.name)}"><span class="vc-art">${icon('film')}${v.thumb ? `<img src="${esc(wideOf(v))}" alt="" loading="lazy" decoding="async">` : ''}${here ? `<span class="vc-here" title="On this device">${icon('check')}</span>` : ''}</span>${p && p.d ? `<span class="bar vc-bar"><span class="bar-fill" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></span></span>` : ''}
     <span class="vc-title">${esc(title)}</span><span class="vc-meta">${esc(meta)}</span></button><button class="vc-more" aria-label="More for ${esc(title)}">${icon('more')}</button>`;
@@ -2126,7 +2180,7 @@ function showCard(g) {
   const started = eps.filter(v => pos[v.path]).length;
   const el = document.createElement('div'); el.className = 'vc vc-show'; el.setAttribute('role', 'listitem');
   el.innerHTML = `<button class="vc-main"><span class="vc-art">${icon('folder')}${cover ? `<img src="${esc(wideOf(cover))}" alt="" loading="lazy" decoding="async">` : ''}<span class="vc-count">${g.n}</span></span>
-    <span class="vc-title">${esc(g.show)}</span><span class="vc-meta">${g.n} ${g.n === 1 ? 'video' : 'videos'}${started ? ' · watching' : ''}</span></button>`;
+    <span class="vc-title">${esc(g.show)}</span><span class="vc-meta">${g.n} ${g.n === 1 ? 'episode' : 'episodes'}${started ? ' · watching' : ''}</span></button>`;
   el.querySelector('.vc-main').addEventListener('click', () => { videoShow = g.show; renderVideos(); window.scrollTo({ top: 0 }); });
   return el;
 }
@@ -2139,14 +2193,14 @@ function shelfRow(title, cards) {
   return sec;
 }
 function shelfHero(v, kicker) {
-  const p = positions()[v.path]; const title = v.title || videoTitle(v.name);
+  const p = positions()[v.path]; const nice = niceOf(v); const title = nice.title;
   const show = showOf(v) && showOf(v) !== SHELF_LINKS ? showOf(v) : '';
   const el = document.createElement('div'); el.className = 'vs-hero';
   const pic = v.preview ? TUNNEL_URL + v.preview : wideOf(v);
   // Classic: a little window (title bar, the picture in a frame, the words beside it). Glass: one big picture with the words over it.
   el.innerHTML = `<div class="vs-hero-head">${icon('film')}${esc(kicker)}</div><div class="vs-hero-body"><span class="vs-hero-pic">${icon('film')}${pic ? `<img class="vs-hero-img" src="${esc(pic)}" alt="" decoding="async" fetchpriority="high">` : ''}</span><div class="vs-hero-text">
     <span class="vs-kicker">${esc(kicker)}</span><h2 class="vs-hero-title">${esc(title)}</h2>
-    <span class="vs-hero-meta">${esc([show, p ? fmtLeft(p.d - p.t) : '', fmtBytes(v.size)].filter(Boolean).join(' · '))}</span>
+    <span class="vs-hero-meta">${esc([nice.sub !== title ? nice.sub : '', p ? fmtLeft(p.d - p.t) : ''].filter(Boolean).join(' · '))}</span>
     ${p && p.d ? `<span class="bar vs-hero-prog"><span class="bar-fill" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></span></span>` : ''}
     <span class="vs-hero-btns"><button class="btn btn-primary vs-play">${icon('playf')}${p ? 'Resume' : 'Play'}</button>${show ? `<button class="btn vs-eps">${icon('list')}Episodes</button>` : ''}<button class="round vs-more" aria-label="More for ${esc(title)}">${icon('more')}</button></span></div></div>`;
   el.querySelector('.vs-play').addEventListener('click', () => playVideo(v));
@@ -2173,6 +2227,10 @@ function renderShelf(frag) {
     const s = showOf(v);
     if (s && s !== SHELF_LINKS) { if (!seenShow.has(s)) { seenShow.add(s); recent.push(showCard(shows.get(s))); } }
     else recent.push(shelfCard(v, { progress: false }));
+  }
+  if (videoCat) { // one kind only, as a wall of cards
+    const cards = videoCat === 'shows' ? showList.map(showCard) : (videoCat === 'films' ? films : videoCat === 'links' ? links : videos.filter(v => kept.get(v.path)?.done)).map(v => shelfCard(v));
+    const grid = document.createElement('div'); grid.className = 'vs-grid'; grid.setAttribute('role', 'list'); cards.forEach(c => grid.appendChild(c)); frag.appendChild(grid); return;
   }
   const hero = going[0] || newest[0];
   if (hero) frag.appendChild(shelfHero(hero, going[0] ? 'Continue watching' : 'Newest'));
@@ -2227,7 +2285,7 @@ function playVideo(v, autoplay = true) {
   if (current !== 'videos') openView('videos');
   const el = $('video-el');
   if (playing && playing.path !== v.path) savePlaying();
-  playing = { path: v.path, title: v.title || videoTitle(v.name || v.path.split('/').pop()), copy: !!v.play || !!kept.get(v.path)?.copy };
+  playing = { path: v.path, title: v.name && v.folder !== undefined ? niceOf(v).full : v.title || videoTitle(v.name || v.path.split('/').pop()), copy: !!v.play || !!kept.get(v.path)?.copy };
   if (v.preview) el.poster = TUNNEL_URL + v.preview; else el.removeAttribute('poster');
   $('video-title').textContent = playing.title;
   $('video-card').hidden = false;
@@ -2331,7 +2389,7 @@ function loadBooks() {
 }
 // ================= Drives (their own file, js/drives.js, loaded the first time Drives is opened) =================
 // ================= Control room (its own file, js/control.js, loaded the first time it is opened) =================
-const CONTROL_JS = './control.js?v=3';
+const CONTROL_JS = './control.js?v=4';
 let controlReady = null;
 function loadControl() {
   controlReady ||= import(CONTROL_JS).then((m) => {
@@ -2390,7 +2448,7 @@ function driveFromHash() {
 window.addEventListener('hashchange', () => { if (booted) driveFromHash(); });
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=9';
+const SEARCH_JS = './search.js?v=10';
 let searchReady = null; let searchWant;
 function loadSearch() {
   searchReady ||= import(SEARCH_JS).then((m) => {
