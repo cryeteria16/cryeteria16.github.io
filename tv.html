@@ -57,6 +57,10 @@ h2 { margin: 26px 4% 4px; font-size: 24px; font-weight: normal; color: #c9cdd8; 
   'use strict';
   var local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   var PC = local ? 'http://localhost:3009' : 'https://vault.ibadhasan.com';
+  // An old TV that cannot make today's secure connections opens this page as http://. Only then, and only after the
+  // secure address failed, the plain one is tried (13 Dec 2026, his TV said the PC was not answering).
+  var PLAIN = !local && location.protocol === 'http:' ? 'http://vault.ibadhasan.com' : '';
+  var why = '';
   var LINKS = 'Downloads';
   var $ = function (id) { return document.getElementById(id); };
   var store = {
@@ -69,8 +73,15 @@ h2 { margin: 26px 4% 4px; font-size: 24px; font-weight: normal; color: #c9cdd8; 
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function ask(path, done) { // done(status, data); status 0 = the PC did not answer
+    ask1(path, function (st, d) {
+      if (st !== 0 || !PLAIN || PC === PLAIN) return done(st, d);
+      var was = PC; PC = PLAIN;
+      ask1(path, function (st2, d2) { if (st2 === 0) PC = was; done(st2, d2); });
+    });
+  }
+  function ask1(path, done) {
     var x = new XMLHttpRequest(); var over = false;
-    function end(st, d) { if (!over) { over = true; done(st, d); } }
+    function end(st, d) { if (!over) { over = true; if (!st) why = (PC.indexOf('https') === 0 ? 'secure' : 'plain') + ' ' + (x.status || 0) + '/' + x.readyState; done(st, d); } }
     try {
       x.open('GET', PC + path, true);
       x.onreadystatechange = function () {
@@ -133,7 +144,7 @@ h2 { margin: 26px 4% 4px; font-size: 24px; font-weight: normal; color: #c9cdd8; 
     });
   }
   function asleep(st, d, again) {
-    message('<div class="big">' + (st === 0 ? 'The home PC is not answering' : esc(d.error || 'Something went wrong')) + '</div><div class="soft">' + (st === 0 ? 'The videos live on it, so it has to be on.' : '') + '</div><a class="btn" id="again" href="#">Try again</a>');
+    message('<div class="big">' + (st === 0 ? 'The home PC is not answering' : esc(d.error || 'Something went wrong')) + '</div><div class="soft">' + (st === 0 ? 'The videos live on it, so it has to be on.<br><small style=\"color:#555\">' + esc(location.protocol + ' ' + why) + '</small>' : '') + '</div><a class="btn" id="again" href="#">Try again</a>');
     $('again').onclick = function () { again(); return false; };
     try { $('again').focus(); } catch (e) {}
   }
