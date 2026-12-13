@@ -1930,7 +1930,7 @@ function shelfCard(v, { progress = true } = {}) {
   const saving = vdl.active?.path === v.path || vdl.queue.some(q => q.path === v.path);
   const meta = saving ? 'Saving on this device…' : p ? `${fmtLeft(p.d - p.t)}` : [showOf(v) && showOf(v) !== SHELF_LINKS ? v.folder.split('/').pop() : '', fmtBytes(v.size)].filter(Boolean).join(' · ');
   const el = document.createElement('div'); el.className = `vc${playing && playing.path === v.path ? ' now' : ''}`; el.dataset.path = v.path; el.setAttribute('role', 'listitem');
-  el.innerHTML = `<button class="vc-main" title="${esc(v.name)}"><span class="vc-art">${icon('film')}${v.thumb ? `<img src="${esc(wideOf(v))}" alt="" loading="lazy" decoding="async">` : ''}${p && p.d ? `<i class="vc-prog"><b style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></b></i>` : ''}${here ? `<span class="vc-here" title="On this device">${icon('check')}</span>` : ''}</span>
+  el.innerHTML = `<button class="vc-main" title="${esc(v.name)}"><span class="vc-art">${icon('film')}${v.thumb ? `<img src="${esc(wideOf(v))}" alt="" loading="lazy" decoding="async">` : ''}${here ? `<span class="vc-here" title="On this device">${icon('check')}</span>` : ''}</span>${p && p.d ? `<span class="bar vc-bar"><span class="bar-fill" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></span></span>` : ''}
     <span class="vc-title">${esc(title)}</span><span class="vc-meta">${esc(meta)}</span></button><button class="vc-more" aria-label="More for ${esc(title)}">${icon('more')}</button>`;
   el.querySelector('.vc-main').addEventListener('click', () => playVideo(v));
   el.querySelector('.vc-more').addEventListener('click', () => videoActions(v));
@@ -1956,13 +1956,14 @@ function shelfRow(title, cards) {
 function shelfHero(v, kicker) {
   const p = positions()[v.path]; const title = v.title || videoTitle(v.name);
   const show = showOf(v) && showOf(v) !== SHELF_LINKS ? showOf(v) : '';
-  const el = document.createElement('div'); el.className = 'vs-hero card';
+  const el = document.createElement('div'); el.className = 'vs-hero';
   const pic = v.preview ? TUNNEL_URL + v.preview : wideOf(v);
-  el.innerHTML = `${pic ? `<img class="vs-hero-img" src="${esc(pic)}" alt="" decoding="async" fetchpriority="high">` : ''}<div class="vs-hero-text">
+  // Classic: a little window (title bar, the picture in a frame, the words beside it). Glass: one big picture with the words over it.
+  el.innerHTML = `<div class="vs-hero-head">${icon('film')}${esc(kicker)}</div><div class="vs-hero-body"><span class="vs-hero-pic">${icon('film')}${pic ? `<img class="vs-hero-img" src="${esc(pic)}" alt="" decoding="async" fetchpriority="high">` : ''}</span><div class="vs-hero-text">
     <span class="vs-kicker">${esc(kicker)}</span><h2 class="vs-hero-title">${esc(title)}</h2>
     <span class="vs-hero-meta">${esc([show, p ? fmtLeft(p.d - p.t) : '', fmtBytes(v.size)].filter(Boolean).join(' · '))}</span>
-    ${p && p.d ? `<span class="vs-hero-bar"><b style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></b></span>` : ''}
-    <span class="vs-hero-btns"><button class="btn btn-primary vs-play">${icon('playf')}${p ? 'Resume' : 'Play'}</button>${show ? `<button class="btn vs-eps">${icon('list')}Episodes</button>` : ''}<button class="round vs-more" aria-label="More for ${esc(title)}">${icon('more')}</button></span></div>`;
+    ${p && p.d ? `<span class="bar vs-hero-prog"><span class="bar-fill" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></span></span>` : ''}
+    <span class="vs-hero-btns"><button class="btn btn-primary vs-play">${icon('playf')}${p ? 'Resume' : 'Play'}</button>${show ? `<button class="btn vs-eps">${icon('list')}Episodes</button>` : ''}<button class="round vs-more" aria-label="More for ${esc(title)}">${icon('more')}</button></span></div></div>`;
   el.querySelector('.vs-play').addEventListener('click', () => playVideo(v));
   el.querySelector('.vs-eps')?.addEventListener('click', () => { videoShow = show; renderVideos(); window.scrollTo({ top: 0 }); });
   el.querySelector('.vs-more').addEventListener('click', () => videoActions(v));
