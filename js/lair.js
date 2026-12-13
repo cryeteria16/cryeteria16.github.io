@@ -369,7 +369,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 // Arriving on the PC (13 Dec 2026, his ask: live progress of copies to the home PC), js/transfers.js. A card on Home only
 // while something is coming in: asked with Home's own 30 s check, then every 5 s while a copy moves, only on Home and on screen.
-const TRANSFERS_JS = './transfers.js?v=1';
+const TRANSFERS_JS = './transfers.js?v=2';
 let txMod = null; let txTimer = null;
 async function pollTransfers() {
   clearTimeout(txTimer);
@@ -498,12 +498,14 @@ function initDrive() {
     const here = { type: 'folder', path: drivePath, name: drivePath.split('/').pop() };
     actionSheet(`Add to ${here.name}`, [
       { label: 'Upload files', icon: 'upload', run: () => $('drive-file-input').click() },
+      ...(canPickFolder ? [{ label: 'Upload a whole folder', icon: 'folder', run: () => $('drive-folder-input').click() }] : []),
       { label: 'Take a photo or video', icon: 'camera', run: () => $('drive-camera-input').click() },
       { label: 'New folder', icon: 'newfolder', run: newFolder },
       ...(isPerson() ? [] : [{ label: 'Drop-box link: let someone send files here', icon: 'cloudup', run: () => makeShare(here, 'drop') }]),
     ]);
   });
   $('drive-file-input').addEventListener('change', (e) => { queueUploads([...e.target.files], drivePath); e.target.value = ''; });
+  $('drive-folder-input').addEventListener('change', (e) => { const list = [...e.target.files].map((f) => ({ file: f, rel: f.webkitRelativePath || f.name })); e.target.value = ''; queueFolder(list, drivePath); });
   $('drive-camera-input').addEventListener('change', (e) => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     const stamp = new Date().toISOString().slice(0, 19).replace('T', ' ').replace(/:/g, '.');
@@ -516,7 +518,14 @@ function initDrive() {
   const zone = $('view-vault');
   ['dragenter', 'dragover'].forEach(t => zone.addEventListener(t, (e) => { if (drivePath && !driveReadOnly && e.dataTransfer?.types.includes('Files')) { e.preventDefault(); zone.classList.add('dragging'); } }));
   ['dragleave', 'drop'].forEach(t => zone.addEventListener(t, (e) => { if (t === 'dragleave' && zone.contains(e.relatedTarget)) return; zone.classList.remove('dragging'); }));
-  zone.addEventListener('drop', (e) => { if (!drivePath || driveReadOnly) return; e.preventDefault(); queueUploads([...e.dataTransfer.files], drivePath); });
+  zone.addEventListener('drop', async (e) => {
+    if (!drivePath || driveReadOnly) return; e.preventDefault();
+    const dir = drivePath;
+    const entries = [...(e.dataTransfer.items || [])].map((i) => i.webkitGetAsEntry?.()).filter(Boolean); // read now: the list is emptied when this handler returns
+    if (!entries.some((en) => en.isDirectory)) return queueUploads([...e.dataTransfer.files], dir);
+    const list = []; for (const en of entries) await readEntry(en, '', list);
+    queueFolder(list, dir);
+  });
 
   loadDrive();
   resumePendingUploads();
@@ -787,6 +796,55 @@ function exhibitionIds() {
 
 // ---- uploads: 8 MB pieces, resume after a dropped connection or a reload ----
 const uploads = []; let uploading = false;
+// Drop a folder (13 Dec 2026, his pick): a whole folder goes up with its folders kept, one bar for all of it with the speed
+// and the time left, files already there are skipped (so a stopped upload carries on by choosing the folder again), names
+// Windows cannot keep are swapped (safeName), and at home it goes straight to the PC (the fast lane, as Phone backup does).
+const canPickFolder = 'webkitdirectory' in document.createElement('input');
+let upBase = TUNNEL_URL; // where upload pieces go: the internet address, or the home fast lane once it answered
+const laneOk = (u) => typeof u === 'string' && (/^https:\/\/[a-z0-9-]+\.ibadhasan\.com(:\d{2,5})?$/.test(u)
+  || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(u))); // local testing
+async function tryLane(url) {
+  if (!laneOk(url) || upBase === url) return;
+  try { const r = await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(2500), cache: 'no-store' }); if (r.ok && (await r.json()).ok) upBase = url; } catch { /* not at home */ }
+}
+function readEntry(entry, base, out) { // a dragged folder, read all the way down
+  return new Promise((resolve) => {
+    if (entry.isFile) return entry.file((f) => { out.push({ file: f, rel: base + entry.name }); resolve(); }, () => resolve());
+    if (!entry.isDirectory) return resolve();
+    const reader = entry.createReader();
+    const more = () => reader.readEntries(async (list) => { if (!list.length) return resolve(); for (const en of list) await readEntry(en, `${base}${entry.name}/`, out); more(); }, () => resolve());
+    more();
+  });
+}
+async function queueFolder(list, dir) {
+  // hidden files (.DS_Store, ._name) stay behind; every part of the path gets a name Windows can keep
+  const items = list.filter((x) => !x.rel.split('/').some((p) => p.startsWith('.'))).map((x) => ({ file: x.file, rel: x.rel.split('/').filter(Boolean).map(safeName).join('/') }));
+  if (!items.length) return showToast('That folder is empty.');
+  showToast(`Checking ${items.length.toLocaleString()} file${items.length === 1 ? '' : 's'}…`);
+  const have = [];
+  try {
+    for (let i = 0; i < items.length; i += 2000) {
+      const r = await postJSON('/api/drive/drop', { dir, files: items.slice(i, i + 2000).map((x) => ({ rel: x.rel, size: x.file.size })) });
+      have.push(...r.have); if (i === 0) await tryLane(r.fastLane);
+    }
+  } catch (e) { return showToast(e.offline ? 'Your PC is asleep.' : e.message, 'error'); }
+  const todo = items.filter((x, i) => !have[i]);
+  const skipped = items.length - todo.length;
+  if (!todo.length) { showToast(`All ${items.length.toLocaleString()} are already there.`, 'success'); return loadDrive(drivePath); }
+  if (skipped) showToast(`${skipped.toLocaleString()} already there, sending the other ${todo.length.toLocaleString()}.`);
+  if (!uploading) for (let i = uploads.length - 1; i >= 0; i--) if (uploads[i].state === 'done' || uploads[i].state === 'error') uploads.splice(i, 1);
+  for (const x of todo) { const cut = x.rel.lastIndexOf('/'); uploads.push({ file: x.file, dir: cut < 0 ? dir : `${dir}/${x.rel.slice(0, cut)}`, sent: 0, state: 'waiting', folder: true }); }
+  renderQueue(); runUploads();
+}
+const upRate = []; // { t, sent } over the last 15 seconds, for the speed and the time left
+function upPace(sent, size, busy) {
+  const now = Date.now();
+  if (!busy) { upRate.length = 0; return ''; }
+  upRate.push({ t: now, sent }); while (upRate.length > 2 && now - upRate[0].t > 15000) upRate.shift();
+  const a = upRate[0]; const dt = (now - a.t) / 1000; if (dt < 3 || sent <= a.sent) return '';
+  const bps = (sent - a.sent) / dt; const m = Math.max(1, Math.ceil((size - sent) / bps / 60));
+  return ` · ${fmtBytes(bps)}/s · ${m >= 60 ? `about ${Math.floor(m / 60)} h ${m % 60} min left` : `about ${m} min left`}`;
+}
 const BACKUP = '__backup__'; // the special "Back up" destination: the PC files these into Photos/iPhone/YYYY-MM
 const fileKey = (f, dir) => `lair.up.${dir}|${f.name}|${f.size}|${f.lastModified}`;
 const newId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -829,7 +887,7 @@ function renderQueue() {
   const errs = failed.slice(0, 3).map(u => `<li><b>${esc(u.file.name)}</b> ${esc(u.error || 'Upload failed')}</li>`).join('')
     + (failed.length > 3 ? `<li>and ${failed.length - 3} more</li>` : '');
   box.innerHTML = `<div class="up-row ${busy ? 'sending' : failed.length ? 'error' : 'done'}">
-    <div class="up-text"><span class="up-name">${title}</span><span>${busy ? `${pct}%` : ''}${!busy && failed.length ? '<button class="up-close" type="button" aria-label="Close">×</button>' : ''}</span></div>
+    <div class="up-text"><span class="up-name">${title}</span><span>${busy ? `${pct}%${upPace(sent, size, busy)}` : ''}${!busy && failed.length ? '<button class="up-close" type="button" aria-label="Close">×</button>' : ''}</span></div>
     ${sub ? `<div class="up-cur">${esc(sub)}</div>` : ''}
     <div class="bar"><div class="bar-fill" style="width:${pct}%"></div></div>
     ${errs ? `<ul class="up-errs">${errs}</ul>` : ''}</div>`;
@@ -845,6 +903,7 @@ async function runUploads() {
     if (next.state === 'done' && next.dir === 'Movies' && videos) loadVideos();
   }
   uploading = false;
+  if (uploads.some(u => u.folder && u.state === 'done') && current === 'vault') loadDrive(drivePath); // a folder went up: show it
   backupFinished();
   setTimeout(renderQueue, 4200);
 }
@@ -862,7 +921,7 @@ async function uploadOne(u) {
       const end = Math.min(u.sent + CHUNK, u.file.size);
       const qs = `id=${id}&dir=${encodeURIComponent(u.dir)}&name=${encodeURIComponent(name)}&size=${u.file.size}&offset=${u.sent}${u.dir === BACKUP ? `&backup=1&taken=${u.file.lastModified || ''}` : ''}`;
       try {
-        const res = await fetchWithAuth(`${TUNNEL_URL}/api/drive/upload?${qs}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: u.file.slice(u.sent, end) });
+        const res = await fetchWithAuth(`${upBase}/api/drive/upload?${qs}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: u.file.slice(u.sent, end) });
         const data = await res.json().catch(() => ({}));
         if (res.status === 409 && typeof data.received === 'number') { u.sent = data.received; continue; }
         if (!res.ok) throw Object.assign(new Error(data.error || `Upload refused (${res.status})`), { fatal: true });
@@ -870,6 +929,7 @@ async function uploadOne(u) {
         if (data.done) { u.duplicate = !!data.duplicate; break; }
       } catch (e) {
         if (e.fatal || ++tries > 6) throw e;
+        if (upBase !== TUNNEL_URL) { upBase = TUNNEL_URL; tries = 0; } // the fast lane dropped (left home): carry on over the internet
         u.state = 'retry'; renderQueue();
         await new Promise(r => setTimeout(r, Math.min(30000, 1500 * 2 ** tries)));
         try { u.sent = (await api(`/api/drive/upload-status?id=${id}`)).received || 0; } catch {}
@@ -1840,6 +1900,7 @@ function initVideos() {
   $('videos-search').addEventListener('input', (e) => { videoQuery = e.target.value.trim().toLowerCase(); renderVideos(); });
   $('videos-add').addEventListener('click', () => $('videos-input').click());
   $('videos-link').addEventListener('click', grabSheet);
+  $('videos-tv').addEventListener('click', openTv);
   $('videos-input').addEventListener('change', (e) => { queueUploads([...e.target.files], 'Movies'); e.target.value = ''; });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') savePlaying(); });
   loadVideos();
@@ -2083,6 +2144,21 @@ function closeVideo() {
   renderVideos(); showContinue();
 }
 
+// ================= TV mode (its own file, js/tv.js): Videos laid out for a TV, driven with the arrow keys =================
+const TV_JS = './tv.js?v=1';
+async function openTv() {
+  if (!videos) { try { await loadVideos(); } catch {} }
+  if (playing) closeVideo();
+  try {
+    const m = await import(TV_JS);
+    m.open({ esc, fmtBytes, showToast, videoTitle, wideOf, showOf, episodes, positions, savePos, LINKS: SHELF_LINKS, videos: () => videos,
+      srcOf: async (v) => { const k = kept.get(v.path); if (k?.done && navigator.serviceWorker?.controller) return `/_video/${k.id}/play`; if (k?.done) return keptSrc(k); return v.url ? TUNNEL_URL + playSrc(v) : null; },
+      subsOf: async (v) => { const out = []; for (const s of (v.subs?.length ? v.subs : kept.get(v.path)?.subs) || []) { try { out.push({ vtt: await subText(s), label: s.label || 'Subtitles', lang: s.lang || 'en' }); } catch {} } return out; },
+      subsOn: () => store.get(SUBS_KEY) !== 'off',
+      onClose: () => { if (current === 'videos') renderVideos(); showContinue(); } });
+  } catch { showToast('Could not open TV mode. Check your connection.', 'error'); }
+}
+
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
 const MUSIC_JS = './music.js?v=12';
 let music = null; let musicReady = null;
@@ -2129,11 +2205,11 @@ function loadBooks() {
 }
 // ================= Drives (their own file, js/drives.js, loaded the first time Drives is opened) =================
 // ================= Control room (its own file, js/control.js, loaded the first time it is opened) =================
-const CONTROL_JS = './control.js?v=2';
+const CONTROL_JS = './control.js?v=3';
 let controlReady = null;
 function loadControl() {
   controlReady ||= import(CONTROL_JS).then((m) => {
-    m.init({ $, esc, ago, fmtBytes, api, postJSON, showToast, showConfirm, openSheet, openRemote, status: () => lastStatus, current: () => current });
+    m.init({ $, esc, ago, fmtBytes, api, postJSON, showToast, showConfirm, askText, openSheet, openRemote, status: () => lastStatus, current: () => current });
     return m;
   });
   controlReady.catch(() => { controlReady = null; });

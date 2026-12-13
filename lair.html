@@ -13,7 +13,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
 <script src="/js/light.js?v=18"></script>
-<link rel="stylesheet" href="/css/lair.css?v=45">
+<link rel="stylesheet" href="/css/lair.css?v=46">
 </head>
 <body class="auth-pending signed-out">
 
@@ -38,6 +38,7 @@
     <symbol id="i-camera" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></symbol>
     <symbol id="i-newfolder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13h6"/></symbol>
     <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></symbol>
+    <symbol id="i-tv" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8"/></symbol>
     <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></symbol>
     <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
     <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
@@ -358,6 +359,7 @@
     </div>
 
     <input type="file" id="drive-file-input" multiple hidden>
+    <input type="file" id="drive-folder-input" webkitdirectory multiple hidden>
     <input type="file" id="drive-camera-input" accept="image/*,video/*" capture="environment" hidden>
 
     <div id="drive-list" class="drive list"></div>
@@ -368,7 +370,7 @@
   <section id="view-videos" class="view" aria-label="Gallery: Videos">
     <div class="page-head">
       <div class="page-title-wrap"><h1 class="page-title">Gallery</h1></div>
-      <div class="head-actions"><button class="round owner-only" id="videos-link" aria-label="Save from link" title="Save from link"><svg class="ic"><use href="#i-link"/></svg></button><button class="round accent owner-only" id="videos-add" aria-label="Add videos"><svg class="ic"><use href="#i-plus"/></svg></button></div>
+      <div class="head-actions"><button class="round tv-open" id="videos-tv" aria-label="TV mode" title="TV mode: big pictures, arrow keys"><svg class="ic"><use href="#i-tv"/></svg></button><button class="round owner-only" id="videos-link" aria-label="Save from link" title="Save from link"><svg class="ic"><use href="#i-link"/></svg></button><button class="round accent owner-only" id="videos-add" aria-label="Add videos"><svg class="ic"><use href="#i-plus"/></svg></button></div>
     </div>
     <div class="segmented" role="tablist" id="videos-seg" aria-label="Gallery">
       <button role="tab" class="seg need-photos" data-seg="all" aria-selected="false">Library</button>
@@ -532,6 +534,7 @@
     <div class="card notice" id="ct-asleep" hidden><span class="tile-icon violet"><svg class="ic"><use href="#i-moon"/></svg></span><div class="notice-text"><strong>Your PC is asleep</strong><span id="ct-asleep-text"></span></div><button class="btn" id="ct-remote-asleep" hidden>Remote PC</button></div>
     <div id="ct-body">
       <div id="ct-xfer-wrap" hidden><h2 class="section-title">Arriving on the PC</h2><div class="card ct-list tx-list" id="ct-xfer"></div></div>
+      <div id="ct-in-wrap" hidden><h2 class="section-title">Incoming</h2><div class="card ct-list tx-list" id="ct-in"></div></div>
       <div class="ct-gauges" id="ct-gauges"></div>
       <div class="ct-cols">
         <div>
@@ -547,8 +550,14 @@
         <div>
           <h2 class="section-title">Heavy apps</h2>
           <div class="card ct-list" id="ct-apps"></div>
+          <div id="ct-jobs-wrap" hidden><h2 class="section-title">Jobs</h2><div class="card ct-list" id="ct-jobs"></div></div>
           <details class="ct-more"><summary>Recent Lair updates</summary><div class="log" id="ct-log"></div></details>
         </div>
+      </div>
+      <div id="ct-net-wrap" hidden>
+        <div class="pm-head"><h2 class="section-title">Who's on your Wi-Fi</h2><span class="pm-head-btns"><button class="pill-btn" id="ct-net-speed">Test speed</button><button class="pill-btn" id="ct-net-again">Look again</button></span></div>
+        <p class="soft pm-sum" id="ct-net-sum"></p>
+        <div class="card ct-list pm-net" id="ct-net"></div>
       </div>
       <p class="soft ct-updated" id="ct-updated"></p>
     </div>
@@ -715,6 +724,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=47"></script>
+<script type="module" src="/js/lair.js?v=48"></script>
 </body>
 </html>

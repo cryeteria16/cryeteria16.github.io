@@ -5,7 +5,7 @@
 // (POST /api/transfers/target, in GB as a Mac or Windows shows it); without it the card shows what has arrived and how fast.
 
 const GB = 1e9; // as Finder and the Files app count them
-export const size = (b) => (b >= 100 * GB ? `${Math.round(b / GB)} GB` : b >= GB ? `${(b / GB).toFixed(1)} GB` : `${Math.max(0, Math.round(b / 1e6))} MB`);
+export const size = (b) => (b >= 100 * GB ? `${Math.round(b / GB)} GB` : b >= GB ? `${(b / GB).toFixed(1)} GB` : b >= 1e6 ? `${Math.round(b / 1e6)} MB` : "under 1 MB");
 const speed = (bps) => (bps >= 1e7 ? `${Math.round(bps / 1e6)} MB/s` : bps >= 1e6 ? `${(bps / 1e6).toFixed(1)} MB/s` : `${Math.round(bps / 1e3)} KB/s`);
 function left(s) {
   const m = Math.max(1, Math.ceil(s / 60)); if (m < 60) return `about ${m} min left`;

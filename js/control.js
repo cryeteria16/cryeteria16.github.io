@@ -3,7 +3,8 @@
 // from anywhere: Restart Lair, Restart tunnel, Close a heavy app. No remote restart, sleep or shut down of the PC itself
 // (13 Dec 2026): it cannot be switched back on from outside.
 // It asks the PC again every 15 seconds, only while this page is open and on screen.
-import { render as txRender, wire as txWire, busy as txBusy } from './transfers.js?v=1';
+import * as more from './pcmore.js?v=1';
+import { render as txRender, wire as txWire, busy as txBusy } from './transfers.js?v=2';
 
 let C; // what lair.js hands over
 let timer = null; let data = null; let bound = false;
@@ -33,11 +34,12 @@ export function init(deps) {
   C.$('ct-tunnel').addEventListener('click', restartTunnel);
   C.$('ct-remote').addEventListener('click', () => C.openRemote());
   C.$('ct-remote-asleep').addEventListener('click', () => C.openRemote());
+  more.init(C);
   txWire(C.$('ct-xfer'), { postJSON: C.postJSON, showToast: C.showToast, onData: (d) => { xfer = d; paintXfer(true); } });
   C.$('ct-apps').addEventListener('click', (e) => { const b = e.target.closest('[data-close]'); if (b) closeApp(b.dataset.close); });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && C.current() === 'control') { load(); loadXfer(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && C.current() === 'control') { load(); loadXfer(); more.show(); } });
 }
-export function show() { paintFromHelper(); load(); loadXfer(); }
+export function show() { paintFromHelper(); load(); loadXfer(); more.show(); }
 
 async function loadXfer() {
   clearTimeout(xTimer);
