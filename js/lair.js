@@ -370,14 +370,31 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 // Arriving on the PC (13 Dec 2026, his ask: live progress of copies to the home PC), js/transfers.js. A card on Home only
 // while something is coming in: asked with Home's own 30 s check, then every 5 s while a copy moves, only on Home and on screen.
-const TRANSFERS_JS = './transfers.js?v=3';
+const TRANSFERS_JS = './transfers.js?v=4';
+// Jobs he crossed off Home's card, by kind, until that kind of job is over (this device only)
+const txGone = () => { try { return JSON.parse(localStorage.getItem('lair.txGone') || '{}') || {}; } catch { return {}; } };
+const txGoneSave = (g) => { try { localStorage.setItem('lair.txGone', JSON.stringify(g)); } catch { /* private mode */ } };
 let txMod = null; let txTimer = null;
+// the small cross on a row of Home's card: the card itself opens the Control room, so the click stops here
+function txCross(e) {
+  const x = e.target.closest('[data-tx-x]'); if (!x) return;
+  if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault(); e.stopPropagation();
+  const row = x.closest('.tx'); row.hidden = true;
+  if (x.dataset.kind !== undefined) { const g = txGone(); g[x.dataset.kind] = 1; txGoneSave(g); pollTransfers(); }
+  else postJSON('/api/transfers/hide', { name: row.dataset.name }).then(pollTransfers, (err) => { showToast(err.message, 'error'); pollTransfers(); });
+}
+$('home-xfer-list').addEventListener('click', txCross); $('home-xfer-list').addEventListener('keydown', txCross);
 async function pollTransfers() {
   clearTimeout(txTimer);
   if (current !== 'home' || document.visibilityState !== 'visible') return;
   try {
     txMod ||= await import(TRANSFERS_JS);
     const d = await api('/api/transfers');
+    const gone = txGone(); const was = Object.keys(gone).length;
+    for (const k of Object.keys(gone)) if (!d.jobs.some((j) => j.kind === k)) delete gone[k];
+    if (Object.keys(gone).length !== was) txGoneSave(gone);
+    d.jobs = d.jobs.filter((j) => !gone[j.kind]);
     const on = txMod.busy(d);
     $('home-xfer').hidden = !on;
     if (on) { $('home-xfer-title').textContent = txMod.title(d); $('home-xfer-list').innerHTML = txMod.render(d, esc, false); txTimer = setTimeout(pollTransfers, 5000); }
@@ -2411,7 +2428,7 @@ function loadBooks() {
 }
 // ================= Drives (their own file, js/drives.js, loaded the first time Drives is opened) =================
 // ================= Control room (its own file, js/control.js, loaded the first time it is opened) =================
-const CONTROL_JS = './control.js?v=4';
+const CONTROL_JS = './control.js?v=5';
 let controlReady = null;
 function loadControl() {
   controlReady ||= import(CONTROL_JS).then((m) => {

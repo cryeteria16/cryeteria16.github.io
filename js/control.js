@@ -4,7 +4,7 @@
 // (13 Dec 2026): it cannot be switched back on from outside.
 // It asks the PC again every 15 seconds, only while this page is open and on screen.
 import * as more from './pcmore.js?v=1';
-import { render as txRender, wire as txWire, busy as txBusy } from './transfers.js?v=3';
+import { render as txRender, wire as txWire, busy as txBusy } from './transfers.js?v=4';
 
 let C; // what lair.js hands over
 let timer = null; let data = null; let bound = false;

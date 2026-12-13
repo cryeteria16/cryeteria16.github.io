@@ -13,6 +13,10 @@ function left(s) {
 }
 const since = (t) => { const m = Math.max(1, Math.round((Date.now() - t) / 60000)); return m < 60 ? `${m} min` : `${Math.round(m / 60)} h`; };
 const STATE = { copying: 'Copying', stalled: 'Stopped', done: 'Finished', quiet: 'Nothing new' };
+// Home's small cross (13 Dec 2026, his ask: "click a tiny cross to remove any unwanted notifications of the sort"). The card is a
+// button, so the cross is a span; js/lair.js catches it. A copy is hidden on the PC until something new arrives in it; a job
+// (converting, saving) is hidden on this device until that kind of job is over.
+const cross = (attr, what, esc) => `<span class="tx-x" role="button" tabindex="0" data-tx-x ${attr} aria-label="Remove ${esc(what)} from this card" title="Remove">\u00d7</span>`;
 const JOB = { iphone: 'Converting to MP4', link: 'Saving from a link', copy: 'Copying into the Vault' };
 
 // Home's card: files coming in, or only the PC's own jobs (converting films is not a download)?
@@ -39,18 +43,18 @@ function itemHtml(it, esc, full) {
   if (full) {
     if (it.current) extra += `<span class="tx-file">Now: ${esc(it.current)}</span>`;
     if (it.state === 'stalled') extra += '<span class="tx-hint">If the copy stopped with a message, fix that file and resume it.</span>';
-    extra += `<span class="tx-acts">${it.state === 'done' || it.state === 'quiet' ? '<button class="pill-btn" data-tx-hide>Hide</button>' : ''}
+    extra += `<span class="tx-acts"><button class="pill-btn" data-tx-hide>Hide</button>
       <button class="pill-btn" data-tx-size>${it.target ? 'Change size' : 'Add the size for a progress bar'}</button></span>
       <form class="tx-size" hidden><label>Whole copy is <input type="text" inputmode="decimal" autocomplete="off" placeholder="252" aria-label="Size in GB"> GB</label>
       <button class="btn" type="submit">Set</button>${it.target ? '<button class="pill-btn" type="button" data-tx-clear>Remove</button>' : ''}</form>`;
   }
-  return `<div class="tx" data-name="${esc(it.name)}"><div class="tx-top"><b class="tx-name">${esc(it.name)}</b><span class="tx-state ${it.state}">${STATE[it.state] || ''}</span></div>
+  return `<div class="tx" data-name="${esc(it.name)}"><div class="tx-top"><b class="tx-name">${esc(it.name)}</b><span class="tx-state ${it.state}">${STATE[it.state] || ''}</span>${full ? '' : cross('', it.name, esc)}</div>
     ${bar}<span class="tx-sub">${esc(text)}</span>${extra}</div>`;
 }
-function jobHtml(j, esc) {
+function jobHtml(j, esc, full) {
   const pct = j.pct != null ? j.pct : j.size ? (j.done / j.size) * 100 : null;
   const sub = [j.size ? `${size(j.done)} of ${size(j.size)}` : '', pct != null ? `${Math.floor(pct)}%` : 'waiting', j.speed || '', j.eta ? `${j.eta} left` : '', j.left ? `${j.left} more waiting` : ''].filter(Boolean).join(' · ');
-  return `<div class="tx job"><div class="tx-top"><b class="tx-name">${esc(j.name || '')}</b><span class="tx-state">${JOB[j.kind] || ''}</span></div>
+  return `<div class="tx job"><div class="tx-top"><b class="tx-name">${esc(j.name || '')}</b><span class="tx-state">${JOB[j.kind] || ''}</span>${full ? '' : cross(`data-kind="${esc(j.kind || '')}"`, JOB[j.kind] || 'this', esc)}</div>
     ${pct != null ? `<span class="bar tx-bar"><span class="bar-fill tx-fill copying" style="width:${Math.min(100, pct).toFixed(1)}%"></span></span>` : ''}<span class="tx-sub">${esc(sub)}</span></div>`;
 }
 
@@ -58,7 +62,7 @@ function jobHtml(j, esc) {
 export function render(d, esc, full) {
   if (!d) return '';
   const items = full ? d.items : d.items.filter((i) => i.state === 'copying' || i.state === 'stalled');
-  const html = items.map((it) => itemHtml(it, esc, full)).join('') + d.jobs.map((j) => jobHtml(j, esc)).join('');
+  const html = items.map((it) => itemHtml(it, esc, full)).join('') + d.jobs.map((j) => jobHtml(j, esc, full)).join('');
   if (html) return html;
   return full ? `<p class="empty">Nothing is arriving right now. Copy files into the <b>${esc(d.folder || 'Incoming')}</b> shared folder from your Mac or iPhone and they show here.</p>` : '';
 }
