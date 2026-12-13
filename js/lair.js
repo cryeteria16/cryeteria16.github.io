@@ -195,7 +195,7 @@ function openView(target) {
   if (target === 'drives#start') { openView('drives'); driveCommand('start'); return; } // Search › Start a drive
   if (!VIEWS.includes(target) || !viewAllowed(target)) target = 'home';
   if (current === 'reader' && target !== 'reader') booksMod?.leave(); // keep the place in the book
-  if (target === 'videos' && current !== 'videos') videosFrom = current; // Watchables' Back goes where he came from
+  if (target === 'videos' && current !== 'videos') { videosFrom = current; shelfIntro = true; } // Watchables' Back goes where he came from
   current = target;
   document.body.dataset.view = target;
   if (target !== 'home' && cw) $('cw-video').pause(); // the Home tile's video stops when Home is left
@@ -2014,8 +2014,9 @@ function initVideos() {
   $('video-list').addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);
   $('videos-search').addEventListener('input', (e) => { videoQuery = e.target.value.trim().toLowerCase(); renderVideos(); });
   // Back: out of a show first, then to the page he came from (the Gallery, Home or Search)
-  $('videos-back').addEventListener('click', () => { if (videoShow) { videoShow = ''; renderVideos(); window.scrollTo({ top: 0 }); return; } openView(videosFrom && videosFrom !== 'videos' ? videosFrom : may('photos') ? 'photos' : 'home'); });
-  $('videos-cats').addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (!b) return; videoCat = b.dataset.cat; renderVideos(); });
+  $('videos-back').addEventListener('click', () => { if (videoShow) { videoShow = ''; shelfIntro = true; renderVideos(); window.scrollTo({ top: 0 }); return; } openView(videosFrom && videosFrom !== 'videos' ? videosFrom : may('photos') ? 'photos' : 'home'); });
+  $('videos-cats').addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (!b) return; videoCat = b.dataset.cat; shelfIntro = true; renderVideos(); });
+  $('video-list').addEventListener('load', (e) => { if (e.target.tagName === 'IMG') e.target.classList.add('ld'); }, true); // pictures fade in as they arrive
   $('videos-add').addEventListener('click', () => $('videos-input').click());
   $('videos-link').addEventListener('click', grabSheet);
   $('videos-tv').addEventListener('click', () => {
@@ -2064,6 +2065,9 @@ function nextEpisode(path) {
 }
 let videoShow = ''; // the show that is open, '' for the top list
 let videosFrom = ''; // the page Watchables was opened from
+let shelfIntro = true; // the tiles come in one after another when he arrives, not on every repaint
+// a row's tiles come in when the row is first seen; its page marks need the row to be laid out
+const shelfSeen = 'IntersectionObserver' in window ? new IntersectionObserver((list) => list.forEach((e) => { if (!e.isIntersecting) return; shelfSeen.unobserve(e.target); e.target.classList.add('in'); e.target._mark?.(); }), { rootMargin: '0px 0px -4% 0px' }) : null;
 let videoCat = ''; // Watchables' buttons: '' (everything, in rows) | shows | films | links | mine
 const videoSeason = {}; // show -> the season picked on its page
 
@@ -2113,7 +2117,8 @@ function renderVideos() {
     list.appendChild(frag); return;
   }
   if (videoShow && !episodes(videoShow).length) videoShow = '';
-  if (videoShow) { frag.appendChild(showPage(videoShow)); list.appendChild(frag); return; } // a show's own page
+  list.classList.toggle('fresh', shelfIntro);
+  if (videoShow) { frag.appendChild(showPage(videoShow)); list.appendChild(frag); shelfIntro = false; return; } // a show's own page
   if (!videos.length) {
     list.innerHTML = `<p class="empty">${isPerson() ? 'No videos yet.' : 'No videos yet. Tap + to add some, or put them in the Movies folder on your PC.'}</p>`;
     return;
@@ -2121,6 +2126,7 @@ function renderVideos() {
   list.classList.add('shelf');
   renderShelf(frag);
   list.appendChild(frag);
+  shelfIntro = false;
 }
 
 // ---- a show's page (13 Dec 2026, his ask: "a netflix-like interface", "name the section watchables") ----
@@ -2142,7 +2148,7 @@ function showPage(show) {
     <span class="vs-hero-btns"><button class="btn btn-primary vs-play">${icon('playf')}${p ? 'Resume' : 'Play'}${tag(ui) ? ` ${esc(tag(ui))}` : ''}</button></span></div></div></div>
     ${seasons.length > 1 ? `<div class="ph-filters vshow-seasons">${seasons.map(n => `<button class="pill-btn${n === season ? ' on' : ''}" data-season="${n}">${n ? `Season ${n}` : 'Extras'}</button>`).join('')}</div>` : ''}
     <div class="ve-list"></div>`;
-  el.querySelector('.vshow-back').addEventListener('click', () => { videoShow = ''; renderVideos(); window.scrollTo({ top: 0 }); });
+  el.querySelector('.vshow-back').addEventListener('click', () => { videoShow = ''; shelfIntro = true; renderVideos(); window.scrollTo({ top: 0 }); });
   el.querySelector('.vs-play').addEventListener('click', () => playVideo(up));
   el.querySelectorAll('[data-season]').forEach(b => b.addEventListener('click', () => { videoSeason[show] = Number(b.dataset.season); renderVideos(); }));
   const box = el.querySelector('.ve-list');
@@ -2185,14 +2191,26 @@ function showCard(g) {
   const el = document.createElement('div'); el.className = 'vc vc-show'; el.setAttribute('role', 'listitem');
   el.innerHTML = `<button class="vc-main"><span class="vc-art">${icon('folder')}${cover ? `<img src="${esc(wideOf(cover))}" alt="" loading="lazy" decoding="async">` : ''}<span class="vc-count">${g.n}</span></span>
     <span class="vc-title">${esc(g.show)}</span><span class="vc-meta">${g.n} ${g.n === 1 ? 'episode' : 'episodes'}${started ? ' · watching' : ''}</span></button>`;
-  el.querySelector('.vc-main').addEventListener('click', () => { videoShow = g.show; renderVideos(); window.scrollTo({ top: 0 }); });
+  el.querySelector('.vc-main').addEventListener('click', () => { videoShow = g.show; shelfIntro = true; renderVideos(); window.scrollTo({ top: 0 }); });
   return el;
 }
 function shelfRow(title, cards) {
   const sec = document.createElement('section'); sec.className = 'vs-row';
-  sec.innerHTML = `<div class="vs-head"><h2 class="section-title tight">${esc(title)}</h2><span class="vs-arrows"><button class="round" data-dir="-1" aria-label="Scroll back">${icon('chev', 'vs-flip')}</button><button class="round" data-dir="1" aria-label="Scroll on">${icon('chev')}</button></span></div><div class="vs-track" role="list" aria-label="${esc(title)}"></div>`;
+  sec.innerHTML = `<div class="vs-head"><h2 class="section-title tight">${esc(title)}</h2><span class="vs-dots" aria-hidden="true"></span><span class="vs-arrows"><button class="round" data-dir="-1" aria-label="Scroll back">${icon('chev', 'vs-flip')}</button><button class="round" data-dir="1" aria-label="Scroll on">${icon('chev')}</button></span></div><div class="vs-track" role="list" aria-label="${esc(title)}"></div>`;
   const track = sec.querySelector('.vs-track');
-  cards.forEach(c => track.appendChild(c));
+  cards.forEach((c, i) => { c.style.setProperty('--i', Math.min(i, 9)); track.appendChild(c); });
+  // the little dashes beside the name say how many screens the row has and which one he is on
+  const dots = sec.querySelector('.vs-dots');
+  const mark = () => {
+    const w = Math.max(1, track.clientWidth); const pages = Math.min(8, Math.max(1, Math.ceil(track.scrollWidth / w - 0.08)));
+    if (dots.childElementCount !== (pages > 1 ? pages : 0)) dots.innerHTML = pages > 1 ? '<i></i>'.repeat(pages) : '';
+    const end = track.scrollLeft + w > track.scrollWidth - 8; const at = end ? pages - 1 : Math.min(pages - 1, Math.round(track.scrollLeft / w));
+    [...dots.children].forEach((d, i) => d.classList.toggle('on', i === at));
+    sec.classList.toggle('at-start', track.scrollLeft < 8); sec.classList.toggle('at-end', end);
+  };
+  let tick = 0; track.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(() => { tick = 0; mark(); }); }, { passive: true });
+  sec._mark = mark; sec.classList.add('at-start');
+  if (shelfSeen) shelfSeen.observe(sec); else { sec.classList.add('in'); setTimeout(mark, 0); }
   sec.querySelectorAll('[data-dir]').forEach(b => b.addEventListener('click', () => track.scrollBy({ left: Number(b.dataset.dir) * track.clientWidth * 0.85, behavior: 'smooth' })));
   return sec;
 }
@@ -2208,7 +2226,7 @@ function shelfHero(v, kicker) {
     ${p && p.d ? `<span class="bar vs-hero-prog"><span class="bar-fill" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></span></span>` : ''}
     <span class="vs-hero-btns"><button class="btn btn-primary vs-play">${icon('playf')}${p ? 'Resume' : 'Play'}</button>${show ? `<button class="btn vs-eps">${icon('list')}Episodes</button>` : ''}<button class="round vs-more" aria-label="More for ${esc(title)}">${icon('more')}</button></span></div></div>`;
   el.querySelector('.vs-play').addEventListener('click', () => playVideo(v));
-  el.querySelector('.vs-eps')?.addEventListener('click', () => { videoShow = show; renderVideos(); window.scrollTo({ top: 0 }); });
+  el.querySelector('.vs-eps')?.addEventListener('click', () => { videoShow = show; shelfIntro = true; renderVideos(); window.scrollTo({ top: 0 }); });
   el.querySelector('.vs-more').addEventListener('click', () => videoActions(v));
   return el;
 }
@@ -2234,7 +2252,7 @@ function renderShelf(frag) {
   }
   if (videoCat) { // one kind only, as a wall of cards
     const cards = videoCat === 'shows' ? showList.map(showCard) : (videoCat === 'films' ? films : videoCat === 'links' ? links : videos.filter(v => kept.get(v.path)?.done)).map(v => shelfCard(v));
-    const grid = document.createElement('div'); grid.className = 'vs-grid'; grid.setAttribute('role', 'list'); cards.forEach(c => grid.appendChild(c)); frag.appendChild(grid); return;
+    const grid = document.createElement('div'); grid.className = 'vs-grid'; grid.setAttribute('role', 'list'); cards.forEach((c, i) => { c.style.setProperty('--i', Math.min(i, 14)); grid.appendChild(c); }); frag.appendChild(grid); return;
   }
   const hero = going[0] || newest[0];
   if (hero) frag.appendChild(shelfHero(hero, going[0] ? 'Continue watching' : 'Newest'));
