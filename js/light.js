@@ -17,9 +17,12 @@
   if (/^\/(lair|admin|backup)(\.html)?\/?$/.test(location.pathname)) {
     try {
       var ask = /[?&]look=(glass|plain)\b/.exec(location.search);
-      if (ask) localStorage.setItem('lair.look', ask[1]);
+      if (ask && ask[1] === 'plain') localStorage.setItem('lair.look', 'plain');
       var pick = localStorage.getItem('lair.look');
-      glass = pick === 'glass' || (horizon && pick !== 'plain');
+      // The Lair wears the look of the homepage (13 Dec 2026, his report: Classic opened The Lair in Horizon because an old
+      // 'glass' note on the phone won). Glass now only shows with Horizon, or for one page with ?look=glass.
+      if (ask && ask[1] === 'glass' && horizon) { localStorage.setItem('lair.look', 'glass'); pick = 'glass'; }
+      glass = (ask && ask[1] === 'glass') || (horizon && pick !== 'plain');
     } catch (e) {}
   }
   if (glass) horizon = true;

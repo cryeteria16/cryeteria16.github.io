@@ -27,7 +27,7 @@ async function merge(key, patch, button) {
 // The Lair's glass look (Dec 2026): on by itself with Horizon, kept per device, read by js/light.js when The Lair opens
 {
   const box = $('lair-glass');
-  try { const pick = localStorage.getItem('lair.look'); box.checked = pick === 'glass' || (document.documentElement.dataset.look === 'horizon' && pick !== 'plain'); } catch {}
+  try { const pick = localStorage.getItem('lair.look'); const hz = (localStorage.getItem('os.look') || localStorage.getItem('os.look.default')) === 'horizon'; box.checked = hz && pick !== 'plain'; box.disabled = !hz; /* glass goes with Horizon only (13 Dec 2026) */ } catch {}
   box.addEventListener('change', () => { try { localStorage.setItem('lair.look', box.checked ? 'glass' : 'plain'); } catch {} });
 }
 

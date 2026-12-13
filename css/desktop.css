@@ -1,7 +1,7 @@
 /* ibadhasan.com homepage, "IbadOS": the site dressed as an early-2000s home PC.
    Day = blue bars, green start button, beige windows. Night (pull the bulb) = dark bars, amber start button, stars over the wallpaper. */
 :root {
-  --tb: 36px; --safe: env(safe-area-inset-bottom, 0px);
+  --tb: 36px; --safe: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
   --winedge: #0b4fd0; --titletext: #fff; --titleshadow: #0a2f8a;
   --title: linear-gradient(180deg, #0b5fe0 0%, #4b97f7 7%, #1c6be6 18%, #0f55d0 55%, #0b4ac0 90%, #083c9e 100%);
   --face: #ece9d8; --paper: #fff; --ink: #1b1b1b; --soft: #6d6a5c; --line: #c9c5b0;
@@ -78,7 +78,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 @keyframes tug { 0% { top: 0; } 35% { top: 18px; } 70% { top: -4px; } 100% { top: 0; } }
 
 /* desktop icons */
-.icons { position: absolute; inset: 12px 0 0 6px; z-index: 2; display: grid; grid-auto-flow: column; grid-template-rows: repeat(auto-fill, 84px); grid-auto-columns: 86px; align-content: start; justify-content: start; pointer-events: none; }
+.icons { position: absolute; inset: calc(var(--safe-t) + 12px) 0 0 6px; z-index: 2; display: grid; grid-auto-flow: column; grid-template-rows: repeat(auto-fill, 84px); grid-auto-columns: 86px; align-content: start; justify-content: start; pointer-events: none; }
 .icon { pointer-events: auto; width: 86px; height: 84px; padding: 5px 2px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .icon svg { flex-shrink: 0; width: 40px; height: 40px; filter: drop-shadow(1px 2px 1px rgba(0, 0, 0, .45)); }
 .icon span { max-width: 100%; padding: 1px 4px 2px; font-size: 12px; line-height: 1.25; color: #fff; text-shadow: 1px 1px 1px #000, 0 0 5px rgba(0, 0, 0, .7); text-align: center; }
@@ -197,7 +197,7 @@ a.btn { text-decoration: none; }
 @media (max-width: 640px), (max-height: 480px) {
   :root { --tb: 46px; }
   body { font-size: 15px; }
-  .win { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; min-width: 0; border-radius: 0; padding: 0; resize: none; box-shadow: none; animation: rise .22s ease-out; }
+  .win { left: 0 !important; top: var(--safe-t) !important; width: 100% !important; height: calc(100% - var(--safe-t)) !important; min-width: 0; border-radius: 0; padding: 0; resize: none; box-shadow: none; animation: rise .22s ease-out; }
   @keyframes rise { from { transform: translateY(18px); opacity: 0; } }
   .tbar { height: 44px; margin: 0; padding: 0 6px 0 12px; border-radius: 0; gap: 9px; }
   .tbar svg { width: 22px; height: 22px; } .tbar b { font-size: 16px; }
@@ -222,10 +222,10 @@ a.btn { text-decoration: none; }
 }
 /* upright phones: icons in rows across the top, the bulb gets its own corner */
 @media (max-width: 640px) {
-  .icons { inset: 14px 24% 0 6px; grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); grid-template-rows: none; grid-auto-rows: 96px; justify-content: stretch; }
+  .icons { inset: calc(var(--safe-t) + 14px) 24% 0 6px; grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); grid-template-rows: none; grid-auto-rows: 96px; justify-content: stretch; }
   .icon { width: 100%; height: 96px; } .icon svg { width: 46px; height: 46px; }
   .wall { background-image: url(../img/wall-s.webp); }
-  .bulb { right: 9%; width: 34px; animation: none; } .bulb .cord { height: 64px; }
+  .bulb { right: 9%; width: 34px; animation: none; } .bulb .cord { height: calc(var(--safe-t) + 64px); }
   .bulb.tug { animation: tug .55s cubic-bezier(.3, 1.6, .5, 1); }   /* a tap still tugs it, but it does not go on swaying (Dec 2026) */
   .bulb::after { content: ""; position: absolute; inset: 40px -22px -18px; }      /* a bigger area to tap */
 }
@@ -266,3 +266,13 @@ a.btn { text-decoration: none; }
 .crt-off .desktop, .crt-off .taskbar { animation: crt-off .42s cubic-bezier(.6, 0, .9, .4) both; }
 @keyframes crt-off { 55% { transform: scale(1, .006); filter: brightness(2.4); } 100% { transform: scale(0, .006); filter: brightness(3); } }
 @keyframes to-h { 0%, 40% { background: transparent; color: transparent; } 60% { background: #000; color: transparent; } 100% { background: #000; color: #fff; } }
+
+/* Added to the iPhone Home Screen (13 Dec 2026, his report): the page is drawn under the status bar, so icons and windows start below it
+   (--safe-t above). iOS also makes the page shorter by that much there, which left a black strip under the taskbar: the page is made
+   that much taller, and anything still left over takes the taskbar's own colour instead of black. */
+@media (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) {
+    html { min-height: calc(100% + var(--safe-t)); background: #1a43a6; }
+    html[data-light="night"] { background: #1b1638; }
+  }
+}
