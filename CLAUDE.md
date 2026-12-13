@@ -226,6 +226,11 @@ His iCloud export (about 59,000 photos and videos, 250 GB) was sorted by the dat
 - Filters: All, Photos, Videos, Screenshots (PNG files) above the grid; counts, Jump to and the year strip follow the filter.
 - Classic: Explorer-style framed thumbnails and a beige strip; the rounded look only under glass (rules at the end of `css/lair.css`).
 
+## Photo viewer: swipe and Save (13 Dec 2026, his asks)
+- Swipe (`bindLightbox`, `lbPlace`, `lbSlide` in `js/lair.js`): the photo follows the finger; the previews before and after are loaded ahead as two extra pictures beside it (`.lb-ghost`) and slide in; a short flick is enough; pulling down drags the photo away and closes. Arrows and keys slide too. Only transforms, no blur. A zoomed-in page is left alone. It still goes round from the last to the first.
+- Save (`saveToDevice`): the original file. Phones: fetched, then the phone's own share sheet (iPhone: Save Image / Save Video); iPhone only shares straight after a tap, so after a slow fetch the button says "Tap to save" and the second tap shares the files already fetched. Up to 30 files or 300 MB together; one bigger video downloads instead. Computers: a plain download (`&dl=1`). Also in the Select bar for several at once.
+- On this day was taken out of the Gallery (his say: it was in the way). It is still on Home.
+
 ## Photos extras (Dec 2026)
 Library has Jump to: pick a month (`/api/photos/months`, then `/api/photos/list?from=YYYY-MM`) and the timeline starts there, with "Back to the newest" on top. The viewer shows the date taken.
 

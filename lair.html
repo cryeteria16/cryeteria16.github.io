@@ -13,7 +13,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
 <script src="/js/light.js?v=18"></script>
-<link rel="stylesheet" href="/css/lair.css?v=48">
+<link rel="stylesheet" href="/css/lair.css?v=49">
 </head>
 <body class="auth-pending signed-out">
 
@@ -312,10 +312,6 @@
     <div class="ph-scrub" id="ph-scrub" aria-label="Years" hidden></div>
     <div class="ph-scrub-tip" id="ph-scrub-tip" hidden></div>
 
-    <div class="card memories" id="photos-memories" hidden>
-      <div class="memories-head"><span class="tile-label">On this day</span><span class="tile-label soft" id="photos-memories-sub"></span></div>
-      <div class="memories-strip" id="photos-memories-strip"></div>
-    </div>
 
     <div id="photos-grid" class="ph-wrap"></div>
     <div id="site-photos" hidden>
@@ -666,6 +662,7 @@
 <div id="select-bar" class="select-bar app-only" hidden>
   <span id="select-count">0 selected</span>
   <div class="select-actions">
+    <button class="round" id="sel-save" aria-label="Save to this device"><svg class="ic"><use href="#i-down"/></svg></button>
     <button class="round" id="sel-site" aria-label="Show on homepage"><svg class="ic"><use href="#i-star"/></svg></button>
     <button class="round danger" id="sel-delete" aria-label="Delete"><svg class="ic"><use href="#i-x"/></svg></button>
   </div>
@@ -723,12 +720,13 @@
     <button class="round lb-nav" id="lb-next" aria-label="Next"><svg class="ic"><use href="#i-chev"/></svg></button>
   </div>
   <div class="lb-actions">
+    <button class="lb-act" id="lb-save" aria-label="Save to this device"><svg class="ic"><use href="#i-down"/></svg><span>Save</span></button>
     <button class="lb-act" id="lb-original"><svg class="ic"><use href="#i-image"/></svg><span>Original</span></button>
     <button class="lb-act" id="lb-exhibit" hidden><svg class="ic"><use href="#i-star"/></svg><span>Homepage</span></button>
     <button class="lb-act danger" id="lb-delete"><svg class="ic"><use href="#i-x"/></svg><span>Delete</span></button>
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=51"></script>
+<script type="module" src="/js/lair.js?v=52"></script>
 </body>
 </html>

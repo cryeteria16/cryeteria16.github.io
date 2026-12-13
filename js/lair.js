@@ -712,27 +712,110 @@ async function sharesSheet() {
 let lbList = []; let lbIndex = 0; let lbSource = 'vault';
 function bindLightbox() {
   $('lb-close').addEventListener('click', closeLightbox);
-  $('lb-prev').addEventListener('click', () => stepLightbox(-1));
-  $('lb-next').addEventListener('click', () => stepLightbox(1));
+  $('lb-prev').addEventListener('click', () => lbSlide(-1));
+  $('lb-next').addEventListener('click', () => lbSlide(1));
   document.addEventListener('keydown', (e) => {
     if (!$('photo-lightbox').classList.contains('active')) return;
     if (e.key === 'Escape') closeLightbox();
     if (e.target.closest?.('video')) return; // arrows on a playing video seek it
-    if (e.key === 'ArrowLeft') stepLightbox(-1); if (e.key === 'ArrowRight') stepLightbox(1);
+    if (e.key === 'ArrowLeft') lbSlide(-1); if (e.key === 'ArrowRight') lbSlide(1);
   });
-  let lbX = 0; let lbY = 0; let lbOnBar = false;
+  // Swipe (13 Dec 2026, his report: "the swipe isn't as nice"): the photo follows the finger, the one before and after
+  // wait beside it (already loaded) and slide in; a short flick is enough; pulling down drags it away to close.
+  // Only transforms on three pictures, so it is light. A zoomed-in page is left alone so it can be moved about.
   const stage = document.querySelector('.lb-stage');
+  lbGhost = [0, 1].map(() => { const g = document.createElement('img'); g.className = 'lb-ghost'; g.alt = ''; g.hidden = true; g.draggable = false; stage.appendChild(g); return g; });
+  let x0 = 0; let y0 = 0; let t0 = 0; let dx = 0; let dy = 0; let mode = ''; let lbOnBar = false;
   stage.addEventListener('touchstart', (e) => {
-    const t = e.changedTouches[0]; lbX = t.screenX; lbY = t.screenY;
+    mode = e.touches.length > 1 || lbBusy || (window.visualViewport && window.visualViewport.scale > 1.02) ? 'x' : '';
+    const t = e.changedTouches[0]; x0 = t.clientX; y0 = t.clientY; t0 = e.timeStamp; dx = dy = 0;
     const v = e.target.closest('video'); lbOnBar = !!v && t.clientY > v.getBoundingClientRect().bottom - 80; // a video's own controls: no swipe
   }, { passive: true });
-  stage.addEventListener('touchend', (e) => {
-    if (lbOnBar) return;
-    const dx = lbX - e.changedTouches[0].screenX; const dy = e.changedTouches[0].screenY - lbY;
-    if (dy > 90 && Math.abs(dy) > Math.abs(dx)) return closeLightbox(); // swipe down to close
-    if (Math.abs(dx) > 50) stepLightbox(dx > 0 ? 1 : -1);
-  }, { passive: true });
+  stage.addEventListener('touchmove', (e) => {
+    if (lbOnBar || mode === 'x') return;
+    if (e.touches.length > 1) { mode = 'x'; lbPlace(0, 0, true); return; }
+    const t = e.changedTouches[0]; dx = t.clientX - x0; dy = t.clientY - y0;
+    if (!mode) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; mode = Math.abs(dx) > Math.abs(dy) ? 'h' : dy > 0 ? 'v' : 'x'; if (mode === 'x') return; }
+    if (e.cancelable) e.preventDefault();
+    if (mode === 'h') lbPlace(lbList.length > 1 ? dx : dx * 0.3, 0, false); else lbPlace(0, Math.max(0, dy), false);
+  }, { passive: false });
+  const end = (e) => {
+    if (lbOnBar || (mode !== 'h' && mode !== 'v')) return;
+    const quick = e.timeStamp - t0 < 280; const was = mode; mode = '';
+    if (e.type === 'touchcancel') return lbPlace(0, 0, true);
+    if (was === 'v') return dy > 110 || (quick && dy > 45) ? closeLightbox() : lbPlace(0, 0, true);
+    if (lbList.length > 1 && (Math.abs(dx) > stage.clientWidth * 0.22 || (quick && Math.abs(dx) > 28))) lbSlide(dx < 0 ? 1 : -1); else lbPlace(0, 0, true);
+  };
+  stage.addEventListener('touchend', end, { passive: true }); stage.addEventListener('touchcancel', end, { passive: true });
+}
+let lbGhost = []; let lbBusy = false; const LB_GAP = 28;
+const lbCur = () => ($('lightbox-video').hidden ? $('lightbox-img') : $('lightbox-video'));
+// Where the three pictures sit: dx sideways (the neighbours a screen away on each side), dy pulled down (it shrinks and the dark fades)
+function lbPlace(dx, dy, glide) {
+  const w = document.querySelector('.lb-stage').clientWidth + LB_GAP; const tr = glide ? 'transform .26s cubic-bezier(.2, .8, .2, 1)' : 'none';
+  const c = lbCur(); c.style.transition = tr; c.style.transform = dx || dy ? `translate3d(${dx}px, ${dy}px, 0) scale(${dy > 0 ? Math.max(0.78, 1 - dy / 1100) : 1})` : '';
+  lbGhost.forEach((g, i) => { g.style.transition = tr; g.style.transform = `translate3d(${dx + (i ? w : -w)}px, 0, 0)`; });
+  const box = $('photo-lightbox'); box.style.transition = glide ? 'background-color .26s' : 'none';
+  box.style.backgroundColor = dy > 0 ? `rgba(20, 17, 15, ${Math.max(0.3, 0.96 - dy / 420).toFixed(2)})` : '';
+}
+const lbPic = (it) => (it && it.preview ? TUNNEL_URL + it.preview : '');
+function lbNeighbours() { // the pictures on each side, loaded ahead so a swipe never shows an empty screen
+  lbGhost.forEach((g, i) => {
+    const src = lbList.length > 1 ? lbPic(lbList[(lbIndex + (i ? 1 : -1) + lbList.length) % lbList.length]) : '';
+    g.hidden = !src; if (src) { if (g.getAttribute('src') !== src) g.src = src; } else g.removeAttribute('src');
+  });
+  lbPlace(0, 0, false);
+}
+function lbSlide(d) {
+  if (lbBusy || lbList.length < 2) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return stepLightbox(d);
+  lbBusy = true;
+  const stage = document.querySelector('.lb-stage'); const g = lbGhost[d > 0 ? 1 : 0];
+  lbPlace(-d * (stage.clientWidth + LB_GAP), 0, true);
+  setTimeout(() => {
+    // the neighbour is in the middle now: a still copy of it stays there while the real picture changes underneath
+    let cover = null;
+    if (!g.hidden) { cover = g.cloneNode(); cover.style.transition = 'none'; cover.style.transform = ''; stage.appendChild(cover); }
+    stepLightbox(d); lbBusy = false;
+    const img = $('lightbox-img'); const off = () => cover && cover.remove();
+    if (!cover) return;
+    if (img.hidden || !img.decode) setTimeout(off, 160); else img.decode().then(off, off);
+  }, 250);
+}
 
+// Save to device (13 Dec 2026, his ask): the original file, not the preview. On a phone it goes through the phone's
+// own share sheet (iPhone: "Save Image" / "Save Video" puts it in Photos); on a computer it downloads.
+let saveReady = null; // files already fetched, waiting for a second tap (iPhone only shares straight after a tap)
+async function saveToDevice(items, btn) {
+  items = items.filter((i) => i && i.url); if (!items.length || btn.dataset.busy) return;
+  const label = btn.querySelector('span'); const say = (t) => { if (label) label.textContent = t; };
+  const link = (it) => { const a = document.createElement('a'); a.href = `${TUNNEL_URL}${it.url}&dl=1`; a.download = it.name || ''; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); };
+  const total = items.reduce((n, i) => n + (Number(i.size) || 0), 0);
+  const sheet = matchMedia('(pointer: coarse)').matches && typeof navigator.canShare === 'function';
+  if (!sheet || (items.length === 1 && total > 300 * 2 ** 20)) { // computers, and one very big video: a plain download
+    if (items.length > 20) return showToast('Pick up to 20 at a time.', 'error');
+    for (const it of items) { link(it); await new Promise((r) => setTimeout(r, 400)); }
+    return showToast(items.length === 1 ? 'Saving to your downloads' : `Saving ${items.length} to your downloads`, 'success');
+  }
+  if (items.length > 30 || total > 300 * 2 ** 20) return showToast('Pick up to 30 at a time, 300 MB together.', 'error');
+  const key = items.map((i) => i.path).join('|');
+  if (!saveReady || saveReady.key !== key) {
+    btn.dataset.busy = '1'; btn.disabled = true; const files = [];
+    try {
+      for (const [n, it] of items.entries()) {
+        say(items.length > 1 ? `${n + 1} of ${items.length}` : 'Getting…');
+        const r = await fetch(TUNNEL_URL + it.url); if (!r.ok) throw new Error('The PC could not send that file.');
+        const blob = await r.blob(); files.push(new File([blob], it.name, { type: blob.type || (it.kind === 'video' ? 'video/mp4' : 'image/jpeg') }));
+      }
+      saveReady = { key, files };
+    } catch (e) { showToast(e.message === 'Failed to fetch' ? 'Your PC did not answer.' : e.message, 'error'); return; } finally { delete btn.dataset.busy; btn.disabled = false; say('Save'); }
+  }
+  if (!navigator.canShare({ files: saveReady.files })) { saveReady = null; items.slice(0, 1).forEach(link); return; }
+  try { await navigator.share({ files: saveReady.files }); saveReady = null; say('Save'); }
+  catch (e) {
+    if (e.name === 'AbortError') return; // he closed the sheet: the files stay ready
+    say('Tap to save'); showToast(items.length === 1 ? 'Ready. Tap Save once more.' : `${items.length} ready. Tap Save once more.`);
+  }
 }
 // list: the photos and videos to swipe through (defaults to the open Vault folder); source 'photos' is the Gallery
 function openLightbox(item, list, source = 'vault') {
@@ -742,7 +825,7 @@ function openLightbox(item, list, source = 'vault') {
   showLightboxItem();
   openOverlay($('photo-lightbox'));
 }
-function closeLightbox() { closeOverlay($('photo-lightbox')); $('lightbox-img').removeAttribute('src'); stopLbVideo(); }
+function closeLightbox() { closeOverlay($('photo-lightbox')); lbGhost.forEach((g) => { g.hidden = true; g.removeAttribute('src'); }); lbPlace(0, 0, false); $('lightbox-img').removeAttribute('src'); stopLbVideo(); }
 function stopLbVideo() {
   const v = $('lightbox-video'); if (!v.getAttribute('src')) return;
   v.pause(); v.removeAttribute('src'); v.removeAttribute('poster'); v.load(); v.hidden = true;
@@ -764,6 +847,9 @@ function showLightboxItem() {
   $('lb-prev').style.visibility = $('lb-next').style.visibility = lbList.length > 1 ? 'visible' : 'hidden';
   $('lb-original').querySelector('span').textContent = item.kind === 'video' ? 'Download' : 'Original';
   $('lb-original').onclick = () => window.open(TUNNEL_URL + item.url, '_blank', 'noopener');
+  $('lb-save').querySelector('span').textContent = saveReady && saveReady.key === item.path ? 'Tap to save' : 'Save';
+  $('lb-save').onclick = () => saveToDevice([item], $('lb-save'));
+  lbNeighbours();
   // others: Delete only on a Vault folder they may change (a photo opened from Search may be the owner's; Dec 2026)
   $('lb-delete').hidden = lbSource === 'pc' || (isPerson() && (lbSource !== 'vault' || driveCan !== 'edit')); // nothing on the PC is deleted from My Computer
   $('lb-delete').onclick = async () => {
@@ -974,6 +1060,7 @@ function initPhotos() {
   $('photos-jump').addEventListener('click', jumpSheet);
   $('backup-input').addEventListener('change', (e) => { startBackup([...e.target.files]); e.target.value = ''; });
   $('sel-delete').addEventListener('click', deleteSelected);
+  $('sel-save').addEventListener('click', () => saveToDevice(selItems(), $('sel-save')));
   $('sel-site').addEventListener('click', addSelectedToSite);
   $('site-add').addEventListener('click', () => $('site-input').click());
   $('site-input').addEventListener('change', (e) => { uploadToSite([...e.target.files]); e.target.value = ''; });
@@ -991,15 +1078,15 @@ function setSeg(seg) {
   phSeg = seg; phFrom = ''; ph.dir = ''; ph.hidden = false;
   $('photos-jump').hidden = seg !== 'all';
   $('photos-folders').hidden = seg !== 'folders'; $('photos-filters').hidden = seg !== 'all';
-  if (seg !== 'all') { $('photos-memories').hidden = true; gal?.scrub(false); }
+  if (seg !== 'all') gal?.scrub(false);
   document.querySelectorAll('#photos-seg .seg').forEach(b => { const on = b.dataset.seg === seg; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
   $('photos-title').textContent = 'Gallery';
   setSelecting(false);
   $('site-photos').hidden = seg !== 'site';
-  if (seg === 'site') { $('photos-grid').hidden = true; $('photos-memories').hidden = true; $('photos-select').hidden = true; loadSitePhotos(); return; }
+  if (seg === 'site') { $('photos-grid').hidden = true; $('photos-select').hidden = true; loadSitePhotos(); return; }
   if (seg === 'folders') { $('photos-grid').hidden = true; $('photos-select').hidden = true; $('photos-sub').textContent = ''; galReady?.then(() => { if (phSeg === 'folders' && gal) gal.openFolder(''); }); return; }
   $('photos-grid').hidden = false; $('photos-select').hidden = false;
-  loadPhotos(false); loadMemories();
+  loadPhotos(false);
 }
 
 
@@ -1137,7 +1224,7 @@ function toggleSelect(p, el) { selected.has(p) ? selected.delete(p) : selected.a
 function paintSelectBar() {
   const n = selected.size;
   $('select-count').textContent = n ? `${n} selected` : 'Tap photos to select';
-  ['sel-site', 'sel-delete'].forEach(id => { $(id).disabled = !n; });
+  ['sel-save', 'sel-site', 'sel-delete'].forEach(id => { $(id).disabled = !n; });
 }
 const selItems = () => phItems.filter(i => selected.has(i.path));
 async function deleteSelected() {
@@ -1224,14 +1311,14 @@ async function addSelectedToSite() {
 // ---- On this day ----
 async function loadMemories() {
   let data;
-  try { data = await api('/api/photos/memories'); } catch { $('home-memories').hidden = true; $('photos-memories').hidden = true; return; }
+  try { data = await api('/api/photos/memories'); } catch { $('home-memories').hidden = true; return; }
   data.items = Array.isArray(data.items) ? data.items : []; data.years = Array.isArray(data.years) ? data.years : [];
   const has = data.items.length > 0;
   const yrNow = Number(new Date().toLocaleDateString('en-CA', { timeZone: tz }).slice(0, 4));
   const sub = data.years.map(y => { const n = yrNow - Number(y); return n === 1 ? '1 year ago' : `${n} years ago`; }).slice(0, 3).join(' · ');
-  for (const pre of ['home', 'photos']) {
+  for (const pre of ['home']) { // the Gallery's own strip was taken out (13 Dec 2026, his say: it was in the way)
     const card = $(`${pre}-memories`);
-    card.hidden = !has || (pre === 'photos' && phView !== 'all');
+    card.hidden = !has;
     if (!has) continue;
     $(`${pre}-memories-sub`).textContent = sub;
     const strip = $(`${pre}-memories-strip`); strip.innerHTML = '';
