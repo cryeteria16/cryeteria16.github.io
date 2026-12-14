@@ -1747,13 +1747,44 @@ async function keptSrc(m) {
   for (let n = 0; n < m.chunks; n++) parts.push(await (await cache.match(`/_video/${m.id}/${n}`)).blob());
   return URL.createObjectURL(new Blob(parts, { type: m.type }));
 }
-function saveOnDevice(v) {
+function saveOnDevice(v, quiet = false) {
   if (!canKeep) return showToast("This browser can't keep videos.", 'error');
   if (vdl.queue.some(q => q.path === v.path) || vdl.active?.path === v.path) return;
   try { navigator.storage?.persist?.().catch(() => {}); } catch {}
-  vdl.queue.push(v); showToast(`Saving ${videoTitle(v.name)} on this device. Keep The Lair open until it's done.`);
-  runSaves();
+  vdl.queue.push(v); if (!quiet) showToast(`Downloading ${niceOf(v).full}. Keep The Lair open until it's done.`);
+  renderVideos(); runSaves();
 }
+// ---- Downloads (14 Dec 2026, his ask: "i cant tell if any episodes or movies are saved ... needs a downloads option") ----
+// A button on every film and episode says where it stands: an arrow (not here), a ring with the percent, a tick (here).
+const dlState = (v) => { const k = kept.get(v.path); return vdl.active?.path === v.path ? 'go' : vdl.queue.some(q => q.path === v.path) ? 'wait' : k?.done ? 'on' : k ? 'part' : ''; };
+const dlPct = () => (vdl.active ? Math.floor((vdl.active.done / vdl.active.total) * 100) : 0);
+const DL_TIP = { '': 'Download to this device', part: 'Finish downloading', wait: 'Waiting to download', go: 'Downloading', on: 'Downloaded on this device' };
+function dlInner(st, big) {
+  const pct = dlPct();
+  if (big) return `${icon(st === 'on' ? 'check' : 'down')}<span class="vdl-n">${st === 'on' ? 'Downloaded' : st === 'go' ? `Downloading ${pct}%` : st === 'wait' ? 'Waiting' : st === 'part' ? 'Finish download' : 'Download'}</span>`;
+  return st === 'go' ? `<span class="vdl-n">${pct}</span>` : icon(st === 'on' ? 'check' : 'down');
+}
+function dlButton(v, big = false) {
+  const st = dlState(v); if (!canKeep || (!v.url && !st)) return '';
+  return `<button class="${big ? 'btn vdl-btn' : 'vdl'} vdl-${st || 'no'}" data-dl="${esc(v.path)}" style="--p:${st === 'go' ? dlPct() : 0}" aria-label="${DL_TIP[st]}: ${esc(niceOf(v).full)}" title="${DL_TIP[st]}">${dlInner(st, big)}</button>`;
+}
+function dlTap(v) {
+  const st = dlState(v); const title = niceOf(v).full;
+  if (!st || st === 'part') return saveOnDevice(v);
+  if (st === 'on') return actionSheet(title, [{ label: 'Play', icon: 'play', run: () => playVideo(v) }, { label: 'Remove the download', icon: 'x', run: () => removeFromDevice(v.path) }]);
+  actionSheet(title, [{ label: 'Stop downloading', icon: 'x', run: () => removeFromDevice(v.path) }]);
+}
+function dlWire(el, v) { el.querySelector('[data-dl]')?.addEventListener('click', (e) => { e.stopPropagation(); dlTap(v); }); }
+// several at once (a season): only what fits on the device
+async function saveMany(list, what) {
+  const todo = list.filter(v => v.url && !['on', 'go', 'wait'].includes(dlState(v)));
+  if (!todo.length) return;
+  const need = todo.reduce((a, v) => a + playSize(v), 0);
+  try { const e = await navigator.storage.estimate(); if (e.quota && need > e.quota - e.usage) return showToast(`${what} needs ${fmtBytes(need)}, and this device has room for about ${fmtBytes(Math.max(0, e.quota - e.usage))}.`, 'error'); } catch {}
+  todo.forEach(v => saveOnDevice(v, true));
+  showToast(`Downloading ${todo.length} ${todo.length === 1 ? 'video' : 'videos'} (${fmtBytes(need)}). Keep The Lair open until it's done.`);
+}
+async function removeMany(paths) { for (const p of paths) await removeFromDevice(p, true); renderVideos(); showKeptSpace(); showToast('Removed from this device. Still on your PC.', 'success'); }
 async function runSaves() {
   if (vdl.active) return;
   try { vdl.lock = await navigator.wakeLock?.request('screen'); } catch {} // keeps the screen on while saving
@@ -1795,6 +1826,7 @@ async function saveOne(v) {
           const b = await r.blob();
           if (b.size !== to - from + 1) throw Object.assign(new Error('offline'), { offline: true });
           await cache.put(key, new Response(b));
+          if (vdl.stop) await cache.delete(key); // stopped while this piece was on its way: leave nothing behind
           break;
         } catch (e) {
           if (!e.offline || tries >= 5) throw e;
@@ -1807,13 +1839,15 @@ async function saveOne(v) {
   m.done = true;
   await cache.put(`/_video/${id}/meta`, new Response(JSON.stringify(m), { headers: { 'Content-Type': 'application/json' } }));
 }
-async function removeFromDevice(path) {
-  const m = kept.get(path); if (!m) return;
-  if (vdl.active?.path === path) vdl.stop = true;
+async function removeFromDevice(path, quiet = false) {
+  const waiting = vdl.queue.some(q => q.path === path);
   vdl.queue = vdl.queue.filter(q => q.path !== path);
+  const m = kept.get(path); if (!m) { if (waiting && !quiet) renderVideos(); return; }
+  if (vdl.active?.path === path) vdl.stop = true;
   const cache = await caches.open(VCACHE);
   for (const r of await cache.keys()) if (new URL(r.url).pathname.startsWith(`/_video/${m.id}/`)) await cache.delete(r);
-  kept.delete(path); if (videosOffline) loadVideos(); else renderVideos(); showKeptSpace();
+  kept.delete(path); if (quiet) return;
+  if (videosOffline) loadVideos(); else renderVideos(); showKeptSpace();
   showToast('Removed from this device. It is still on your PC.', 'success');
 }
 // the row of a video being saved shows how far it has got, without redrawing the list
@@ -1822,16 +1856,23 @@ function showSaving(path) {
   for (const el of document.querySelectorAll('#video-list [data-path]')) {
     if (el.dataset.path !== path) continue;
     const meta = el.querySelector('.item-meta, .vc-meta');
-    if (meta) meta.textContent = `Saving on this device… ${Math.floor((vdl.active.done / vdl.active.total) * 100)}%`;
+    if (meta) meta.textContent = `Downloading… ${dlPct()}%`;
   }
+  for (const b of document.querySelectorAll('#video-list [data-dl]')) {
+    if (b.dataset.dl !== path) continue;
+    b.style.setProperty('--p', dlPct());
+    const n = b.querySelector('.vdl-n'); if (n) n.textContent = b.classList.contains('vdl-btn') ? `Downloading ${dlPct()}%` : String(dlPct());
+  }
+  for (const f of document.querySelectorAll('#video-list .dl-bar')) if (f.dataset.path === path) f.firstElementChild.style.width = `${dlPct()}%`;
 }
 async function showKeptSpace() {
   const box = $('videos-space'); const done = [...kept.values()].filter(m => m.done);
-  if (!canKeep || !done.length) { box.textContent = ''; return; }
   const used = done.reduce((a, m) => a + m.size, 0);
   let left = '';
   try { const e = await navigator.storage.estimate(); if (e.quota) left = ` Room for about ${fmtBytes(Math.max(0, e.quota - e.usage))} more.`; } catch {}
-  box.textContent = `On this device: ${done.length} video${done.length === 1 ? '' : 's'}, ${fmtBytes(used)}.${left}`;
+  const top = $('dl-space'); if (top) top.textContent = done.length ? `${done.length} video${done.length === 1 ? '' : 's'}, ${fmtBytes(used)} on this device.${left}` : `Nothing on this device yet.${left}`;
+  if (!canKeep || !done.length || top) { box.textContent = ''; return; }
+  box.textContent = `Downloaded on this device: ${done.length} video${done.length === 1 ? '' : 's'}, ${fmtBytes(used)}.${left}`;
 }
 // "Inception.2010.1080p.WEB-DL.x264.mp4" -> "Inception (2010)"
 function videoTitle(name) {
@@ -2203,10 +2244,10 @@ function videoRow(v, { progress = false } = {}) {
   const title = v.title || videoTitle(v.name);
   const k = kept.get(v.path); const here = !!k?.done; const saving = vdl.active?.path === v.path || vdl.queue.some(q => q.path === v.path);
   const sub = v.folder && v.folder !== videoShow ? (videoShow && v.folder.startsWith(`${videoShow}/`) ? v.folder.slice(videoShow.length + 1) : v.folder) : '';
-  const meta = saving ? `Saving on this device… ${vdl.active?.path === v.path ? Math.floor((vdl.active.done / vdl.active.total) * 100) : 0}%`
-    : [p ? fmtLeft(p.d - p.t) : '', fmtBytes(v.size), sub, v.subs?.length ? 'subtitles' : '', playsHere(v) || kept.get(v.path)?.copy ? '' : v.ipc === 'making' ? `getting ready for iPhone ${v.ipcPct || 0}%` : v.ipc === 'waiting' ? 'getting ready for iPhone' : 'may not play on iPhone', k && !k.done ? 'part saved' : ''].filter(Boolean).join(' · ');
+  const meta = saving ? `Downloading… ${vdl.active?.path === v.path ? dlPct() : 0}%`
+    : [p ? fmtLeft(p.d - p.t) : '', fmtBytes(v.size), sub, v.subs?.length ? 'subtitles' : '', playsHere(v) || kept.get(v.path)?.copy ? '' : v.ipc === 'making' ? `getting ready for iPhone ${v.ipcPct || 0}%` : v.ipc === 'waiting' ? 'getting ready for iPhone' : 'may not play on iPhone', k && !k.done ? 'part downloaded' : ''].filter(Boolean).join(' · ');
   const row = document.createElement('div'); row.className = `item${playing && playing.path === v.path ? ' now' : ''}`; row.dataset.path = v.path;
-  row.innerHTML = `<button class="item-main" title="${esc(v.name)}"><span class="thumb k-video v-poster">${icon('film')}${v.thumb ? `<img src="${esc(TUNNEL_URL + v.thumb)}" alt="" loading="lazy" decoding="async">` : ''}${p && p.d ? `<i class="v-prog" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></i>` : ''}</span><span class="item-text"><span class="item-name">${esc(title)}</span><span class="item-meta">${here ? `<span class="m-saved" title="On this device">${icon('check')}</span>` : ''}${esc(meta)}</span>${progress && p ? `<span class="v-bar"><span style="width:${Math.min(100, Math.round((p.t / p.d) * 100))}%"></span></span>` : ''}</span></button>
+  row.innerHTML = `<button class="item-main" title="${esc(v.name)}"><span class="thumb k-video v-poster">${icon('film')}${v.thumb ? `<img src="${esc(TUNNEL_URL + v.thumb)}" alt="" loading="lazy" decoding="async">` : ''}${p && p.d ? `<i class="v-prog" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></i>` : ''}</span><span class="item-text"><span class="item-name">${esc(title)}</span><span class="item-meta">${here ? `<span class="m-saved" title="Downloaded on this device">${icon('check')}</span>Downloaded · ` : ''}${esc(meta)}</span>${progress && p ? `<span class="v-bar"><span style="width:${Math.min(100, Math.round((p.t / p.d) * 100))}%"></span></span>` : ''}</span></button>
     <button class="item-more" aria-label="More for ${esc(title)}">${icon('more')}</button>`;
   row.querySelector('.item-main').addEventListener('click', () => playVideo(v));
   row.querySelector('.item-more').addEventListener('click', () => videoActions(v));
@@ -2217,10 +2258,10 @@ function videoActions(v) {
   const k = kept.get(v.path); const here = !!k?.done; const saving = vdl.active?.path === v.path || vdl.queue.some(q => q.path === v.path);
   const acts = [{ label: p ? 'Carry on watching' : 'Play', icon: 'play', run: () => playVideo(v) }];
   if (p) acts.push({ label: 'Play from the start', icon: 'prev', run: () => { savePos(v.path, 0, 0); playVideo(v); } });
-  if (canKeep && saving) acts.push({ label: 'Stop saving', icon: 'x', run: () => removeFromDevice(v.path) });
-  else if (canKeep && here) acts.push({ label: 'Remove from this device', icon: 'x', run: () => removeFromDevice(v.path) });
-  else if (canKeep && v.url) acts.push({ label: k ? 'Finish saving on this device' : 'Save on this device', icon: 'phone', run: () => saveOnDevice(v) });
-  if (v.url) acts.push({ label: 'Download the file', icon: 'save', run: () => downloadItem(v) });
+  if (canKeep && saving) acts.push({ label: 'Stop downloading', icon: 'x', run: () => removeFromDevice(v.path) });
+  else if (canKeep && here) acts.push({ label: 'Remove the download', icon: 'x', run: () => removeFromDevice(v.path) });
+  else if (canKeep && v.url) acts.push({ label: k ? 'Finish downloading' : 'Download to this device', icon: 'down', run: () => saveOnDevice(v) });
+  if (v.url) acts.push({ label: 'Get the original file', icon: 'save', run: () => downloadItem(v) });
   if (!isPerson() && v.url) acts.push({ label: 'Delete from your PC', icon: 'x', danger: true, run: () => deleteItem(v, loadVideos) });
   actionSheet(title, acts);
 }
@@ -2244,9 +2285,9 @@ function renderVideos() {
   const frag = document.createDocumentFragment();
   const cats = $('videos-cats'); cats.hidden = !!videoQuery || !!videoShow || !videos.length;
   if (!cats.hidden) {
-    const has = { shows: videos.some(v => showOf(v) && showOf(v) !== SHELF_LINKS), films: videos.some(v => !showOf(v)), links: videos.some(v => showOf(v) === SHELF_LINKS), mine: !videosOffline && videos.some(v => kept.get(v.path)?.done) };
+    const has = { shows: videos.some(v => showOf(v) && showOf(v) !== SHELF_LINKS), films: videos.some(v => !showOf(v)), links: videos.some(v => showOf(v) === SHELF_LINKS), mine: !videosOffline && canKeep };
     if (videoCat && !has[videoCat]) videoCat = '';
-    cats.innerHTML = [['', 'All'], ['shows', 'Shows'], ['films', 'Films'], ['links', 'From links'], ['mine', 'On this device']].filter(([k]) => !k || has[k]).map(([k, label]) => `<button class="pill-btn${k === videoCat ? ' on' : ''}" data-cat="${k}">${label}</button>`).join('');
+    cats.innerHTML = [['', 'All'], ['shows', 'Shows'], ['films', 'Films'], ['links', 'From links'], ['mine', 'Downloads']].filter(([k]) => !k || has[k]).map(([k, label]) => `<button class="pill-btn${k === videoCat ? ' on' : ''}${k === 'mine' ? ' dl-cat' : ''}" data-cat="${k}">${k === 'mine' ? icon('down') : ''}${label}${k === 'mine' && [...kept.values()].some(m => m.done) ? `<b class="dl-n">${[...kept.values()].filter(m => m.done).length}</b>` : ''}</button>`).join('');
   }
 
   if (videoQuery) { // a search looks through everything, shows included
@@ -2293,21 +2334,35 @@ function showPage(show) {
     <span class="vs-hero-meta">${esc([seasons.length > 1 ? `${seasons.length} seasons` : '', `${eps.length} ${eps.length === 1 ? 'episode' : 'episodes'}`, p ? `${tag(ui)} · ${fmtLeft(p.d - p.t)}` : ''].filter(Boolean).join(' · '))}</span>
     ${sm?.summary ? `<span class="vs-about">${esc(sm.summary)}</span>` : ''}
     ${p && p.d ? `<span class="bar vs-hero-prog"><span class="bar-fill" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></span></span>` : ''}
-    <span class="vs-hero-btns"><button class="btn btn-primary vs-play">${icon('playf')}${p ? 'Resume' : 'Play'}${tag(ui) ? ` ${esc(tag(ui))}` : ''}</button></span></div></div></div>
+    <span class="vs-hero-btns"><button class="btn btn-primary vs-play">${icon('playf')}${p ? 'Resume' : 'Play'}${tag(ui) ? ` ${esc(tag(ui))}` : ''}</button><span class="vs-season-dl"></span></span></div></div></div>
     ${seasons.length > 1 ? `<div class="ph-filters vshow-seasons">${seasons.map(n => `<button class="pill-btn${n === season ? ' on' : ''}" data-season="${n}">${n ? `Season ${n}` : 'Extras'}</button>`).join('')}</div>` : ''}
     <div class="ve-list"></div>`;
   el.querySelector('.vshow-back').addEventListener('click', leaveShow);
   el.querySelector('.vs-play').addEventListener('click', () => playVideo(up));
   el.querySelectorAll('[data-season]').forEach(b => b.addEventListener('click', () => { videoSeason[show] = Number(b.dataset.season); renderVideos(); }));
   const box = el.querySelector('.ve-list');
-  eps.filter(v => epOf(v).s === season).forEach((v, i) => {
+  const inSeason = eps.filter(v => epOf(v).s === season);
+  if (canKeep && !videosOffline) { // the whole season at once
+    const st = inSeason.map(dlState); const on = st.filter(x => x === 'on').length; const busy = st.filter(x => x === 'go' || x === 'wait').length;
+    const what = seasons.length > 1 && season ? `season ${season}` : 'all';
+    const b = document.createElement('button'); b.className = `btn vdl-btn vdl-${on === inSeason.length ? 'on' : busy ? 'go' : 'no'}`;
+    b.innerHTML = `${icon(on === inSeason.length ? 'check' : 'down')}<span>${on === inSeason.length ? (what === 'all' ? 'All downloaded' : 'Season downloaded') : busy ? `Downloading · ${on} of ${inSeason.length}` : `Download ${what}${on ? ` · ${on} of ${inSeason.length}` : ''}`}</span>`;
+    b.addEventListener('click', () => {
+      if (on === inSeason.length) return actionSheet(name, [{ label: `Remove ${inSeason.length === 1 ? 'the download' : `these ${inSeason.length} downloads`}`, icon: 'x', run: () => removeMany(inSeason.map(v => v.path)) }]);
+      if (busy) return actionSheet(name, [{ label: 'Stop downloading', icon: 'x', run: () => removeMany(inSeason.filter(v => ['go', 'wait'].includes(dlState(v))).map(v => v.path)) }]);
+      saveMany(inSeason, what === 'all' ? name : `Season ${season}`);
+    });
+    el.querySelector('.vs-season-dl').replaceWith(b);
+  }
+  inSeason.forEach((v, i) => {
     const e = epOf(v); const q = pos[v.path]; const k = kept.get(v.path);
     const saving = vdl.active?.path === v.path || vdl.queue.some(x => x.path === v.path);
-    const meta = [q ? fmtLeft(q.d - q.t) : '', saving ? 'saving on this device…' : k?.done ? 'on this device' : '', v.subs?.length ? 'subtitles' : '',
+    const meta = [q ? fmtLeft(q.d - q.t) : '', saving ? (vdl.active?.path === v.path ? 'downloading…' : 'waiting to download') : k?.done ? 'downloaded' : k ? 'part downloaded' : '', v.subs?.length ? 'subtitles' : '',
       playsHere(v) || k?.copy ? '' : v.ipc === 'making' ? `converting to MP4 ${v.ipcPct || 0}%` : v.ipc === 'waiting' ? 'waiting to be converted to MP4' : 'may not play on iPhone'].filter(Boolean).join(' · ');
     const row = document.createElement('div'); row.className = `ve${playing && playing.path === v.path ? ' now' : ''}${up === v ? ' up' : ''}`; row.dataset.path = v.path;
     row.innerHTML = `<button class="ve-main" title="${esc(v.name)}"><span class="ve-art">${icon('film')}${v.thumb ? `<img src="${esc(wideOf(v))}" alt="" loading="lazy" decoding="async">` : ''}<span class="ve-play">${icon('playf')}</span>${q && q.d ? `<span class="bar vc-bar"><span class="bar-fill" style="width:${Math.min(100, (q.t / q.d) * 100).toFixed(1)}%"></span></span>` : ''}</span>
-      <span class="ve-text"><span class="ve-name">${e.e || i + 1}. ${esc(epName(show, e))}</span><span class="ve-meta">${esc([epInfo(show, e)?.min ? `${epInfo(show, e).min} min` : '', meta].filter(Boolean).join(' · '))}</span>${epInfo(show, e)?.summary ? `<span class="ve-about">${esc(epInfo(show, e).summary)}</span>` : ''}</span></button><button class="item-more" aria-label="More for ${esc(e.name)}">${icon('more')}</button>`;
+      <span class="ve-text"><span class="ve-name">${e.e || i + 1}. ${esc(epName(show, e))}</span><span class="ve-meta">${esc([epInfo(show, e)?.min ? `${epInfo(show, e).min} min` : '', meta].filter(Boolean).join(' · '))}</span>${epInfo(show, e)?.summary ? `<span class="ve-about">${esc(epInfo(show, e).summary)}</span>` : ''}</span></button>${dlButton(v)}<button class="item-more" aria-label="More for ${esc(e.name)}">${icon('more')}</button>`;
+    dlWire(row, v);
     row.querySelector('.ve-main').addEventListener('click', () => playVideo(v));
     row.querySelector('.item-more').addEventListener('click', () => videoActions(v));
     box.appendChild(row);
@@ -2325,9 +2380,9 @@ function shelfCard(v, { progress = true, note = '' } = {}) {
   const p = progress ? positions()[v.path] : null; const nice = niceOf(v); const title = nice.title;
   const here = !!kept.get(v.path)?.done;
   const saving = vdl.active?.path === v.path || vdl.queue.some(q => q.path === v.path);
-  const meta = saving ? 'Saving on this device…' : [nice.sub !== title ? nice.sub : '', p ? fmtLeft(p.d - p.t) : note].filter(Boolean).join(' · ');
+  const meta = saving ? (vdl.active?.path === v.path ? `Downloading… ${dlPct()}%` : 'Waiting to download') : [nice.sub !== title ? nice.sub : '', p ? fmtLeft(p.d - p.t) : note].filter(Boolean).join(' · ');
   const el = document.createElement('div'); el.className = `vc${playing && playing.path === v.path ? ' now' : ''}`; el.dataset.path = v.path; el.setAttribute('role', 'listitem');
-  el.innerHTML = `<button class="vc-main" title="${esc(v.name)}"><span class="vc-art">${icon('film')}${vmeta.films[v.path]?.back ? `<img src="${esc(art(vmeta.films[v.path].back, 400))}" alt="" loading="lazy" decoding="async">` : v.thumb ? `<img src="${esc(wideOf(v))}" alt="" loading="lazy" decoding="async">` : ''}${here ? `<span class="vc-here" title="On this device">${icon('check')}</span>` : ''}</span>${p && p.d ? `<span class="bar vc-bar"><span class="bar-fill" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></span></span>` : ''}
+  el.innerHTML = `<button class="vc-main" title="${esc(v.name)}"><span class="vc-art">${icon('film')}${vmeta.films[v.path]?.back ? `<img src="${esc(art(vmeta.films[v.path].back, 400))}" alt="" loading="lazy" decoding="async">` : v.thumb ? `<img src="${esc(wideOf(v))}" alt="" loading="lazy" decoding="async">` : ''}${here ? `<span class="vc-here" title="Downloaded on this device">${icon('check')}<b>Downloaded</b></span>` : saving ? `<span class="vc-here vc-going">${icon('down')}<b>Downloading</b></span>` : ''}</span>${p && p.d ? `<span class="bar vc-bar"><span class="bar-fill" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></span></span>` : ''}
     <span class="vc-title">${esc(title)}</span><span class="vc-meta">${esc(meta)}</span></button><button class="vc-more" aria-label="More for ${esc(title)}">${icon('more')}</button>`;
   el.querySelector('.vc-main').addEventListener('click', () => playVideo(v));
   el.querySelector('.vc-more').addEventListener('click', () => videoActions(v));
@@ -2336,10 +2391,10 @@ function shelfCard(v, { progress = true, note = '' } = {}) {
 function showCard(g, { poster = false } = {}) {
   const eps = episodes(g.show); const cover = eps.find(v => v.thumb); const pos = positions(); const sm = vmeta.shows[g.show];
   const img = poster && sm?.poster ? art(sm.poster, 400) : sm?.back && !poster ? art(sm.back, 400) : cover ? wideOf(cover) : '';
-  const started = eps.filter(v => pos[v.path]).length;
+  const started = eps.filter(v => pos[v.path]).length; const have = eps.filter(v => kept.get(v.path)?.done).length;
   const el = document.createElement('div'); el.className = `vc vc-show${poster && sm?.poster ? ' vc-poster' : ''}`; el.setAttribute('role', 'listitem');
   el.innerHTML = `<button class="vc-main" title="${esc(sm?.title || g.show)}"><span class="vc-art">${icon('folder')}${img ? `<img src="${esc(img)}" alt="" loading="lazy" decoding="async">` : ''}<span class="vc-count">${g.n}</span></span>
-    <span class="vc-title">${esc(sm?.title || g.show)}</span><span class="vc-meta">${g.n} ${g.n === 1 ? 'episode' : 'episodes'}${started ? ' · watching' : ''}</span></button>`;
+    <span class="vc-title">${esc(sm?.title || g.show)}</span><span class="vc-meta">${g.n} ${g.n === 1 ? 'episode' : 'episodes'}${started ? ' · watching' : ''}${have ? ` · ${have === g.n ? 'all' : have} downloaded` : ''}</span>${have ? `<span class="vc-here vc-have" title="${have} of ${g.n} downloaded on this device">${icon('check')}<b>${have === g.n ? 'Downloaded' : `${have} of ${g.n}`}</b></span>` : ''}</button>`;
   el.querySelector('.vc-main').addEventListener('click', () => openShow(g.show));
   return el;
 }
@@ -2377,11 +2432,42 @@ function shelfHero(v, kicker) {
     <span class="vs-hero-meta">${esc([nice.sub !== title && !(fm && nice.sub === String(fm.year)) ? nice.sub : '', p ? fmtLeft(p.d - p.t) : ''].filter(Boolean).join(' · '))}</span>
     ${info && info.summary ? `<span class="vs-about">${esc(info.summary)}</span>` : ''}
     ${p && p.d ? `<span class="bar vs-hero-prog"><span class="bar-fill" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></span></span>` : ''}
-    <span class="vs-hero-btns"><button class="btn btn-primary vs-play">${icon('playf')}${p ? 'Resume' : 'Play'}</button>${show ? `<button class="btn vs-eps">${icon('list')}Episodes</button>` : ''}<button class="round vs-more" aria-label="More for ${esc(title)}">${icon('more')}</button></span></div></div>`;
+    <span class="vs-hero-btns"><button class="btn btn-primary vs-play">${icon('playf')}${p ? 'Resume' : 'Play'}</button>${show ? `<button class="btn vs-eps">${icon('list')}Episodes</button>` : ''}${videosOffline ? '' : dlButton(v, true)}<button class="round vs-more" aria-label="More for ${esc(title)}">${icon('more')}</button></span></div></div>`;
   el.querySelector('.vs-play').addEventListener('click', () => playVideo(v));
   el.querySelector('.vs-eps')?.addEventListener('click', () => openShow(show));
+  dlWire(el, v);
   el.querySelector('.vs-more').addEventListener('click', () => videoActions(v));
   return el;
+}
+// Downloads: what is on this device, what is on its way, how much room is left
+function renderDownloads(frag) {
+  const of = (m) => videos.find(v => v.path === m.path) || { name: m.name, path: m.path, size: m.size, folder: m.folder, subs: m.subs };
+  const all = [...kept.values()];
+  const going = [vdl.active && videos.find(v => v.path === vdl.active.path), ...vdl.queue].filter(Boolean);
+  const part = all.filter(m => !m.done && !going.some(v => v.path === m.path)).map(of);
+  const done = all.filter(m => m.done).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0)).map(of);
+  const box = document.createElement('div'); box.className = 'dl-page';
+  box.innerHTML = `<div class="dl-head"><span class="dl-head-ic">${icon('down')}</span><div class="dl-head-text"><strong>Downloads</strong><span id="dl-space"></span><span class="soft">Downloaded videos play with no signal and with your PC off.</span></div>${done.length > 1 ? '<button class="btn dl-clear">Remove all</button>' : ''}</div>`;
+  box.querySelector('.dl-clear')?.addEventListener('click', () => actionSheet('Downloads', [{ label: `Remove all ${done.length} downloads from this device`, icon: 'x', danger: true, run: () => removeMany(done.map(v => v.path)) }]));
+  const group = (title, list, kind) => {
+    if (!list.length) return;
+    const h = document.createElement('h2'); h.className = 'section-title tight dl-title'; h.textContent = title; box.appendChild(h);
+    const rows = document.createElement('div'); rows.className = 've-list dl-list';
+    for (const v of list) {
+      const k = kept.get(v.path); const nice = niceOf(v); const now = vdl.active?.path === v.path;
+      const meta = [nice.sub !== nice.title ? nice.sub : '', fmtBytes(k?.size || playSize(v)), kind === 'go' ? (now ? 'downloading' : 'waiting') : kind === 'part' ? 'not finished' : k?.savedAt ? `downloaded ${ago(k.savedAt)}` : ''].filter(Boolean).join(' · ');
+      const row = document.createElement('div'); row.className = 've'; row.dataset.path = v.path;
+      row.innerHTML = `<button class="ve-main" title="${esc(v.name)}"><span class="ve-art">${icon('film')}${v.thumb ? `<img src="${esc(wideOf(v))}" alt="" loading="lazy" decoding="async">` : ''}<span class="ve-play">${icon('playf')}</span></span>
+        <span class="ve-text"><span class="ve-name">${esc(nice.title)}</span><span class="ve-meta">${esc(meta)}</span>${now ? `<span class="bar dl-bar" data-path="${esc(v.path)}"><span class="bar-fill" style="width:${dlPct()}%"></span></span>` : ''}</span></button>${dlButton(v)}<button class="item-more" aria-label="More for ${esc(nice.full)}">${icon('more')}</button>`;
+      row.querySelector('.ve-main').addEventListener('click', () => (kind === 'on' ? playVideo(v) : dlTap(v)));
+      row.querySelector('.item-more').addEventListener('click', () => videoActions(v));
+      dlWire(row, v); rows.appendChild(row);
+    }
+    box.appendChild(rows);
+  };
+  group('Downloading now', going, 'go'); group('Not finished', part, 'part'); group('On this device', done, 'on');
+  if (!all.length && !going.length) { const p = document.createElement('p'); p.className = 'empty dl-empty'; p.innerHTML = `Nothing downloaded on this device yet.<br>Tap the ${icon('down')} arrow beside an episode, or Download on a film, and it is kept here.`; box.appendChild(p); }
+  frag.appendChild(box); showKeptSpace();
 }
 function renderShelf(frag) {
   const pos = positions();
@@ -2406,9 +2492,10 @@ function renderShelf(frag) {
     if (s && s !== SHELF_LINKS) { if (!seenShow.has(s)) { seenShow.add(s); recent.push(showCard(shows.get(s))); } } // wide here: the backdrop if the PC found one
     else recent.push(shelfCard(v, { progress: false }));
   }
+  if (videoCat === 'mine') return renderDownloads(frag);
   if (videoCat) { // one kind only, as a wall of cards
     const wall = videoCat === 'shows' && showList.some(g => vmeta.shows[g.show]?.poster);
-    const cards = videoCat === 'shows' ? showList.map(g => showCard(g, { poster: wall })) : (videoCat === 'films' ? films : videoCat === 'links' ? links : videos.filter(v => kept.get(v.path)?.done)).map(v => shelfCard(v));
+    const cards = videoCat === 'shows' ? showList.map(g => showCard(g, { poster: wall })) : (videoCat === 'films' ? films : videoCat === 'links' ? links : []).map(v => shelfCard(v));
     const grid = document.createElement('div'); grid.className = `vs-grid${wall ? ' vs-posters' : ''}`; grid.setAttribute('role', 'list'); cards.forEach((c, i) => { c.style.setProperty('--i', Math.min(i, 14)); grid.appendChild(c); }); frag.appendChild(grid); return;
   }
   const hero = going[0] || newest[0];
@@ -2419,7 +2506,7 @@ function renderShelf(frag) {
   if (films.length) frag.appendChild(shelfRow('Films', films.map(v => shelfCard(v))));
   if (links.length) frag.appendChild(shelfRow('Saved from links', links.map(v => shelfCard(v))));
   const mine = videosOffline ? [] : videos.filter(v => kept.get(v.path)?.done);
-  if (mine.length) frag.appendChild(shelfRow('On this device', mine.map(v => shelfCard(v))));
+  if (mine.length) frag.appendChild(shelfRow('Downloaded on this device', mine.map(v => shelfCard(v))));
 }
 
 // ---- subtitles: a .srt or .vtt file beside the video on the PC ----

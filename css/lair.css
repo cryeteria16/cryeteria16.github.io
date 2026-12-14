@@ -1670,3 +1670,58 @@ body.theatre #video-card:not(.pl-on) .video-now { position: absolute; left: 0; r
 :root[data-glass] .ph-wrap.zin, :root[data-glass] .ph-levels.zin { animation: ph-zin .32s cubic-bezier(.2, .8, .2, 1); transform-origin: 50% 120px; }
 @media (hover: hover) { :root[data-glass] .phc { transition: transform .25s cubic-bezier(.2, .8, .2, 1); } :root[data-glass] .phc:hover { transform: scale(1.02); } :root[data-glass] .phc img { transition: transform .4s ease; } }
 @media (prefers-reduced-motion: reduce) { :root[data-glass] .ph-wrap.zin, :root[data-glass] .ph-levels.zin { animation: none; } :root[data-glass] .phc { transition: none; } }
+
+/* ---- Downloads (14 Dec 2026, his ask: "i cant tell if any episodes or movies are saved ... needs a downloads option") ----
+   One button per film and episode: an arrow (not on this device), a ring with the percent, a green tick (downloaded).
+   Classic: small XP buttons and a yellow tip-style label on tiles. Glass: round buttons and a pill. No blur, nothing moving by itself. */
+.vdl { flex: none; position: relative; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--btnedge); border-radius: 3px; background: var(--btn); color: var(--ink); box-shadow: inset -1px -1px 0 rgba(0, 0, 0, .08); cursor: pointer; }
+.vdl .ic { width: 17px; height: 17px; }
+.vdl-on { background: var(--start); border-color: var(--startedge); color: #fff; }
+.vdl-on .ic { stroke-width: 3; }
+.vdl-wait { opacity: .6; }
+.vdl-go { border-color: var(--startedge); background: conic-gradient(var(--accent) calc(var(--p, 0) * 1%), var(--btn) 0); }
+.vdl-go::before { content: ""; position: absolute; inset: 3px; background: var(--paper); border-radius: 1px; }
+.vdl-n { position: relative; font: 700 11px/1 var(--ui); }
+.vdl-btn .vdl-n { font: inherit; }
+.vdl-btn.vdl-on { background: var(--btn); border-color: var(--btnedge); color: var(--ok); font-weight: 700; }
+.vdl-btn.vdl-on .ic { stroke-width: 3; }
+.vc-here { width: auto; height: auto; gap: 4px; padding: 2px 6px 2px 4px; font: 700 10.5px/1.3 var(--ui); z-index: 2; }
+.vc-here b { font-weight: 700; }
+.vc-here .ic { flex: none; stroke-width: 3; }
+.vc-going { background: var(--tip); color: var(--tipink); border-color: var(--tipedge); }
+.vc-show .vc-have { top: 6px; left: 6px; }
+.m-saved + * { color: var(--ok); }
+.pill-btn.dl-cat { gap: 6px; }
+.pill-btn.dl-cat .ic { width: 15px; height: 15px; }
+.dl-n { min-width: 18px; padding: 1px 5px; border-radius: 2px; background: var(--ok); color: #fff; font: 700 11px/1.4 var(--ui); text-align: center; }
+.dl-page { margin-top: 10px; }
+.dl-head { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--field); background: var(--paper); }
+.dl-head-ic { flex: none; width: 40px; height: 40px; display: grid; place-items: center; background: var(--start); border: 1px solid var(--startedge); color: #fff; }
+.dl-head-ic .ic { width: 22px; height: 22px; }
+.dl-head-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.dl-head-text strong { font-size: 16px; }
+.dl-head-text .soft { font-size: 12px; }
+.dl-title { margin: 16px 1px 6px; }
+.dl-bar { display: block; height: 6px; margin-top: 4px; max-width: 320px; }
+.dl-empty { line-height: 1.7; }
+.dl-empty .ic { width: 15px; height: 15px; vertical-align: -3px; }
+@media (max-width: 560px) { .dl-head { flex-wrap: wrap; } .dl-clear { width: 100%; } .ve .item-more { width: 34px; } }
+:root[data-glass] .vdl { width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .45); background: rgba(0, 0, 0, .25); color: #fff; box-shadow: none; transition: transform .2s, background-color .2s, border-color .2s; }
+:root[data-glass][data-light="day"] .vdl { border-color: rgba(0, 20, 60, .35); background: rgba(255, 255, 255, .5); color: var(--ink); }
+:root[data-glass] .vdl-on, :root[data-glass][data-light="day"] .vdl-on { background: #2fd16b; border-color: #2fd16b; color: #04210f; }
+:root[data-glass] .vdl-go, :root[data-glass][data-light="day"] .vdl-go { border: 0; background: conic-gradient(#2fd16b calc(var(--p, 0) * 1%), rgba(140, 140, 150, .45) 0); }
+:root[data-glass] .vdl-go::before { inset: 3px; border-radius: 50%; background: #111; }
+:root[data-glass][data-light="day"] .vdl-go::before { background: #f4f6fa; }
+:root[data-glass] .vdl:active { transform: scale(.9); }
+@media (hover: hover) { :root[data-glass] .vdl:hover { border-color: #fff; background: rgba(255, 255, 255, .16); } :root[data-glass] .vdl-on:hover { background: #46e07f; border-color: #46e07f; } }
+:root[data-glass] body[data-view="videos"] .vs-hero-btns .vdl-btn.vdl-on { color: #2fd16b; }
+:root[data-glass] .vc-here { top: 8px; left: 8px; border: 0; border-radius: 99px; background: #2fd16b; color: #04210f; padding: 3px 8px 3px 6px; }
+:root[data-glass] .vc-going { background: rgba(0, 0, 0, .7); color: #fff; }
+:root[data-glass] body[data-view="videos"] .vc-show .vc-have { top: auto; left: auto; right: 8px; bottom: 8px; z-index: 2; }
+:root[data-glass] .dl-n { border-radius: 99px; background: #2fd16b; color: #04210f; }
+:root[data-glass] .dl-head { border: 1px solid var(--glass-edge); border-radius: 18px; background: rgba(255, 255, 255, .06); padding: 16px; }
+:root[data-glass][data-light="day"] .dl-head { background: rgba(255, 255, 255, .55); }
+:root[data-glass] .dl-head-ic { border: 0; border-radius: 50%; background: #2fd16b; color: #04210f; width: 46px; height: 46px; }
+:root[data-glass] .dl-head-text strong { font-size: 19px; }
+:root[data-glass] .dl-bar { border-radius: 99px; overflow: hidden; }
+@media (min-width: 1300px) { body[data-view="videos"] .dl-list { grid-template-columns: 1fr; } }
