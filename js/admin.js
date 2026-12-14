@@ -24,6 +24,12 @@ async function merge(key, patch, button) {
   setTimeout(() => { button.textContent = label; button.disabled = false; }, 1600);
 }
 
+// Watchables on this device (14 Dec 2026): both on unless switched off here; js/lair.js reads them when it downloads
+for (const [id, key] of [['dl-smart', 'lair.dl.smart'], ['dl-fast', 'lair.dl.fast']]) {
+  const box = $(id);
+  try { box.checked = localStorage.getItem(key) !== '0'; } catch { box.checked = true; }
+  box.addEventListener('change', () => { try { if (box.checked) localStorage.removeItem(key); else localStorage.setItem(key, '0'); } catch {} });
+}
 // The Lair's glass look (Dec 2026): on by itself with Horizon, kept per device, read by js/light.js when The Lair opens
 {
   const box = $('lair-glass');

@@ -1754,6 +1754,15 @@ function saveOnDevice(v, quiet = false) {
   vdl.queue.push(v); if (!quiet) showToast(`Downloading ${niceOf(v).full}. Keep The Lair open until it's done.`);
   renderVideos(); runSaves();
 }
+// Smart downloads (14 Dec 2026, his ask; on unless switched off in Settings, per device): a downloaded episode that
+// has been watched to the end is taken off the device and the next one is downloaded in its place. Only with the PC
+// answering (with no signal nothing is removed), and only for shows.
+function smartDownload(path, next) {
+  if (localStorage.getItem('lair.dl.smart') === '0' || videosOffline || !canKeep) return;
+  if (!kept.get(path)?.done || !next || !next.url || !showOf(next) || showOf(next) === SHELF_LINKS) return;
+  if (!['on', 'go', 'wait'].includes(dlState(next))) saveOnDevice(next, true);
+  removeFromDevice(path, true).then(() => { renderVideos(); showKeptSpace(); });
+}
 // ---- Downloads (14 Dec 2026, his ask: "i cant tell if any episodes or movies are saved ... needs a downloads option") ----
 // A button on every film and episode says where it stands: an arrow (not here), a ring with the percent, a tick (here).
 const dlState = (v) => { const k = kept.get(v.path); return vdl.active?.path === v.path ? 'go' : vdl.queue.some(q => q.path === v.path) ? 'wait' : k?.done ? 'on' : k ? 'part' : ''; };
@@ -1812,30 +1821,38 @@ async function saveOne(v) {
   kept.set(v.path, m);
   const have = new Set((await cache.keys()).map(r => new URL(r.url).pathname));
   vdl.active.total = chunks;
-  for (let n = 0; n < chunks; n++) {
-    if (vdl.stop) throw Object.assign(new Error('Stopped'), { stopped: true });
-    const key = `/_video/${id}/${n}`;
-    if (!have.has(key)) {
-      const from = n * VCHUNK, to = Math.min(size, from + VCHUNK) - 1;
-      for (let tries = 0; ; tries++) {
-        try {
-          let r;
-          try { r = await fetch(TUNNEL_URL + playSrc(v), { headers: { Range: `bytes=${from}-${to}` } }); }
-          catch { throw Object.assign(new Error('offline'), { offline: true }); }
-          if (r.status !== 206) { r.body?.cancel?.(); throw new Error(r.status === 403 ? 'The link ran out. Open Videos again and tap Save.' : `The PC said no (${r.status}).`); }
-          const b = await r.blob();
-          if (b.size !== to - from + 1) throw Object.assign(new Error('offline'), { offline: true });
-          await cache.put(key, new Response(b));
-          if (vdl.stop) await cache.delete(key); // stopped while this piece was on its way: leave nothing behind
-          break;
-        } catch (e) {
-          if (!e.offline || tries >= 5) throw e;
-          await sleep(2000 * (tries + 1));
+  // Three pieces at a time (14 Dec 2026, his ask: faster downloads; Settings can switch it back to one)
+  let next = 0; let got = 0; let halt = null;
+  const stopped = () => Object.assign(new Error('Stopped'), { stopped: true });
+  const lane = async () => {
+    while (next < chunks && !halt) {
+      if (vdl.stop) throw stopped();
+      const n = next++; const key = `/_video/${id}/${n}`;
+      if (!have.has(key)) {
+        const from = n * VCHUNK, to = Math.min(size, from + VCHUNK) - 1;
+        for (let tries = 0; ; tries++) {
+          try {
+            let r;
+            try { r = await fetch(TUNNEL_URL + playSrc(v), { headers: { Range: `bytes=${from}-${to}` } }); }
+            catch { throw Object.assign(new Error('offline'), { offline: true }); }
+            if (r.status !== 206) { r.body?.cancel?.(); throw new Error(r.status === 403 ? 'The link ran out. Open Watchables again and tap Download.' : `The PC said no (${r.status}).`); }
+            const b = await r.blob();
+            if (b.size !== to - from + 1) throw Object.assign(new Error('offline'), { offline: true });
+            if (halt || vdl.stop) throw stopped(); // stopped while this piece was on its way: leave nothing behind
+            await cache.put(key, new Response(b));
+            break;
+          } catch (e) {
+            if (!e.offline || tries >= 5 || halt || vdl.stop) throw e;
+            await sleep(2000 * (tries + 1));
+          }
         }
       }
+      got++; if (vdl.active?.path === v.path) { vdl.active.done = got; showSaving(v.path); }
     }
-    vdl.active.done = n + 1; showSaving(v.path);
-  }
+  };
+  const lanes = localStorage.getItem('lair.dl.fast') === '0' ? 1 : 3;
+  await Promise.all(Array.from({ length: Math.min(lanes, chunks) }, () => lane().catch((e) => { halt ||= e; })));
+  if (halt) throw halt;
   m.done = true;
   await cache.put(`/_video/${id}/meta`, new Response(JSON.stringify(m), { headers: { 'Content-Type': 'application/json' } }));
 }
@@ -2125,6 +2142,7 @@ function initVideos() {
   el.addEventListener('ended', () => {
     const next = playing ? nextEpisode(playing.path) : null;
     if (playing) savePos(playing.path, 0, 0);
+    if (playing) smartDownload(playing.path, next);
     syncPosSoon(800);
     if (next && pl?.on && pl.ended()) { showContinue(); return; } // the cinema player counts down to it
     if (next) { showToast(`Next: ${niceOf(next).full}`); playVideo(next); } // the next one of the show starts by itself
@@ -2261,9 +2279,76 @@ function videoActions(v) {
   if (canKeep && saving) acts.push({ label: 'Stop downloading', icon: 'x', run: () => removeFromDevice(v.path) });
   else if (canKeep && here) acts.push({ label: 'Remove the download', icon: 'x', run: () => removeFromDevice(v.path) });
   else if (canKeep && v.url) acts.push({ label: k ? 'Finish downloading' : 'Download to this device', icon: 'down', run: () => saveOnDevice(v) });
+  if (!isPerson() && v.url && !videosOffline) acts.push(tg?.path === v.path ? { label: 'Watching together: the link', icon: 'link', run: () => tgSheet(v, tg.id) } : { label: 'Watch together', icon: 'link', run: () => tgStart(v) });
   if (v.url) acts.push({ label: 'Get the original file', icon: 'save', run: () => downloadItem(v) });
   if (!isPerson() && v.url) acts.push({ label: 'Delete from your PC', icon: 'x', danger: true, run: () => deleteItem(v, loadVideos) });
   actionSheet(title, acts);
+}
+// ---- Watch together (14 Dec 2026, his ask: "send a link to someone and either of us can play pause scrub and it
+// does the same for the other person aswell") ----
+// ••• on a film or episode makes a link for that one video (the PC keeps the room a day, lair-server together.js).
+// Whoever opens ibadhasan.com/watch#<id> plays it without a sign-in, in step with him (js/together.js on both sides).
+const TG_JS = './together.js?v=1';
+let tg = null; // { id, path, room, here }
+const tgUrl = (id) => `${location.origin}/watch#${id}`;
+async function tgStart(v) {
+  let id;
+  try {
+    const known = (store.get('lair.tg') || {})[v.path]; // a link made earlier today for this video is used again
+    if (known && Date.now() - known.at < 23 * 3600e3 && (await fetch(`${TUNNEL_URL}/api/together/${known.id}`, { cache: 'no-store' }).catch(() => null))?.ok) id = known.id;
+    if (!id) { id = (await postJSON('/api/together', { path: v.path, t: positions()[v.path]?.t || 0 })).id; store.set('lair.tg', { [v.path]: { id, at: Date.now() } }); }
+  } catch (e) { return showToast(e.offline ? 'Your PC needs to be on for this.' : e.message, 'error'); }
+  tgSheet(v, id);
+}
+function tgSheet(v, id) {
+  const url = tgUrl(id); const on = tg?.id === id;
+  const body = openSheet('Watch together', `<p class="sheet-note">Send this link. Whoever opens it watches <b>${esc(niceOf(v).full)}</b> with you, with no sign-in: when either of you plays, pauses or moves the film, it does the same for the other. The link opens this one video only, works for a day, and only while your PC is on.</p>
+    <label class="field"><span>Link</span><input type="text" id="tg-url" readonly value="${esc(url)}"></label>
+    <div class="sh-btns">${navigator.share ? `<button class="btn" id="tg-send">${icon('upload')}Send</button>` : ''}<button class="btn" id="tg-copy">${icon('link')}Copy link</button></div>
+    <button class="btn btn-primary btn-block tg-go" id="tg-go">${icon('playf')}${on ? 'Back to the film' : 'Start watching'}</button>
+    ${on ? `<button class="btn btn-block tg-end" id="tg-end">${icon('x')}End watching together</button>` : ''}`);
+  body.querySelector('#tg-url').addEventListener('focus', (e) => e.target.select());
+  body.querySelector('#tg-copy').addEventListener('click', () => copyText(url));
+  body.querySelector('#tg-send')?.addEventListener('click', () => navigator.share({ title: 'Watch together', url }).catch(() => {}));
+  body.querySelector('#tg-go').addEventListener('click', () => { closeSheet(); if (!on) tgJoin(v, id); });
+  body.querySelector('#tg-end')?.addEventListener('click', () => { closeSheet(); tgEnd(); });
+}
+async function tgJoin(v, id) {
+  tgLeave();
+  let mod; try { mod = await import(TG_JS); } catch { return showToast('Could not start watching together. Check the connection.', 'error'); }
+  tg = { id, path: v.path, here: [], room: null }; // before playVideo, which would otherwise leave the room
+  playVideo(v, false);
+  tg.room = mod.join({ base: TUNNEL_URL, id, video: $('video-el'), name: isPerson() ? who.name || who.username : 'Ibad', onEvent: (e) => {
+    if (!tg || tg.id !== id) return;
+    if (e.here) { tg.here = e.here; tgPill(); }
+    if (e.joined) showToast(`${e.joined} joined`);
+    if (e.left) showToast(`${e.left} left`);
+    if (e.by) tgPill(`${e.by} ${e.playing ? 'pressed play' : 'paused'}`);
+    if (e.lost) tgPill('Connection lost…');
+    if (e.back) tgPill();
+    if (e.end) { tg.room = null; tgLeave(); showToast(e.why || 'Watching together has ended.'); }
+  } });
+  tgPill();
+}
+let tgFlash = 0;
+function tgPill(text) {
+  let el = $('tg-pill');
+  if (!tg) { el?.remove(); return; }
+  if (!el) {
+    el = document.createElement('div'); el.id = 'tg-pill'; el.className = 'tg-pill';
+    el.innerHTML = `<i class="tg-dot"></i><span class="tg-text"></span><button class="tg-btn" data-tg="link" aria-label="The link" title="The link">${icon('link')}</button><button class="tg-btn" data-tg="end" aria-label="End watching together" title="End watching together">${icon('x')}</button>`;
+    el.addEventListener('click', (e) => { const b = e.target.closest('[data-tg]'); if (!b || !tg) return; const v = videos?.find(x => x.path === tg.path); if (b.dataset.tg === 'end') tgEnd(); else if (v) tgSheet(v, tg.id); });
+    document.body.appendChild(el);
+  }
+  const n = tg.here.length;
+  el.querySelector('.tg-text').textContent = text || (n > 1 ? `Together · ${n} watching` : 'Together · waiting for them');
+  clearTimeout(tgFlash); if (text) tgFlash = setTimeout(() => tgPill(), 3500);
+}
+// stop following the line on this device; the link itself keeps working until it is ended
+function tgLeave() { if (!tg) return; try { tg.room?.leave(); } catch {} tg = null; clearTimeout(tgFlash); $('tg-pill')?.remove(); }
+async function tgEnd() {
+  if (!tg) return; const id = tg.id; tgLeave(); store.del('lair.tg');
+  try { await api(`/api/together/${id}`, { method: 'DELETE' }); showToast('Watching together ended. The link no longer works.', 'success'); } catch (e) { showToast(e.message, 'error'); }
 }
 let shelfRows = new Map(); let shelfY = 0; // where the page was when a show was opened: Back returns there
 function openShow(show) { shelfY = window.scrollY; videoShow = show; shelfIntro = true; renderVideos(); window.scrollTo({ top: 0 }); }
@@ -2564,6 +2649,7 @@ function playVideo(v, autoplay = true) {
   if (current !== 'videos') openView('videos');
   const el = $('video-el');
   if (playing && playing.path !== v.path) savePlaying();
+  if (tg && tg.path !== v.path) tgLeave(); // another video: the link was for one
   playing = { path: v.path, title: v.name && v.folder !== undefined ? niceOf(v).full : v.title || videoTitle(v.name || v.path.split('/').pop()), copy: !!v.play || !!kept.get(v.path)?.copy };
   if (v.preview) el.poster = TUNNEL_URL + v.preview; else el.removeAttribute('poster');
   $('video-title').textContent = playing.title;
@@ -2582,7 +2668,7 @@ function playVideo(v, autoplay = true) {
 }
 function closeVideo() {
   const el = $('video-el');
-  el.pause(); savePlaying(); pl?.close(); document.body.classList.remove('theatre');
+  tgLeave(); el.pause(); savePlaying(); pl?.close(); document.body.classList.remove('theatre');
   playing = null; clearSubs(); if (el.src.startsWith('blob:')) URL.revokeObjectURL(el.src); el.removeAttribute('src'); el.load();
   $('video-card').hidden = true;
   renderVideos(); showContinue();
