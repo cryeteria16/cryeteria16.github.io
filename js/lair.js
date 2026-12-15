@@ -245,14 +245,31 @@ $('signin-form').addEventListener('submit', async (e) => {
 
 let booted = false;
 function signedIn() {
+  const opening = document.body.classList.contains('auth-pending');
   document.body.classList.remove('signed-out', 'auth-pending');
-  if (!booted) { booted = true; boot(); }
+  if (opening) { document.body.classList.add('lair-in'); setTimeout(() => document.body.classList.remove('lair-in'), 800); } // fades in (lair.css)
+  if (!booted) { booted = true; boot(); homeSince = performance.now(); }
 }
+// Cards that arrive on Home after it is on screen (Important dates, PC asleep, Arriving on your PC, On this day) open
+// smoothly, so what is under them glides down instead of jumping (15 Dec 2026, his ask: a smooth opening).
+let homeSince = 0;
+function revealCard(el) {
+  if (!homeSince || performance.now() - homeSince < 60 || current !== 'home' || document.visibilityState !== 'visible') return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cs = getComputedStyle(el); const h = el.offsetHeight; if (cs.display === 'none' || !h) return;
+  const shut = { height: '0px', paddingTop: '0px', paddingBottom: '0px', marginTop: '0px', marginBottom: '0px', borderTopWidth: '0px', borderBottomWidth: '0px', opacity: 0 };
+  const open = { height: `${h}px`, paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, marginTop: cs.marginTop, marginBottom: cs.marginBottom, borderTopWidth: cs.borderTopWidth, borderBottomWidth: cs.borderBottomWidth, opacity: 1 };
+  el.style.overflow = 'hidden';
+  const a = el.animate([shut, open], { duration: 420, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+  a.onfinish = a.oncancel = () => { el.style.overflow = ''; };
+}
+const revealWatch = new MutationObserver((list) => { for (const m of list) if (m.oldValue !== null && !m.target.hidden) revealCard(m.target); });
+for (const id of ['home-dates', 'connect-pc-card', 'pc-offline-note', 'home-xfer', 'home-memories']) { const el = document.getElementById(id); if (el) revealWatch.observe(el, { attributes: true, attributeFilter: ['hidden'], attributeOldValue: true }); }
 // On Lock or being signed out: the copies of private things kept for speed leave this device; they are all kept safe in
 // the helper or on the PC (Dec 2026). What exists only on this device stays: the whiteboard,
 // where videos were stopped and unfinished uploads.
 function forgetDevice() {
-  for (const k of ['lair.clip', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars', 'lair.comms']) store.del(k);
+  for (const k of ['lair.clip', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars', 'lair.comms', 'lair.docdates']) store.del(k);
   try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('lair.music.last') || k.startsWith('lair.videoList'))) localStorage.removeItem(k); } } catch {}
 }
 function signedOut(message = '') {
@@ -318,7 +335,7 @@ function boot() {
   onOpen.documents = initDocuments;
   onOpen.music = initMusic;
   $('tile-clip').addEventListener('click', clipSheet);
-  if (!isPerson()) loadDates();
+  if (!isPerson()) { const kept = store.get('lair.docdates'); if (Array.isArray(kept)) { dateItems = kept; renderHomeDates(); } loadDates(); } // the last list first: no jump
   paintDrivesTile();
   if (!isPerson()) setTimeout(() => loadDesk().catch(() => {}), 1200); // fills in the Calendar button on Home
   bindLightbox();
@@ -1066,7 +1083,7 @@ let phItems = [];            // what's shown, in order
 let phNext = null; let phLoading = false; let phTotal = 0;
 let phCounts = null;         // { photos, videos } from the PC (older PCs send only the total)
 const ph = { kind: '', dir: '', hidden: false, zoom: 'all', cards: false }; // filter button, open folder, Hidden (js/gallery.js)
-const GALLERY_JS = './gallery.js?v=2'; let gal = null; let galReady = null;
+const GALLERY_JS = './gallery.js?v=3'; let gal = null; let galReady = null;
 const phQuery = () => { const q = new URLSearchParams({ view: ph.hidden ? 'hidden' : phView }); if (ph.dir) q.set('dir', ph.dir); if (ph.kind) q.set('kind', ph.kind); return q; };
 let phFrom = '';             // "2023-07" after Jump to: the Library starts at that month
 let selecting = false; const selected = new Set();
@@ -1537,11 +1554,11 @@ const dueTone = (n) => (n <= 30 ? 'bad' : n <= 90 ? 'warn' : 'ok');
 
 let dateItems = null; // null until loaded from the helper
 async function loadDates() {
-  try { dateItems = ((await edge('/data/docdates')).value?.items || []).filter(x => x && x.date && x.label); }
+  try { dateItems = ((await edge('/data/docdates')).value?.items || []).filter(x => x && x.date && x.label); store.set('lair.docdates', dateItems); }
   catch { if (dateItems === null) dateItems = []; }
   renderHomeDates(); renderDates();
 }
-async function saveDates() { await edgeJSON('PUT', '/data/docdates', { value: { items: dateItems } }); renderHomeDates(); renderDates(); }
+async function saveDates() { await edgeJSON('PUT', '/data/docdates', { value: { items: dateItems } }); store.set('lair.docdates', dateItems); renderHomeDates(); renderDates(); }
 const sortedDates = () => [...(dateItems || [])].sort((a, b) => a.date.localeCompare(b.date));
 const dateRow = (it, tag = 'button') => { const n = daysUntil(it.date); return `<${tag} class="r-row date-row" data-id="${esc(it.id)}"><span class="r-flag amber">${icon('doc')}</span><span class="r-text"><span class="r-place">${esc(it.label)}</span><span class="r-when">${n < 0 ? 'Expired ' : 'Expires '}${esc(longDate(it.date))}</span></span><span class="due ${dueTone(n)}">${esc(dueText(n))}</span></${tag}>`; };
 function renderHomeDates() {

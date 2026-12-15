@@ -127,6 +127,10 @@ input:focus, select:focus { border-color: var(--sel); box-shadow: 0 0 0 1px var(
 body.auth-pending .app-only, body.auth-pending #signin-screen { visibility: hidden; }
 body.signed-out .app-only { display: none !important; }
 body:not(.signed-out) #signin-screen { display: none; }
+/* Opening (15 Dec 2026, his ask: "make the opening animations smooth"): The Lair fades in once it is ready, instead of popping in */
+body.lair-in :is(.topbar, #main, .tabs) { animation: lair-in .45s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes lair-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { body.lair-in :is(.topbar, #main, .tabs) { animation: none; } }
 #signin-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px 14px calc(var(--tb) + var(--safe-b) + 20px); }
 .signin-card { width: 100%; max-width: 370px; background: var(--face); border: 3px solid var(--winedge); border-top: 0; border-radius: 8px 8px 0 0; overflow: hidden; box-shadow: 0 0 0 1px rgba(0, 0, 0, .35), 3px 5px 16px rgba(0, 0, 0, .45); }
 .signin-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; color: #fff; background: var(--title); border-top: 1px solid rgba(255, 255, 255, .25); border-bottom: 3px solid var(--orange); }

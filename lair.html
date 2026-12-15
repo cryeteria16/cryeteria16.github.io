@@ -13,9 +13,11 @@
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
 <script src="/js/light.js?v=18"></script>
-<link rel="stylesheet" href="/css/lair.css?v=62">
+<link rel="stylesheet" href="/css/lair.css?v=63">
 </head>
 <body class="auth-pending signed-out">
+<!-- 15 Dec 2026 (his ask: a smooth opening): a remembered sign-in lays The Lair out, still invisible, before its script runs, so the dock does not grow and nothing jumps when it appears -->
+<script>try { if (localStorage.getItem('lair.session')) document.body.classList.remove('signed-out'); } catch (e) { /* private mode */ }</script>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
@@ -734,6 +736,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=65"></script>
+<script type="module" src="/js/lair.js?v=66"></script>
 </body>
 </html>

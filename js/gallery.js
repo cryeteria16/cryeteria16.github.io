@@ -51,7 +51,7 @@ export async function scrub(show) {
     years = [...new Set(months.map((m) => m.ym.slice(0, 4)).filter((y) => /^\d{4}$/.test(y)))];
     s.innerHTML = years.map((y) => `<span data-y="${y}">${y}</span>`).join('');
   }
-  s.hidden = years.length < 2;
+  s.hidden = true; // the year strip was taken out (15 Dec 2026, his ask); the months still feed the Years and Months cards
   const from = D.from(); const cur = (from || months[0]?.ym || '').slice(0, 4);
   s.querySelectorAll('[data-y]').forEach((el) => el.classList.toggle('on', el.dataset.y === cur));
 }
@@ -91,7 +91,7 @@ async function drawCards(year = '') {
   if (!box.innerHTML) box.innerHTML = '<p class="ph-empty">Loading…</p>';
   await scrub(true);
   if (mine !== cardsToken || !D.ph.cards) return;
-  D.$('ph-scrub').hidden = level !== 'months' || years.length < 2;
+  D.$('ph-scrub').hidden = true;
   const ms = months.filter((m) => /^\d{4}-\d{2}$/.test(m.ym));
   if (!ms.length) { box.innerHTML = '<p class="ph-empty">Nothing here.</p>'; return; }
   const pic = (m, big) => (m && (m.big || m.cover) ? `<img src="${D.esc(D.PC + ((big ? m.big : m.cover) || m.cover || m.big))}" alt="" loading="lazy" decoding="async">` : '');
