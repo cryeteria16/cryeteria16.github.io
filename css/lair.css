@@ -2189,3 +2189,18 @@ body.standby-on .gl-world { display: none; }
 :root:not([data-light="night"]) .nw-glass .nw-more { color: #1b56a6; }
 :root:not([data-light="night"]) .nw-glass::after { background: rgba(0, 0, 0, .15); }
 @media (prefers-reduced-motion: reduce) { .nw { transition: opacity .2s !important; transform: none !important; } .nw-glass, .nw-glass.in, .nw-glass.out { transform: translateX(-50%) !important; } }
+
+/* Books › Choose a cover (16 Dec 2026, js/books.js coverSheet): covers from Open Library to pick from */
+.bk-cv-q { display: flex; gap: 8px; margin-bottom: 12px; }
+.bk-cv-q input { flex: 1; min-width: 0; }
+.bk-cv-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; min-height: 60px; }
+.bk-cv-grid > .sheet-note { grid-column: 1 / -1; }
+.bk-cv { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px; border: 1px solid transparent; background: none; color: inherit; font: inherit; cursor: pointer; transition: opacity .2s; }
+.bk-cv img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border: 1px solid #9a9a9a; background: var(--face, #eee); box-shadow: 2px 2px 3px rgba(0, 0, 0, .25); }
+.bk-cv small { min-height: 1.2em; font-size: 11px; opacity: .7; }
+.bk-cv:hover, .bk-cv:focus-visible, .bk-cv.on { border-color: var(--sel, #316ac5); }
+.bk-cv.on { background: rgba(49, 106, 197, .12); }
+.bk-cv-grid.busy .bk-cv:not(.on) { opacity: .35; }
+:root[data-glass] .bk-cv { border-radius: 12px; }
+:root[data-glass] .bk-cv img { border: 0; border-radius: 6px; box-shadow: 0 8px 20px rgba(0, 0, 0, .35); }
+@media (min-width: 560px) { .bk-cv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

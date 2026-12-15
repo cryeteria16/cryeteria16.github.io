@@ -102,9 +102,9 @@ async function loadShelf() {
     ]);
     books = d.items.filter((it) => it.type === 'file' && IS_BOOK.test(it.name));
     pcOff = false;
-    covers = new Map();
-    for (const it of c.items) if (it.type === 'file' && (it.thumb || it.url)) covers.set(it.name.replace(/\.jpg$/i, ''), D.PC + (it.preview || it.url));
+    coversFrom(c.items);
     keepShelf();
+    setTimeout(() => autoCovers().catch(() => {}), 1500); // books with no cover get one from Open Library
   } catch (e) {
     if (!e.offline) { D.showToast(e.message, 'error'); return; }
     pcOff = true;
@@ -171,6 +171,7 @@ function bookMenu(b) {
   const n = hlList(b.name).length;
   if (n && isEpub(b.name)) acts.push({ label: `Highlights and notes (${n})`, icon: 'edit', run: () => hlSheet(b) });
   acts.push({ label: web[b.name]?.on ? 'On your website…' : 'Show on your website…', icon: 'globe', run: () => webSheet(b.name) });
+  if (!pcOff) acts.push({ label: 'Choose a cover…', icon: 'image', run: () => coverSheet(b) });
   if (b.download) acts.push({ label: 'Download the file', icon: 'save', run: () => { const a = document.createElement('a'); a.href = D.PC + b.download; a.download = b.name; document.body.appendChild(a); a.click(); a.remove(); } });
   if (keptNames.has(b.name)) acts.push({ label: 'Take off this device', icon: 'x', run: async () => { await (await caches.open(KEPT)).delete(keptKey(b.name)); D.showToast('Taken off this device. It is still on your PC.'); loadShelf(); } });
   if (!pcOff) acts.push({ label: 'Delete', icon: 'x', danger: true, run: async () => {
@@ -228,6 +229,111 @@ async function coverJpeg(blob, max = 480) {
   const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); img.close?.();
   return new Promise((r) => c.toBlob(r, 'image/jpeg', 0.82));
+}
+
+// ================= covers from Open Library (16 Dec 2026, his pick: "Covers for books is nice") =================
+// A book with no cover gets one from Open Library (openlibrary.org, free, no key) by itself, only when the title matches.
+// Only the book's title and writer are sent, nothing about him. ⋯ › Choose a cover shows up to 9 to pick from, with a box
+// to look for another title. Saved like an EPUB's own cover (Files/Books/Covers, 480px JPEG), so every device and the
+// website shelf get it. Per device, how each cover came (`lair.books.cv`): 'auto' (an EPUB's own cover replaces it when
+// the book is opened), 'mine' / 'own' (kept), 'plain' (he chose the drawn cover: nothing is looked up again).
+const OL = 'https://openlibrary.org/search.json';
+const OL_IMG = (id, size) => `https://covers.openlibrary.org/b/id/${encodeURIComponent(id)}-${size}.jpg`;
+const CV = 'lair.books.cv'; const CV_TRY = 'lair.books.cvtry';
+const cvOf = (name) => (D.store.get(CV) || {})[name];
+function cvSet(name, how) { const all = D.store.get(CV) || {}; if (how) all[name] = how; else delete all[name]; D.store.set(CV, all); }
+const plain = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[:([]/)[0].replace(/[^a-z0-9]+/g, ' ').trim();
+async function olFind(title, author, n = 9) {
+  const ask = async (withAuthor) => {
+    const q = new URLSearchParams({ title, limit: '20', fields: 'cover_i,title,author_name,first_publish_year' });
+    if (withAuthor) q.set('author', author);
+    const r = await fetch(`${OL}?${q}`);
+    if (!r.ok) throw new Error('Open Library did not answer. Try again in a moment.');
+    return ((await r.json()).docs || []).filter((d) => d.cover_i);
+  };
+  let docs = author ? await ask(true) : [];
+  if (!docs.length) docs = await ask(false);
+  const seen = new Set();
+  return docs.filter((d) => !seen.has(d.cover_i) && seen.add(d.cover_i)).slice(0, n);
+}
+function coversFrom(items) {
+  covers = new Map();
+  for (const it of items) if (it.type === 'file' && (it.thumb || it.url)) covers.set(it.name.replace(/\.jpg$/i, ''), D.PC + (it.preview || it.url) + (it.modified ? `&m=${encodeURIComponent(it.modified)}` : ''));
+}
+async function refreshCovers() {
+  const c = await D.api(`/api/drive/list?path=${encodeURIComponent(COVERS)}`).catch(() => null);
+  if (!c) return;
+  coversFrom(c.items); keepShelf(); paintShelf();
+}
+async function saveCover(name, blob, how) {
+  const jpg = await coverJpeg(blob);
+  if (covers.has(name)) await D.postJSON('/api/drive/delete', { path: `${COVERS}/${name}.jpg` }).catch(() => {});
+  await ensure(DIR, 'Covers');
+  await D.sendFile(new File([jpg], `${name}.jpg`, { type: 'image/jpeg' }), COVERS);
+  cvSet(name, how);
+  const id = await bookId(name); const sent = D.store.get(WEB_SENT) || {}; // the website shelf takes the new one too
+  if (sent.covers?.[id]) { delete sent.covers[id]; D.store.set(WEB_SENT, sent); }
+}
+let autoBusy = false;
+async function autoCovers() {
+  if (autoBusy || pcOff || !books?.length || navigator.onLine === false) return;
+  autoBusy = true; let changed = false;
+  try {
+    const tried = D.store.get(CV_TRY) || {}; let asked = 0;
+    for (const b of books) {
+      if (covers.has(b.name) || cvOf(b.name) === 'plain' || (tried[b.name] && Date.now() - tried[b.name] < 30 * 864e5)) continue;
+      if (++asked > 8) break; // a few each time the shelf opens
+      tried[b.name] = Date.now(); D.store.set(CV_TRY, tried);
+      const title = marks[b.name]?.title || tidy(b.name); const want = plain(title);
+      if (want.length < 2) continue;
+      const docs = await olFind(title, marks[b.name]?.author || '', 20).catch(() => []);
+      const hit = docs.find((d) => plain(d.title) === want) || docs.find((d) => { const t = plain(d.title); return t.length > 3 && (t.startsWith(`${want} `) || want.startsWith(`${t} `)); });
+      if (!hit) continue;
+      try { const res = await fetch(OL_IMG(hit.cover_i, 'L')); if (!res.ok) continue; await saveCover(b.name, await res.blob(), 'auto'); changed = true; } catch { /* try again in 30 days */ }
+    }
+  } finally { autoBusy = false; }
+  if (changed) { await refreshCovers(); publishSoon(); }
+}
+async function ownCover(name, book) { // an EPUB's own cover beats one picked by itself
+  await saveCover(name, await book.zip.read(book.cover), 'own');
+  await refreshCovers(); publishSoon();
+}
+function coverSheet(b) {
+  if (pcOff) { D.showToast('Your PC is asleep. Covers can be changed when it is on.'); return; }
+  const title = marks[b.name]?.title || tidy(b.name);
+  const body = D.openSheet('Choose a cover', `<form class="bk-cv-q"><input type="search" value="${D.esc(title)}" aria-label="Title to look for" enterkeyhint="search" autocomplete="off"><button class="btn" type="submit">Look</button></form>
+    <div class="bk-cv-grid"></div>
+    <p class="sheet-note">From Open Library. Only the title${marks[b.name]?.author ? ' and writer are' : ' is'} sent.</p>
+    ${covers.has(b.name) ? '<button class="btn btn-block" type="button" data-plain>Use the plain cover</button>' : ''}`);
+  const grid = body.querySelector('.bk-cv-grid');
+  const look = async (q, author) => {
+    grid.innerHTML = '<p class="sheet-note">Looking…</p>';
+    let docs;
+    try { docs = await olFind(q, author, 9); } catch (e) { if (grid.isConnected) grid.innerHTML = `<p class="sheet-note">${D.esc(e.message === 'Failed to fetch' ? 'No internet connection.' : e.message)}</p>`; return; }
+    if (!grid.isConnected) return;
+    grid.innerHTML = docs.length ? docs.map((d) => `<button type="button" class="bk-cv" data-id="${D.esc(d.cover_i)}" aria-label="${D.esc(d.title)}${d.first_publish_year ? `, ${d.first_publish_year}` : ''}"><img src="${OL_IMG(d.cover_i, 'M')}" alt="" loading="lazy" decoding="async"><small>${D.esc(d.first_publish_year || '')}</small></button>`).join('') : '<p class="sheet-note">No covers found. Try a shorter title.</p>';
+    grid.querySelectorAll('img').forEach((img) => img.addEventListener('error', () => img.closest('.bk-cv')?.remove()));
+  };
+  look(title, marks[b.name]?.author || '');
+  body.querySelector('form').onsubmit = (e) => { e.preventDefault(); const q = body.querySelector('input').value.trim(); if (q) look(q, ''); };
+  body.onclick = async (e) => {
+    if (!grid.isConnected) return;
+    const c = e.target.closest('.bk-cv');
+    if (c) {
+      if (grid.classList.contains('busy')) return;
+      grid.classList.add('busy'); c.classList.add('on');
+      try {
+        const res = await fetch(OL_IMG(c.dataset.id, 'L')); if (!res.ok) throw new Error('That cover could not be fetched. Try another.');
+        await saveCover(b.name, await res.blob(), 'mine');
+        D.closeSheet(); await refreshCovers(); publishSoon(); D.showToast('Cover changed', 'success');
+      } catch (err) { D.showToast(err.offline ? 'Your PC is asleep.' : err.message, 'error'); grid.classList.remove('busy'); c.classList.remove('on'); }
+      return;
+    }
+    if (e.target.closest('[data-plain]')) {
+      try { await D.postJSON('/api/drive/delete', { path: `${COVERS}/${b.name}.jpg` }); cvSet(b.name, 'plain'); D.closeSheet(); await refreshCovers(); D.showToast('Plain cover'); }
+      catch (err) { D.showToast(err.message, 'error'); }
+    }
+  };
 }
 
 // ================= reading an EPUB (a zip of small web pages) =================
@@ -874,7 +980,8 @@ async function openBook(b, at = {}) {
     if (h) await jump(h.ch, 0, '', h.id);
     else await jump(Math.min(Math.max(0, m.ch | 0), book.spine.length - 1), Number(m.frac) || 0);
     if (document.fonts?.ready) document.fonts.ready.then(() => { if (rd && active()) relayout(); });
-    if (web[b.name]?.on && book.cover) coverFromBook(b.name, book).catch(() => {}); // a cover for the website, if it has none yet
+    if (book.cover && !pcOff && (!covers.has(b.name) || cvOf(b.name) === 'auto')) ownCover(b.name, book).catch(() => {}); // the book's own cover beats one found by itself
+    else if (web[b.name]?.on && book.cover) coverFromBook(b.name, book).catch(() => {}); // a cover for the website, if it has none yet
   } catch (e) { D.showToast(e.offline ? 'Your PC is asleep, and this book is not on this device yet.' : e.message, 'error'); }
 }
 function closeBook() {
