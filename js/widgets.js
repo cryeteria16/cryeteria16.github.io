@@ -291,3 +291,9 @@ export function init(helpers) {
 }
 // lair.js calls this each time Home is opened
 export function shown() { if (built) refresh(); }
+// StandBy (js/standby.js, 16 Dec 2026) shows the same weather: a fresh look only when the kept one is over 30 minutes old
+export async function weatherNow() {
+  if (!wx || Date.now() - wx.at > 30 * 60e3) { try { await loadWeather(); paintChip(); } catch { /* keep the old one */ } }
+  return wx;
+}
+export { wxIcon, WX_TEXT };

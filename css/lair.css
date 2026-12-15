@@ -2049,3 +2049,88 @@ body.theatre #video-card:not(.pl-on) .video-now { position: absolute; left: 0; r
 :root[data-glass] .cm-who { color: inherit; opacity: .7; }
 :root[data-glass] .cm-photo { border: 0; border-radius: 12px; overflow: hidden; }
 :root[data-glass] .cm-write textarea { border: 1px solid var(--glass-edge); border-radius: 20px; background: var(--glass-2); color: inherit; padding: 10px 14px; }
+
+/* ===== StandBy (16 Dec 2026, js/standby.js): a bedside clock. Always pure black (OLED pixels off).
+   Classic: an early-2000s screensaver, the clock wanders over the screen. Horizon: thin modern numerals. ===== */
+#clock-dxb { cursor: pointer; }
+:root:has(body.standby-on), body.standby-on { overflow: hidden; }
+body.standby-on > :not(.sb) { visibility: hidden; }
+body.standby-on .gl-world { display: none; }
+.sb { position: fixed; inset: 0; z-index: 10000; background: #000; color: #f4f4f4; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; font-family: Tahoma, Verdana, "Segoe UI", sans-serif; cursor: none; }
+.sb.ui { cursor: default; }
+.sb-pg { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s; }
+.sb-pg.on { opacity: 1; visibility: visible; transition: opacity .5s; }
+.sb-hm { display: block; font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; }
+.sb-soft { color: #9a9a9a; }
+/* Classic: the screensaver box wanders (drift() in js/standby.js moves it once a minute) */
+.sb-drift { position: absolute; left: 0; top: 0; transition: transform 1.2s ease; }
+.sb-pg-clock .sb-drift { display: flex; flex-direction: column; gap: 14px; }
+.sb-pg-clock .sb-hm { font: bold clamp(64px, 16vmin, 150px)/1 "Trebuchet MS", Tahoma, sans-serif; letter-spacing: 1px; }
+.sb-bar { display: block; height: 4px; margin: 10px 0 8px; background: linear-gradient(90deg, #0b4ac0, #4b97f7 40%, #1c6be6 70%, transparent); }
+.sb-date { font-size: clamp(14px, 3vmin, 22px); color: #c9c9c9; }
+.sb-side { display: flex; flex-direction: column; gap: 8px; font-size: clamp(13px, 2.6vmin, 19px); }
+.sb-wx { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sb-wx-now { display: inline-flex; align-items: center; gap: 6px; }
+.sb-wx-now b { font-size: 1.5em; }
+.sb-wx-ic { width: 1.8em; height: 1.8em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.sb-wx-ic .wx-sun circle { fill: #ffc83d; stroke: #ffc83d; } .sb-wx-ic .wx-rays { stroke: #ffc83d; }
+.sb-wx-ic .wx-moon { fill: #e8e4c8; stroke: #e8e4c8; } .sb-wx-ic .wx-cloud { fill: #d9dde4; stroke: #d9dde4; }
+.sb-next { display: flex; flex-direction: column; gap: 3px; }
+.sb-k { font-size: .75em; letter-spacing: .12em; text-transform: uppercase; color: #6f9bea; }
+.sb-ev i { font-style: normal; color: #9a9a9a; }
+.sb-pg-big .sb-hm { font: bold clamp(90px, 30vmin, 300px)/1 "Trebuchet MS", Tahoma, sans-serif; }
+/* Photos: one at a time with a slow fade, like the old "My Pictures" slideshow */
+.sb-ph { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 1.6s ease; }
+.sb-ph.on { opacity: 1; }
+.sb-none { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: #9a9a9a; }
+.sb-corner { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); text-align: right; text-shadow: 0 1px 4px rgba(0, 0, 0, .8); }
+.sb-corner .sb-hm { font: bold clamp(30px, 7vmin, 56px)/1 "Trebuchet MS", Tahoma, sans-serif; }
+.sb-corner .sb-date { font-size: clamp(12px, 2.2vmin, 16px); }
+/* The controls show for 4 s after a tap */
+.sb-ui { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s; }
+.sb.ui .sb-ui { opacity: 1; }
+.sb.ui .sb-ui > * { pointer-events: auto; }
+.sb-x { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 1px solid #555; border-radius: 3px; background: #000; color: #ddd; }
+.sb-x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.sb-dots { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 6px; }
+.sb-dots button { width: 26px; height: 26px; padding: 0; border: 0; background: none; display: grid; place-items: center; }
+.sb-dots button::before { content: ""; width: 9px; height: 9px; border: 1px solid #777; background: #000; }
+.sb-dots button[aria-selected="true"]::before { background: #4b97f7; border-color: #4b97f7; }
+.sb-hint { position: absolute; left: 0; right: 0; bottom: calc(max(18px, env(safe-area-inset-bottom)) + 34px); margin: 0; text-align: center; font-size: 12px; color: #777; pointer-events: none !important; }
+.sb[data-page="photos"] .sb-hint { text-shadow: 0 1px 4px #000; }
+/* Night (22:00-06:00): dim red, so it doesn't light the room */
+.sb.night { color: #c3291f; }
+.sb.night :is(.sb-date, .sb-soft, .sb-ev i, .sb-k, .sb-none) { color: #7d1a14; }
+.sb.night .sb-bar { background: linear-gradient(90deg, #5e120e, #8d1b14 50%, transparent); }
+.sb.night .sb-wx-ic * { fill: none !important; stroke: currentColor !important; }
+.sb.night .sb-ph { filter: brightness(.4); }
+.sb.night .sb-corner { color: #c3291f; }
+/* Horizon: thin numerals, iPhone-StandBy style halves on a sideways screen */
+:root[data-look="horizon"] .sb { font-family: -apple-system, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+:root[data-look="horizon"] .sb-drift { position: static; transition: transform 2s ease; }
+:root[data-look="horizon"] .sb-pg-clock, :root[data-look="horizon"] .sb-pg-big { display: grid; place-items: center; padding: max(24px, env(safe-area-inset-top)) max(28px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left)); }
+:root[data-look="horizon"] .sb-pg-clock .sb-drift { display: grid; justify-items: center; gap: 4vmin; text-align: center; }
+:root[data-look="horizon"] .sb-main { display: flex; flex-direction: column; align-items: center; }
+:root[data-look="horizon"] .sb-pg-clock .sb-hm { font-weight: 200; font-size: min(30vw, 30vh); line-height: .9; letter-spacing: -.03em; }
+:root[data-look="horizon"] .sb-bar { display: none; }
+:root[data-look="horizon"] .sb-date { margin-top: 1.4vmin; font-size: clamp(15px, 3.2vmin, 26px); font-weight: 500; letter-spacing: .02em; color: #9aa3b5; }
+:root[data-look="horizon"] .sb-side { align-items: center; gap: 2vmin; font-size: clamp(14px, 2.8vmin, 22px); }
+:root[data-look="horizon"] .sb-wx-now b { font-weight: 300; }
+:root[data-look="horizon"] .sb-k { color: #ff5a3c; font-weight: 600; }
+:root[data-look="horizon"] .sb-next { align-items: center; }
+:root[data-look="horizon"] .sb-pg-big .sb-hm { font-weight: 100; font-size: min(40vw, 62vh); line-height: .9; letter-spacing: -.04em; }
+:root[data-look="horizon"] .sb-corner .sb-hm { font-weight: 200; font-size: clamp(34px, 8vmin, 64px); line-height: 1; }
+:root[data-look="horizon"] .sb-ph { object-fit: cover; }
+:root[data-look="horizon"] .sb-x { border-radius: 50%; border-color: rgba(255, 255, 255, .25); }
+:root[data-look="horizon"] .sb-dots button::before { width: 7px; height: 7px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .3); }
+:root[data-look="horizon"] .sb-dots button[aria-selected="true"]::before { background: #fff; }
+:root[data-look="horizon"] .sb.night .sb-dots button[aria-selected="true"]::before { background: #c3291f; }
+@media (orientation: landscape) {
+  :root[data-look="horizon"] .sb-pg-clock .sb-drift { grid-template-columns: auto auto; align-items: center; gap: 7vw; text-align: left; }
+  :root[data-look="horizon"] .sb-pg-clock .sb-main { align-items: flex-start; }
+  :root[data-look="horizon"] .sb-pg-clock .sb-hm { font-size: min(21vw, 46vh); }
+  :root[data-look="horizon"] .sb-side, :root[data-look="horizon"] .sb-next { align-items: flex-start; }
+  :root[data-look="horizon"] .sb-side { padding-left: 4vw; border-left: 1px solid rgba(255, 255, 255, .14); }
+  :root[data-look="horizon"] .sb.night .sb-side { border-color: #3a0c09; }
+}
+@media (prefers-reduced-motion: reduce) { .sb-drift, .sb-ph, .sb-pg { transition: none; } }
