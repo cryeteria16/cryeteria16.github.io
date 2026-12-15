@@ -55,6 +55,7 @@ const VIDEOS = [
   { id: 'ayHmK4uqiDU', title: 'You’re golden.', length: '2:33' },
 ];
 let photos = [];      // the Photos folder: whatever is picked in The Lair > Photos > Homepage
+let bookCount = Number(recall(localStorage, 'os.books')) || 0; // how many books he shows (Books hides at 0)
 let profile = {};     // set in The Lair's Settings; anything left blank is simply not shown
 
 /* ---------- the apps ---------- */
@@ -100,6 +101,10 @@ const APPS = {
         if (e.target.closest('.poster')) screen.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${screen.dataset.id}?autoplay=1&rel=0" title="${esc(screen.dataset.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
       });
     } },
+  // his bookshelf (16 Dec 2026): the books he ticks in The Lair › Books (js/bookshelf.js, loaded when opened)
+  books: { title: 'Books', w: 860, h: 660,
+    body: () => '<div class="reveal"><p class="eyebrow">On my shelf</p><h3 class="display">Books</h3><div class="bs-host"></div></div>',
+    mount: (el) => import('./bookshelf.js?v=1').then((m) => m.mount(el.querySelector('.bs-host'), EDGE)).catch(() => {}) },
   lair: { title: 'The Lair', w: 420, h: 400,
     body: () => '<div class="locked reveal"><p class="eyebrow">Private</p><h3 class="display">The Lair</h3><p>This part is locked. It is only for Ibad.</p><a class="pill" href="/lair">Sign in</a></div>' },
   hub: { title: 'Horizon Hub', link: '/hub' }, // the same shortcut as in Classic: the Hub inside the site
@@ -142,7 +147,7 @@ if (!Array.isArray(hide)) hide = [];
 // Photos shows only when there are some; whether there were is remembered, so the list is right from the first paint
 // (otherwise the words were drawn, then drawn again with Photos added, and the entrance played twice: his report)
 let hadPhotos = recall(localStorage, 'os.photos') === '1';
-const onHome = () => ['welcome', 'film', ...(photos.length || hadPhotos ? ['photos'] : []), 'videos', 'lair', 'hub', 'pdf', 'hello'].filter((id) => !hide.includes(id));
+const onHome = () => ['welcome', 'film', ...(photos.length || hadPhotos ? ['photos'] : []), 'videos', ...(bookCount ? ['books'] : []), 'lair', 'hub', 'pdf', 'hello'].filter((id) => !hide.includes(id));
 
 function saveContact() {
   const oneLine = (v) => v.replace(/[\r\n]+/g, ' ');
@@ -337,6 +342,8 @@ async function load() {
       .filter((x) => x && typeof x.url === 'string' && x.url.startsWith('/'))
       .map((x, i) => ({ name: text(x.id) || `photo-${i + 1}.jpg`, src: EDGE + x.url, thumb: EDGE + x.url, note: text(x.date) }));
     hadPhotos = photos.length > 0; keep(localStorage, 'os.photos', hadPhotos ? '1' : '0');
+    bookCount = Number.isFinite(profile.books) ? profile.books : 0; keep(localStorage, 'os.books', String(bookCount));
+    if (openId === 'books' && !bookCount) closeApp();
   } catch (e) { /* the helper did not answer: Film, Videos and the rest still work */ } finally {
     clearTimeout(timer);
   }

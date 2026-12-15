@@ -38,6 +38,7 @@ const art = {
   hub: `<rect x="3" y="5" width="26" height="22" rx="1.500" fill="${C}"/><path d="M3 10h26"/><rect x="3.800" y="5.800" width="24.400" height="3.400" fill="#5b3d8f" stroke="none"/><path d="M9 23v-5M14 23v-9M19 23v-6M24 23v-11" stroke-width="3" stroke="${A}"/><path d="M7 23.500h19" stroke-width="1.200"/>`,
   mail: `<rect x="3" y="8" width="26" height="17" fill="${C}"/><path d="M3 8l13 10 13-10" fill="none"/>`,
   horizon: `<rect x="4" y="4" width="24" height="24" rx="6" fill="#2a2542"/><path d="M9.500 19a6.500 6.500 0 0 1 13 0z" fill="${A}"/><path d="M7 19h18M11 23h10" stroke="${C}"/>`,
+  book: `<path d="M6 5h15l4 3v20H10l-4-3z" fill="#7a3b2e"/><path d="M10 8h15M10 8v20M6 5l4 3"/><rect x="13" y="12" width="9" height="4" fill="${C}" stroke-width="1"/>`,
   bulb: `<path d="M16 4c-6 0-9 6-6 11 2 3 3 4 3 6h6c0-2 1-3 3-6 3-5 0-11-6-11z" fill="${A}"/><rect x="13" y="21.500" width="6" height="5" fill="#6b5a48"/>`,
 };
 const pic = (name) => `<svg viewBox="0 0 32 32" aria-hidden="true" stroke="${O}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" fill="none">${art[name]}</svg>`;
@@ -80,6 +81,7 @@ const VIDEOS = [
   { id: 'ayHmK4uqiDU', title: 'You’re golden.', length: '2:33' },
 ];
 let photos = [];      // the Photos folder: whatever is picked in The Lair > Photos > Homepage
+let bookCount = Number(recall(localStorage, 'os.books')) || 0; // how many books he shows (Books: the icon hides at 0)
 let profile = {};     // set in The Lair's Settings; anything left blank is simply not shown
 
 const folder = (list, emptyNote) => (list.length
@@ -145,6 +147,10 @@ const APPS = {
         if (e.target.closest('.poster')) screen.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${screen.dataset.id}?autoplay=1&rel=0" title="${esc(screen.dataset.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
       });
     } },
+  // his bookshelf (16 Dec 2026): the books he ticks in The Lair › Books (js/bookshelf.js, loaded when opened)
+  books: { title: 'Books', icon: 'book', w: 640, h: 520, status: () => [`${bookCount} book${bookCount === 1 ? '' : 's'}`, 'on my shelf'],
+    body: () => '<div class="bs-host"></div>',
+    mount: (el) => import('./bookshelf.js?v=1').then((m) => m.mount(el.querySelector('.bs-host'), EDGE)).catch(() => {}) },
   lair: { title: 'The Lair', icon: 'lair', w: 350, h: 250, status: () => ['private', ''],
     body: () => `<div class="banner">${pic('lair')}<div><b>The Lair</b><small>private · sign in</small></div></div><div class="pane"><p>This part of the computer is locked. It is only for Ibad.</p><div class="keys"><a class="btn" href="/lair">Sign in</a></div></div>` },
   pdf: { title: 'PDF Tool', icon: 'pdf', link: '/pdf' }, // a shortcut: the PDF compiler page (the file pdf.html, shown as /pdf), opens in a new tab, no window
@@ -220,7 +226,7 @@ APPS.horizon = { title: 'Switch to modern website', icon: 'horizon', go: toHoriz
 // Things he switched off in Settings › Website (kept from the last visit so they do not flash)
 let hide = []; try { hide = JSON.parse(recall(localStorage, 'os.hide') || '[]'); } catch (e) {}
 if (!Array.isArray(hide)) hide = [];
-const onDesktop = () => ['welcome', 'film', ...(photos.length ? ['photos'] : []), 'videos', 'lair', 'hub', 'pdf', 'hello', 'horizon'].filter((id) => !hide.includes(id));
+const onDesktop = () => ['welcome', 'film', ...(photos.length ? ['photos'] : []), 'videos', ...(bookCount ? ['books'] : []), 'lair', 'hub', 'pdf', 'hello', 'horizon'].filter((id) => !hide.includes(id));
 
 function saveContact() {
   const oneLine = (v) => v.replace(/[\r\n]+/g, ' ');
@@ -612,6 +618,7 @@ async function load() {
     photos = (Array.isArray(data.exhibition) ? data.exhibition : [])
       .filter((x) => x && typeof x.url === 'string' && x.url.startsWith('/'))
       .map((x, i) => ({ name: text(x.id) || `photo-${i + 1}.jpg`, src: EDGE + x.url, thumb: EDGE + x.url, note: text(x.date) }));
+    bookCount = Number.isFinite(profile.books) ? profile.books : 0; keep(localStorage, 'os.books', String(bookCount));
     const own = (small.matches && profile.wallpaperSmallUrl) || profile.wallpaperUrl; // phones get the lighter copy
     showWall(text(profile.wallpaper), own ? EDGE + own : '');
   } catch (e) {
@@ -621,6 +628,7 @@ async function load() {
   }
   drawIcons();
   ['welcome', 'photos', 'hello'].forEach(refresh);
+  if (wins.books) wins.books.el.querySelector('.status').innerHTML = statusOf(APPS.books); // its shelf fills itself; only the count changes
 }
 load();
 

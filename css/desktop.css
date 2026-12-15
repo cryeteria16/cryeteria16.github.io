@@ -283,3 +283,38 @@ a.btn { text-decoration: none; }
     html[data-light="night"] { background: #000; }
   }
 }
+
+/* Books (16 Dec 2026): the books he ticks in The Lair › Books, js/bookshelf.js */
+.bs-host { min-height: 100%; background: var(--paper); }
+.bs-wait { margin: 0; padding: 22px 16px; color: var(--soft); }
+.bs { padding: 4px 12px 16px; }
+.bs-h { display: flex; align-items: baseline; gap: 8px; margin: 12px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--line); font: 700 13px/1.2 var(--head); color: #1f4fae; }
+[data-light="night"] .bs-h { color: var(--ink); }
+.bs-h small { font: 11px var(--ui); color: var(--soft); }
+.bs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 14px 12px; }
+.bs-book { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 4px; border: 1px solid transparent; text-align: left; color: var(--ink); min-width: 0; }
+.bs-book:hover .bs-t, .bs-book:focus-visible .bs-t { background: var(--sel); color: var(--seltext); }
+.bs-cover { position: relative; display: block; width: 100%; aspect-ratio: 2 / 3; padding: 3px; border: 1px solid #9a9a9a; background: var(--paper); box-shadow: 2px 2px 3px rgba(0, 0, 0, .25); overflow: hidden; margin-bottom: 5px; }
+.bs-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.bs-drawn { position: absolute; inset: 3px; display: flex; flex-direction: column; gap: 6px; padding: 10px 8px 8px 10px; color: #fff; background: hsl(var(--h, 210) 34% 36%); border-left: 5px solid rgba(0, 0, 0, .22); text-align: left; }
+.bs-drawn b { font: 700 13px/1.25 Georgia, "Times New Roman", serif; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; }
+.bs-drawn i { font-size: 11px; font-style: normal; opacity: .85; }
+.bs-t { font-weight: 700; font-size: 12px; line-height: 1.25; padding: 0 2px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.bs-a { font-size: 11.5px; color: var(--soft); padding: 0 2px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bs-has { font-size: 11px; color: var(--soft); font-style: italic; padding: 0 2px; }
+.bs-prog { display: flex; align-items: center; gap: 6px; width: 100%; padding: 2px 2px 0; font-size: 11px; color: var(--soft); }
+.bs-bar { flex: 1; max-width: 90px; height: 10px; padding: 1px; border: 1px solid #8c8c8c; background: #fff; }
+.bs-bar span { display: block; height: 100%; background: repeating-linear-gradient(90deg, #2fb32f 0 6px, transparent 6px 8px); }
+[data-light="night"] .bs-bar { background: #000; border-color: #555; }
+[data-light="night"] .bs-bar span { background: repeating-linear-gradient(90deg, #e9a94f 0 6px, transparent 6px 8px); }
+.bs-one { padding: 10px 14px 18px; }
+.bs-back { padding: 3px 10px; border: 1px solid var(--btnedge); border-radius: 3px; background: var(--btn); color: var(--ink); font: 12px var(--ui); }
+.bs-one-in { display: flex; gap: 16px; margin-top: 12px; align-items: flex-start; }
+.bs-cover.big { width: 150px; flex: none; }
+.bs-one-t { flex: 1; min-width: 0; }
+.bs-k { margin: 0 0 2px; font-size: 11px; color: var(--soft); text-transform: uppercase; letter-spacing: .06em; }
+.bs-one-t h4 { margin: 0 0 4px; font: 700 18px/1.25 var(--head); }
+.bs-one-t .bs-a { white-space: normal; padding: 0; font-size: 13px; }
+.bs-one-t .bs-prog { padding: 8px 0 0; max-width: 220px; }
+.bs-note { margin: 14px 0 0; padding: 8px 12px; border-left: 3px solid var(--sel); background: var(--face); font: 14px/1.5 Georgia, "Times New Roman", serif; white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
+@media (max-width: 480px) { .bs-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; } .bs-one-in { flex-direction: column; } .bs-cover.big { width: 130px; } }

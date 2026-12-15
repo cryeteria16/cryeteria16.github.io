@@ -13,7 +13,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
 <script src="/js/light.js?v=18"></script>
-<link rel="stylesheet" href="/css/lair.css?v=65">
+<link rel="stylesheet" href="/css/lair.css?v=66">
 </head>
 <body class="auth-pending signed-out">
 <!-- 15 Dec 2026 (his ask: a smooth opening): a remembered sign-in lays The Lair out, still invisible, before its script runs, so the dock does not grow and nothing jumps when it appears -->
@@ -469,6 +469,7 @@
       <input type="range" id="rd-scrub" min="0" max="1000" value="0" aria-label="Where in the book">
       <div class="rd-scrub-label"><span id="rd-where" aria-live="polite"></span><span id="rd-left"></span></div>
     </div>
+    <div class="rd-sel" id="rd-sel" role="toolbar" aria-label="Highlight the selected words" hidden></div>
     <div class="rd-panel" id="rd-look" role="dialog" aria-label="Text and look" hidden></div>
     <div class="rd-panel rd-tocp" id="rd-tocp" role="dialog" aria-label="Contents" hidden></div>
   </section>
@@ -738,6 +739,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=68"></script>
+<script type="module" src="/js/lair.js?v=69"></script>
 </body>
 </html>

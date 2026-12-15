@@ -187,3 +187,33 @@ svg { display: block; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Books (16 Dec 2026): the books he ticks in The Lair › Books, js/bookshelf.js */
+.bs-wait { color: var(--soft); margin-top: 14px; }
+.bs-group { margin-top: 22px; }
+.bs-h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; font: 600 11px/1.2 var(--mono); letter-spacing: .18em; text-transform: uppercase; color: var(--soft); }
+.bs-h small { color: var(--accent); letter-spacing: .08em; }
+.bs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 24px 18px; }
+.bs-book { display: flex; flex-direction: column; gap: 3px; text-align: left; color: var(--ink); min-width: 0; touch-action: manipulation; }
+.bs-cover { position: relative; display: block; width: 100%; aspect-ratio: 2 / 3; border-radius: 6px; overflow: hidden; margin-bottom: 8px; box-shadow: 0 12px 28px rgba(0, 0, 0, .45), 0 0 0 1px var(--edge); transition: transform .35s var(--spring, ease); }
+@media (hover: hover) { .bs-book:hover .bs-cover { transform: translateY(-4px); } }
+.bs-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.bs-drawn { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 8px; padding: 14px 12px; color: #fff; background: linear-gradient(160deg, hsl(var(--h, 210) 45% 44%), hsl(var(--h, 210) 45% 22%)); }
+.bs-drawn b { font: 700 15px/1.25 Georgia, "Times New Roman", serif; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; }
+.bs-drawn i { font-size: 12px; font-style: normal; opacity: .85; }
+.bs-t { font-weight: 600; font-size: 14px; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.bs-a { font-size: 13px; color: var(--soft); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bs-has { font: 600 10px/1.2 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); margin-top: 2px; }
+.bs-prog { display: flex; align-items: center; gap: 8px; margin-top: 4px; font: 500 11px/1 var(--mono); color: var(--soft); }
+.bs-bar { flex: 1; max-width: 120px; height: 3px; border-radius: 2px; background: var(--edge); overflow: hidden; }
+.bs-bar span { display: block; height: 100%; background: var(--blue); }
+.bs-back { font: 600 11px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); padding: 8px 0; }
+.bs-one-in { display: flex; gap: 26px; margin-top: 12px; align-items: flex-start; }
+.bs-cover.big { width: 190px; flex: none; }
+.bs-one-t { flex: 1; min-width: 0; }
+.bs-k { font: 600 11px/1.2 var(--mono); letter-spacing: .18em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+.bs-one-t h4 { font: 600 26px/1.15 var(--ui); margin-bottom: 4px; }
+.bs-one-t .bs-a { white-space: normal; font-size: 15px; }
+.bs-one-t .bs-prog { margin-top: 12px; }
+.bs-note { margin-top: 18px; padding: 14px 16px; border-left: 2px solid var(--accent); border-radius: 0 14px 14px 0; background: rgba(127, 127, 127, .1); font: 16px/1.55 Georgia, "Times New Roman", serif; white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
+@media (max-width: 600px) { .bs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 16px; } .bs-one-in { flex-direction: column; } .bs-cover.big { width: 150px; } }
