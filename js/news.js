@@ -1,0 +1,89 @@
+// What's new (16 Dec 2026, his ask: "whenever a user opens the lair they get a little smooth popup notification telling
+// them whats new"). A small popup a moment after The Lair opens, only with things that person hasn't seen on this device
+// and may use; tap one to open it. Classic: a yellow Windows XP balloon from the tray above the taskbar. Horizon: a glass
+// banner that slides down from the top. All of it again: Search › What's new.
+// To announce something new: add it at the TOP of NEWS (a new id, plain words, where a tap goes). Public repo: no
+// private details here. who: 'owner' for his things only; area: one of photos/movies/music/documents/chat/files.
+const NEWS = [
+  { id: 'standby', date: '2026-12-16', title: 'StandBy', text: 'Tap the big clock on Home: a bedside clock with the weather, what’s next and your photos. Red at night.', run: 'standby' },
+  { id: 'book-highlights', date: '2026-12-16', who: 'owner', title: 'Highlights and notes in Books', text: 'Select words while reading to highlight them in a colour or add a note. They’re listed under Contents.', go: 'books' },
+  { id: 'book-scroll', date: '2026-12-16', who: 'owner', title: 'Scroll or turn pages', text: 'In a book, Aa now lets you scroll through a chapter instead of turning pages.', go: 'books' },
+  { id: 'book-website', date: '2026-12-16', who: 'owner', title: 'Your books on the homepage', text: 'Books › Website: tick the books visitors can see, with a note for each.', go: 'books' },
+  { id: 'books-v2', date: '2026-12-15', who: 'owner', title: 'A new Books', text: 'A Continue reading card, a sorted Library, and full-screen pages that turn like a real book.', go: 'books' },
+  { id: 'comms', date: '2026-12-15', area: 'chat', title: 'Chat and a voice room', text: 'Home › Chat: message everyone or one person, or join the voice room to talk.', go: 'comms' },
+  { id: 'year-chips', date: '2026-12-15', area: 'photos', title: 'Jump to a year in the Gallery', text: 'A row of years under the filters takes you straight to any year.', go: 'photos' },
+  { id: 'tidy-home', date: '2026-12-15', title: 'A tidier Home', text: 'Your most-used apps first, with All apps under them for the rest.', go: 'home' },
+];
+const KEEP_DAYS = 14; // older news never pops up (still in the list)
+const MAX_LIST = 20;
+let L = null;
+let pop = null; let hideTimer = 0;
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const seenKey = () => `lair.news.seen:${L.who()}`;
+const forMe = (n) => (n.who !== 'owner' || !L.isPerson()) && (!n.area || L.may(n.area));
+const glass = () => document.documentElement.dataset.look === 'horizon';
+const dayLabel = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+// Called by lair.js a moment after The Lair opens
+export function check(deps) {
+  L = deps;
+  const seen = new Set(L.store.get(seenKey()) || []);
+  const cutoff = Date.now() - KEEP_DAYS * 864e5;
+  const fresh = NEWS.filter((n) => forMe(n) && !seen.has(n.id) && Date.parse(`${n.date}T23:59:59+04:00`) > cutoff);
+  if (!fresh.length) return;
+  show(fresh);
+}
+// Search › What's new: everything, newest first
+export function list(deps) {
+  L = deps;
+  const all = NEWS.filter(forMe).slice(0, MAX_LIST);
+  const body = L.openSheet('What’s new in The Lair', `<div class="nw-list">${all.map((n, i) => `<button type="button" class="nw-row" data-i="${i}"><small>${esc(dayLabel(n.date))}</small><b>${esc(n.title)}</b><span>${esc(n.text)}</span></button>`).join('') || '<p class="sheet-note">Nothing new yet.</p>'}</div>`);
+  body.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => { L.closeSheet(); openItem(all[Number(b.dataset.i)]); }));
+  markSeen(all);
+}
+
+function show(fresh) {
+  pop?.remove();
+  const top = fresh.slice(0, 2); const more = fresh.length - top.length;
+  pop = document.createElement('div');
+  pop.className = `nw ${glass() ? 'nw-glass' : 'nw-xp'}`;
+  pop.setAttribute('role', 'status'); pop.setAttribute('aria-live', 'polite');
+  pop.innerHTML = `
+    <div class="nw-head"><span class="nw-ic" aria-hidden="true">i</span><b>New in The Lair</b><button type="button" class="nw-x" aria-label="Close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3L3 9"/></svg></button></div>
+    ${top.map((n, i) => `<button type="button" class="nw-item" data-i="${i}"><b>${esc(n.title)}</b><span>${esc(n.text)}</span></button>`).join('')}
+    ${more > 0 ? `<button type="button" class="nw-more">and ${more} more new ${more === 1 ? 'thing' : 'things'} ›</button>` : ''}`;
+  document.body.appendChild(pop);
+  requestAnimationFrame(() => requestAnimationFrame(() => pop?.classList.add('in')));
+  const done = () => { markSeen(fresh); hide(); };
+  pop.querySelector('.nw-x').addEventListener('click', done);
+  pop.querySelectorAll('.nw-item').forEach((b) => b.addEventListener('click', () => { done(); openItem(top[Number(b.dataset.i)]); }));
+  pop.querySelector('.nw-more')?.addEventListener('click', () => { done(); list(L); });
+  // Stays 12 s, longer while a finger or the mouse is on it; flick it away (up in Horizon, sideways in Classic)
+  const wait = (ms) => { clearTimeout(hideTimer); hideTimer = setTimeout(done, ms); };
+  wait(12000);
+  pop.addEventListener('pointerenter', () => clearTimeout(hideTimer));
+  pop.addEventListener('pointerleave', () => wait(5000));
+  let y0 = null; let x0 = 0;
+  pop.addEventListener('pointerdown', (e) => { y0 = e.clientY; x0 = e.clientX; clearTimeout(hideTimer); });
+  pop.addEventListener('pointerup', (e) => {
+    if (y0 === null) return;
+    const dy = e.clientY - y0; const dx = e.clientX - x0; y0 = null;
+    if ((glass() && dy < -30) || (!glass() && Math.abs(dx) > 60)) done(); else wait(5000);
+  });
+}
+function hide() {
+  clearTimeout(hideTimer);
+  const p = pop; pop = null; if (!p) return;
+  p.classList.remove('in'); p.classList.add('out');
+  setTimeout(() => p.remove(), 450);
+}
+function markSeen(items) {
+  const seen = new Set(L.store.get(seenKey()) || []);
+  for (const n of items) seen.add(n.id);
+  L.store.set(seenKey(), [...seen].slice(-200));
+}
+function openItem(n) {
+  if (!n) return;
+  if (n.run === 'standby') L.openStandby();
+  else if (n.go) L.openView(n.go);
+}

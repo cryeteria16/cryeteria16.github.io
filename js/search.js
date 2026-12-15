@@ -164,6 +164,7 @@ function places() {
     { label: 'Wishlist', words: 'wishlist wish buy shopping want', icon: 'gift', go: 'wishlist', ok: !p },
     { label: 'Clipboard', words: 'clipboard copy paste text links', icon: 'clip', run: () => L.clipSheet(), ok: !p },
     { label: 'Visitors', words: 'visitors radar website who visited', icon: 'radar', go: 'radar', ok: !p },
+    { label: 'What’s new', words: 'whats new what\'s new news updates changes features latest new in the lair', icon: 'star', run: () => L.openNews() },
     { label: 'StandBy', words: 'standby stand by bedside clock night charger photo frame screensaver big clock', icon: 'moon', run: () => L.openStandby() },
     { label: 'Remote PC', words: 'remote desktop pc computer access control chrome screen', icon: 'pc', run: () => L.openRemote(), ok: !p },
     { label: 'Phone backup', words: 'phone backup back up upload samsung iphone', icon: 'cloudup', href: '/backup' },

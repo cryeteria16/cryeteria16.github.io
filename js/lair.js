@@ -329,6 +329,7 @@ function boot() {
   showResume();
   applyHomeOrder(); fitApps(); loadHomeEdit();
   loadWidgets();
+  setTimeout(checkNews, 1600); // what's new, once Home has settled
   onOpen.vault = initDrive;
   onOpen.videos = initVideos;
   onOpen.photos = initPhotos;
@@ -2204,6 +2205,16 @@ function openStandby() {
   import(STANDBY_JS).then((m) => m.open({ store, api, edge, PC: TUNNEL_URL, may, isPerson, loadDesk, sitePhotoUrl, widgets: () => widgetsMod }))
     .catch(() => showToast('Could not open StandBy. Check your connection.', 'error'));
 }
+// ================= What's new (js/news.js, 16 Dec 2026, his ask) =================
+// A small popup a moment after The Lair opens, with what that person hasn't seen yet on this device. Search › What's new
+// lists it all. The news itself is written in js/news.js.
+const NEWS_JS = './news.js?v=1';
+const newsDeps = () => ({ store, may, isPerson, who: whoKey, openSheet, closeSheet, openView, openStandby });
+function checkNews() {
+  if (document.body.classList.contains('standby-on') || current === 'reader' || document.visibilityState !== 'visible') return;
+  import(NEWS_JS).then((m) => m.check(newsDeps())).catch(() => {});
+}
+function openNews() { import(NEWS_JS).then((m) => m.list(newsDeps())).catch(() => showToast('Could not open that. Check your connection.', 'error')); }
 $('clock-dxb').addEventListener('click', openStandby);
 $('clock-dxb').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openStandby(); } });
 
@@ -2927,11 +2938,11 @@ function driveFromHash() {
 window.addEventListener('hashchange', () => { if (booted) driveFromHash(); });
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=11';
+const SEARCH_JS = './search.js?v=12';
 let searchReady = null; let searchWant;
 function loadSearch() {
   searchReady ||= import(SEARCH_JS).then((m) => {
-    m.init({ $, esc, icon, fmtBytes, ago, dayKey, store, api, edge, PC: TUNNEL_URL, showToast, openView, isPerson, may, clipSheet, openRemote, openStandby, openFolder, photosFrom, openLightbox, playVideo, openItem, videoTitle, openDesk, playSongs,
+    m.init({ $, esc, icon, fmtBytes, ago, dayKey, store, api, edge, PC: TUNNEL_URL, showToast, openView, isPerson, may, clipSheet, openRemote, openStandby, openNews, openFolder, photosFrom, openLightbox, playVideo, openItem, videoTitle, openDesk, playSongs,
       openBook: (it) => loadBooks().then((b) => b.openFile(it)) });
     return m;
   });
@@ -2986,7 +2997,7 @@ paintBooksTile();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, ...mine] });
   }).catch(() => {});
 }
 
