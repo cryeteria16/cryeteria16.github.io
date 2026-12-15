@@ -398,7 +398,7 @@
   function norm(d) { return ((d % 360) + 360) % 360; }
   // website copy: words changed with Edit text keep the look of the words they replace (f: sans/serif/mono, b: bold, i: italic),
   // and a cover (box) can take the colour of the page behind it (c)
-  function copy(m) { return { k: m.k, p: m.p.map(function (q) { return [q[0], q[1]]; }), c: m.c, z: m.z, t: m.t, a: m.a, f: m.f, b: m.b, i: m.i, x: m.x }; }
+  function copy(m) { return { k: m.k, p: m.p.map(function (q) { return [q[0], q[1]]; }), c: m.c, z: m.z, t: m.t, a: m.a, f: m.f, b: m.b, i: m.i, x: m.x, q: m.q && m.q.map(function (q) { return [q[0], q[1]]; }), id: m.id, src: m.src }; }
   function famCss(m) { return m.f === 'serif' ? '"Times New Roman", Times, serif' : m.f === 'mono' ? '"Courier New", Courier, monospace' : 'Helvetica, Arial, sans-serif'; }
   function fontCss(m, px) { return (m.i ? 'italic ' : '') + (m.b ? 'bold ' : '') + px + 'px ' + famCss(m); }
 
@@ -417,14 +417,45 @@
     };
   }
 
+  // a picture added to a page, ready to draw (its data is kept on the mark as m.src)
+  var IMGS = {};
+  function imgOf(m) {
+    var im = IMGS[m.id];
+    if (!im) { im = IMGS[m.id] = new Image(); im.onload = function () { if (E) draw(); }; im.src = m.src; }
+    return im.complete && im.naturalWidth ? im : null;
+  }
+  function sheetRect(F, p) { var a = F.toSheet(p[0]), b = F.toSheet(p[1]); return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])]; }
+  // the page's pictures as changed: taken out (white), moved or resized (the same part of the page picture, drawn in its new box), added
+  function paintPics(cx, marks, F) {
+    var mv = [], T = cx.getTransform ? cx.getTransform() : { a: 1, d: 1, e: 0, f: 0 };
+    marks.forEach(function (m) {                                    // first a copy of each moved picture, before anything is painted over
+      if (m.k !== 'mv') return;
+      var r = sheetRect(F, m.p), px = Math.round(r[0] * T.a + T.e), py = Math.round(r[1] * T.d + T.f), pw = Math.max(1, Math.round(r[2] * T.a)), ph = Math.max(1, Math.round(r[3] * T.d));
+      var c = document.createElement('canvas'); c.width = pw; c.height = ph;
+      try { c.getContext('2d').drawImage(cx.canvas, px, py, pw, ph, 0, 0, pw, ph); } catch (e) {}
+      mv.push([m, c]);
+    });
+    cx.save(); cx.fillStyle = '#ffffff';
+    marks.forEach(function (m) { if (m.k === 'cut' || m.k === 'mv') { var r = sheetRect(F, m.p); cx.fillRect(r[0], r[1], r[2], r[3]); } });
+    cx.imageSmoothingQuality = 'high';
+    mv.forEach(function (x) { var r = sheetRect(F, x[0].q); cx.drawImage(x[1], r[0], r[1], r[2], r[3]); });
+    marks.forEach(function (m) {                                    // added: turned by m.a in the page's own frame (upright as seen when added)
+      if (m.k !== 'img') return;
+      var im = imgOf(m); if (!im) return;
+      var r = sheetRect(F, m.p), th = norm((m.a || 0) + F.tot), w = th % 180 ? r[3] : r[2], h = th % 180 ? r[2] : r[3];
+      cx.save(); cx.translate(r[0] + r[2] / 2, r[1] + r[3] / 2); cx.rotate(th * Math.PI / 180); cx.drawImage(im, -w / 2, -h / 2, w, h); cx.restore();
+    });
+    cx.restore();
+  }
+
   // draws what was added onto a canvas (the small page pictures and the editor)
   function paint(cx, marks, F, skip) {
-    (marks || []).forEach(function (m, i) {
+    marks = marks || [];
+    if (marks.some(function (m) { return m.k === 'cut' || m.k === 'mv' || m.k === 'img'; })) paintPics(cx, marks, F);
+    marks.forEach(function (m, i) {
       if (i === skip) return;
-      if (m.k === 'cut') {                                          // a picture taken out: the page shows white there
-        var c0 = F.toSheet(m.p[0]), c1 = F.toSheet(m.p[1]);
-        cx.save(); cx.fillStyle = '#ffffff'; cx.fillRect(Math.min(c0[0], c1[0]), Math.min(c0[1], c1[1]), Math.abs(c0[0] - c1[0]), Math.abs(c0[1] - c1[1])); cx.restore();
-      } else if (m.k === 'box' || m.k === 'hl') {
+      if (m.k === 'cut' || m.k === 'mv' || m.k === 'img') return;   // pictures: paintPics
+      if (m.k === 'box' || m.k === 'hl') {
         var a = F.toSheet(m.p[0]), b = F.toSheet(m.p[1]);
         cx.save();
         if (m.k === 'hl') { cx.globalAlpha = 0.4; cx.globalCompositeOperation = 'multiply'; cx.fillStyle = '#FFE600'; } else cx.fillStyle = m.c || '#ffffff';
@@ -465,7 +496,7 @@
     var chain = Promise.resolve();
     marks.forEach(function (m) {
       chain = chain.then(function () {
-        if (m.k === 'cut') return;                                  // taken out of the page itself before it was added (cutOut)
+        if (m.k === 'cut' || m.k === 'mv' || m.k === 'img') return; // pictures: changed in the page itself before it was added (cutOut)
         if (m.k === 'box' || m.k === 'hl') {
           var a = F.toSheet(m.p[0]), b = F.toSheet(m.p[1]);
           var o = { x: Math.min(a[0], b[0]), y: A4H - Math.max(a[1], b[1]), width: Math.abs(a[0] - b[0]), height: Math.abs(a[1] - b[1]) };
@@ -551,39 +582,58 @@
   }
   function textBytes(s) { var b = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 255; return b; }
   function dictOf(L, x) { return x instanceof L.PDFDict ? x : x && x.dict instanceof L.PDFDict ? x.dict : null; }
-  // walks one set of drawing instructions; C.list gets every picture, C.cut (numbers) says which to take out.
+  function inter(a, b) { return !a ? b : !b ? a : [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]; }
+  function boxOf(pts, m) {                                          // the box around points (x, y) after the matrix m
+    var xs = [], ys = [];
+    pts.forEach(function (p) { xs.push(p[0] * m[0] + p[1] * m[2] + m[4]); ys.push(p[0] * m[1] + p[1] * m[3] + m[5]); });
+    return [Math.min.apply(null, xs), Math.min.apply(null, ys), Math.max.apply(null, xs), Math.max.apply(null, ys)];
+  }
+  var PAINT_OPS = { n: 1, f: 1, F: 1, 'f*': 1, S: 1, s: 1, B: 1, 'B*': 1, b: 1, 'b*': 1 };
+  // walks one set of drawing instructions; C.list gets every picture (its visible box: the picture cut to its frame),
+  // C.cut (numbers) says which to take out, C.lift (numbers) which to remember (C.lifted) so they can be drawn again elsewhere.
   // Returns the changed instructions, or null when nothing in them changed.
-  function walk(L, C, s, res, ctm, depth) {
-    var T = lex(s), st = [], args = [], cuts = [], xo = null, i, k;
+  function walk(L, C, s, res, ctm, depth, clip) {
+    var T = lex(s), st = [], args = [], cuts = [], xo = null, path = null, wpend = false, i, k;
+    clip = clip || null;
     function xobj(name) {
       if (!xo) { var r = res && res.lookup(L.PDFName.of('XObject')); xo = r instanceof L.PDFDict ? r : false; }
       if (!xo) return null;
       var ref = xo.get(L.PDFName.of(name)), o = ref && C.doc.context.lookup(ref);
       return o && o.dict ? { ref: ref, o: o, sub: String(o.dict.get(L.PDFName.of('Subtype'))) } : null;
     }
-    function found(a, b) {
-      var c = [[0, 0], [1, 0], [0, 1], [1, 1]].map(function (p) { return [p[0] * ctm[0] + p[1] * ctm[2] + ctm[4], p[0] * ctm[1] + p[1] * ctm[3] + ctm[5]]; });
-      var no = C.list.length;
-      C.list.push({ no: no, x0: Math.min.apply(null, c.map(function (q) { return q[0]; })), x1: Math.max.apply(null, c.map(function (q) { return q[0]; })),
-        y0: Math.min.apply(null, c.map(function (q) { return q[1]; })), y1: Math.max.apply(null, c.map(function (q) { return q[1]; })) });
+    function nums(n) { var v = args.slice(-n).map(function (x) { return x.v; }); return v.length === n && v.every(function (x) { return typeof x === 'number'; }) ? v : null; }
+    function ext(pts) { var b = boxOf(pts, ctm); path = path ? [Math.min(path[0], b[0]), Math.min(path[1], b[1]), Math.max(path[2], b[2]), Math.max(path[3], b[3])] : b; }
+    function found(a, b, ref, inline) {
+      var no = C.list.length, vis = inter(boxOf([[0, 0], [1, 0], [0, 1], [1, 1]], ctm), clip);
+      C.list.push({ no: no, x0: vis[0], y0: vis[1], x1: vis[2], y1: vis[3] });
+      if (C.lift && C.lift[no]) C.lifted[no] = { ctm: ctm.slice(), vis: vis, ref: ref, inline: inline };
       if (C.cut && C.cut.indexOf(no) > -1) { cuts.push([a, b, '']); return true; }
     }
     for (i = 0; i < T.length; i++) {
       var t = T[i];
       if (t.t !== 'o') { args.push(t); continue; }
-      var op = t.v;
-      if (op === 'q') st.push(ctm);
-      else if (op === 'Q') { if (st.length) ctm = st.pop(); }
-      else if (op === 'cm' && args.length >= 6) { var v = args.slice(-6).map(function (x) { return x.v; }); if (v.every(function (x) { return typeof x === 'number'; })) ctm = mul(v, ctm); }
-      else if (op === 'BI') { for (k = i + 1; k < T.length && !(T[k].t === 'o' && T[k].v === 'EI'); k++); found(t.a, (T[k] || t).b); i = k; }
+      var op = t.v, v;
+      if (op === 'q') st.push([ctm, clip]);
+      else if (op === 'Q') { if (st.length) { var g = st.pop(); ctm = g[0]; clip = g[1]; } }
+      else if (op === 'cm') { if ((v = nums(6))) ctm = mul(v, ctm); }
+      else if (op === 'm' || op === 'l') { if ((v = nums(2))) ext([[v[0], v[1]]]); }
+      else if (op === 'c') { if ((v = nums(6))) ext([[v[0], v[1]], [v[2], v[3]], [v[4], v[5]]]); }
+      else if (op === 'v' || op === 'y') { if ((v = nums(4))) ext([[v[0], v[1]], [v[2], v[3]]]); }
+      else if (op === 're') { if ((v = nums(4))) ext([[v[0], v[1]], [v[0] + v[2], v[1]], [v[0], v[1] + v[3]], [v[0] + v[2], v[1] + v[3]]]); }
+      else if (op === 'W' || op === 'W*') wpend = true;
+      else if (PAINT_OPS[op]) { if (wpend && path) clip = inter(clip, path); wpend = false; path = null; }
+      else if (op === 'BI') { for (k = i + 1; k < T.length && !(T[k].t === 'o' && T[k].v === 'EI'); k++); var e = (T[k] || t).b; found(t.a, e, null, s.slice(t.a, e)); i = k; }
       else if (op === 'Do' && args.length && args[args.length - 1].t === 'n') {
         var nm = args[args.length - 1], x = xobj(nm.v);
         if (x && C.used) C.used.push([xo, nm.v]);
-        if (x && x.sub === '/Image') { if (found(nm.a, t.b)) C.gone.push([xo, nm.v]); }
+        if (x && x.sub === '/Image') { if (found(nm.a, t.b, x.ref, null)) C.gone.push([xo, nm.v]); }
         else if (x && x.sub === '/Form' && depth < 8 && x.o.dict) {
-          var mx = x.o.dict.lookup(L.PDFName.of('Matrix')), M = [1, 0, 0, 1, 0, 0];
-          if (mx instanceof L.PDFArray && mx.size() === 6) M = mx.asArray().map(function (q) { var o = C.doc.context.lookup(q); return o && o.asNumber ? o.asNumber() : 0; });
-          var fr = x.o.dict.lookup(L.PDFName.of('Resources')), inner = walk(L, C, streamText(L, x.o), fr instanceof L.PDFDict ? fr : res, mul(M, ctm), depth + 1);
+          var num = function (q) { var o = C.doc.context.lookup(q); return o && o.asNumber ? o.asNumber() : 0; };
+          var mx = x.o.dict.lookup(L.PDFName.of('Matrix')), M = [1, 0, 0, 1, 0, 0], fm, bb = x.o.dict.lookup(L.PDFName.of('BBox')), fclip = clip;
+          if (mx instanceof L.PDFArray && mx.size() === 6) M = mx.asArray().map(num);
+          fm = mul(M, ctm);
+          if (bb instanceof L.PDFArray && bb.size() === 4) { var q4 = bb.asArray().map(num); fclip = inter(clip, boxOf([[q4[0], q4[1]], [q4[2], q4[1]], [q4[0], q4[3]], [q4[2], q4[3]]], fm)); }
+          var fr = x.o.dict.lookup(L.PDFName.of('Resources')), inner = walk(L, C, streamText(L, x.o), fr instanceof L.PDFDict ? fr : res, fm, depth + 1, fclip);
           if (inner !== null) {                                     // a copy of the group without the picture, under a new name
             var d2 = x.o.dict.clone(C.doc.context); d2.delete(L.PDFName.of('Filter')); d2.delete(L.PDFName.of('DecodeParms')); d2.delete(L.PDFName.of('Length'));
             var copyRef = C.doc.context.register(L.PDFRawStream.of(d2, textBytes(inner)));
@@ -607,32 +657,81 @@
     else parts.push(streamText(L, c));
     return parts.join('\n');
   }
-  // the pictures on page n of a pdf-lib document, each with its box in the page's own frame (0..1 across and down as seen)
-  function pics(L, doc, n) {
-    var page = doc.getPage(n), C = { doc: doc, list: [] };
-    walk(L, C, pageText(L, page), page.node.Resources(), [1, 0, 0, 1, 0, 0], 0);
+  // the page's own frame (0..1 across and down as seen) and the PDF's points, both ways
+  function geom(page) {
     var b = page.getCropBox(), r = (((page.getRotation().angle || 0) % 360) + 360) % 360;
     var x0 = b.x, y0 = b.y, x1 = b.x + b.width, y1 = b.y + b.height, sw = r % 180 ? b.height : b.width, sh = r % 180 ? b.width : b.height;
-    function seen(x, y) { return r === 90 ? [(y - y0) / sw, (x - x0) / sh] : r === 180 ? [(x1 - x) / sw, (y - y0) / sh] : r === 270 ? [(y1 - y) / sw, (x1 - x) / sh] : [(x - x0) / sw, (y1 - y) / sh]; }
-    return C.list.map(function (p) {
-      var a = seen(p.x0, p.y0), c = seen(p.x1, p.y1), u0 = Math.max(0, Math.min(a[0], c[0])), u1 = Math.min(1, Math.max(a[0], c[0])), v0 = Math.max(0, Math.min(a[1], c[1])), v1 = Math.min(1, Math.max(a[1], c[1]));
-      return { no: p.no, box: [u0, v0, u1, v1], w: (u1 - u0) * sw, h: (v1 - v0) * sh };
-    }).filter(function (p) { return p.w >= 6 && p.h >= 6; });       // tiny dots and lines are left out of the list
+    return {
+      sw: sw, sh: sh,
+      seen: function (x, y) { return r === 90 ? [(y - y0) / sw, (x - x0) / sh] : r === 180 ? [(x1 - x) / sw, (y - y0) / sh] : r === 270 ? [(y1 - y) / sw, (x1 - x) / sh] : [(x - x0) / sw, (y1 - y) / sh]; },
+      user: function (u, v) { return r === 90 ? [x0 + v * sh, y0 + u * sw] : r === 180 ? [x1 - u * sw, y0 + v * sh] : r === 270 ? [x1 - v * sh, y1 - u * sw] : [x0 + u * sw, y1 - v * sh]; }
+    };
   }
-  // the numbers of the pictures taken out of a page (marks of kind 'cut'), as a key: '' when none
-  function cutList(marks) { return (marks || []).filter(function (m) { return m.k === 'cut'; }).map(function (m) { return m.x; }).sort(function (a, b) { return a - b; }); }
-  function cutKey(t) { var c = cutList(t && t.marks); return c.length ? '#cut' + t.n + ':' + c.join(',') : ''; }
-  // takes the pictures out of the page (its own copy of the PDF, loaded for this page only)
+  // the pictures on page n of a pdf-lib document, each with its box in the page's own frame
+  function pics(L, doc, n) {
+    var page = doc.getPage(n), C = { doc: doc, list: [] }, G = geom(page);
+    walk(L, C, pageText(L, page), page.node.Resources(), [1, 0, 0, 1, 0, 0], 0);
+    return C.list.map(function (p) {
+      var a = G.seen(p.x0, p.y0), c = G.seen(p.x1, p.y1), u0 = Math.max(0, Math.min(a[0], c[0])), u1 = Math.min(1, Math.max(a[0], c[0])), v0 = Math.max(0, Math.min(a[1], c[1])), v1 = Math.min(1, Math.max(a[1], c[1]));
+      return { no: p.no, box: [u0, v0, u1, v1], w: (u1 - u0) * G.sw, h: (v1 - v0) * G.sh };
+    }).filter(function (p) { return p.w >= 6 && p.h >= 6; });       // tiny dots and lines (and pictures outside the page) are left out
+  }
+  // what was done to a page's pictures: taken out ('cut'), moved or resized ('mv'), added ('img'); as a key, '' when nothing
+  function picMarks(marks) { return (marks || []).filter(function (m) { return m.k === 'cut' || m.k === 'mv' || m.k === 'img'; }); }
+  function cutKey(t) {
+    var P = picMarks(t && t.marks);
+    return P.length ? '#pics' + t.n + ':' + JSON.stringify(P.map(function (m) { return [m.k, m.x, m.id, m.k === 'cut' ? 0 : m.k === 'mv' ? m.q : m.p, m.a || 0]; })) : '';
+  }
+  function nf(n) { return String(Math.abs(n) < 1e-7 ? 0 : Math.round(n * 1e5) / 1e5); }
+  function dataBytes(url) { var b = atob(String(url).split(',')[1] || ''), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+  // changes the page's pictures in its own copy of the PDF (loaded for this page only): taken out, moved, resized, added
   function cutOut(L, doc, page, marks) {
-    var cut = cutList(marks);
-    if (!cut.length) return;
-    var C = { doc: doc, list: [], cut: cut, gone: [] }, s = walk(L, C, pageText(L, page), page.node.Resources(), [1, 0, 0, 1, 0, 0], 0);
-    if (s === null) return;
-    // pictures (and old groups) no longer drawn anywhere on the page leave its resources, so their data is not in the download
-    var U = { doc: doc, list: [], used: [] };
-    walk(L, U, s, page.node.Resources(), [1, 0, 0, 1, 0, 0], 0);
-    C.gone.forEach(function (g) { if (!U.used.some(function (u) { return u[0] === g[0] && u[1] === g[1]; })) g[0].delete(L.PDFName.of(g[1])); });
-    page.node.set(L.PDFName.of('Contents'), doc.context.register(doc.context.flateStream ? doc.context.flateStream(textBytes(s)) : L.PDFRawStream.of(doc.context.obj({}), textBytes(s))));
+    var P = picMarks(marks), cut = [], lift = {};
+    if (!P.length) return Promise.resolve();
+    P.forEach(function (m) { if (m.k === 'cut') cut.push(m.x); if (m.k === 'mv') { cut.push(m.x); lift[m.x] = 1; } });
+    var G = geom(page), C = { doc: doc, list: [], cut: cut, lift: lift, lifted: {}, gone: [] };
+    var s = walk(L, C, pageText(L, page), page.node.Resources(), [1, 0, 0, 1, 0, 0], 0);
+    if (s === null) s = pageText(L, page);
+    var res = page.node.Resources();
+    if (!res) { res = doc.context.obj({}); page.node.set(L.PDFName.of('Resources'), res); }
+    var xo = res.lookup(L.PDFName.of('XObject'));
+    if (!(xo instanceof L.PDFDict)) { xo = doc.context.obj({}); res.set(L.PDFName.of('XObject'), xo); }
+    var seq = 0, app = '';
+    function named(ref) { var nn; do { nn = 'PTEpic' + (++seq); } while (xo.get(L.PDFName.of(nn))); xo.set(L.PDFName.of(nn), ref); return '/' + nn; }
+    function userBox(q) { var a = G.user(q[0][0], q[0][1]), b = G.user(q[1][0], q[1][1]); return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]; }
+    // a moved picture is drawn again on top of the page, inside its new box, cut to the same part of it as before
+    P.forEach(function (m) {
+      if (m.k !== 'mv' || !C.lifted[m.x]) return;
+      var f = C.lifted[m.x], V = f.vis, B = userBox(m.q), uw = V[2] - V[0], uh = V[3] - V[1];
+      if (uw <= 0 || uh <= 0) return;
+      var sx = (B[2] - B[0]) / uw, sy = (B[3] - B[1]) / uh, M = mul(f.ctm, [sx, 0, 0, sy, B[0] - V[0] * sx, B[1] - V[1] * sy]);
+      app += 'q ' + [B[0], B[1], B[2] - B[0], B[3] - B[1]].map(nf).join(' ') + ' re W n ' + M.map(nf).join(' ') + ' cm ' + (f.ref ? named(f.ref) + ' Do' : f.inline) + ' Q\n';
+    });
+    // an added picture, the right way up as the page is seen
+    var chain = Promise.resolve();
+    P.forEach(function (m) {
+      if (m.k !== 'img' || !m.src) return;
+      chain = chain.then(function () {
+        var png = /^data:image\/png/.test(m.src);
+        return (png ? doc.embedPng(dataBytes(m.src)) : doc.embedJpg(dataBytes(m.src))).then(function (im) {
+          return Promise.resolve(im.embed ? im.embed() : 0).then(function () {
+            // the photo's own corners in its box, turned clockwise by m.a as the page is seen
+            var u0 = m.p[0][0], v0 = m.p[0][1], u1 = m.p[1][0], v1 = m.p[1][1], a = norm(m.a || 0);
+            var c = a === 90 ? [[u1, v0], [u0, v0], [u0, v1]] : a === 180 ? [[u1, v1], [u1, v0], [u0, v0]] : a === 270 ? [[u0, v1], [u1, v1], [u1, v0]] : [[u0, v0], [u0, v1], [u1, v1]];
+            var tl = G.user(c[0][0], c[0][1]), bl = G.user(c[1][0], c[1][1]), br = G.user(c[2][0], c[2][1]);
+            app += 'q ' + [br[0] - bl[0], br[1] - bl[1], tl[0] - bl[0], tl[1] - bl[1], bl[0], bl[1]].map(nf).join(' ') + ' cm ' + named(im.ref) + ' Do Q\n';
+          });
+        });
+      });
+    });
+    return chain.then(function () {
+      s = 'q\n' + s + '\nQ\n' + app;                              // the page's own drawing is closed off first, so the new pictures start clean
+      // pictures (and old groups) no longer drawn anywhere on the page leave its resources, so their data is not in the download
+      var U = { doc: doc, list: [], used: [] };
+      walk(L, U, s, res, [1, 0, 0, 1, 0, 0], 0);
+      C.gone.forEach(function (g) { if (!U.used.some(function (u) { return u[0] === g[0] && u[1] === g[1]; })) g[0].delete(L.PDFName.of(g[1])); });
+      page.node.set(L.PDFName.of('Contents'), doc.context.register(doc.context.flateStream ? doc.context.flateStream(textBytes(s)) : L.PDFRawStream.of(doc.context.obj({}), textBytes(s))));
+    });
   }
 
   /* ---------- the editor ---------- */
@@ -644,7 +743,7 @@
     { k: 'pen', label: 'Draw', hint: 'Draw with your finger or the mouse, for example a signature or a tick.', ic: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>' },
     { k: 'hl', label: 'Highlight', hint: 'Drag over the part you want to highlight in yellow.', ic: '<path d="M9 11l-5 5v4h4l5-5"/><path d="M13 7l4 4"/><path d="M15 5l4 4-8 8-4-4z"/>' },
     { k: 'box', label: 'Cover', hint: 'Drag over something to cover it in white, then write over it with Text. It is hidden on the page, not removed from the file.', ic: '<rect x="4" y="6" width="16" height="12" rx="1.5"/><path d="M4 18L20 6"/>' },
-    { k: 'pic', label: 'Remove picture', hint: 'Tap a picture (dashed outline) to take it out of the PDF. Tap the empty space again to bring it back.', ic: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="M21 16l-5-5-8 8"/><path d="M4 4l16 16"/>' }
+    { k: 'pic', label: 'Pictures', hint: 'Tap a picture to pick it. Drag to move, drop on another to swap, drag the round corner to resize. Delete takes it out (tap again to undo).', ic: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="M21 16l-5-5-8 8"/>' }
   ];
   function svg(d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; }
 
@@ -687,7 +786,8 @@
         '<div class="pte-grp" role="group" aria-label="Tool">' + TOOLS.map(function (x) { return '<button type="button" class="pte-tool" data-tool="' + x.k + '" title="' + x.label + '" aria-label="' + x.label + '" aria-pressed="false">' + svg(x.ic) + '<span>' + x.label + '</span></button>'; }).join('') + '</div>' +
         '<div class="pte-grp pte-cols" role="group" aria-label="Colour">' + COLORS.map(function (c, i) { return '<button type="button" class="pte-col" data-col="' + c + '" title="' + COLOR_NAMES[i] + '" aria-label="' + COLOR_NAMES[i] + '" aria-pressed="false" style="--c:' + c + '"></button>'; }).join('') + '</div>' +
         '<div class="pte-grp pte-sizes" role="group" aria-label="Size">' + ['S', 'M', 'L'].map(function (s, i) { return '<button type="button" class="pte-size" data-size="' + i + '" title="' + ['Small', 'Medium', 'Large'][i] + '" aria-pressed="false">' + s + '</button>'; }).join('') + '</div>' +
-        '<div class="pte-grp"><button type="button" class="pte-act" data-pte="undo">Undo</button><button type="button" class="pte-act" data-pte="del">Delete</button></div>' +
+        '<div class="pte-grp"><button type="button" class="pte-act" data-pte="addpic" hidden>Add picture</button><button type="button" class="pte-act" data-pte="undo">Undo</button><button type="button" class="pte-act" data-pte="del">Delete</button></div>' +
+        '<input type="file" accept="image/*" class="pte-file" hidden aria-hidden="true" tabindex="-1">' +
       '</div>' +
       '<div class="pte-hint" role="status"></div>' +
       '<div class="pte-stage"><div class="pte-sheet"><canvas></canvas><textarea class="pte-ta" hidden spellcheck="false" aria-label="Words to add"></textarea></div></div>';
@@ -696,6 +796,7 @@
       marks: (t.marks || []).map(copy), undo: [], tool: 'text', color: COLORS[0], size: 1, sel: -1, editing: -1, fresh: false, drag: null, dirty: false,
       big: (t.it.raws && t.it.raws[t.n]) || null, dw: 0, dh: 0, F: null, back: document.activeElement };
     el.addEventListener('click', onClick);
+    el.querySelector('.pte-file').addEventListener('change', function () { var f = this.files && this.files[0]; this.value = ''; addPicture(f); });
     E.cv.addEventListener('pointerdown', onDown);
     E.cv.addEventListener('pointermove', onMove);
     E.cv.addEventListener('pointerup', onUp);
@@ -759,22 +860,13 @@
       cx.imageSmoothingQuality = 'high';
       cx.drawImage(E.big, -F.W * F.s / 2, -F.H * F.s / 2, F.W * F.s, F.H * F.s); cx.restore();
     }
-    paint(cx, E.marks, F, E.editing);
+    paint(cx, dragMarks(), F, E.editing);
     if (E.tool === 'edit' && E.lines && E.editing < 0) {                // the words that can be changed: a dotted outline
       cx.save(); cx.strokeStyle = 'rgba(42,107,224,.6)'; cx.lineWidth = 1; cx.setLineDash([3, 3]);
       E.lines.forEach(function (s) { if (covered(s)) return; var r = lineBox(s); cx.strokeRect(r[0], r[1], r[2] - r[0], r[3] - r[1]); });
       cx.restore();
     }
-    if (E.tool === 'pic' && E.pics) {                                 // the pictures that can be taken out: a dashed outline
-      cx.save(); cx.lineWidth = 1.5; cx.setLineDash([6, 4]);
-      E.pics.forEach(function (p) {
-        var r = picBox(p), gone = cutAt(p.no) > -1;
-        cx.strokeStyle = gone ? 'rgba(214,40,40,.9)' : 'rgba(42,107,224,.85)';
-        cx.strokeRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
-        if (gone && r[2] - r[0] > 70 && r[3] - r[1] > 22) { cx.setLineDash([]); cx.fillStyle = 'rgba(214,40,40,.9)'; cx.font = '600 12px Helvetica, Arial, sans-serif'; cx.fillText('Removed', r[0] + 6, r[1] + 16); cx.setLineDash([6, 4]); }
-      });
-      cx.restore();
-    }
+    if (E.tool === 'pic') drawPics(cx);                               // the pictures: outlines, the picked one, the resize corner
     var d = E.drag;
     if (d && d.cur) paint(cx, [d.cur], F);
     if (E.sel > -1 && E.sel !== E.editing && E.marks[E.sel]) {
@@ -802,7 +894,8 @@
   }
   function hit(x, y) {
     for (var i = E.marks.length - 1; i >= 0; i--) {
-      if (E.marks[i].k === 'cut') continue;                         // a removed picture is brought back with its own tool, not moved
+      var hk = E.marks[i].k;
+      if (hk === 'cut' || hk === 'mv' || hk === 'img') continue;    // pictures are changed with the Pictures tool, not here
       var b = bounds(E.marks[i]);
       if (x >= b[0] - 8 && x <= b[2] + 8 && y >= b[1] - 8 && y <= b[3] + 8) return i;
     }
@@ -824,12 +917,14 @@
     if (m && (m.k === 'text' || m.k === 'pen')) { var list = m.k === 'text' ? TEXT_PT : PEN_PT, cur = E.F.len(m.z) * A4W / E.dw, best = 0; list.forEach(function (v, i) { if (Math.abs(v - cur) < Math.abs(list[best] - cur)) best = i; }); sz = best; }
     E.el.querySelectorAll('[data-size]').forEach(function (b) { var on = Number(b.dataset.size) === sz; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.disabled = !colFor; });
     E.el.querySelector('[data-pte="undo"]').disabled = !E.undo.length;
-    E.el.querySelector('[data-pte="del"]').disabled = !m;
+    var psel = E.tool === 'pic' && E.psel ? itemOf(E.psel) : null;
+    E.el.querySelector('[data-pte="del"]').disabled = !m && !(psel && !psel.gone);
+    E.el.querySelector('[data-pte="addpic"]').hidden = !(E.tool === 'pic' && E.t.it.kind !== 'image' && window.PTE.host.lib);
     E.el.querySelector('.pte-hint').textContent = TOOLS.filter(function (x) { return x.k === E.tool; })[0].hint;
     E.cv.style.cursor = E.tool === 'move' ? 'default' : E.tool === 'text' ? 'text' : E.tool === 'pic' ? 'pointer' : 'crosshair';
     if (E.tool === 'pic') {
       loadPics();
-      var pn = E.picNote || (E.picMiss ? 'Tap inside a dashed outline.' : '');
+      var pn = E.picNote || (E.picMiss ? 'Tap inside a dashed outline to pick a picture.' : '');
       if (pn) E.el.querySelector('.pte-hint').textContent = pn;
     } else E.picMiss = false;
     if (E.tool === 'edit') {
@@ -845,7 +940,9 @@
     if (t.dataset.pte === 'done') { done(); return; }
     if (t.dataset.pte === 'cancel') { cancel(); return; }
     commitText();
-    if (t.dataset.tool) { E.tool = t.dataset.tool; if (E.tool !== 'move') E.sel = -1; }
+    if (t.dataset.tool) { E.tool = t.dataset.tool; if (E.tool !== 'move') E.sel = -1; E.psel = null; }
+    else if (t.dataset.pte === 'addpic') { E.el.querySelector('.pte-file').click(); return; }
+    else if (t.dataset.pte === 'del' && E.tool === 'pic' && E.psel) { var di = itemOf(E.psel); if (di && !di.gone) { keep(); removeItem(di); } E.psel = null; }
     else if (t.dataset.col) {
       E.color = t.dataset.col;
       var m = E.marks[E.sel]; if (m && (m.k === 'text' || m.k === 'pen') && m.c !== E.color) { keep(); E.marks[E.sel].c = E.color; }
@@ -860,6 +957,9 @@
     if (!E) return;
     if (e.target === E.ta) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); return; }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && E.tool === 'pic' && E.psel) {
+      var di = itemOf(E.psel); e.preventDefault(); if (di && !di.gone) { keep(); removeItem(di); } E.psel = null; bar(); draw(); return;
+    }
     if ((e.key === 'Delete' || e.key === 'Backspace') && E.sel > -1) { e.preventDefault(); keep(); E.marks.splice(E.sel, 1); E.sel = -1; bar(); draw(); return; }
     if ((e.key === 'z' || e.key === 'Z') && (e.ctrlKey || e.metaKey) && E.undo.length) { e.preventDefault(); E.marks = E.undo.pop(); E.sel = -1; bar(); draw(); return; }
     if (e.key === 'Tab') {                                         // keep the keyboard inside this window
@@ -881,7 +981,7 @@
     } else if (E.tool === 'edit') {
       editLine(p); return;
     } else if (E.tool === 'pic') {
-      pickPic(p); return;
+      picDown(p);
     } else if (E.tool === 'text') {
       h = hit(p[0], p[1]);
       if (h > -1 && E.marks[h].k === 'text') { editText(h); return; }
@@ -904,6 +1004,7 @@
       if (Math.abs(p[0] - d.last[0]) + Math.abs(p[1] - d.last[1]) < 1.5) return;
       d.cur.p.push(F.toContent(p[0], p[1])); d.last = p;
     } else if (d.k === 'rect') { d.cur.p[1] = F.toContent(p[0], p[1]); }
+    else if (d.k === 'pic') picMove(pos(e), d);
     else if (d.k === 'move') {
       var dx = p[0] - d.last[0], dy = p[1] - d.last[1];
       if (!d.moved && Math.abs(dx) + Math.abs(dy) < 3) return;
@@ -919,6 +1020,7 @@
     var d = E.drag, F = E.F; E.drag = null;
     try { E.cv.releasePointerCapture(e.pointerId); } catch (x) {}
     if (d.k === 'pen') { keep(); E.marks.push(d.cur); }
+    else if (d.k === 'pic') picUp(d);
     else if (d.k === 'rect') {
       var a = F.toSheet(d.cur.p[0]), b = F.toSheet(d.cur.p[1]);
       if (Math.abs(a[0] - b[0]) > 4 && Math.abs(a[1] - b[1]) > 4) { keep(); E.marks.push(d.cur); }
@@ -926,12 +1028,14 @@
     bar(); draw();
   }
 
-  /* ---- Remove picture: the pictures of a PDF page, found with pdf-lib (pics), taken out at download (cutOut) ---- */
+  /* ---- Pictures: the pictures of a PDF page, found with pdf-lib (pics). Each can be taken out ('cut'), moved or resized
+     ('mv': its old box p and new box q), swapped with another (two moves), and new photos added ('img'). All of it is done
+     to the page itself at download (cutOut). Boxes are [u0, v0, u1, v1] in the page's own frame. ---- */
   function loadPics() {
     if (!E || E.pics || E.picBusy) return;
     var me = E, it = E.t.it, H = window.PTE.host;
     if (it.kind === 'image') { E.pics = []; E.picNote = 'This whole page is one picture. To leave it out, delete the page with the bin on its tile, or use Cover.'; return; }
-    if (!H.lib) { E.pics = []; E.picNote = 'Pictures cannot be removed here. Use Cover to hide one instead.'; return; }
+    if (!H.lib) { E.pics = []; E.picNote = 'Pictures cannot be changed here. Use Cover to hide one instead.'; return; }
     E.picBusy = true; E.picNote = 'Finding the pictures on this page...';
     H.lib().then(function (L) {
       if (!it.pl) it.pl = L.PDFDocument.load(it.bytes, { updateMetadata: false });
@@ -939,32 +1043,144 @@
     }).then(function (list) {
       if (E !== me) return;
       E.picBusy = false; E.pics = list;
-      E.picNote = list.length ? '' : 'No pictures were found on this page (it may be a scan: then the whole page is one picture). Use Cover to hide part of it.';
+      E.picNote = list.length ? '' : 'No pictures were found on this page (it may be a scan: then the whole page is one picture). You can still add a picture.';
       bar(); draw();
     }).catch(function () {
       if (E !== me) return;
       E.picBusy = false; E.pics = []; E.picNote = 'Could not read the pictures on this page. Use Cover to hide one instead.'; bar(); draw();
     });
   }
-  function picBox(p) {
-    var a = E.F.toSheet([p.box[0], p.box[1]]), b = E.F.toSheet([p.box[2], p.box[3]]);
-    return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
-  }
-  function cutAt(no) { for (var i = 0; i < E.marks.length; i++) if (E.marks[i].k === 'cut' && E.marks[i].x === no) return i; return -1; }
-  function pickPic(p) {
-    if (!E.pics) { bar(); return; }
-    var best = null;
-    E.pics.forEach(function (q) {
-      var r = picBox(q);
-      if (p[0] >= r[0] - 3 && p[0] <= r[2] + 3 && p[1] >= r[1] - 3 && p[1] <= r[3] + 3) { var ar = (r[2] - r[0]) * (r[3] - r[1]); if (!best || ar < best.ar) best = { q: q, ar: ar }; }
+  function pair(b) { return [[b[0], b[1]], [b[2], b[3]]]; }
+  function flat(q) { return [q[0][0], q[0][1], q[1][0], q[1][1]]; }
+  function markAt(k, key, v) { for (var i = 0; i < E.marks.length; i++) if (E.marks[i].k === k && E.marks[i][key] === v) return i; return -1; }
+  function cutAt(no) { return markAt('cut', 'x', no); }
+  // every picture on the page as it is now
+  function items() {
+    var L = [];
+    (E.pics || []).forEach(function (p) {
+      if (cutAt(p.no) > -1) { L.push({ key: 'o' + p.no, no: p.no, orig: p.box, box: p.box, gone: true }); return; }
+      var mi = markAt('mv', 'x', p.no);
+      L.push({ key: 'o' + p.no, no: p.no, orig: p.box, box: mi > -1 ? flat(E.marks[mi].q) : p.box });
     });
-    if (!best) { E.picMiss = true; bar(); draw(); return; }
-    E.picMiss = false; E.sel = -1;
-    var at = cutAt(best.q.no), b = best.q.box;
+    E.marks.forEach(function (m) { if (m.k === 'img') L.push({ key: 'a' + m.id, id: m.id, box: flat(m.p) }); });
+    return L;
+  }
+  function itemOf(key) { return items().filter(function (x) { return x.key === key; })[0] || null; }
+  function sheetOf(b) { var a = E.F.toSheet([b[0], b[1]]), c = E.F.toSheet([b[2], b[3]]); return [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[0], c[0]), Math.max(a[1], c[1])]; }
+  function boxOfSheet(r) { var a = E.F.toContent(r[0], r[1]), c = E.F.toContent(r[2], r[3]); return [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[0], c[0]), Math.max(a[1], c[1])]; }
+  function setBox(it, b) {
+    if (it.id) { var ai = markAt('img', 'id', it.id); if (ai > -1) E.marks[ai].p = pair(b); return; }
+    var mi = markAt('mv', 'x', it.no), same = b.every(function (v, i) { return Math.abs(v - it.orig[i]) < 1e-4; });
+    if (same) { if (mi > -1) E.marks.splice(mi, 1); }
+    else if (mi > -1) E.marks[mi].q = pair(b);
+    else E.marks.push({ k: 'mv', x: it.no, p: pair(it.orig), q: pair(b) });
+  }
+  function removeItem(it) {
+    if (it.id) { var ai = markAt('img', 'id', it.id); if (ai > -1) E.marks.splice(ai, 1); return; }
+    var mi = markAt('mv', 'x', it.no); if (mi > -1) E.marks.splice(mi, 1);
+    E.marks.push({ k: 'cut', x: it.no, p: pair(it.orig) });
+  }
+  function inRect(p, r, pad) { return p[0] >= r[0] - pad && p[0] <= r[2] + pad && p[1] >= r[1] - pad && p[1] <= r[3] + pad; }
+  function pickAt(p, gone, not) {
+    var best = null;
+    items().forEach(function (it) {
+      if (!!it.gone !== gone || it.key === not) return;
+      var r = sheetOf(it.box);
+      if (inRect(p, r, 3)) { var ar = (r[2] - r[0]) * (r[3] - r[1]); if (!best || ar < best.ar) best = { it: it, ar: ar }; }
+    });
+    return best && best.it;
+  }
+  var HANDLE = 11;
+  function onHandle(p) { var it = E.psel && itemOf(E.psel); if (!it || it.gone) return null; var r = sheetOf(it.box); return Math.abs(p[0] - r[2]) <= HANDLE + 4 && Math.abs(p[1] - r[3]) <= HANDLE + 4 ? it : null; }
+  // a box of the same shape as `from`, as big as fits in `into`, in its middle (sheet pixels)
+  function fit(from, into) {
+    var fw = from[2] - from[0], fh = from[3] - from[1], iw = into[2] - into[0], ih = into[3] - into[1], s = Math.min(iw / fw, ih / fh), w = fw * s, h = fh * s;
+    var x = into[0] + (iw - w) / 2, y = into[1] + (ih - h) / 2; return [x, y, x + w, y + h];
+  }
+  function picDown(p) {
+    var h = onHandle(p);
+    if (h) { E.drag = { k: 'pic', mode: 'size', it: h, r0: sheetOf(h.box), from: p, moved: false }; return; }
+    var it = pickAt(p, false);
+    if (it) { E.psel = it.key; E.picMiss = false; E.drag = { k: 'pic', mode: 'move', it: it, r0: sheetOf(it.box), from: p, moved: false }; return; }
+    var g = pickAt(p, true);
+    if (g) { keep(); E.marks.splice(cutAt(g.no), 1); E.psel = g.key; E.picMiss = false; return; }   // a removed picture comes back
+    E.psel = null; E.picMiss = !!(E.pics && items().length);
+  }
+  function picMove(p, d) {
+    var dx = p[0] - d.from[0], dy = p[1] - d.from[1], r0 = d.r0;
+    if (!d.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+    d.moved = true;
+    if (d.mode === 'move') {
+      var w = r0[2] - r0[0], h = r0[3] - r0[1], x = Math.max(-w / 2, Math.min(E.dw - w / 2, r0[0] + dx)), y = Math.max(-h / 2, Math.min(E.dh - h / 2, r0[1] + dy));
+      d.r = [x, y, x + w, y + h];
+      d.target = pickAt(p, false, d.it.key);
+    } else {
+      var s = Math.max((p[0] - r0[0]) / (r0[2] - r0[0]), (p[1] - r0[1]) / (r0[3] - r0[1]));
+      s = Math.max(s, 24 / Math.min(r0[2] - r0[0], r0[3] - r0[1]));
+      d.r = [r0[0], r0[1], r0[0] + (r0[2] - r0[0]) * s, r0[1] + (r0[3] - r0[1]) * s];
+    }
+  }
+  function picUp(d) {
+    if (!d.moved || !d.r) return;
     keep();
-    if (at > -1) E.marks.splice(at, 1);
-    else E.marks.push({ k: 'cut', x: best.q.no, p: [[b[0], b[1]], [b[2], b[3]]] });
-    bar(); draw();
+    if (d.mode === 'move' && d.target) {                            // dropped on another picture: the two change places
+      var a = d.it, b = d.target, ra = d.r0, rb = sheetOf(b.box);
+      setBox(b, boxOfSheet(fit(rb, ra)));
+      setBox(a, boxOfSheet(fit(ra, rb)));
+    } else setBox(d.it, boxOfSheet(d.r));
+  }
+  // the marks as they would be with the picture being dragged where it is now (to show it while dragging)
+  function dragMarks() {
+    var d = E.drag;
+    if (!d || d.k !== 'pic' || !d.moved || !d.r) return E.marks;
+    var saved = E.marks; E.marks = saved.map(copy);
+    if (d.mode === 'move' && d.target) { var rb = sheetOf(d.target.box); setBox(d.target, boxOfSheet(fit(rb, d.r0))); setBox(d.it, boxOfSheet(fit(d.r0, rb))); }
+    else setBox(d.it, boxOfSheet(d.r));
+    var out = E.marks; E.marks = saved; return out;
+  }
+  function drawPics(cx) {
+    var d = E.drag && E.drag.k === 'pic' && E.drag.moved ? E.drag : null;
+    cx.save(); cx.lineWidth = 1.5;
+    items().forEach(function (it) {
+      var r = d && d.it.key === it.key && d.r ? d.r : sheetOf(it.box), on = E.psel === it.key && !it.gone, tgt = d && d.target && d.target.key === it.key;
+      cx.setLineDash(on || tgt ? [] : [6, 4]);
+      cx.lineWidth = on || tgt ? 2.5 : 1.5;
+      cx.strokeStyle = it.gone ? 'rgba(214,40,40,.9)' : tgt ? 'rgba(21,128,61,.95)' : on ? '#2A6BE0' : 'rgba(42,107,224,.85)';
+      cx.strokeRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
+      if (it.gone && r[2] - r[0] > 70 && r[3] - r[1] > 22) { cx.setLineDash([]); cx.fillStyle = 'rgba(214,40,40,.9)'; cx.font = '600 12px Helvetica, Arial, sans-serif'; cx.fillText('Removed', r[0] + 6, r[1] + 16); }
+      if (tgt && r[2] - r[0] > 60 && r[3] - r[1] > 22) { cx.setLineDash([]); cx.fillStyle = 'rgba(21,128,61,.95)'; cx.font = '600 12px Helvetica, Arial, sans-serif'; cx.fillText('Swap', r[0] + 6, r[1] + 16); }
+      if (on && !(d && d.mode === 'move')) {                        // the round corner to resize with
+        cx.setLineDash([]); cx.beginPath(); cx.arc(r[2], r[3], HANDLE * 0.7, 0, Math.PI * 2);
+        cx.fillStyle = '#ffffff'; cx.fill(); cx.lineWidth = 2.5; cx.strokeStyle = '#2A6BE0'; cx.stroke();
+      }
+    });
+    cx.restore();
+  }
+  // a new photo from the phone or computer, made smaller when it is very big, placed in the middle of the page
+  function addPicture(file) {
+    if (!file || !E) return;
+    var me = E, url = URL.createObjectURL(file), im = new Image();
+    im.onload = function () {
+      URL.revokeObjectURL(url);
+      if (E !== me) return;
+      var MAX = 2000, s = Math.min(1, MAX / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(im.naturalWidth * s)); cv.height = Math.max(1, Math.round(im.naturalHeight * s));
+      var cx = cv.getContext('2d'), png = /png/i.test(file.type);
+      if (!png) { cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); }
+      cx.drawImage(im, 0, 0, cv.width, cv.height);
+      var src = png ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', 0.88);
+      // its box on the sheet as seen (upright), in the middle of the page, then in the page's own frame
+      var F = E.F, side = F.tot % 180, pw = (side ? F.H : F.W) * F.s, ph = (side ? F.W : F.H) * F.s, w = pw * 0.45, h = w * cv.height / cv.width;
+      if (h > ph * 0.45) { w = w * ph * 0.45 / h; h = ph * 0.45; }
+      var id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      var pre = new Image(); pre.onload = function () { if (E) draw(); }; pre.src = src; IMGS[id] = pre;
+      keep();
+      E.marks.push({ k: 'img', id: id, src: src, a: norm(-F.tot), p: pair(boxOfSheet([F.cx - w / 2, F.cy - h / 2, F.cx + w / 2, F.cy + h / 2])) });
+      E.psel = 'a' + id; E.picMiss = false;
+      bar(); draw();
+    };
+    im.onerror = function () { URL.revokeObjectURL(url); window.alert('This picture could not be read. Try a JPG or PNG photo.'); };
+    im.src = url;
   }
 
   /* ---- typing: a text box sits on the page where the words will be ---- */
@@ -1926,7 +2142,7 @@
     note.className = 'pg-note' + (j.pgWarn ? ' warn' : '');
     note.textContent = j.pgWarn
       ? 'The page pictures could not be drawn (the preview tool needs the internet). You can still drag, turn and delete pages by their numbers.'
-      : 'Drag a page to move it. The buttons on a page turn, copy or delete it, and the pen lets you write or draw on it or remove pictures from it. The order here is the order of the PDF.';
+      : 'Drag a page to move it. The buttons on a page turn, copy or delete it, and the pen lets you write or draw on it or change its pictures. The order here is the order of the PDF.';
   }
   var thumbQ = Promise.resolve();
   function wantThumbs(j) {
@@ -2261,7 +2477,7 @@
             var ck = window.PTE.cutKey(t), dp = docs[pk + ck] || (docs[pk + ck] = L.PDFDocument.load(it.bytes, { updateMetadata: false }));
             return dp.then(function (src) {
               var page = src.getPage(t.n), ek = pk + ck + ':' + t.n, ep = embs[ek];
-              if (!ep) { if (ck) window.PTE.cutOut(L, src, page, t.marks); var b = page.getCropBox(); ep = embs[ek] = out.embedPage(page, { left: b.x, bottom: b.y, right: b.x + b.width, top: b.y + b.height }); }
+              if (!ep) { ep = embs[ek] = Promise.resolve(ck ? window.PTE.cutOut(L, src, page, t.marks) : 0).then(function () { var b = page.getCropBox(); return out.embedPage(page, { left: b.x, bottom: b.y, right: b.x + b.width, top: b.y + b.height }); }); }
               return ep.then(function (e) { var pr = (((page.getRotation().angle || 0) % 360) + 360) % 360; place(out, L, e, false, e.width, e.height, (pr + (t.rot || 0)) % 360); return window.PTE.stamp(L, out, t.marks, pr % 180 ? e.height : e.width, pr % 180 ? e.width : e.height, t.rot || 0, S); });
             });
           });
