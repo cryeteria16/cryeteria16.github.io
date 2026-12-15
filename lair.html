@@ -13,7 +13,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
 <script src="/js/light.js?v=18"></script>
-<link rel="stylesheet" href="/css/lair.css?v=60">
+<link rel="stylesheet" href="/css/lair.css?v=61">
 </head>
 <body class="auth-pending signed-out">
 
@@ -63,6 +63,10 @@
     <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 12V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3"/><path d="M20 12v3a3 3 0 0 1-3 3H4M7 21l-3-3 3-3"/></symbol>
     <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></symbol>
     <symbol id="i-drive" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 12h.01M11 12h6"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12 20 4l-5 16-3-7z"/><path d="m12 13 8-9"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></symbol>
+    <symbol id="i-micoff" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6M4 3l16 18"/></symbol>
     <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
     <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M19 9v8"/><circle cx="17" cy="17" r="2"/></symbol>
@@ -206,6 +210,11 @@
       <button class="app need-music" data-go="music" id="tile-music" data-hk="music">
         <span class="tile-icon rose"><svg class="ic"><use href="#i-music"/></svg></span>
         <span class="app-name">Music</span><span class="app-sub">Songs and playlists</span>
+      </button>
+      <!-- Communication (15 Dec 2026, his ask): chat and a voice room for him and the people he ticks it for (js/comms.js) -->
+      <button class="app need-chat" data-go="comms" id="tile-comms" data-hk="comms">
+        <span class="tile-icon teal"><svg class="ic"><use href="#i-chat"/></svg><b class="app-badge" id="cm-badge" hidden></b></span>
+        <span class="app-name">Chat</span><span class="app-sub" id="cm-sub">Chat and voice room</span>
       </button>
       <button class="app owner-only" data-go="books" id="tile-books" data-hk="books">
         <span class="tile-icon violet"><svg class="ic"><use href="#i-book"/></svg></span>
@@ -485,6 +494,14 @@
     </div>
   </section>
 
+  <!-- ================= COMMUNICATION (js/comms.js) ================= -->
+  <section id="view-comms" class="view" aria-label="Communication">
+    <div class="page-head">
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Communication</h1></div>
+    </div>
+    <div id="cm-body"></div>
+  </section>
+
   <!-- ================= DRIVES (js/drives.js) ================= -->
   <section id="view-drives" class="view" aria-label="Drives">
     <div class="page-head">
@@ -724,6 +741,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=62"></script>
+<script type="module" src="/js/lair.js?v=63"></script>
 </body>
 </html>

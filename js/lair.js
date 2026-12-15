@@ -144,13 +144,13 @@ const isPerson = () => who.role === 'person';
 // Single folders he shared with them (Settings › People) open the Gallery too when they are in Photos or Backups
 const sharedGallery = () => (who.folders || []).some((f) => /^(Photos|Backups)(\/|$)/.test(f.path));
 const may = (area) => !isPerson() || (who.areas || []).includes(area) || (area === 'photos' && sharedGallery());
-const VIEW_AREA = { photos: 'photos', videos: 'movies', documents: 'documents', music: 'music' };
+const VIEW_AREA = { photos: 'photos', videos: 'movies', documents: 'documents', music: 'music', comms: 'chat' };
 const DESK_VIEWS = ['calendar', 'board', 'wishlist']; // his own desk things (js/desk.js), owner only
 const BOOK_VIEWS = ['books', 'reader']; // his ebooks (js/books.js), owner only
 const viewAllowed = (v) => (v === 'radar' || v === 'drives' || v === 'control' || v === 'pc' || DESK_VIEWS.includes(v) || BOOK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
 function applyWho() {
   document.body.classList.toggle('person', isPerson());
-  for (const a of ['photos', 'files', 'movies', 'documents', 'music']) document.body.classList.toggle(`no-${a}`, !may(a));
+  for (const a of ['photos', 'files', 'movies', 'documents', 'music', 'chat']) document.body.classList.toggle(`no-${a}`, !may(a));
   // Gallery (Dec 2026, his ask): photos and videos in one place. Someone with only videos lands on Videos.
   document.body.classList.toggle('no-gallery', !may('photos') && !may('movies'));
   $('tab-photos').dataset.target = may('photos') ? 'photos' : 'videos';
@@ -187,7 +187,7 @@ async function checkWho() {
 }
 
 // ================= navigation =================
-const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', 'search', 'drives', 'control', 'pc', ...DESK_VIEWS, ...BOOK_VIEWS];
+const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', 'search', 'drives', 'control', 'pc', 'comms', ...DESK_VIEWS, ...BOOK_VIEWS];
 const onOpen = {}; // view -> run once when first shown
 let current = 'home';
 document.body.dataset.view = 'home'; // css/lair.css widens Home for the widget columns
@@ -195,6 +195,7 @@ function openView(target) {
   if (target === 'drives#start') { openView('drives'); driveCommand('start'); return; } // Search › Start a drive
   if (!VIEWS.includes(target) || !viewAllowed(target)) target = 'home';
   if (current === 'reader' && target !== 'reader') booksMod?.leave(); // keep the place in the book
+  if (current === 'comms' && target !== 'comms') { commsMod?.hidden(); commsAsked = 0; } // stops asking for new messages (the voice room carries on)
   if (target === 'videos' && current !== 'videos') { videosFrom = current; shelfIntro = true; } // Watchables' Back goes where he came from
   current = target;
   document.body.dataset.view = target;
@@ -210,6 +211,7 @@ function openView(target) {
   if (DESK_VIEWS.includes(target)) loadDesk().then((m) => { if (current === target) m.show(target); }).catch(() => showToast('Could not open that. Check your connection.', 'error'));
   if (target === 'control') loadControl().then((m) => { if (current === 'control') m.show(); }).catch(() => showToast('Could not open the Control room. Check your connection.', 'error'));
   if (target === 'pc') loadPc().then((m) => { if (current === 'pc') m.show(); }).catch(() => showToast('Could not open My Computer. Check your connection.', 'error'));
+  if (target === 'comms') loadComms().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Communication. Check your connection.', 'error'));
   if (target === 'drives') loadDrives().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Drives. Check your connection.', 'error'));
   if (BOOK_VIEWS.includes(target)) loadBooks().then((m) => { if (current === target) m.show(target); }).catch(() => showToast('Could not open Books. Check your connection.', 'error'));
   if (target === 'search') { const q = searchWant; searchWant = undefined; loadSearch().then((m) => { if (current === 'search') m.show(q); }).catch(() => showToast('Could not open Search. Check your connection.', 'error')); }
@@ -249,7 +251,7 @@ function signedIn() {
 // the helper or on the PC (Dec 2026). What exists only on this device stays: the whiteboard,
 // where videos were stopped and unfinished uploads.
 function forgetDevice() {
-  for (const k of ['lair.clip', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars']) store.del(k);
+  for (const k of ['lair.clip', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars', 'lair.comms']) store.del(k);
   try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('lair.music.last') || k.startsWith('lair.videoList'))) localStorage.removeItem(k); } } catch {}
 }
 function signedOut(message = '') {
@@ -335,6 +337,7 @@ const pcHist = []; // CPU and RAM each time Home asked (every 30 s on Home), for
 async function pollStatus() {
   clearTimeout(statusTimer);
   if (!booted || document.visibilityState !== 'visible') return;
+  checkComms();
   try {
     const r = await edge('/pc/status');
     lastStatus = r;
@@ -2778,6 +2781,32 @@ function loadPc() {
   return pcReady;
 }
 
+// Communication (15 Dec 2026, his ask): chat and the voice room, js/comms.js, loaded the first time it is opened
+const COMMS_JS = './comms.js?v=1';
+let commsReady = null; let commsMod = null;
+function loadComms() {
+  commsReady ||= import(COMMS_JS).then((m) => {
+    m.init({ $, esc, icon, store, newId, edge, edgeJSON, authFetch: fetchWithAuth, EDGE, showToast, actionSheet, openView, onUnread: paintCommsTile });
+    commsMod = m; return m;
+  });
+  commsReady.catch(() => { commsReady = null; });
+  return commsReady;
+}
+// Home's Communication button: a count of unread messages and who sits in the voice room.
+// One small question to the helper when Home opens and with Home's own 30 s check, never elsewhere.
+let commsAsked = 0; let commsN = 0;
+function paintCommsTile(n, inRoom) {
+  const b = $('cm-badge'); const sub = $('cm-sub'); if (!b || !sub) return;
+  if (n == null) n = commsN; else commsN = n; // null = the count is not known here, keep the last one
+  b.hidden = !n; b.textContent = n > 99 ? '99+' : String(n || '');
+  sub.textContent = inRoom?.length ? `${inRoom.slice(0, 2).join(', ')}${inRoom.length > 2 ? ` +${inRoom.length - 2}` : ''} in the voice room` : n ? `${n} new ${n === 1 ? 'message' : 'messages'}` : 'Chat and voice room';
+  $('tile-comms').classList.toggle('live', !!inRoom?.length);
+}
+async function checkComms() {
+  if (!may('chat') || current !== 'home' || Date.now() - commsAsked < 25_000) return;
+  commsAsked = Date.now();
+  try { const r = await edge('/chat/unread'); paintCommsTile(r.n, r.voice); } catch { /* next time */ }
+}
 const DRIVES_JS = './drives.js?v=4';
 let drivesReady = null; let drivesMod = null;
 function loadDrives() {
@@ -2873,7 +2902,7 @@ paintBooksTile();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, ...mine] });
   }).catch(() => {});
 }
 

@@ -244,7 +244,7 @@ $('btn-logout-others').addEventListener('click', async (e) => {
 });
 
 // ---- People: others the owner lets into The Lair ----
-const AREA_NAMES = { photos: 'Photos', files: 'Files', movies: 'Videos', documents: 'Documents', music: 'Music' };
+const AREA_NAMES = { photos: 'Photos', files: 'Files', movies: 'Videos', documents: 'Documents', music: 'Music', chat: 'Communication' };
 let people = []; let editing = null; // the person being changed, or null when adding
 const monthsWord = (n) => (n === 12 ? '1 year' : n === 24 ? '2 years' : `${n} ${n === 1 ? 'month' : 'months'}`);
 function legacyShow() { const on = $('legacy-on').checked; $('legacy-months-row').hidden = !on; $('legacy-note-row').hidden = !on; $('legacy-hint').hidden = !on; }
