@@ -2818,7 +2818,7 @@ function loadDesk() {
 }
 
 // ================= Books (their own file, js/books.js, loaded the first time Books is opened) =================
-const BOOKS_JS = './books.js?v=3';
+const BOOKS_JS = './books.js?v=4';
 let booksReady = null; let booksMod = null;
 function loadBooks() {
   booksReady ||= import(BOOKS_JS).then((m) => {

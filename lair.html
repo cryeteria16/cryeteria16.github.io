@@ -13,7 +13,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
 <script src="/js/light.js?v=18"></script>
-<link rel="stylesheet" href="/css/lair.css?v=64">
+<link rel="stylesheet" href="/css/lair.css?v=65">
 </head>
 <body class="auth-pending signed-out">
 <!-- 15 Dec 2026 (his ask: a smooth opening): a remembered sign-in lays The Lair out, still invisible, before its script runs, so the dock does not grow and nothing jumps when it appears -->
@@ -451,24 +451,26 @@
     </div>
     <input type="file" id="books-input" accept=".epub,.pdf,application/epub+zip,application/pdf" multiple hidden>
     <p class="empty" id="books-note" hidden></p>
+    <div class="card bk-now" id="books-now" hidden></div>
+    <div class="bk-head" id="books-head" hidden><h2 class="bk-h2">Library</h2><div class="bk-sort" role="group" aria-label="Sort by"></div></div>
     <div class="bk-grid" id="books-grid"></div>
   </section>
 
-  <section id="view-reader" class="view" aria-label="Reading">
-    <div class="page-head">
-      <div class="page-title-wrap"><button class="round" id="rd-back" aria-label="Back to Books"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title rd-title" id="rd-title"></h1></div>
-      <div class="head-actions">
-        <button class="round" id="rd-smaller" aria-label="Smaller text"><span class="rd-a small" aria-hidden="true">A</span></button>
-        <button class="round" id="rd-bigger" aria-label="Bigger text"><span class="rd-a" aria-hidden="true">A</span></button>
-        <button class="round" id="rd-toc" aria-label="Contents"><svg class="ic"><use href="#i-list"/></svg></button>
-      </div>
+  <section id="view-reader" class="view rd" aria-label="Reading">
+    <div class="rd-stage" id="rd-stage"><div class="rd-clip" id="rd-clip"></div></div>
+    <div class="rd-foot" aria-hidden="true"><span id="rd-ch"></span><span id="rd-pct"></span></div>
+    <div class="rd-top">
+      <button class="round" id="rd-back" aria-label="Back to Books"><svg class="ic"><use href="#i-back"/></svg></button>
+      <span class="rd-title" id="rd-title"></span>
+      <button class="round" id="rd-aa" aria-label="Text and look"><span class="rd-a" aria-hidden="true">Aa</span></button>
+      <button class="round" id="rd-toc" aria-label="Contents"><svg class="ic"><use href="#i-list"/></svg></button>
     </div>
-    <article class="card rd-page" id="rd-page"></article>
-    <div class="rd-bar">
-      <button class="btn" id="rd-prev">Back</button>
-      <span class="rd-mid"><span id="rd-where" aria-live="polite"></span><span class="bar"><span class="bar-fill" id="rd-fill"></span></span></span>
-      <button class="btn btn-primary" id="rd-next">Next</button>
+    <div class="rd-bottom">
+      <input type="range" id="rd-scrub" min="0" max="1000" value="0" aria-label="Where in the book">
+      <div class="rd-scrub-label"><span id="rd-where" aria-live="polite"></span><span id="rd-left"></span></div>
     </div>
+    <div class="rd-panel" id="rd-look" role="dialog" aria-label="Text and look" hidden></div>
+    <div class="rd-panel rd-tocp" id="rd-tocp" role="dialog" aria-label="Contents" hidden></div>
   </section>
 
   <!-- ================= WISHLIST ================= -->
@@ -736,6 +738,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=67"></script>
+<script type="module" src="/js/lair.js?v=68"></script>
 </body>
 </html>

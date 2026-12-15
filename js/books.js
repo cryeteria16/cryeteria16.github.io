@@ -3,14 +3,16 @@
 // The books are ordinary files on the PC in Files/Books (covers beside them in Files/Books/Covers), so no
 // change was needed on the PC. An EPUB that has been opened is kept on that device (Cache Storage
 // "lair-books-v1"), so it opens again with the PC off. Where he stopped is kept in the helper (/data/books).
+// 15 Dec 2026 (his ask: like the Books app on the iPhone): the shelf has Continue reading on top and a sortable
+// library; the reader is full screen and turns pages (below).
 let D; // what lair.js hands over
 
 const DIR = 'Files/Books';
 const COVERS = 'Files/Books/Covers';
 const KEPT = 'lair-books-v1';
 const MARKS = 'lair.books'; // { [file name]: { title, author, ch, frac, pct, at } }, also in the helper
-const SIZE = 'lair.books.size';
-const SIZES = [15, 17, 19, 21, 24, 27];
+const SIZE = 'lair.books.size'; // the older reader's text size (read once, see getLook)
+const SORT = 'lair.books.sort';
 const IS_BOOK = /\.(epub|pdf)$/i;
 const isEpub = (name) => /\.epub$/i.test(name);
 const keptKey = (name) => `/_book/${encodeURIComponent(name)}`;
@@ -28,31 +30,21 @@ export function init(deps) {
   marks = D.store.get(MARKS) || {};
   D.$('books-add').addEventListener('click', () => D.$('books-input').click());
   D.$('books-input').addEventListener('change', (e) => { const files = [...e.target.files]; e.target.value = ''; addBooks(files); });
-  D.$('books-grid').addEventListener('click', (e) => {
+  D.$('view-books').addEventListener('click', (e) => {
+    const sort = e.target.closest('[data-sort]');
+    if (sort) { D.store.set(SORT, sort.dataset.sort); paintShelf(); return; }
     const more = e.target.closest('[data-more]'); const open = e.target.closest('[data-open]');
-    const b = (books || []).find((x) => x.name === (more || open)?.closest('.bk')?.dataset.name); if (!b) return;
+    const b = (books || []).find((x) => x.name === (more || open)?.closest('[data-name]')?.dataset.name); if (!b) return;
     if (more) bookMenu(b); else openBook(b);
   });
-  D.$('rd-back').addEventListener('click', () => D.openView('books'));
-  D.$('rd-toc').addEventListener('click', tocSheet);
-  D.$('rd-smaller').addEventListener('click', () => resize(-1));
-  D.$('rd-bigger').addEventListener('click', () => resize(1));
-  D.$('rd-prev').addEventListener('click', () => turn(-1));
-  D.$('rd-next').addEventListener('click', () => turn(1));
-  D.$('rd-page').addEventListener('click', onPageClick);
-  window.addEventListener('scroll', onScroll, { passive: true });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && rd) { notePlace(); push(); } });
-  document.addEventListener('keydown', (e) => {
-    if (!rd || !D.$('view-reader').classList.contains('active') || document.querySelector('.overlay.active') || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === 'ArrowRight') turn(1); else if (e.key === 'ArrowLeft') turn(-1);
-  });
-  applySize();
+  initReader();
 }
 export function show(view) {
   if (view === 'books') { paintShelf(); loadShelf(); }
   if (view === 'reader' && !rd) D.openView('books'); // nothing open (a reload): back to the shelf
 }
-export function leave() { if (rd) { notePlace(); push(); } }
+export function leave() { if (rd) { notePlace(); push(); showUiReset(); } }
 // Search everything opens a book it found in Files/Books
 export function openFile(it) { return openBook({ name: it.name, path: it.path, url: it.url, size: it.size, modified: it.modified }); }
 
@@ -114,26 +106,55 @@ async function loadShelf() {
   paintShelf();
 }
 const hue = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+const SORTS = { recent: 'Recent', title: 'Title', author: 'Author' };
+function coverHtml(b, title, author) {
+  const cover = covers.get(b.name);
+  return cover ? `<img src="${D.esc(cover)}" alt="" loading="lazy">` : `<span class="bk-drawn"><b>${D.esc(title)}</b>${author ? `<i>${D.esc(author)}</i>` : ''}</span>`;
+}
+function stateHtml(b, m) {
+  if (!isEpub(b.name)) return '<span class="bk-kind">PDF</span>';
+  if (m.pct >= 0.99) return '<span class="bk-done">Finished</span>';
+  if (m.pct > 0) { const p = Math.max(1, Math.round(m.pct * 100)); return `<span class="bk-prog"><span class="bar"><span class="bar-fill" style="width:${p}%"></span></span><span>${p}%</span></span>`; }
+  return '<span class="bk-new">New</span>';
+}
 function paintShelf() {
-  const box = D.$('books-grid'); const note = D.$('books-note');
-  if (!books) { box.innerHTML = ''; note.textContent = 'Opening the shelf…'; note.hidden = false; return; }
+  const box = D.$('books-grid'); const note = D.$('books-note'); const now = D.$('books-now'); const head = D.$('books-head');
+  if (!books) { box.innerHTML = ''; now.hidden = true; head.hidden = true; note.textContent = 'Opening the shelf…'; note.hidden = false; return; }
   note.hidden = !pcOff && books.length > 0;
   note.textContent = pcOff ? (books.length ? 'Your PC is asleep. These are the books kept on this device.' : 'Your PC is asleep, and no book has been opened on this device yet.') : 'No books yet. Press + to add EPUB or PDF files you own.';
-  const list = [...books].sort((a, b) => (marks[b.name]?.at || 0) - (marks[a.name]?.at || 0) || tidy(a.name).localeCompare(tidy(b.name)));
-  box.innerHTML = list.map((b) => {
-    const m = marks[b.name] || {}; const title = m.title || tidy(b.name); const cover = covers.get(b.name);
-    const pct = isEpub(b.name) && m.pct > 0 ? `${Math.max(1, Math.round(m.pct * 100))}%` : '';
-    const sub = [m.author, isEpub(b.name) ? '' : 'PDF'].filter(Boolean).join(' · ');
-    return `<div class="bk" data-name="${D.esc(b.name)}">
-      <button class="bk-cover" data-open aria-label="Open ${D.esc(title)}" style="--bk-h:${hue(b.name)}">
-        ${cover ? `<img src="${D.esc(cover)}" alt="" loading="lazy">` : `<span class="bk-drawn"><b>${D.esc(title)}</b>${m.author ? `<i>${D.esc(m.author)}</i>` : ''}</span>`}
-        ${pct ? `<span class="bk-pct">${pct}</span>` : ''}
-      </button>
-      <div class="bk-meta"><span class="bk-text"><span class="bk-title">${D.esc(title)}</span>${sub ? `<span class="bk-sub">${D.esc(sub)}</span>` : ''}</span>
+  const sort = SORTS[D.store.get(SORT)] ? D.store.get(SORT) : 'recent';
+  const titleOf = (x) => marks[x.name]?.title || tidy(x.name);
+  const list = [...books].sort((x, y) => sort === 'title' ? titleOf(x).localeCompare(titleOf(y))
+    : sort === 'author' ? (marks[x.name]?.author || '~').localeCompare(marks[y.name]?.author || '~') || titleOf(x).localeCompare(titleOf(y))
+    : (marks[y.name]?.at || 0) - (marks[x.name]?.at || 0) || titleOf(x).localeCompare(titleOf(y)));
+  // Continue reading: the book read last that isn't finished
+  const cur = [...books].filter((x) => isEpub(x.name) && marks[x.name]?.pct > 0 && marks[x.name].pct < 0.99).sort((x, y) => (marks[y.name].at || 0) - (marks[x.name].at || 0))[0];
+  now.hidden = !cur;
+  if (cur) {
+    const m = marks[cur.name]; const title = titleOf(cur); const p = Math.max(1, Math.round(m.pct * 100));
+    now.innerHTML = `<div class="bk-now-h">Continue reading</div>
+      <div class="bk-now-in" data-name="${D.esc(cur.name)}">
+        <button class="bk-cover bk-now-cover" data-open aria-label="Carry on reading ${D.esc(title)}" style="--bk-h:${hue(cur.name)}">${coverHtml(cur, title, m.author)}</button>
+        <div class="bk-now-text">
+          <span class="bk-now-kicker">Continue reading</span>
+          <span class="bk-now-title">${D.esc(title)}</span>
+          ${m.author ? `<span class="bk-now-author">${D.esc(m.author)}</span>` : ''}
+          <span class="bk-now-prog"><span class="bar"><span class="bar-fill" style="width:${p}%"></span></span><span>${p}%</span></span>
+          <button class="btn btn-primary bk-now-go" data-open>Continue</button>
+        </div>
+      </div>`;
+  }
+  head.hidden = !books.length;
+  head.querySelector('.bk-sort').innerHTML = Object.entries(SORTS).map(([k, label]) => `<button class="pill-btn${k === sort ? ' on' : ''}" data-sort="${k}" aria-pressed="${k === sort}">${label}</button>`).join('');
+  box.innerHTML = list.map((x) => {
+    const m = marks[x.name] || {}; const title = titleOf(x);
+    return `<div class="bk" data-name="${D.esc(x.name)}">
+      <button class="bk-cover" data-open aria-label="Open ${D.esc(title)}" style="--bk-h:${hue(x.name)}">${coverHtml(x, title, m.author)}</button>
+      <div class="bk-meta"><span class="bk-text"><span class="bk-title">${D.esc(title)}</span>${m.author ? `<span class="bk-sub">${D.esc(m.author)}</span>` : ''}<span class="bk-state">${stateHtml(x, m)}</span></span>
         <button class="bk-more" data-more aria-label="More for ${D.esc(title)}">${D.icon('more')}</button></div>
     </div>`;
   }).join('');
-  box.querySelectorAll('img').forEach((img) => img.addEventListener('error', () => { const b = img.closest('.bk'); const m = marks[b.dataset.name] || {}; img.outerHTML = `<span class="bk-drawn"><b>${D.esc(m.title || tidy(b.dataset.name))}</b></span>`; }));
+  D.$('view-books').querySelectorAll('.bk-cover img').forEach((img) => img.addEventListener('error', () => { const el = img.closest('[data-name]'); const m = marks[el.dataset.name] || {}; img.outerHTML = `<span class="bk-drawn"><b>${D.esc(m.title || tidy(el.dataset.name))}</b></span>`; }));
 }
 function bookMenu(b) {
   const title = marks[b.name]?.title || tidy(b.name);
@@ -203,11 +224,12 @@ async function openZip(blob) {
   const files = new Map(); const dec = new TextDecoder();
   for (let o = 0; o + 46 <= cd.byteLength && cd.getUint32(o, true) === 0x02014b50;) {
     const n = cd.getUint16(o + 28, true);
-    files.set(dec.decode(new Uint8Array(cd.buffer, o + 46, n)), { method: cd.getUint16(o + 10, true), size: cd.getUint32(o + 20, true), at: cd.getUint32(o + 42, true) });
+    files.set(dec.decode(new Uint8Array(cd.buffer, o + 46, n)), { method: cd.getUint16(o + 10, true), size: cd.getUint32(o + 20, true), usize: cd.getUint32(o + 24, true), at: cd.getUint32(o + 42, true) });
     o += 46 + n + cd.getUint16(o + 30, true) + cd.getUint16(o + 32, true);
   }
   return {
     has: (name) => files.has(name),
+    usize: (name) => files.get(name)?.usize || 0,
     async read(name) {
       const f = files.get(name); if (!f) return null;
       const head = new DataView(await blob.slice(f.at, f.at + 30).arrayBuffer());
@@ -259,7 +281,7 @@ async function openEpub(blob) {
     }
   }
   if (!toc.length) toc = spine.map((_, idx) => ({ label: `Part ${idx + 1}`, idx, frag: '' }));
-  return { zip, spine, toc, cover, title: firstText(opf, 'title'), author: firstText(opf, 'creator') };
+  return { zip, spine, toc, cover, title: firstText(opf, 'title'), author: firstText(opf, 'creator'), lang: firstText(opf, 'language').slice(0, 20) };
 }
 
 // Only plain reading matter is copied onto the page: no scripts, styles, forms or anything that could run.
@@ -301,10 +323,323 @@ async function clean(node, out, ctx) {
   }
 }
 
-// ================= the reader =================
-let rd = null; // { name, book, idx, urls, token }
-let scrollTimer = 0;
-const scroller = () => document.scrollingElement || document.documentElement;
+// ================= the reader (15 Dec 2026, his ask: "a nicer smoother layout and reading experience like that of
+// books app on the iphone") =================
+// Full screen, one page at a time (two side by side on a wide screen). The part of the book being read is laid out in
+// columns exactly one page wide, and a page turn slides that strip along (the graphics chip moves it, nothing is
+// redrawn), following the finger. The parts before and after are made ready in the background, so turning into the
+// next chapter slides on just the same. A tap in the middle shows the controls; Aa has size, themes, fonts, spacing.
+let rd = null; // { name, book, cum, total, cur: { idx, el, urls, pages }, page, ui, busy, token, nb: Map(idx -> Promise) }
+const L = {}; // the page sizes, worked out from the screen
+const LOOK = 'lair.books.look';
+const SIZES2 = [14, 15, 16, 17, 18, 19, 20, 22, 24, 26, 28, 31];
+const FONTS = {
+  original: ['Original', "'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif"],
+  newyork: ['New York', "ui-serif, 'New York', Georgia, serif"],
+  sf: ['San Francisco', "-apple-system, system-ui, 'Segoe UI', Roboto, sans-serif"],
+  georgia: ['Georgia', "Georgia, 'Times New Roman', serif"],
+  palatino: ['Palatino', "Palatino, 'Palatino Linotype', 'Book Antiqua', serif"],
+};
+const THEMES = { auto: 'Match The Lair', white: 'White', paper: 'Paper', grey: 'Grey', night: 'Night' };
+const SPACING = { tight: ['Tight', 1.4], normal: ['Normal', 1.6], loose: ['Loose', 1.85] };
+const TURN_MS = 300;
+const EASE = 'cubic-bezier(.2,.75,.25,1)';
+let look = null;
+
+function getLook() {
+  if (look) return look;
+  const saved = D.store.get(LOOK) || {};
+  const old = D.store.get(SIZE); // the older reader's size step (15–27px)
+  const fromOld = old != null ? Math.max(0, SIZES2.indexOf([15, 17, 19, 21, 24, 27][old] || 19)) : 5;
+  look = { size: Number.isInteger(saved.size) ? saved.size : fromOld, theme: THEMES[saved.theme] ? saved.theme : 'auto', font: FONTS[saved.font] ? saved.font : 'original', space: SPACING[saved.space] ? saved.space : 'normal', justify: saved.justify !== false };
+  return look;
+}
+function saveLook() { D.store.set(LOOK, look); }
+const themeNow = () => (look.theme === 'auto' ? (document.documentElement.getAttribute('data-light') === 'day' ? 'white' : 'night') : look.theme);
+function applyLook() {
+  getLook(); const v = D.$('view-reader');
+  v.dataset.theme = themeNow();
+  v.style.setProperty('--rd-size', `${SIZES2[Math.min(SIZES2.length - 1, Math.max(0, look.size))]}px`);
+  v.style.setProperty('--rd-font', FONTS[look.font][1]);
+  v.style.setProperty('--rd-lh', String(SPACING[look.space][1]));
+  v.classList.toggle('justify', look.justify);
+}
+
+function initReader() {
+  getLook(); applyLook();
+  const stage = D.$('rd-stage');
+  D.$('rd-back').addEventListener('click', () => D.openView('books'));
+  D.$('rd-toc').addEventListener('click', (e) => { e.stopPropagation(); togglePanel('toc'); });
+  D.$('rd-aa').addEventListener('click', (e) => { e.stopPropagation(); togglePanel('look'); });
+  stage.addEventListener('pointerdown', onDown);
+  stage.addEventListener('pointermove', onMove);
+  stage.addEventListener('pointerup', onUp);
+  stage.addEventListener('pointercancel', () => { if (drag?.moving && rd) setX(rd.cur.el, xOf(rd.page), true); drag = null; });
+  stage.addEventListener('wheel', onWheel, { passive: false });
+  stage.addEventListener('click', (e) => { if (e.target.closest('a')) e.preventDefault(); }); // links are handled on pointerup
+  const scrub = D.$('rd-scrub');
+  scrub.addEventListener('input', () => { if (!rd) return; const t = fromValue(scrub.value / 1000); D.$('rd-where').textContent = labelAt(t.idx); D.$('rd-left').textContent = `${Math.round(scrub.value / 10)}%`; });
+  scrub.addEventListener('change', () => { if (!rd) return; const t = fromValue(scrub.value / 1000); jump(t.idx, t.frac); });
+  D.$('rd-look').addEventListener('click', onLookClick);
+  D.$('rd-tocp').addEventListener('click', onTocClick);
+  let rs = 0;
+  window.addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(() => { if (rd && active()) relayout(); }, 120); });
+  new MutationObserver(() => { if (look.theme === 'auto') applyLook(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-light'] });
+  document.addEventListener('keydown', (e) => {
+    if (!rd || !active() || document.querySelector('.overlay.active') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.closest?.('input, textarea')) return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) { e.preventDefault(); turn(1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) { e.preventDefault(); turn(-1); }
+    else if (e.key === 'Escape') { if (openPanel) togglePanel(null); else D.openView('books'); }
+  });
+}
+const active = () => D.$('view-reader').classList.contains('active');
+
+// ----- sizes -----
+function layout() {
+  const st = D.$('rd-stage'); const W = st.clientWidth; const H = st.clientHeight;
+  const spread = W >= 900 && W > H * 1.15;
+  const padX = W < 500 ? 24 : W < 900 ? 44 : 56;
+  let pageW = Math.floor(Math.min(W, spread ? 1180 : 720)); if (spread && pageW % 2) pageW--;
+  const colW = spread ? pageW / 2 - 2 * padX : pageW - 2 * padX;
+  const top = W < 500 ? 44 : 54; const bottom = W < 500 ? 40 : 48;
+  Object.assign(L, { W, H, spread, padX, pageW, colW, gap: 2 * padX, top, h: Math.max(120, H - top - bottom) });
+  const clip = D.$('rd-clip');
+  clip.style.left = `${Math.round((W - pageW) / 2)}px`; clip.style.width = `${pageW}px`;
+  for (const [k, v] of [['--padx', padX], ['--top', top], ['--h', L.h], ['--colw', colW], ['--gap', L.gap], ['--cw', spread ? 2 * colW + L.gap : colW]]) clip.style.setProperty(k, `${v}px`);
+}
+const xOf = (page) => -page * L.pageW;
+function setX(el, x, animate) {
+  el.style.transition = animate ? `transform ${TURN_MS}ms ${EASE}` : 'none';
+  el.style.transform = `translate3d(${x}px,0,0)`;
+}
+function pagesOf(el) {
+  const end = el.querySelector('.rd-end'); if (!end) return 1;
+  const left = end.getBoundingClientRect().left - el.getBoundingClientRect().left;
+  const col = Math.max(0, Math.floor((left + 1) / (L.colW + L.gap)));
+  return Math.floor(col / (L.spread ? 2 : 1)) + 1;
+}
+function pageOf(el) { // which page an element of the current part is on
+  if (!el || !rd) return 0;
+  const left = el.getBoundingClientRect().left - rd.cur.el.getBoundingClientRect().left;
+  return Math.min(rd.cur.pages - 1, Math.max(0, Math.floor((left + 2) / L.pageW)));
+}
+function relayout() {
+  const frac = rd.cur.pages > 1 ? rd.page / rd.cur.pages : 0;
+  layout(); rd.cur.pages = pagesOf(rd.cur.el);
+  rd.page = Math.min(rd.cur.pages - 1, Math.round(frac * rd.cur.pages));
+  setX(rd.cur.el, xOf(rd.page), false); paintPlace();
+}
+
+// ----- the parts of the book, made into pages -----
+async function build(idx) {
+  const book = rd.book; const file = book.spine[idx];
+  const text = await book.zip.text(file);
+  let doc = xml(text, 'application/xhtml+xml');
+  if (doc.getElementsByTagName('parsererror').length || !doc.getElementsByTagNameNS('*', 'body')[0]) doc = xml(text, 'text/html');
+  const body = doc.getElementsByTagNameNS('*', 'body')[0] || doc.documentElement;
+  const urls = []; const el = document.createElement('div'); el.className = 'rd-cols'; el.lang = /^[a-z]{2,3}(-[A-Za-z0-9]+)*$/.test(book.lang || '') ? book.lang : 'en'; // the language lets the browser break long words at line ends
+  await clean(body, el, { zip: book.zip, file, urls });
+  if (!el.textContent.trim() && !el.querySelector('img')) el.innerHTML = '<p class="rd-empty">This part is empty.</p>';
+  const end = document.createElement('span'); end.className = 'rd-end'; el.appendChild(end);
+  await Promise.race([Promise.all([...el.querySelectorAll('img')].map((i) => i.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 1500))]);
+  return { idx, el, urls, pages: 1 };
+}
+function chapter(idx) {
+  if (!rd.nb.has(idx)) { const p = build(idx); rd.nb.set(idx, p); p.catch(() => rd?.nb.delete(idx)); }
+  return rd.nb.get(idx);
+}
+function tidyNeighbours() { // keep the part being read and the one on each side
+  for (const [idx, p] of rd.nb) if (Math.abs(idx - rd.cur.idx) > 1) { rd.nb.delete(idx); p.then((c) => { c.el.remove(); for (const u of c.urls) URL.revokeObjectURL(u); }).catch(() => {}); }
+}
+function prefetch() {
+  const n = rd.book.spine.length; const at = rd.cur.idx;
+  const go = () => { if (!rd || rd.cur.idx !== at) return; if (at + 1 < n) chapter(at + 1); if (at > 0) chapter(at - 1); };
+  (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(go);
+}
+async function jump(idx, frac = 0, frag = '') {
+  const me = ++rd.token;
+  let c;
+  try { c = await chapter(idx); } catch (e) { D.showToast(e.message, 'error'); return; }
+  if (!rd || me !== rd.token) return;
+  const clip = D.$('rd-clip'); clip.replaceChildren(c.el);
+  layout(); rd.cur = c; c.pages = pagesOf(c.el);
+  const target = frag ? c.el.querySelector(`#bk-${CSS.escape(frag)}`) : null;
+  rd.page = target ? pageOf(target) : Math.min(c.pages - 1, Math.max(0, Math.round(frac * c.pages)));
+  setX(c.el, xOf(rd.page), false);
+  rd.busy = false; afterTurn(); prefetch(); tidyNeighbours();
+}
+async function turn(dir, dx = 0) {
+  if (!rd || rd.busy) return;
+  if (openPanel) togglePanel(null);
+  const np = rd.page + dir;
+  if (np >= 0 && np < rd.cur.pages) { rd.page = np; setX(rd.cur.el, xOf(np), true); afterTurn(); return; }
+  const ni = rd.cur.idx + dir;
+  if (ni < 0 || ni >= rd.book.spine.length) { setX(rd.cur.el, xOf(rd.page), true); if (dir > 0 && ni >= rd.book.spine.length) D.showToast('The end of the book'); return; }
+  rd.busy = true; const me = rd.token;
+  let c;
+  try { c = await chapter(ni); } catch (e) { rd.busy = false; setX(rd.cur.el, xOf(rd.page), true); D.showToast(e.message, 'error'); return; }
+  if (!rd || me !== rd.token) return;
+  const old = rd.cur; const clip = D.$('rd-clip');
+  const base = dir > 0 ? L.pageW : -L.pageW;
+  setX(c.el, base, false); clip.appendChild(c.el); c.pages = pagesOf(c.el);
+  const to = dir > 0 ? 0 : c.pages - 1;
+  setX(c.el, base + xOf(to) + dx, false);
+  void c.el.offsetWidth; // start from there
+  setX(c.el, xOf(to), true); setX(old.el, xOf(rd.page) - base + dx * 0, true);
+  rd.cur = c; rd.page = to;
+  await new Promise((r) => setTimeout(r, TURN_MS + 30));
+  if (!rd) return;
+  if (old.el.parentNode && old !== rd.cur) old.el.remove();
+  rd.busy = false; afterTurn(); prefetch(); tidyNeighbours();
+}
+function afterTurn() { if (rd.ui && !openPanel) showUi(false); paintPlace(); notePlace(); }
+
+// ----- where he is -----
+function pctNow() {
+  if (!rd) return 0;
+  const { idx, pages } = rd.cur; const w = rd.cum[idx + 1] - rd.cum[idx];
+  if (idx === rd.book.spine.length - 1 && rd.page >= pages - 1) return 1;
+  return Math.min(1, (rd.cum[idx] + w * (rd.page / Math.max(1, pages))) / rd.total);
+}
+function fromValue(v) { // a spot along the whole book (0–1) -> part and how far into it
+  const at = Math.min(0.9999, Math.max(0, v)) * rd.total; let idx = 0;
+  while (idx < rd.book.spine.length - 1 && rd.cum[idx + 1] <= at) idx++;
+  const w = rd.cum[idx + 1] - rd.cum[idx];
+  return { idx, frac: w > 0 ? (at - rd.cum[idx]) / w : 0 };
+}
+function labelAt(idx, page = null) {
+  const toc = rd.book.toc; let pick = null;
+  for (const t of toc) {
+    if (t.idx < idx) pick = t;
+    else if (t.idx === idx) { if (!t.frag || page == null) { pick = pick && pick.idx === idx ? pick : t; if (page == null) break; } else { const el = rd.cur.el.querySelector(`#bk-${CSS.escape(t.frag)}`); if (el && pageOf(el) <= page) pick = t; } }
+  }
+  return pick ? pick.label : `Part ${idx + 1}`;
+}
+function paintPlace() {
+  if (!rd) return;
+  const pct = pctNow(); const left = rd.cur.pages - 1 - rd.page;
+  const here = labelAt(rd.cur.idx, rd.page);
+  D.$('rd-ch').textContent = here;
+  D.$('rd-pct').textContent = `${Math.round(pct * 100)}%`;
+  D.$('rd-where').textContent = here;
+  D.$('rd-left').textContent = left > 0 ? `${left} ${left === 1 ? 'page' : 'pages'} left in this chapter` : 'Last page of this chapter';
+  D.$('rd-scrub').value = String(Math.round(pct * 1000));
+}
+function notePlace() {
+  if (!rd || !active()) return;
+  const frac = rd.cur.pages > 1 ? Math.round((rd.page / rd.cur.pages) * 1000) / 1000 : 0; const pct = Math.round(pctNow() * 1000) / 1000;
+  const m = marks[rd.name] || {};
+  if (m.ch === rd.cur.idx && m.frac === frac) return;
+  mark(rd.name, { ch: rd.cur.idx, frac, pct });
+  clearTimeout(pushTimer); pushTimer = setTimeout(push, 20000); // up to the helper now and then, not on every page
+}
+
+// ----- fingers, mouse and keys -----
+let drag = null; let wheelAt = 0; let wheelSum = 0;
+function onDown(e) {
+  if (!rd || e.button > 0 || e.target.closest('.rd-panel, .rd-top, .rd-bottom')) return;
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, moving: false, touch: e.pointerType !== 'mouse', lastX: e.clientX, lastT: performance.now(), v: 0 };
+}
+function onMove(e) {
+  if (!drag || e.pointerId !== drag.id || !drag.touch || rd.busy) return;
+  const dx = e.clientX - drag.x; const dy = e.clientY - drag.y;
+  if (!drag.moving) { if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)) return; drag.moving = true; D.$('rd-stage').setPointerCapture?.(e.pointerId); if (openPanel) togglePanel(null); }
+  const now = performance.now(); drag.v = (e.clientX - drag.lastX) / Math.max(1, now - drag.lastT); drag.lastX = e.clientX; drag.lastT = now;
+  const atEdge = (dx > 0 && rd.page === 0 && rd.cur.idx === 0) || (dx < 0 && rd.page === rd.cur.pages - 1 && rd.cur.idx === rd.book.spine.length - 1);
+  const edgeOfPart = (dx > 0 && rd.page === 0) || (dx < 0 && rd.page === rd.cur.pages - 1);
+  drag.dx = atEdge ? dx * 0.25 : edgeOfPart ? dx * 0.5 : dx;
+  setX(rd.cur.el, xOf(rd.page) + drag.dx, false);
+}
+function onUp(e) {
+  if (!drag || e.pointerId !== drag.id || !rd) return;
+  const d = drag; drag = null;
+  if (d.moving) {
+    if (performance.now() - d.lastT > 90) d.v = 0; // the finger stopped before lifting: no flick
+    const far = Math.min(70, L.pageW * 0.18);
+    const dir = d.dx < -far || d.v < -0.45 ? 1 : d.dx > far || d.v > 0.45 ? -1 : 0;
+    if (dir) turn(dir, d.dx); else setX(rd.cur.el, xOf(rd.page), true);
+    return;
+  }
+  if (Math.abs(e.clientX - d.x) > 10 || Math.abs(e.clientY - d.y) > 10 || performance.now() - d.t > 600) return; // a long press: leave it to text selection
+  if (String(window.getSelection?.() || '').trim()) return;
+  const a = e.target.closest('a');
+  if (a && a.closest('.rd-cols')) { followLink(a); return; }
+  if (openPanel) { togglePanel(null); return; }
+  const r = D.$('rd-stage').getBoundingClientRect(); const x = (e.clientX - r.left) / r.width;
+  if (x < 0.28) turn(-1); else if (x > 0.72) turn(1); else showUi(!rd.ui);
+}
+function onWheel(e) {
+  if (!rd || e.target.closest('.rd-panel')) return;
+  e.preventDefault();
+  const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+  if (performance.now() - wheelAt < 380) return;
+  wheelSum += d;
+  if (Math.abs(wheelSum) > 40) { turn(wheelSum > 0 ? 1 : -1); wheelSum = 0; wheelAt = performance.now(); }
+}
+function followLink(a) {
+  if (a.target === '_blank') { window.open(a.href, '_blank', 'noopener'); return; }
+  const idx = rd.book.spine.indexOf(a.dataset.file || rd.book.spine[rd.cur.idx]);
+  if (idx < 0) return;
+  if (idx === rd.cur.idx) { const t = a.dataset.frag && rd.cur.el.querySelector(`#bk-${CSS.escape(a.dataset.frag)}`); if (t) { rd.page = pageOf(t); setX(rd.cur.el, xOf(rd.page), true); afterTurn(); } return; }
+  jump(idx, 0, a.dataset.frag || '');
+}
+
+// ----- the controls -----
+function showUi(on) {
+  if (!rd) return; rd.ui = on;
+  D.$('view-reader').classList.toggle('ui', on);
+  if (!on && openPanel) togglePanel(null);
+}
+let openPanel = null;
+function togglePanel(which) {
+  const lookP = D.$('rd-look'); const tocP = D.$('rd-tocp');
+  openPanel = openPanel === which ? null : which;
+  lookP.hidden = openPanel !== 'look'; tocP.hidden = openPanel !== 'toc';
+  if (openPanel === 'look') paintLookPanel();
+  if (openPanel === 'toc') paintToc();
+  if (openPanel) showUi(true);
+}
+function paintLookPanel() {
+  const esc = D.esc; getLook();
+  D.$('rd-look').innerHTML = `<div class="rd-panel-h"><span>Text and look</span><button class="rd-close" data-close aria-label="Close">×</button></div>
+    <div class="rd-panel-b">
+      <div class="rd-row rd-size"><button class="pill-btn" data-size="-1" aria-label="Smaller text"${look.size <= 0 ? ' disabled' : ''}><span class="rd-a small">A</span></button>
+        <span class="rd-size-n">${SIZES2[look.size]} pt</span>
+        <button class="pill-btn" data-size="1" aria-label="Bigger text"${look.size >= SIZES2.length - 1 ? ' disabled' : ''}><span class="rd-a">A</span></button></div>
+      <div class="rd-row rd-themes" role="radiogroup" aria-label="Theme">${Object.entries(THEMES).map(([k, label]) => `<button class="rd-sw rd-sw-${k}${look.theme === k ? ' on' : ''}" data-theme="${k}" role="radio" aria-checked="${look.theme === k}" title="${esc(label)}"><span>Aa</span><small>${esc(k === 'auto' ? 'Auto' : label)}</small></button>`).join('')}</div>
+      <div class="rd-fonts" role="radiogroup" aria-label="Font">${Object.entries(FONTS).map(([k, [label, fam]]) => `<button class="pill-btn${look.font === k ? ' on' : ''}" data-font="${k}" role="radio" aria-checked="${look.font === k}" style="font-family:${esc(fam)}">${esc(label)}</button>`).join('')}</div>
+      <div class="rd-row rd-spaces" role="radiogroup" aria-label="Line spacing">${Object.entries(SPACING).map(([k, [label]]) => `<button class="pill-btn${look.space === k ? ' on' : ''}" data-space="${k}" role="radio" aria-checked="${look.space === k}">${esc(label)}</button>`).join('')}</div>
+      <label class="rd-row rd-just"><input type="checkbox" data-justify${look.justify ? ' checked' : ''}> <span>Straight edges on both sides</span></label>
+    </div>`;
+}
+function onLookClick(e) {
+  e.stopPropagation();
+  const b = e.target.closest('button, input'); if (!b) return;
+  if (b.dataset.close != null) { togglePanel(null); return; }
+  if (b.dataset.size) look.size = Math.min(SIZES2.length - 1, Math.max(0, look.size + Number(b.dataset.size)));
+  else if (b.dataset.theme) look.theme = b.dataset.theme;
+  else if (b.dataset.font) look.font = b.dataset.font;
+  else if (b.dataset.space) look.space = b.dataset.space;
+  else if (b.dataset.justify != null) look.justify = b.checked;
+  else return;
+  saveLook(); applyLook(); paintLookPanel();
+  if (rd) { relayout(); if (document.fonts?.ready) document.fonts.ready.then(() => { if (rd) relayout(); }); }
+}
+function paintToc() {
+  const here = labelAt(rd.cur.idx, rd.page); let onDone = false;
+  D.$('rd-tocp').innerHTML = `<div class="rd-panel-h"><span>Contents</span><button class="rd-close" data-close aria-label="Close">×</button></div>
+    <div class="rd-toc-list">${rd.book.toc.map((t, i) => { const on = !onDone && t.label === here && t.idx <= rd.cur.idx; if (on) onDone = true; return `<button class="rd-ti${on ? ' on' : ''}" data-i="${i}"><span>${D.esc(t.label)}</span><small>${Math.round((rd.cum[t.idx] / rd.total) * 100)}%</small></button>`; }).join('')}</div>`;
+  D.$('rd-tocp').querySelector('.on')?.scrollIntoView({ block: 'center' });
+}
+function onTocClick(e) {
+  e.stopPropagation();
+  if (e.target.closest('[data-close]')) { togglePanel(null); return; }
+  const b = e.target.closest('[data-i]'); if (!b) return;
+  const t = rd.book.toc[b.dataset.i]; togglePanel(null); showUi(false); jump(t.idx, 0, t.frag);
+}
+
+// ----- opening and closing -----
 async function bookFile(b) {
   const cache = 'caches' in window ? await caches.open(KEPT).catch(() => null) : null;
   const saved = cache && (await cache.match(keptKey(b.name)));
@@ -329,93 +664,21 @@ async function openBook(b) {
     await sync(false).catch(() => {}); // the place from his other device, if it is newer
     closeBook();
     const m = marks[b.name] || {};
-    rd = { name: b.name, book, idx: Math.min(Math.max(0, m.ch | 0), book.spine.length - 1), urls: [], token: 0 };
+    const sizes = book.spine.map((f) => Math.max(1, book.zip.usize(f) || 1)); const cum = [0];
+    for (const s of sizes) cum.push(cum[cum.length - 1] + s);
+    rd = { name: b.name, book, cum, total: cum[cum.length - 1], cur: null, page: 0, ui: false, busy: false, token: 0, nb: new Map() };
     const title = book.title || m.title || tidy(b.name);
     if (m.title !== title || (book.author && m.author !== book.author)) mark(b.name, { title, author: book.author || m.author || '' });
     D.$('rd-title').textContent = title;
+    applyLook();
     D.openView('reader');
-    await paintChapter(Number(m.frac) || 0);
+    await jump(Math.min(Math.max(0, m.ch | 0), book.spine.length - 1), Number(m.frac) || 0);
+    if (document.fonts?.ready) document.fonts.ready.then(() => { if (rd && active()) relayout(); });
   } catch (e) { D.showToast(e.offline ? 'Your PC is asleep, and this book is not on this device yet.' : e.message, 'error'); }
 }
-function closeBook() { if (!rd) return; for (const u of rd.urls) URL.revokeObjectURL(u); rd = null; D.$('rd-page').innerHTML = ''; }
-async function paintChapter(frac = 0, frag = '') {
-  const me = ++rd.token; const book = rd.book; const file = book.spine[rd.idx];
-  const page = D.$('rd-page');
-  const text = await book.zip.text(file);
-  let doc = xml(text, 'application/xhtml+xml');
-  if (doc.getElementsByTagName('parsererror').length || !doc.getElementsByTagNameNS('*', 'body')[0]) doc = xml(text, 'text/html');
-  const body = doc.getElementsByTagNameNS('*', 'body')[0] || doc.documentElement;
-  const urls = []; const fresh = document.createDocumentFragment();
-  await clean(body, fresh, { zip: book.zip, file, urls });
-  if (!rd || me !== rd.token) { for (const u of urls) URL.revokeObjectURL(u); return; } // he turned again while this loaded
-  for (const u of rd.urls) URL.revokeObjectURL(u);
-  rd.urls = urls;
-  page.innerHTML = ''; page.appendChild(fresh);
-  if (!page.textContent.trim() && !page.querySelector('img')) page.innerHTML = '<p class="soft">This part is empty.</p>';
-  await Promise.race([Promise.all([...page.querySelectorAll('img')].map((i) => i.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 1500))]);
-  if (!rd || me !== rd.token) return;
-  const s = scroller(); const target = frag ? document.getElementById(`bk-${frag}`) : null;
-  if (target) target.scrollIntoView({ block: 'start' }); else s.scrollTop = frac > 0 ? frac * Math.max(0, s.scrollHeight - window.innerHeight) : 0;
-  paintBar(); notePlace();
-}
-function place() {
-  const s = scroller(); const room = s.scrollHeight - window.innerHeight;
-  const frac = room > 20 ? Math.min(1, Math.max(0, s.scrollTop / room)) : 0;
-  return { frac, pct: Math.min(1, (rd.idx + frac) / rd.book.spine.length) };
-}
-// which line of the contents he is in: within a part, the last heading he has scrolled to
-function whereNow() {
-  const mine = rd.book.toc.filter((t) => t.idx === rd.idx); let pick = null;
-  for (const t of mine) { const el = t.frag && document.getElementById(`bk-${t.frag}`); if (!t.frag || (el && el.getBoundingClientRect().top < window.innerHeight * 0.4)) pick = t; }
-  return pick || [...rd.book.toc].reverse().find((t) => t.idx < rd.idx) || mine[0] || null;
-}
-function paintBar() {
-  const n = rd.book.spine.length; const { pct } = place();
-  const here = whereNow();
-  D.$('rd-where').textContent = `${here ? here.label : `Part ${rd.idx + 1}`} · ${Math.round(pct * 100)}%`;
-  D.$('rd-prev').disabled = rd.idx === 0; D.$('rd-next').disabled = rd.idx >= n - 1;
-  D.$('rd-fill').style.width = `${Math.round(pct * 1000) / 10}%`;
-}
-function notePlace() {
-  if (!rd || !D.$('view-reader').classList.contains('active')) return;
-  const { frac, pct } = place(); const m = marks[rd.name] || {};
-  if (m.ch === rd.idx && Math.abs((m.frac || 0) - frac) < 0.004) return;
-  mark(rd.name, { ch: rd.idx, frac: Math.round(frac * 1000) / 1000, pct: Math.round(pct * 1000) / 1000 });
-  clearTimeout(pushTimer); pushTimer = setTimeout(push, 20000); // up to the helper now and then, not on every scroll
-}
-function onScroll() {
-  if (!rd || scrollTimer || !D.$('view-reader').classList.contains('active')) return;
-  scrollTimer = setTimeout(() => { scrollTimer = 0; if (rd && D.$('view-reader').classList.contains('active')) { paintBar(); notePlace(); } }, 700);
-}
-async function turn(step, frac = 0, frag = '') {
-  if (!rd) return; const to = rd.idx + step;
-  if (to < 0 || to >= rd.book.spine.length) return;
-  rd.idx = to;
-  try { await paintChapter(frac, frag); push(); } catch (e) { D.showToast(e.message, 'error'); }
-}
-function onPageClick(e) {
-  const a = e.target.closest('a'); if (!a || a.target === '_blank') return;
-  e.preventDefault(); if (!rd) return;
-  const idx = rd.book.spine.indexOf(a.dataset.file || rd.book.spine[rd.idx]);
-  if (idx < 0) return;
-  if (idx === rd.idx) { const t = a.dataset.frag && document.getElementById(`bk-${a.dataset.frag}`); if (t) t.scrollIntoView({ block: 'start' }); return; }
-  turn(idx - rd.idx, 0, a.dataset.frag || '');
-}
-function tocSheet() {
+function closeBook() {
   if (!rd) return;
-  const here = whereNow();
-  const body = D.openSheet('Contents', `<div class="sheet-group rd-toc">${rd.book.toc.map((t, i) => `<button class="sheet-btn${t === here ? ' on' : ''}" data-i="${i}">${D.esc(t.label)}</button>`).join('')}</div>`);
-  body.querySelector('.on')?.scrollIntoView({ block: 'center' });
-  body.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => { const t = rd.book.toc[b.dataset.i]; D.closeSheet(); turn(t.idx - rd.idx, 0, t.frag).then(() => { if (t.idx === rd.idx && t.frag) document.getElementById(`bk-${t.frag}`)?.scrollIntoView({ block: 'start' }); }); }));
+  for (const p of rd.nb.values()) p.then((c) => { for (const u of c.urls) URL.revokeObjectURL(u); }).catch(() => {});
+  rd = null; D.$('rd-clip').replaceChildren(); showUiReset();
 }
-function applySize() {
-  const i = Math.min(SIZES.length - 1, Math.max(0, Number(D.store.get(SIZE) ?? 2)));
-  D.$('rd-page').style.fontSize = `${SIZES[i]}px`;
-  D.$('rd-smaller').disabled = i === 0; D.$('rd-bigger').disabled = i === SIZES.length - 1;
-  return i;
-}
-function resize(step) {
-  const keep = rd ? place().frac : 0;
-  D.store.set(SIZE, Math.min(SIZES.length - 1, Math.max(0, applySize() + step))); applySize();
-  const s = scroller(); s.scrollTop = keep * Math.max(0, s.scrollHeight - window.innerHeight); // stay at the same spot in the text
-}
+function showUiReset() { D.$('view-reader').classList.remove('ui'); openPanel = null; D.$('rd-look').hidden = true; D.$('rd-tocp').hidden = true; }
