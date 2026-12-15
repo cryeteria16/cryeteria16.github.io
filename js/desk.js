@@ -96,6 +96,7 @@ function paintHome() {
   D.$('leaf-day').textContent = String(Number(t.slice(8)));
   const next = upcoming(14, 1)[0];
   D.$('cal-sub').textContent = next ? `${rel(next.day)}: ${next.title}` : 'Nothing coming up';
+  D.$('cal-sub').classList.toggle('live', !!next); // Home shows the line only when something is coming
   const want = wanted();
   window.dispatchEvent(new Event('lair-desk'));
   D.$('wl-sub').textContent = want.length ? [things(want.length), wishTotal(want)].filter(Boolean).join(' · ') : 'Things to buy';

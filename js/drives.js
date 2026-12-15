@@ -237,9 +237,10 @@ function paintList() {
 }
 export function paintHome() {
   const sub = D.$('dr-sub'); if (!sub) return;
-  if (rec && watchId !== null) { sub.textContent = `Recording · ${fmtKm(rec.km)} km`; return; }
+  if (rec && watchId !== null) { sub.textContent = `Recording · ${fmtKm(rec.km)} km`; sub.classList.add('live'); return; }
   const from = spanStart('month'); const km = drives.filter((d) => d.started >= from).reduce((n, d) => n + d.km, 0);
   sub.textContent = drives.length ? `${fmtKm(km)} km this month` : 'Kilometres and routes';
+  sub.classList.toggle('live', km > 0); // Home shows the line only when it says something
 }
 
 // ---------- the map (Leaflet, kept in this repo in js/vendor/leaflet) ----------

@@ -13,7 +13,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
 <script src="/js/light.js?v=18"></script>
-<link rel="stylesheet" href="/css/lair.css?v=61">
+<link rel="stylesheet" href="/css/lair.css?v=62">
 </head>
 <body class="auth-pending signed-out">
 
@@ -188,10 +188,11 @@
         </button>
         <button class="round cw-small" id="cw-full" aria-label="Full screen" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
         <button class="round cw-small" id="cw-close" aria-label="Stop" hidden><svg class="ic"><use href="#i-x"/></svg></button>
+        <button class="round cw-small carry-swap" id="cw-swap" aria-label="Show music instead" title="Music" hidden><svg class="ic"><use href="#i-music"/></svg></button>
         <button class="play-btn" id="upnext-play" aria-label="Play"><svg class="ic fill" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></button>
       </div>
       <!-- Resume music (Dec 2026, his ask): his last song, where it stopped. Others only if he switches it on for them. -->
-      <div class="card wide full upnext music-card" id="tile-resume" data-hk="resume" hidden>
+      <div class="card wide upnext music-card" id="tile-resume" data-hk="resume" hidden>
         <div class="poster-sm mc-art" id="mc-art"><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg></div>
         <button class="upnext-text" id="mc-open">
           <span class="tile-label" id="mc-kicker">Resume music</span>
@@ -201,11 +202,13 @@
         </button>
         <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
         <button class="round cw-small" id="mc-next" aria-label="Next song" hidden><svg class="ic"><use href="#i-next"/></svg></button>
+        <button class="round cw-small carry-swap" id="mc-swap" aria-label="Show Watchables instead" title="Watchables" hidden><svg class="ic"><use href="#i-film"/></svg></button>
         <button class="play-btn" id="mc-play" aria-label="Resume music"><svg class="ic fill" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></button>
       </div>
     </div>
 
-    <!-- Dec 2026 (his ask: "clean the ui a bit"): the places he opens, one even grid of app icons instead of ten rows -->
+    <!-- Dec 2026 (his ask: "clean the ui a bit"): the places he opens, one even grid of app icons instead of ten rows.
+         15 Dec 2026 (his ask: tidy Home): only the 8 he opens most show; All apps shows the rest (fitApps in js/lair.js). -->
     <nav class="card apps" data-hk="apps" aria-label="Apps">
       <button class="app need-music" data-go="music" id="tile-music" data-hk="music">
         <span class="tile-icon rose"><svg class="ic"><use href="#i-music"/></svg></span>
@@ -252,16 +255,7 @@
         <span class="tile-icon violet"><svg class="ic"><use href="#i-radar"/></svg></span>
         <span class="app-name">Visitors</span><span class="app-sub" id="radar-today">Loading…</span>
       </button>
-      <!-- My Computer (13 Dec 2026, his ask "grab from pc"): look through the whole PC and take files (js/pcfiles.js) -->
-      <button class="app owner-only" data-go="pc" data-hk="mypc">
-        <span class="tile-icon amber"><svg class="ic"><use href="#i-drive"/></svg></span>
-        <span class="app-name">My Computer</span><span class="app-sub">Grab files from your PC</span>
-      </button>
-      <!-- Remote PC (Dec 2026, his ask): opens Chrome Remote Desktop, which is set up on the PC; its own Google sign-in and PIN -->
-      <a class="app owner-only remote-pc" href="https://remotedesktop.google.com/access" target="_blank" rel="noopener" id="tile-remote" data-hk="remote">
-        <span class="tile-icon blue"><svg class="ic"><use href="#i-pc"/></svg></span>
-        <span class="app-name">Remote PC</span><span class="app-sub" id="remote-sub">Use your PC from anywhere</span>
-      </a>
+      <button type="button" class="apps-more" id="apps-more" aria-expanded="false" hidden><span id="apps-more-text">All apps</span><svg class="ic"><use href="#i-chev"/></svg></button>
     </nav>
 
     <div class="card memories need-photos" id="home-memories" data-hk="memories" hidden>
@@ -269,11 +263,6 @@
       <div class="memories-strip" id="home-memories-strip"></div>
     </div>
 
-    <div class="shortcuts owner-only" data-hk="links">
-      <a class="chip" href="https://github.com/cryeteria16" target="_blank" rel="noopener">GitHub</a>
-      <a class="chip" href="https://dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare</a>
-      <a class="chip" href="/" target="_blank" rel="noopener">ibadhasan.com</a>
-    </div>
     <!-- Dec 2026 (his ask): move Home's cards and apps, like the widgets (js/home-edit.js) -->
     <div class="home-end"><button type="button" class="h-edit-btn" id="home-edit">Edit Home</button></div>
     </div>
@@ -550,6 +539,11 @@
     <div id="ct-body">
       <div id="ct-xfer-wrap" hidden><h2 class="section-title">Arriving on the PC</h2><div class="card ct-list tx-list" id="ct-xfer"></div></div>
       <div id="ct-in-wrap" hidden><h2 class="section-title">Incoming</h2><div class="card ct-list tx-list" id="ct-in"></div></div>
+      <!-- 15 Dec 2026 (his ask: tidy Home): My Computer and Remote PC moved here from Home -->
+      <div class="card ct-list ct-actions ct-quick">
+        <button class="ct-act" data-go="pc"><span class="tile-icon amber"><svg class="ic"><use href="#i-drive"/></svg></span><span class="ct-app-text"><b>My Computer</b><small>Look through the PC and take files</small></span></button>
+        <button class="ct-act" id="ct-remote"><span class="tile-icon violet"><svg class="ic"><use href="#i-pc"/></svg></span><span class="ct-app-text"><b>Remote PC</b><small>Use the PC itself, in Chrome Remote Desktop</small></span></button>
+      </div>
       <div class="ct-gauges" id="ct-gauges"></div>
       <div class="ct-cols">
         <div>
@@ -559,7 +553,6 @@
           <div class="card ct-list ct-actions">
             <button class="ct-act" id="ct-lair"><span class="tile-icon blue"><svg class="ic"><use href="#i-repeat"/></svg></span><span class="ct-app-text"><b>Restart Lair</b><small>If music, videos or files stop answering</small></span></button>
             <button class="ct-act" id="ct-tunnel"><span class="tile-icon teal"><svg class="ic"><use href="#i-globe"/></svg></span><span class="ct-app-text"><b>Restart tunnel</b><small id="ct-tunnel-sub">If The Lair is slow or keeps dropping from outside</small></span></button>
-            <button class="ct-act" id="ct-remote"><span class="tile-icon violet"><svg class="ic"><use href="#i-pc"/></svg></span><span class="ct-app-text"><b>Remote PC</b><small>Use the PC itself, in Chrome Remote Desktop</small></span></button>
           </div>
         </div>
         <div>
@@ -741,6 +734,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=64"></script>
+<script type="module" src="/js/lair.js?v=65"></script>
 </body>
 </html>

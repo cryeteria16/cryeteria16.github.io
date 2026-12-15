@@ -162,6 +162,7 @@ function applyWho() {
     ($('docs-sub') || {}).textContent = 'Search and open documents';
     sub('tile-backup').textContent = 'Send photos, videos and files to your folder';
   }
+  setTimeout(() => { try { fitApps(); } catch { /* Home not ready */ } }, 0); // what may show on Home changed
 }
 applyWho();
 // Legacy access (Dec 2026): someone whose sign-in opened because the owner has been away sees his letter on their Home
@@ -309,7 +310,7 @@ function boot() {
   pollStatus();
   if (may('movies')) { bindContinue(); showContinue(); }
   showResume();
-  applyHomeOrder(); loadHomeEdit();
+  applyHomeOrder(); fitApps(); loadHomeEdit();
   loadWidgets();
   onOpen.vault = initDrive;
   onOpen.videos = initVideos;
@@ -356,7 +357,6 @@ async function pollStatus() {
       $('pc-offline-text').textContent = `Last seen ${ago(st.lastSeen)}. Files and movies come back when it's on. Everything else works.`;
       if (r.online) { $('tile-pc-big').textContent = `${st.cpu ?? '--'}%`; $('tile-pc-label').textContent = `CPU · RAM ${st.ram ?? '--'}%`; }
       else { $('tile-pc-big').textContent = 'Asleep'; $('tile-pc-label').textContent = `Seen ${ago(st.lastSeen)}`; }
-      $('remote-sub').textContent = r.online ? 'PC is on · open it from here' : 'PC is asleep right now';
       $('tile-pc-fill').style.width = r.online && Number.isFinite(Number(st.cpu)) ? `${Math.min(100, Math.max(0, Number(st.cpu)))}%` : '0%';
       if (r.online && Number.isFinite(Number(st.cpu))) { pcHist.push({ at: Date.now(), cpu: Number(st.cpu), ram: Number(st.ram) || 0 }); if (pcHist.length > 60) pcHist.shift(); }
       window.dispatchEvent(new Event('lair-pc'));
@@ -445,7 +445,6 @@ function openRemote() {
   if (pcOnline === false) showToast('Your PC looks asleep. Remote Desktop needs it on.');
   window.open(REMOTE_URL, '_blank', 'noopener');
 }
-$('tile-remote').addEventListener('click', (e) => { e.preventDefault(); openRemote(); });
 // The PC pill and tile open the Control room (Dec 2026, his ask; it replaced the Home PC sheet). Not connected yet: Home shows Connect PC.
 const openControl = () => { if (isPerson()) return; if (lastStatus && !lastStatus.paired) return openView('home'); openView('control'); };
 $('pc-pill').addEventListener('click', openControl);
@@ -1546,7 +1545,7 @@ async function saveDates() { await edgeJSON('PUT', '/data/docdates', { value: { 
 const sortedDates = () => [...(dateItems || [])].sort((a, b) => a.date.localeCompare(b.date));
 const dateRow = (it, tag = 'button') => { const n = daysUntil(it.date); return `<${tag} class="r-row date-row" data-id="${esc(it.id)}"><span class="r-flag amber">${icon('doc')}</span><span class="r-text"><span class="r-place">${esc(it.label)}</span><span class="r-when">${n < 0 ? 'Expired ' : 'Expires '}${esc(longDate(it.date))}</span></span><span class="due ${dueTone(n)}">${esc(dueText(n))}</span></${tag}>`; };
 function renderHomeDates() {
-  const soon = sortedDates().filter(x => daysUntil(x.date) <= 180);
+  const soon = sortedDates().filter(x => daysUntil(x.date) <= 30); // 15 Dec 2026 (his ask: tidy Home): only when one is close
   $('home-dates').hidden = !soon.length;
   if (!soon.length) return;
   $('home-dates-list').innerHTML = soon.slice(0, 4).map(x => dateRow(x)).join('') + (soon.length > 4 ? `<p class="soft more-note">and ${soon.length - 4} more</p>` : '');
@@ -2007,12 +2006,14 @@ function showContinue() {
   $('upnext-play').setAttribute('aria-label', on ? 'Pause' : last ? 'Play here' : 'Open Videos');
   $('cw-full').hidden = $('cw-close').hidden = !cw;
   $('tile-videos').classList.toggle('cw-on', !!cw);
+  showCarry();
 }
 async function cwStart() {
   const el = $('cw-video');
   if (cw) { if (el.paused) el.play().catch(() => {}); else el.pause(); return; }
   const last = lastWatched();
   if (!last) return openView('videos');
+  carryPick = '';
   $('upnext-play').disabled = true;
   try {
     if (!videos) await loadVideos();
@@ -2063,7 +2064,7 @@ const resumeAllowed = () => may('music') && (!isPerson() || (who.extras || []).i
 let mcState = null; // what music.js last said: playing or not, the song, how far
 function showResume() {
   const card = $('tile-resume');
-  card.hidden = !resumeAllowed(); if (card.hidden) return;
+  card.hidden = !resumeAllowed(); if (card.hidden) { showCarry(); return; }
   const last = store.get(musicKey());
   const t = mcState || last;
   const on = !!mcState?.playing;
@@ -2083,7 +2084,27 @@ function showResume() {
   $('mc-play').innerHTML = on ? icon('pause') : PLAY_SVG;
   $('mc-play').setAttribute('aria-label', on ? 'Pause' : 'Resume music');
   $('mc-next').hidden = !mcState;
+  showCarry();
 }
+// One "Carry on" card instead of two (15 Dec 2026, his ask: tidy Home): Watchables or Resume music, whichever was used last.
+// A video playing in the card always wins; the small switch on the card shows the other one (until something plays).
+let carryPick = '';
+function showCarry() {
+  const v = $('tile-videos'); const m = $('tile-resume'); if (!v || !m) return;
+  const vOk = may('movies'); const mOk = !m.hidden; const both = vOk && mOk;
+  let pick = vOk ? 'videos' : 'music';
+  if (both) {
+    if (cw) pick = 'videos';
+    else if (carryPick) pick = carryPick;
+    else if (mcState?.playing) pick = 'music';
+    else pick = (store.get(musicKey())?.at || 0) > (lastWatched()?.at || 0) ? 'music' : 'videos';
+  }
+  v.classList.toggle('carry-off', both && pick !== 'videos');
+  m.classList.toggle('carry-off', both && pick !== 'music');
+  $('cw-swap').hidden = !both || !!cw; $('mc-swap').hidden = !both;
+}
+$('cw-swap').addEventListener('click', () => { carryPick = 'music'; showCarry(); });
+$('mc-swap').addEventListener('click', () => { carryPick = 'videos'; showCarry(); });
 async function musicNow() {
   if (!musicReady) initMusic();
   try { return await musicReady; } catch { return null; }
@@ -2091,6 +2112,7 @@ async function musicNow() {
 $('mc-play').addEventListener('click', async () => {
   if (!mcState && !store.get(musicKey())) return openView('music');
   if (cw) $('cw-video').pause();
+  carryPick = '';
   $('mc-play').disabled = true;
   try { const m = await musicNow(); if (m && !(await m.resume())) openView('music'); }
   finally { $('mc-play').disabled = false; }
@@ -2116,10 +2138,43 @@ function applyHomeOrder(order = store.get(homeKey())) {
     if (!box || !Array.isArray(list)) continue;
     const kids = [...box.children].filter(c => c.dataset.hk);
     const rank = (c) => { const i = list.indexOf(c.dataset.hk); return i < 0 ? 1000 + kids.indexOf(c) : i; }; // new ones go last
-    const end = box.querySelector(':scope > .home-end');
+    const end = box.querySelector(':scope > .home-end, :scope > .apps-more');
     kids.sort((a, b) => rank(a) - rank(b)).forEach(c => box.insertBefore(c, end));
   }
 }
+// Only the 8 apps he opens most on this device show on Home (15 Dec 2026, his ask: tidy Home); All apps shows the rest
+// in place. Which 8: taps on Home's apps, counted per device and person (lair.apps.use:<who>), older taps counting less
+// (half after 30 days); ties keep the Edit Home order. Worked out when Home loads and when Edit Home ends, never while
+// he looks at it, so nothing jumps. Edit Home shows them all.
+const APPS_SHOWN = 8;
+const appsUseKey = () => `lair.apps.use:${whoKey()}`;
+function fitApps() {
+  const box = document.querySelector('#view-home .apps'); const more = $('apps-more'); if (!box || !more) return;
+  const kids = [...box.children].filter(c => c.dataset.hk);
+  kids.forEach(c => c.classList.remove('drawer'));
+  const shown = kids.filter(c => !c.hidden && getComputedStyle(c).display !== 'none');
+  const extra = shown.length - APPS_SHOWN;
+  if (extra < 2) { more.hidden = true; showAllApps(false); return; } // one more app is not worth a button
+  const use = store.get(appsUseKey()) || {}; const now = Date.now();
+  const score = (c) => { const u = use[c.dataset.hk]; return u ? u.n * 0.5 ** ((now - u.at) / 2592e6) : 0; };
+  const top = new Set(shown.map((c, i) => ({ c, i, s: score(c) })).sort((a, b) => b.s - a.s || a.i - b.i).slice(0, APPS_SHOWN).map(x => x.c));
+  shown.forEach(c => c.classList.toggle('drawer', !top.has(c)));
+  more.hidden = false; more.dataset.n = extra; showAllApps(box.classList.contains('all'));
+}
+function showAllApps(on) {
+  const box = document.querySelector('#view-home .apps'); const more = $('apps-more'); if (!box || !more) return;
+  box.classList.toggle('all', on); more.classList.toggle('open', on); more.setAttribute('aria-expanded', String(on));
+  $('apps-more-text').textContent = on ? 'Fewer apps' : `All apps · ${more.dataset.n || ''} more`;
+}
+$('apps-more').addEventListener('click', () => showAllApps(!$('apps-more').classList.contains('open')));
+document.querySelector('#view-home .apps')?.addEventListener('click', (e) => {
+  const a = e.target.closest('.apps > [data-hk]'); if (!a || document.body.classList.contains('h-editing')) return;
+  const use = store.get(appsUseKey()) || {}; const u = use[a.dataset.hk] || { n: 0, at: 0 };
+  const now = Date.now(); use[a.dataset.hk] = { n: u.n * 0.5 ** ((now - (u.at || now)) / 2592e6) + 1, at: now };
+  store.set(appsUseKey(), use);
+});
+window.addEventListener('lair-view', () => showAllApps(false)); // leaving Home folds it back
+window.addEventListener('lair-edit', (e) => { if (!e.detail?.on) setTimeout(fitApps, 0); });
 function loadHomeEdit() {
   import(HOME_EDIT_JS).then(m => m.init({ $, store, showToast, homeKey, homeOrder, homeDefault, applyHomeOrder })).catch(() => {});
 }
@@ -2727,7 +2782,7 @@ function initMusic() {
 }
 
 // ================= Calendar, Whiteboard, Wishlist (their own file, js/desk.js) =================
-const DESK_JS = './desk.js?v=6';
+const DESK_JS = './desk.js?v=7';
 let deskReady = null;
 // one picture or file straight to a folder on the PC, without the upload list
 async function sendFile(file, dir) {
@@ -2800,6 +2855,7 @@ function paintCommsTile(n, inRoom) {
   if (n == null) n = commsN; else commsN = n; // null = the count is not known here, keep the last one
   b.hidden = !n; b.textContent = n > 99 ? '99+' : String(n || '');
   sub.textContent = inRoom?.length ? `${inRoom.slice(0, 2).join(', ')}${inRoom.length > 2 ? ` +${inRoom.length - 2}` : ''} in the voice room` : n ? `${n} new ${n === 1 ? 'message' : 'messages'}` : 'Chat and voice room';
+  sub.classList.toggle('live', !!(n || inRoom?.length));
   $('tile-comms').classList.toggle('live', !!inRoom?.length);
 }
 async function checkComms() {
@@ -2807,7 +2863,7 @@ async function checkComms() {
   commsAsked = Date.now();
   try { const r = await edge('/chat/unread'); paintCommsTile(r.n, r.voice); } catch { /* next time */ }
 }
-const DRIVES_JS = './drives.js?v=4';
+const DRIVES_JS = './drives.js?v=5';
 let drivesReady = null; let drivesMod = null;
 function loadDrives() {
   drivesReady ||= import(DRIVES_JS).then((m) => {
@@ -2821,11 +2877,11 @@ function loadDrives() {
 function paintDrivesTile() {
   if (drivesMod) { drivesMod.paintHome(); return; }
   const sub = $('dr-sub'); if (!sub || isPerson()) return;
-  if (store.get('lair.drive.live')) { sub.textContent = 'A drive is not finished'; return; }
+  if (store.get('lair.drive.live')) { sub.textContent = 'A drive is not finished'; sub.classList.add('live'); return; }
   const list = store.get('lair.drives') || []; if (!list.length) return;
   const now = new Date(); const ym = now.toLocaleDateString('en-CA', { timeZone: tz }).slice(0, 7);
   const km = list.filter((d) => dayKey(d.started).startsWith(ym)).reduce((n, d) => n + d.km, 0);
-  sub.textContent = `${km >= 100 ? Math.round(km) : km.toFixed(1)} km this month`;
+  sub.textContent = `${km >= 100 ? Math.round(km) : km.toFixed(1)} km this month`; sub.classList.toggle('live', km > 0);
 }
 // #drive-start:<car> and #drive-stop, e.g. from his iPhone Shortcut when the car's Bluetooth joins or leaves
 function driveCommand(what, car = '') {
