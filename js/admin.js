@@ -198,6 +198,21 @@ async function drawIcon() {
   $('icon-note').textContent = url ? 'From your picture' : 'The IH icon';
   $('btn-icon-reset').hidden = !url;
   window.siteIcon?.(url);
+  if (url) shrinkIcon(url);
+}
+// Speed check (15 Dec 2026): a 256px icon was about half of what a first visit downloads. Phones use 180px, so an
+// older, bigger icon is made again at 180px once, the first time Settings sees it.
+async function shrinkIcon(url) {
+  try {
+    if (sessionStorage.getItem('lair.icon.shrunk')) return;
+    sessionStorage.setItem('lair.icon.shrunk', '1');
+    const big = await (await fetch(url)).blob();
+    if (big.size < 100_000) return;
+    const png = await squarePng(big, 180);
+    if (png.size >= big.size * 0.85) return;
+    const res = await fetch(`${EDGE}/siteicon`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'image/png' }, body: png });
+    if (res.ok) drawIcon();
+  } catch {}
 }
 function squarePng(file, side = 256) {
   return new Promise((resolve, reject) => {
@@ -219,8 +234,7 @@ $('icon-input').addEventListener('change', async (e) => {
   const file = e.target.files[0]; e.target.value = ''; if (!file) return;
   const btn = $('btn-icon'); btn.disabled = true; btn.textContent = 'Uploading…';
   try {
-    let png = await squarePng(file, 256);
-    if (png.size > 390_000) png = await squarePng(file, 180);
+    const png = await squarePng(file, 180); // the size phones use for a home-screen icon (256 was twice the download)
     const res = await fetch(`${EDGE}/siteicon`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'image/png' }, body: png });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Error ${res.status}`);
     await drawIcon();
