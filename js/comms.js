@@ -8,6 +8,8 @@
 // when nothing is said); in the voice room once a second while connecting, then every three. No notifications.
 let D; // what js/lair.js hands over
 
+// The helper hands out the servers when joining (/voice/ice): Cloudflare's relay (TURN) when its key is set, for networks
+// where two devices cannot reach each other straight. This list is only used when the helper cannot be asked.
 const ICE = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
 const S = { me: null, people: [], voice: [], rooms: new Map(), last: {}, unread: {}, top: 0, cur: '', open: false, days: 30, max: 6, quietSince: 0 };
 let timer = 0; let shown = false; let busy = false;
@@ -239,7 +241,7 @@ function paintVoice() {
   voice.ring();
 }
 const voice = {
-  on: false, joining: false, muted: false, peer: '', stream: null, pcs: new Map(), timer: 0, fastUntil: 0, note: '', ctx: null, meters: new Map(), meterTimer: 0, ice: new Map(), iceTimer: 0,
+  on: false, joining: false, muted: false, peer: '', servers: null, stream: null, pcs: new Map(), timer: 0, fastUntil: 0, note: '', ctx: null, meters: new Map(), meterTimer: 0, ice: new Map(), iceTimer: 0,
   async join() {
     if (this.on || this.joining) return;
     if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) return D.showToast('This browser cannot do voice.', 'error');
@@ -248,6 +250,7 @@ const voice = {
     try { this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }); }
     catch (e) { this.joining = false; try { this.ctx?.close(); } catch { /* gone */ } this.ctx = null; paintVoice(); return D.showToast(e.name === 'NotAllowedError' ? 'The microphone was not allowed. Allow it for this site, then tap Join again.' : 'No microphone was found on this device.', 'error'); }
     this.peer = `v${D.newId().slice(0, 20)}`; this.muted = false; this.note = '';
+    try { const r = await D.edge('/voice/ice'); this.servers = r.servers?.length ? r.servers : ICE; } catch { this.servers = ICE; }
     try {
       const { peers } = await D.edgeJSON('POST', '/voice/join', { peer: this.peer });
       this.on = true; this.joining = false; S.voice = peers; this.fastUntil = Date.now() + 20_000;
@@ -277,7 +280,7 @@ const voice = {
   sig(to, data) { return D.edgeJSON('POST', '/voice/sig', { peer: this.peer, to, data }).catch(() => {}); },
   call(id, offer) {
     this.drop(id);
-    const pc = new RTCPeerConnection({ iceServers: ICE }); this.pcs.set(id, pc);
+    const pc = new RTCPeerConnection({ iceServers: this.servers || ICE }); this.pcs.set(id, pc);
     this.stream.getTracks().forEach(t => pc.addTrack(t, this.stream));
     pc.onicecandidate = (e) => { if (!e.candidate) return; const q = this.ice.get(id) || []; q.push(e.candidate.toJSON()); this.ice.set(id, q); clearTimeout(this.iceTimer); this.iceTimer = setTimeout(() => { for (const [to, list] of this.ice) this.sig(to, { ice: list }); this.ice.clear(); }, 300); };
     pc.ontrack = (e) => {
