@@ -8,6 +8,7 @@
 // Drawn with the Settings page's own styles (css/admin.css).
 const API = 'https://api.ibadhasan.com';
 const VAULT = 'https://vault.ibadhasan.com';
+const HOME = 'https://home.ibadhasan.com:8443'; // the PC's home Wi-Fi door (lair-server lan.js): no 95 MB limit there
 
 // el: where to draw. D: { edge(path, options) -> JSON, pc(path, options) -> JSON (the PC), esc, ago(ms) }. cars: [{ name }]
 export async function mount(el, D, { cars = [], section = '' } = {}) {
@@ -69,22 +70,24 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
       <ol>
         <li>Shortcuts › <b>+</b>, name it <b>Back up to Lair</b>.</li>
         <li>Add <b>Get Network Details</b> (Wi-Fi, <b>Network Name</b>). Add <b>If</b>: Network Details <b>does not have any value</b>; inside it <b>Stop This Shortcut</b>. (So it never uses mobile data.)</li>
-        <li>Add <b>Get Contents of URL</b> with the Since URL below. Tap <b>›</b>, Headers: <b>Authorization</b> = the value below.</li>
+        <li>Add another <b>If</b>: Network Details <b>is</b> your home Wi-Fi's name. Inside it a <b>Text</b> with the Home address below; under <b>Otherwise</b> a <b>Text</b> with the Internet address. After <b>End If</b>, the right address for where you are is the <i>If Result</i>. (At home big videos go straight to the PC over Wi-Fi.)</li>
+        <li>Add <b>Get Contents of URL</b>: the <i>If Result</i>, then the Since path below. Tap <b>›</b>, Headers: <b>Authorization</b> = the value below.</li>
         <li>Add <b>Adjust Date</b>: <b>Subtract</b>, the <i>Contents of URL</i>, <b>seconds</b>, from <b>Current Date</b>.</li>
         <li>Add <b>Find Photos</b>: <b>All Photos</b> where <b>Date Taken is after</b> the <i>Adjusted Date</i>. Sort by <b>Date Taken</b>, <b>Oldest First</b>.</li>
-        <li>Add <b>Repeat with Each</b> (Photos). Inside it, three steps:
+        <li>Add <b>Repeat with Each</b> (Photos). Inside it:
           <br>a. <b>Format Date</b>: Repeat Item › <b>Date Taken</b>, format <b>ISO 8601</b>, <b>Include Time</b> on.
-          <br>b. <b>Get Contents of URL</b>: the Note URL, then Repeat Item › <i>Name</i>, then <code>&amp;taken=</code>, then the <i>Formatted Date</i>. Method <b>POST</b>, the same header.
-          <br>c. <b>Get Contents of URL</b>: the Upload URL, then Repeat Item › <i>Name</i>, then <code>&amp;taken=</code>, then the <i>Formatted Date</i>. Method <b>POST</b>, the same header, Request Body <b>File</b> = Repeat Item.
+          <br>b. <b>Get Contents of URL</b>: the <i>If Result</i>, the Note path, then Repeat Item › <i>Name</i>, then <code>&amp;taken=</code>, then the <i>Formatted Date</i>. Method <b>POST</b>, the same header. (The PC answers <b>send</b>, or <b>skip</b> when it already has it.)
+          <br>c. <b>If</b>: Contents of URL <b>is</b> <code>send</code>. Inside it <b>Get Contents of URL</b>: the <i>If Result</i>, the Upload path, then Repeat Item › <i>Name</i>, then <code>&amp;taken=</code>, then the <i>Formatted Date</i>. Method <b>POST</b>, the same header, Request Body <b>File</b> = Repeat Item.
         </li>
+        <li>Wherever a step says <i>If Result</i>, pick the one from the second If (the address).</li>
       </ol>
-      <section class="group">${copyRow('Since URL', `${VAULT}/api/photos/backup/since?as=seconds`)}${copyRow('Note URL', `${VAULT}/api/photos/backup/expect?name=`)}${copyRow('Upload URL', `${VAULT}/api/photos/backup/upload?name=`)}${copyRow('Authorization', auth)}</section>
+      <section class="group">${copyRow('Home address', HOME, 'only works on your home Wi-Fi')}${copyRow('Internet address', VAULT)}${copyRow('Since path', '/api/photos/backup/since?as=seconds')}${copyRow('Note path', '/api/photos/backup/expect?name=')}${copyRow('Upload path', '/api/photos/backup/upload?name=')}${copyRow('Authorization', auth)}</section>
       <p><b>2. Make it run by itself</b></p>
       <ol>
         <li>Shortcuts › <b>Automation</b> › <b>+</b> › <b>Charger</b> › <b>Is Connected</b> › <b>Run Immediately</b>, and turn <b>Notify When Run</b> off › <b>Next</b> › <b>Run Shortcut</b> › <b>Back up to Lair</b>.</li>
         <li>A second one the same way: <b>App</b> › <b>Camera</b> › <b>Is Closed</b> (only that) › <b>Run Immediately</b> › Run Shortcut › <b>Back up to Lair</b>.</li>
       </ol>
-      <p>You can still run it by hand from Shortcuts. The iPhone gives a run a limited time, so after a busy day it can take a couple of runs to finish; each run picks up where the last stopped. Live Photos arrive as still photos. Videos over about 95 MB can't go this way: they're listed above so you can send them with <a href="/backup">Phone backup</a>.</p>`;
+      <p>You can still run it by hand from Shortcuts. The iPhone gives a run a limited time, so after a busy day it can take a couple of runs to finish; each run picks up where the last stopped. Live Photos arrive as still photos. Videos of any size go at home. Away from home, ones over about 95 MB can't go through the internet: they wait and go by themselves the next time it runs at home (listed above meanwhile).</p>`;
 
     const widget = `${need}<p>A widget for your iPhone's Home Screen: km driven this month, what's next in your Calendar, and whether the PC is on. A tap opens The Lair. It only reads, and iOS decides when it refreshes (about every half hour), so it's light on battery.</p>
       <ol>
@@ -114,7 +117,12 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
       `<div class="row"><span class="meta"><span>${a.checked ? `Last checked ${esc(D.ago(a.checked))}` : 'Not run yet'}</span><small>${a.today ? `${a.today} sent today` : a.last ? `Last sent ${esc(D.ago(a.last))}` : 'Nothing sent yet'}</small></span></div>`,
       `<label class="row field"><span>${a.started ? 'Next run sends photos taken after' : 'The first run sends photos taken after'} ${esc(fmtWhen(a.after))}. To start from another day, pick it:</span><span class="ab-from"><input type="date" id="ab-day" max="${today}" value="${esc(a.after.slice(0, 10))}"><button class="edit" type="button" id="ab-set">Start from this day</button></span></label>`,
     ];
-    if (a.wait.length) rows.push(`<div class="row"><span class="meta"><span>Not sent: ${a.wait.length} ${a.wait.length === 1 ? 'file' : 'files'}</span><small>Too big for the Shortcut, or the run was cut short. Send ${a.wait.length === 1 ? 'it' : 'them'} with <a href="/backup">Phone backup</a>: ${a.wait.slice(0, 8).map((w) => esc(`${w.name}${w.taken ? ` (${fmtWhen(w.taken)})` : ''}`)).join(', ')}${a.wait.length > 8 ? ` and ${a.wait.length - 8} more` : ''}.</small></span><button class="edit" type="button" id="ab-clear">Clear</button></div>`);
+    if (!a.home) rows.push('<div class="row"><span class="meta"><span>Home Wi-Fi lane is off</span><small>Your PC isn\u2019t opening its home Wi-Fi door right now, so at home the Shortcut can\u2019t reach the Home address. Until it\u2019s back, use the Internet address in both Texts.</small></span></div>');
+    const names = (list) => `${list.slice(0, 8).map((w) => esc(`${w.name}${w.taken ? ` (${fmtWhen(w.taken)})` : ''}`)).join(', ')}${list.length > 8 ? ` and ${list.length - 8} more` : ''}`;
+    const files = (n) => `${n} ${n === 1 ? 'file' : 'files'}`;
+    const later = a.home ? a.wait.filter((w) => w.away) : []; const lost = a.wait.filter((w) => !later.includes(w));
+    if (later.length) rows.push(`<div class="row"><span class="meta"><span>Waiting for home Wi-Fi: ${files(later.length)}</span><small>Too big for the internet, or the run was cut short. They go by themselves the next time it runs at home: ${names(later)}.</small></span></div>`);
+    if (lost.length) rows.push(`<div class="row"><span class="meta"><span>Not sent: ${files(lost.length)}</span><small>Too big for the internet, or the run was cut short. Send ${lost.length === 1 ? 'it' : 'them'} with <a href="/backup">Phone backup</a>: ${names(lost)}.</small></span><button class="edit" type="button" id="ab-clear">Clear</button></div>`);
     box.innerHTML = `<section class="group">${rows.join('')}</section>`;
   }
   paint();
