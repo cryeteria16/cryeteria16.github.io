@@ -398,7 +398,7 @@
   function norm(d) { return ((d % 360) + 360) % 360; }
   // website copy: words changed with Edit text keep the look of the words they replace (f: sans/serif/mono, b: bold, i: italic),
   // and a cover (box) can take the colour of the page behind it (c)
-  function copy(m) { return { k: m.k, p: m.p.map(function (q) { return [q[0], q[1]]; }), c: m.c, z: m.z, t: m.t, a: m.a, f: m.f, b: m.b, i: m.i }; }
+  function copy(m) { return { k: m.k, p: m.p.map(function (q) { return [q[0], q[1]]; }), c: m.c, z: m.z, t: m.t, a: m.a, f: m.f, b: m.b, i: m.i, x: m.x }; }
   function famCss(m) { return m.f === 'serif' ? '"Times New Roman", Times, serif' : m.f === 'mono' ? '"Courier New", Courier, monospace' : 'Helvetica, Arial, sans-serif'; }
   function fontCss(m, px) { return (m.i ? 'italic ' : '') + (m.b ? 'bold ' : '') + px + 'px ' + famCss(m); }
 
@@ -421,7 +421,10 @@
   function paint(cx, marks, F, skip) {
     (marks || []).forEach(function (m, i) {
       if (i === skip) return;
-      if (m.k === 'box' || m.k === 'hl') {
+      if (m.k === 'cut') {                                          // a picture taken out: the page shows white there
+        var c0 = F.toSheet(m.p[0]), c1 = F.toSheet(m.p[1]);
+        cx.save(); cx.fillStyle = '#ffffff'; cx.fillRect(Math.min(c0[0], c1[0]), Math.min(c0[1], c1[1]), Math.abs(c0[0] - c1[0]), Math.abs(c0[1] - c1[1])); cx.restore();
+      } else if (m.k === 'box' || m.k === 'hl') {
         var a = F.toSheet(m.p[0]), b = F.toSheet(m.p[1]);
         cx.save();
         if (m.k === 'hl') { cx.globalAlpha = 0.4; cx.globalCompositeOperation = 'multiply'; cx.fillStyle = '#FFE600'; } else cx.fillStyle = m.c || '#ffffff';
@@ -462,6 +465,7 @@
     var chain = Promise.resolve();
     marks.forEach(function (m) {
       chain = chain.then(function () {
+        if (m.k === 'cut') return;                                  // taken out of the page itself before it was added (cutOut)
         if (m.k === 'box' || m.k === 'hl') {
           var a = F.toSheet(m.p[0]), b = F.toSheet(m.p[1]);
           var o = { x: Math.min(a[0], b[0]), y: A4H - Math.max(a[1], b[1]), width: Math.abs(a[0] - b[0]), height: Math.abs(a[1] - b[1]) };
@@ -501,6 +505,136 @@
     return chain;
   }
 
+  /* ---------- pictures inside a PDF page: Remove picture (15 Dec 2026) ----------
+     The page's drawing instructions are read with pdf-lib. Every picture drawn (an image, a picture written into the page,
+     or one inside a drawn group) gets a number in drawing order and its box on the page. Removing one takes its drawing
+     instruction out of a copy of the page made for the download: the picture is really gone from the file, not covered.
+     The same walk finds the pictures (editor) and removes them (download), so the numbers always agree. */
+  var WS = ' \t\r\n\f\0', DELIM = '()<>[]{}/%';
+  function lex(s) {
+    var i = 0, n = s.length, out = [];
+    function ws() { while (i < n) { var c = s[i]; if (WS.indexOf(c) > -1) i++; else if (c === '%') { while (i < n && s[i] !== '\n' && s[i] !== '\r') i++; } else break; } }
+    while (true) {
+      ws(); if (i >= n) break;
+      var a = i, c = s[i];
+      if (c === '(') {                                              // a string: brackets may nest, \ escapes
+        var depth = 0;
+        for (; i < n; i++) { var d = s[i]; if (d === '\\') { i++; continue; } if (d === '(') depth++; else if (d === ')' && !--depth) { i++; break; } }
+        out.push({ t: 'x', a: a, b: i });
+      } else if (c === '<' && s[i + 1] === '<') { i += 2; out.push({ t: '<<', a: a, b: i }); }
+      else if (c === '>' && s[i + 1] === '>') { i += 2; out.push({ t: '>>', a: a, b: i }); }
+      else if (c === '<') { while (i < n && s[i] !== '>') i++; i++; out.push({ t: 'x', a: a, b: i }); }
+      else if (c === '[' || c === ']' || c === '{' || c === '}') { i++; out.push({ t: c, a: a, b: i }); }
+      else if (c === '/') { i++; while (i < n && WS.indexOf(s[i]) < 0 && DELIM.indexOf(s[i]) < 0) i++; out.push({ t: 'n', v: s.slice(a + 1, i), a: a, b: i }); }
+      else {
+        while (i < n && WS.indexOf(s[i]) < 0 && DELIM.indexOf(s[i]) < 0) i++;
+        if (i === a) { i++; continue; }                              // a stray ) or >
+        var w = s.slice(a, i);
+        if (/^[+-]?(\d+\.?\d*|\.\d+)$/.test(w)) out.push({ t: '#', v: parseFloat(w), a: a, b: i });
+        else {
+          out.push({ t: 'o', v: w, a: a, b: i });
+          if (w === 'ID') {                                          // a picture written into the page: its bytes run to EI
+            var re = /[\s\0]EI(?=[\s\0]|$)/g; re.lastIndex = i + 1;
+            var m = re.exec(s), e = m ? m.index + m[0].length : n;
+            out.push({ t: 'o', v: 'EI', a: m ? m.index + 1 : n, b: e }); i = e;
+          }
+        }
+      }
+    }
+    return out;
+  }
+  function mul(m, c) { return [m[0] * c[0] + m[1] * c[2], m[0] * c[1] + m[1] * c[3], m[2] * c[0] + m[3] * c[2], m[2] * c[1] + m[3] * c[3], m[4] * c[0] + m[5] * c[2] + c[4], m[4] * c[1] + m[5] * c[3] + c[5]]; }
+  function streamText(L, st) {
+    var b = st instanceof L.PDFRawStream ? L.decodePDFRawStream(st).decode() : st.getContents ? st.getContents() : st.getUnencodedContents();
+    var s = ''; for (var i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
+    return s;
+  }
+  function textBytes(s) { var b = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 255; return b; }
+  function dictOf(L, x) { return x instanceof L.PDFDict ? x : x && x.dict instanceof L.PDFDict ? x.dict : null; }
+  // walks one set of drawing instructions; C.list gets every picture, C.cut (numbers) says which to take out.
+  // Returns the changed instructions, or null when nothing in them changed.
+  function walk(L, C, s, res, ctm, depth) {
+    var T = lex(s), st = [], args = [], cuts = [], xo = null, i, k;
+    function xobj(name) {
+      if (!xo) { var r = res && res.lookup(L.PDFName.of('XObject')); xo = r instanceof L.PDFDict ? r : false; }
+      if (!xo) return null;
+      var ref = xo.get(L.PDFName.of(name)), o = ref && C.doc.context.lookup(ref);
+      return o && o.dict ? { ref: ref, o: o, sub: String(o.dict.get(L.PDFName.of('Subtype'))) } : null;
+    }
+    function found(a, b) {
+      var c = [[0, 0], [1, 0], [0, 1], [1, 1]].map(function (p) { return [p[0] * ctm[0] + p[1] * ctm[2] + ctm[4], p[0] * ctm[1] + p[1] * ctm[3] + ctm[5]]; });
+      var no = C.list.length;
+      C.list.push({ no: no, x0: Math.min.apply(null, c.map(function (q) { return q[0]; })), x1: Math.max.apply(null, c.map(function (q) { return q[0]; })),
+        y0: Math.min.apply(null, c.map(function (q) { return q[1]; })), y1: Math.max.apply(null, c.map(function (q) { return q[1]; })) });
+      if (C.cut && C.cut.indexOf(no) > -1) { cuts.push([a, b, '']); return true; }
+    }
+    for (i = 0; i < T.length; i++) {
+      var t = T[i];
+      if (t.t !== 'o') { args.push(t); continue; }
+      var op = t.v;
+      if (op === 'q') st.push(ctm);
+      else if (op === 'Q') { if (st.length) ctm = st.pop(); }
+      else if (op === 'cm' && args.length >= 6) { var v = args.slice(-6).map(function (x) { return x.v; }); if (v.every(function (x) { return typeof x === 'number'; })) ctm = mul(v, ctm); }
+      else if (op === 'BI') { for (k = i + 1; k < T.length && !(T[k].t === 'o' && T[k].v === 'EI'); k++); found(t.a, (T[k] || t).b); i = k; }
+      else if (op === 'Do' && args.length && args[args.length - 1].t === 'n') {
+        var nm = args[args.length - 1], x = xobj(nm.v);
+        if (x && C.used) C.used.push([xo, nm.v]);
+        if (x && x.sub === '/Image') { if (found(nm.a, t.b)) C.gone.push([xo, nm.v]); }
+        else if (x && x.sub === '/Form' && depth < 8 && x.o.dict) {
+          var mx = x.o.dict.lookup(L.PDFName.of('Matrix')), M = [1, 0, 0, 1, 0, 0];
+          if (mx instanceof L.PDFArray && mx.size() === 6) M = mx.asArray().map(function (q) { var o = C.doc.context.lookup(q); return o && o.asNumber ? o.asNumber() : 0; });
+          var fr = x.o.dict.lookup(L.PDFName.of('Resources')), inner = walk(L, C, streamText(L, x.o), fr instanceof L.PDFDict ? fr : res, mul(M, ctm), depth + 1);
+          if (inner !== null) {                                     // a copy of the group without the picture, under a new name
+            var d2 = x.o.dict.clone(C.doc.context); d2.delete(L.PDFName.of('Filter')); d2.delete(L.PDFName.of('DecodeParms')); d2.delete(L.PDFName.of('Length'));
+            var copyRef = C.doc.context.register(L.PDFRawStream.of(d2, textBytes(inner)));
+            var nn = 'PTEcut' + (C.seq = (C.seq || 0) + 1);
+            xo.set(L.PDFName.of(nn), copyRef);
+            cuts.push([nm.a, nm.b, '/' + nn]); C.gone.push([xo, nm.v]);
+          }
+        }
+      }
+      args = [];
+    }
+    if (!cuts.length) return null;
+    var out = '', at = 0;
+    cuts.forEach(function (c) { out += s.slice(at, c[0]) + (c[2] || ' '); at = c[1]; });
+    return out + s.slice(at);
+  }
+  function pageText(L, page) {
+    var c = page.node.Contents(), parts = [];
+    if (!c) return '';
+    if (c instanceof L.PDFArray) c.asArray().forEach(function (r) { var o = page.doc.context.lookup(r); if (o) parts.push(streamText(L, o)); });
+    else parts.push(streamText(L, c));
+    return parts.join('\n');
+  }
+  // the pictures on page n of a pdf-lib document, each with its box in the page's own frame (0..1 across and down as seen)
+  function pics(L, doc, n) {
+    var page = doc.getPage(n), C = { doc: doc, list: [] };
+    walk(L, C, pageText(L, page), page.node.Resources(), [1, 0, 0, 1, 0, 0], 0);
+    var b = page.getCropBox(), r = (((page.getRotation().angle || 0) % 360) + 360) % 360;
+    var x0 = b.x, y0 = b.y, x1 = b.x + b.width, y1 = b.y + b.height, sw = r % 180 ? b.height : b.width, sh = r % 180 ? b.width : b.height;
+    function seen(x, y) { return r === 90 ? [(y - y0) / sw, (x - x0) / sh] : r === 180 ? [(x1 - x) / sw, (y - y0) / sh] : r === 270 ? [(y1 - y) / sw, (x1 - x) / sh] : [(x - x0) / sw, (y1 - y) / sh]; }
+    return C.list.map(function (p) {
+      var a = seen(p.x0, p.y0), c = seen(p.x1, p.y1), u0 = Math.max(0, Math.min(a[0], c[0])), u1 = Math.min(1, Math.max(a[0], c[0])), v0 = Math.max(0, Math.min(a[1], c[1])), v1 = Math.min(1, Math.max(a[1], c[1]));
+      return { no: p.no, box: [u0, v0, u1, v1], w: (u1 - u0) * sw, h: (v1 - v0) * sh };
+    }).filter(function (p) { return p.w >= 6 && p.h >= 6; });       // tiny dots and lines are left out of the list
+  }
+  // the numbers of the pictures taken out of a page (marks of kind 'cut'), as a key: '' when none
+  function cutList(marks) { return (marks || []).filter(function (m) { return m.k === 'cut'; }).map(function (m) { return m.x; }).sort(function (a, b) { return a - b; }); }
+  function cutKey(t) { var c = cutList(t && t.marks); return c.length ? '#cut' + t.n + ':' + c.join(',') : ''; }
+  // takes the pictures out of the page (its own copy of the PDF, loaded for this page only)
+  function cutOut(L, doc, page, marks) {
+    var cut = cutList(marks);
+    if (!cut.length) return;
+    var C = { doc: doc, list: [], cut: cut, gone: [] }, s = walk(L, C, pageText(L, page), page.node.Resources(), [1, 0, 0, 1, 0, 0], 0);
+    if (s === null) return;
+    // pictures (and old groups) no longer drawn anywhere on the page leave its resources, so their data is not in the download
+    var U = { doc: doc, list: [], used: [] };
+    walk(L, U, s, page.node.Resources(), [1, 0, 0, 1, 0, 0], 0);
+    C.gone.forEach(function (g) { if (!U.used.some(function (u) { return u[0] === g[0] && u[1] === g[1]; })) g[0].delete(L.PDFName.of(g[1])); });
+    page.node.set(L.PDFName.of('Contents'), doc.context.register(doc.context.flateStream ? doc.context.flateStream(textBytes(s)) : L.PDFRawStream.of(doc.context.obj({}), textBytes(s))));
+  }
+
   /* ---------- the editor ---------- */
   var E = null;
   var TOOLS = [
@@ -509,7 +643,8 @@
     { k: 'text', label: 'Text', hint: 'Tap where the words should go, then type. Tap words you added to change them.', ic: '<path d="M5 6V4h14v2"/><path d="M12 4v16"/><path d="M9 20h6"/>' },
     { k: 'pen', label: 'Draw', hint: 'Draw with your finger or the mouse, for example a signature or a tick.', ic: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>' },
     { k: 'hl', label: 'Highlight', hint: 'Drag over the part you want to highlight in yellow.', ic: '<path d="M9 11l-5 5v4h4l5-5"/><path d="M13 7l4 4"/><path d="M15 5l4 4-8 8-4-4z"/>' },
-    { k: 'box', label: 'Cover', hint: 'Drag over something to cover it in white, then write over it with Text. It is hidden on the page, not removed from the file.', ic: '<rect x="4" y="6" width="16" height="12" rx="1.5"/><path d="M4 18L20 6"/>' }
+    { k: 'box', label: 'Cover', hint: 'Drag over something to cover it in white, then write over it with Text. It is hidden on the page, not removed from the file.', ic: '<rect x="4" y="6" width="16" height="12" rx="1.5"/><path d="M4 18L20 6"/>' },
+    { k: 'pic', label: 'Remove picture', hint: 'Tap a picture (dashed outline) to take it out of the PDF. Tap the empty space again to bring it back.', ic: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="M21 16l-5-5-8 8"/><path d="M4 4l16 16"/>' }
   ];
   function svg(d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; }
 
@@ -630,6 +765,16 @@
       E.lines.forEach(function (s) { if (covered(s)) return; var r = lineBox(s); cx.strokeRect(r[0], r[1], r[2] - r[0], r[3] - r[1]); });
       cx.restore();
     }
+    if (E.tool === 'pic' && E.pics) {                                 // the pictures that can be taken out: a dashed outline
+      cx.save(); cx.lineWidth = 1.5; cx.setLineDash([6, 4]);
+      E.pics.forEach(function (p) {
+        var r = picBox(p), gone = cutAt(p.no) > -1;
+        cx.strokeStyle = gone ? 'rgba(214,40,40,.9)' : 'rgba(42,107,224,.85)';
+        cx.strokeRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
+        if (gone && r[2] - r[0] > 70 && r[3] - r[1] > 22) { cx.setLineDash([]); cx.fillStyle = 'rgba(214,40,40,.9)'; cx.font = '600 12px Helvetica, Arial, sans-serif'; cx.fillText('Removed', r[0] + 6, r[1] + 16); cx.setLineDash([6, 4]); }
+      });
+      cx.restore();
+    }
     var d = E.drag;
     if (d && d.cur) paint(cx, [d.cur], F);
     if (E.sel > -1 && E.sel !== E.editing && E.marks[E.sel]) {
@@ -657,6 +802,7 @@
   }
   function hit(x, y) {
     for (var i = E.marks.length - 1; i >= 0; i--) {
+      if (E.marks[i].k === 'cut') continue;                         // a removed picture is brought back with its own tool, not moved
       var b = bounds(E.marks[i]);
       if (x >= b[0] - 8 && x <= b[2] + 8 && y >= b[1] - 8 && y <= b[3] + 8) return i;
     }
@@ -680,7 +826,12 @@
     E.el.querySelector('[data-pte="undo"]').disabled = !E.undo.length;
     E.el.querySelector('[data-pte="del"]').disabled = !m;
     E.el.querySelector('.pte-hint').textContent = TOOLS.filter(function (x) { return x.k === E.tool; })[0].hint;
-    E.cv.style.cursor = E.tool === 'move' ? 'default' : E.tool === 'text' ? 'text' : 'crosshair';
+    E.cv.style.cursor = E.tool === 'move' ? 'default' : E.tool === 'text' ? 'text' : E.tool === 'pic' ? 'pointer' : 'crosshair';
+    if (E.tool === 'pic') {
+      loadPics();
+      var pn = E.picNote || (E.picMiss ? 'Tap inside a dashed outline.' : '');
+      if (pn) E.el.querySelector('.pte-hint').textContent = pn;
+    } else E.picMiss = false;
     if (E.tool === 'edit') {
       loadLines();
       var note = E.lineNote || (E.lineMiss ? 'Tap right on the words with a dotted outline.' : '');
@@ -729,6 +880,8 @@
       if (h > -1) E.drag = { k: 'move', last: p, moved: false };
     } else if (E.tool === 'edit') {
       editLine(p); return;
+    } else if (E.tool === 'pic') {
+      pickPic(p); return;
     } else if (E.tool === 'text') {
       h = hit(p[0], p[1]);
       if (h > -1 && E.marks[h].k === 'text') { editText(h); return; }
@@ -770,6 +923,47 @@
       var a = F.toSheet(d.cur.p[0]), b = F.toSheet(d.cur.p[1]);
       if (Math.abs(a[0] - b[0]) > 4 && Math.abs(a[1] - b[1]) > 4) { keep(); E.marks.push(d.cur); }
     }
+    bar(); draw();
+  }
+
+  /* ---- Remove picture: the pictures of a PDF page, found with pdf-lib (pics), taken out at download (cutOut) ---- */
+  function loadPics() {
+    if (!E || E.pics || E.picBusy) return;
+    var me = E, it = E.t.it, H = window.PTE.host;
+    if (it.kind === 'image') { E.pics = []; E.picNote = 'This whole page is one picture. To leave it out, delete the page with the bin on its tile, or use Cover.'; return; }
+    if (!H.lib) { E.pics = []; E.picNote = 'Pictures cannot be removed here. Use Cover to hide one instead.'; return; }
+    E.picBusy = true; E.picNote = 'Finding the pictures on this page...';
+    H.lib().then(function (L) {
+      if (!it.pl) it.pl = L.PDFDocument.load(it.bytes, { updateMetadata: false });
+      return it.pl.then(function (doc) { return pics(L, doc, me.t.n); });
+    }).then(function (list) {
+      if (E !== me) return;
+      E.picBusy = false; E.pics = list;
+      E.picNote = list.length ? '' : 'No pictures were found on this page (it may be a scan: then the whole page is one picture). Use Cover to hide part of it.';
+      bar(); draw();
+    }).catch(function () {
+      if (E !== me) return;
+      E.picBusy = false; E.pics = []; E.picNote = 'Could not read the pictures on this page. Use Cover to hide one instead.'; bar(); draw();
+    });
+  }
+  function picBox(p) {
+    var a = E.F.toSheet([p.box[0], p.box[1]]), b = E.F.toSheet([p.box[2], p.box[3]]);
+    return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+  }
+  function cutAt(no) { for (var i = 0; i < E.marks.length; i++) if (E.marks[i].k === 'cut' && E.marks[i].x === no) return i; return -1; }
+  function pickPic(p) {
+    if (!E.pics) { bar(); return; }
+    var best = null;
+    E.pics.forEach(function (q) {
+      var r = picBox(q);
+      if (p[0] >= r[0] - 3 && p[0] <= r[2] + 3 && p[1] >= r[1] - 3 && p[1] <= r[3] + 3) { var ar = (r[2] - r[0]) * (r[3] - r[1]); if (!best || ar < best.ar) best = { q: q, ar: ar }; }
+    });
+    if (!best) { E.picMiss = true; bar(); draw(); return; }
+    E.picMiss = false; E.sel = -1;
+    var at = cutAt(best.q.no), b = best.q.box;
+    keep();
+    if (at > -1) E.marks.splice(at, 1);
+    else E.marks.push({ k: 'cut', x: best.q.no, p: [[b[0], b[1]], [b[2], b[3]]] });
     bar(); draw();
   }
 
@@ -896,7 +1090,7 @@
     E.pend = { m: m, orig: s.text, dirty: dirty };
     editText(E.marks.length - 1);
   }
-  window.PTE = { frame: frame, paint: paint, stamp: stamp, open: open, host: null };
+  window.PTE = { frame: frame, paint: paint, stamp: stamp, open: open, pics: pics, cutKey: cutKey, cutOut: cutOut, host: null };
 })();
 
 /* Website copy only: Save as Word, and the reading of a page's words that Edit text in editor.js uses.
@@ -1732,7 +1926,7 @@
     note.className = 'pg-note' + (j.pgWarn ? ' warn' : '');
     note.textContent = j.pgWarn
       ? 'The page pictures could not be drawn (the preview tool needs the internet). You can still drag, turn and delete pages by their numbers.'
-      : 'Drag a page to move it. The buttons on a page turn, copy or delete it, and the pen lets you write or draw on it. The order here is the order of the PDF.';
+      : 'Drag a page to move it. The buttons on a page turn, copy or delete it, and the pen lets you write or draw on it or remove pictures from it. The order here is the order of the PDF.';
   }
   var thumbQ = Promise.resolve();
   function wantThumbs(j) {
@@ -2064,10 +2258,10 @@
               var ip = imgs[pk] || (imgs[pk] = imageBytes(it, L, out, Number(S.maxImageSide) || 2400));
               return ip.then(function (im) { place(out, L, im, true, im.width, im.height, t.rot || 0); return window.PTE.stamp(L, out, t.marks, im.width, im.height, t.rot || 0, S); });
             }
-            var dp = docs[pk] || (docs[pk] = L.PDFDocument.load(it.bytes, { updateMetadata: false }));
+            var ck = window.PTE.cutKey(t), dp = docs[pk + ck] || (docs[pk + ck] = L.PDFDocument.load(it.bytes, { updateMetadata: false }));
             return dp.then(function (src) {
-              var page = src.getPage(t.n), ek = pk + ':' + t.n, ep = embs[ek];
-              if (!ep) { var b = page.getCropBox(); ep = embs[ek] = out.embedPage(page, { left: b.x, bottom: b.y, right: b.x + b.width, top: b.y + b.height }); }
+              var page = src.getPage(t.n), ek = pk + ck + ':' + t.n, ep = embs[ek];
+              if (!ep) { if (ck) window.PTE.cutOut(L, src, page, t.marks); var b = page.getCropBox(); ep = embs[ek] = out.embedPage(page, { left: b.x, bottom: b.y, right: b.x + b.width, top: b.y + b.height }); }
               return ep.then(function (e) { var pr = (((page.getRotation().angle || 0) % 360) + 360) % 360; place(out, L, e, false, e.width, e.height, (pr + (t.rot || 0)) % 360); return window.PTE.stamp(L, out, t.marks, pr % 180 ? e.height : e.width, pr % 180 ? e.width : e.height, t.rot || 0, S); });
             });
           });
@@ -2302,7 +2496,7 @@
   }
 
   function refreshBox() {}
-  window.PTE.host = { pjs: pjs, cfg: cfg, compose: compose, pushUndo: pushUndo, paintTile: paintTile, paintMeta: paintMeta, touch: touch };
+  window.PTE.host = { pjs: pjs, lib: lib, cfg: cfg, compose: compose, pushUndo: pushUndo, paintTile: paintTile, paintMeta: paintMeta, touch: touch };
   showPage(true); opened();
 })();
 </script>
