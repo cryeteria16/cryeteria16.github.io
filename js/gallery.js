@@ -1,9 +1,9 @@
 // Gallery extras (13 Dec 2026, his asks after his iCloud library of 59,000 photos moved in): filter buttons
-// (All, Photos, Videos, Screenshots), a year strip down the side like the iPhone's Photos app, and Folders: the
+// (All, Photos, Videos, Screenshots), a row of year chips (15 Dec 2026; a year strip down the side until then), and Folders: the
 // folders of the Gallery as a tree, each with who it is shared with, and Hidden (a folder named Hidden in Photos
 // that only he sees). Loaded by lair.js the first time the Gallery opens. PC side: lair-server photos.js
 // (/api/photos/list and /months take ?kind= ?dir= ?view=hidden, /api/photos/folders). An older PC ignores them.
-let D; let level = 'all'; let dens = 1; let cardsToken = 0; let years = []; let months = []; let scrubKey = ''; let folder = { dir: '', hidden: false };
+let D; let level = 'all'; let dens = 1; let cardsToken = 0; let years = []; let months = []; let scrubKey = ''; let folder = { dir: '', hidden: false }; let shownYear = '';
 
 const KINDS = [['', 'All'], ['photo', 'Photos'], ['video', 'Videos'], ['shot', 'Screenshots']];
 const TOP = { Backups: 'Phone backups' };
@@ -22,26 +22,45 @@ export function init(deps) {
     window.scrollTo(0, 0);
   });
   initZoom(box);
-  const s = D.$('ph-scrub');
-  let dragging = false;
-  const yearAt = (y) => { const els = [...s.querySelectorAll('[data-y]')]; return els.find((el) => { const r = el.getBoundingClientRect(); return y >= r.top && y < r.bottom; }) || (els.length && y < els[0].getBoundingClientRect().top ? els[0] : els[els.length - 1]); };
-  const mark = (el) => { s.querySelectorAll('.on').forEach((x) => x.classList.remove('on')); if (el) { el.classList.add('on'); const b = D.$('ph-scrub-tip'); b.textContent = el.dataset.y; b.style.top = `${el.getBoundingClientRect().top + el.offsetHeight / 2}px`; b.hidden = false; } };
-  s.addEventListener('pointerdown', (e) => { dragging = true; s.setPointerCapture?.(e.pointerId); mark(yearAt(e.clientY)); e.preventDefault(); });
-  s.addEventListener('pointermove', (e) => { if (dragging) mark(yearAt(e.clientY)); });
-  const end = (e) => {
-    if (!dragging) return; dragging = false; D.$('ph-scrub-tip').hidden = true;
-    const el = e.type === 'pointerup' ? yearAt(e.clientY) : null; if (!el) return mark(null);
-    const first = months.find((m) => m.ym.startsWith(el.dataset.y)); if (!first) return;
-    if (D.ph.cards) { mark(el); document.getElementById(`phy-${el.dataset.y}`)?.scrollIntoView({ block: 'start' }); return; }
+  const row = D.$('ph-years');
+  row.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-y]'); if (!b) return;
+    const y = b.dataset.y; const first = months.find((m) => m.ym.startsWith(y)); if (!first) return;
+    markYear(y, true);
+    if (D.ph.cards) { document.getElementById(`phy-${y}`)?.scrollIntoView({ block: 'start' }); return; }
     D.setFrom(first.ym === months[0].ym ? '' : first.ym); D.reload(); window.scrollTo(0, 0);
-  };
-  s.addEventListener('pointerup', end); s.addEventListener('pointercancel', end);
+  });
+  // the chip follows the year at the top of the screen while scrolling (looked up once per frame at most)
+  let ticking = false;
+  window.addEventListener('scroll', () => {
+    if (ticking || row.hidden || !row.offsetParent) return; ticking = true;
+    requestAnimationFrame(() => { ticking = false; const y = yearOnScreen(); if (y) markYear(y); });
+  }, { passive: true });
 }
 
-// ---------- the year strip ----------
-// Asked for again only when what is shown changes (filter, folder, Hidden), never while scrolling.
+// ---------- the year chips (15 Dec 2026, his pick) ----------
+// The years with photos, newest first, in a row under the filters; a tap goes to that year (the Library starts at its
+// newest month; in Months it scrolls to the year). Asked for again only when what is shown changes (filter, folder,
+// Hidden), never while scrolling. Hidden in Years, where every card is a year already.
+function markYear(y, byHand = false) {
+  if (!y || (y === shownYear && !byHand)) return;
+  shownYear = y;
+  const row = D.$('ph-years'); let on = null;
+  row.querySelectorAll('[data-y]').forEach((b) => { const is = b.dataset.y === y; b.classList.toggle('on', is); b.setAttribute('aria-pressed', is); if (is) on = b; });
+  if (!on) return;
+  const l = on.offsetLeft; const r = l + on.offsetWidth; // keep the chip in sight without moving the page
+  if (l < row.scrollLeft || r > row.scrollLeft + row.clientWidth) row.scrollTo({ left: Math.max(0, l - 24), behavior: byHand ? 'smooth' : 'auto' });
+}
+function yearOnScreen() {
+  const line = 150;
+  const heads = D.ph.cards ? [...document.querySelectorAll('#ph-levels .phc-y')] : [...document.querySelectorAll('#photos-grid .ph-grid[data-month]')];
+  let y = '';
+  for (const el of heads) { if (el.getBoundingClientRect().top > line) break; y = (D.ph.cards ? el.id.replace('phy-', '') : el.dataset.month).slice(0, 4); }
+  if (!y && heads[0]) y = (D.ph.cards ? heads[0].id.replace('phy-', '') : heads[0].dataset.month).slice(0, 4);
+  return /^\d{4}$/.test(y) ? y : '';
+}
 export async function scrub(show) {
-  const s = D.$('ph-scrub');
+  const s = D.$('ph-years');
   if (!show) { s.hidden = true; scrubKey = ''; return; }
   const q = D.query(); const key = q.toString();
   if (key !== scrubKey) {
@@ -49,11 +68,11 @@ export async function scrub(show) {
     try { months = (await D.api(`/api/photos/months?${q}`)).months || []; } catch { months = []; }
     if (key !== scrubKey) return;
     years = [...new Set(months.map((m) => m.ym.slice(0, 4)).filter((y) => /^\d{4}$/.test(y)))];
-    s.innerHTML = years.map((y) => `<span data-y="${y}">${y}</span>`).join('');
+    s.innerHTML = years.map((y) => `<button type="button" class="pill-btn" data-y="${y}" aria-pressed="false">${y}</button>`).join('');
+    shownYear = '';
   }
-  s.hidden = true; // the year strip was taken out (15 Dec 2026, his ask); the months still feed the Years and Months cards
-  const from = D.from(); const cur = (from || months[0]?.ym || '').slice(0, 4);
-  s.querySelectorAll('[data-y]').forEach((el) => el.classList.toggle('on', el.dataset.y === cur));
+  s.hidden = years.length < 2 || level === 'years';
+  const from = D.from(); markYear((from || months[0]?.ym || '').slice(0, 4), true);
 }
 
 // ---------- zoom: Years, Months, Days, All (13 Dec 2026, his ask: "add zoom to the gallery ... more like the photos app on iphone") ----------
@@ -91,7 +110,7 @@ async function drawCards(year = '') {
   if (!box.innerHTML) box.innerHTML = '<p class="ph-empty">Loading…</p>';
   await scrub(true);
   if (mine !== cardsToken || !D.ph.cards) return;
-  D.$('ph-scrub').hidden = true;
+  D.$('ph-years').hidden = level === 'years' || years.length < 2;
   const ms = months.filter((m) => /^\d{4}-\d{2}$/.test(m.ym));
   if (!ms.length) { box.innerHTML = '<p class="ph-empty">Nothing here.</p>'; return; }
   const pic = (m, big) => (m && (m.big || m.cover) ? `<img src="${D.esc(D.PC + ((big ? m.big : m.cover) || m.cover || m.big))}" alt="" loading="lazy" decoding="async">` : '');
