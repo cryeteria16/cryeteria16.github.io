@@ -3,11 +3,13 @@
 // iPhone does with The Lair, kept by the helper (doc 'drivekey'): Overland (drives in the background), one Shortcut per
 // car (its Bluetooth names the car), Share to The Lair (the share sheet), the photo backup Shortcut, and a Home Screen
 // widget (the free Scriptable app). The owner can see the key again here, switch it off or make a new one.
+// Photo backup runs by itself (15 Dec 2026, his ask: "my camera roll on iphone is automatically backed up"): two
+// automations (charger connected, Camera closed) run the Shortcut; the PC keeps where it got to (/api/photos/backup/auto).
 // Drawn with the Settings page's own styles (css/admin.css).
 const API = 'https://api.ibadhasan.com';
 const VAULT = 'https://vault.ibadhasan.com';
 
-// el: where to draw. D: { edge(path, options) -> JSON, esc, ago(ms) }. cars: [{ name }]
+// el: where to draw. D: { edge(path, options) -> JSON, pc(path, options) -> JSON (the PC), esc, ago(ms) }. cars: [{ name }]
 export async function mount(el, D, { cars = [], section = '' } = {}) {
   el.innerHTML = '<p class="note">Checking…</p>';
   let k = { on: false };
@@ -61,18 +63,28 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
       <section class="group">${copyRow('Clipboard URL', `${API}/phone/note?to=clipboard`)}${copyRow('Vault URL', `${VAULT}/api/phone/file?name=`)}${copyRow('Authorization', auth)}</section>
       <p>Then in any app: Share › <b>The Lair</b> › pick where. Clipboard works with the PC off.</p>`;
 
-    const backup = `${need}<p>A one-tap Shortcut that sends every photo taken since its last run to your PC, into Photos › iPhone › its month, at full quality. Ones already there are skipped. Your PC needs to be on.</p>
+    const backup = `${need}<p>New photos and videos go to your PC by themselves, into Photos › iPhone › their month, at full quality: whenever you plug in to charge and whenever you close the Camera, on Wi-Fi only. Your PC remembers where it got to, so if it was off, the next time catches up. Ones already there are skipped.</p>
+      <div id="ab-status" class="ab-status"></div>
+      <p><b>1. The Shortcut</b></p>
       <ol>
         <li>Shortcuts › <b>+</b>, name it <b>Back up to Lair</b>.</li>
-        <li>Add <b>Get Contents of URL</b> with the Since URL below. Show More, Headers: <b>Authorization</b> = the value below.</li>
-        <li>Add <b>Get Dates from Input</b> (input: Contents of URL).</li>
-        <li>Add <b>Find Photos</b> with the filter <b>Date Taken is after</b> the <i>Dates</i> variable, sorted by Date Taken.</li>
-        <li>Add <b>Repeat with Each</b> (Photos). Inside it: <b>Format Date</b> (Repeat Item's Date Taken, <b>ISO 8601</b>, include time), then <b>Get Contents of URL</b> with the Upload URL, then Repeat Item's <i>Name</i>, then <code>&amp;taken=</code>, then the Formatted Date. Method <b>POST</b>, the same header, Request Body <b>File</b> = Repeat Item.</li>
-        <li>After the repeat: <b>Get Contents of URL</b> with the Finish URL, method <b>POST</b>, the same header.</li>
-        <li>Add <b>Show Notification</b> "Backed up to The Lair". Then share › <b>Add to Home Screen</b>.</li>
+        <li>Add <b>Get Network Details</b> (Wi-Fi, <b>Network Name</b>). Add <b>If</b>: Network Details <b>does not have any value</b>; inside it <b>Stop This Shortcut</b>. (So it never uses mobile data.)</li>
+        <li>Add <b>Get Contents of URL</b> with the Since URL below. Tap <b>›</b>, Headers: <b>Authorization</b> = the value below.</li>
+        <li>Add <b>Adjust Date</b>: <b>Subtract</b>, the <i>Contents of URL</i>, <b>seconds</b>, from <b>Current Date</b>.</li>
+        <li>Add <b>Find Photos</b>: <b>All Photos</b> where <b>Date Taken is after</b> the <i>Adjusted Date</i>. Sort by <b>Date Taken</b>, <b>Oldest First</b>.</li>
+        <li>Add <b>Repeat with Each</b> (Photos). Inside it, three steps:
+          <br>a. <b>Format Date</b>: Repeat Item › <b>Date Taken</b>, format <b>ISO 8601</b>, <b>Include Time</b> on.
+          <br>b. <b>Get Contents of URL</b>: the Note URL, then Repeat Item › <i>Name</i>, then <code>&amp;taken=</code>, then the <i>Formatted Date</i>. Method <b>POST</b>, the same header.
+          <br>c. <b>Get Contents of URL</b>: the Upload URL, then Repeat Item › <i>Name</i>, then <code>&amp;taken=</code>, then the <i>Formatted Date</i>. Method <b>POST</b>, the same header, Request Body <b>File</b> = Repeat Item.
+        </li>
       </ol>
-      <section class="group">${copyRow('Since URL', `${VAULT}/api/photos/backup/since`)}${copyRow('Upload URL', `${VAULT}/api/photos/backup/upload?name=`)}${copyRow('Finish URL', `${VAULT}/api/photos/backup/finish`)}${copyRow('Authorization', auth)}</section>
-      <p>Videos over about 95 MB can't go through the Shortcut: use Back up in The Lair for those.</p>`;
+      <section class="group">${copyRow('Since URL', `${VAULT}/api/photos/backup/since?as=seconds`)}${copyRow('Note URL', `${VAULT}/api/photos/backup/expect?name=`)}${copyRow('Upload URL', `${VAULT}/api/photos/backup/upload?name=`)}${copyRow('Authorization', auth)}</section>
+      <p><b>2. Make it run by itself</b></p>
+      <ol>
+        <li>Shortcuts › <b>Automation</b> › <b>+</b> › <b>Charger</b> › <b>Is Connected</b> › <b>Run Immediately</b>, and turn <b>Notify When Run</b> off › <b>Next</b> › <b>Run Shortcut</b> › <b>Back up to Lair</b>.</li>
+        <li>A second one the same way: <b>App</b> › <b>Camera</b> › <b>Is Closed</b> (only that) › <b>Run Immediately</b> › Run Shortcut › <b>Back up to Lair</b>.</li>
+      </ol>
+      <p>You can still run it by hand from Shortcuts. The iPhone gives a run a limited time, so after a busy day it can take a couple of runs to finish; each run picks up where the last stopped. Live Photos arrive as still photos. Videos over about 95 MB can't go this way: they're listed above so you can send them with <a href="/backup">Phone backup</a>.</p>`;
 
     const widget = `${need}<p>A widget for your iPhone's Home Screen: km driven this month, what's next in your Calendar, and whether the PC is on. A tap opens The Lair. It only reads, and iOS decides when it refreshes (about every half hour), so it's light on battery.</p>
       <ol>
@@ -87,11 +99,27 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
       ${sec('overland', 'Record drives in the background', overland)}
       ${sec('cars', 'The right car by itself', carsHtml)}
       ${sec('share', 'Share to The Lair', share)}
-      ${sec('backup', 'Back up new photos', backup)}
+      ${sec('backup', 'Back up photos by itself', backup)}
       ${sec('widget', 'Home Screen widget', widget)}`;
   };
+  // How the automatic backup is doing, from the PC (only asked when that part is opened)
+  const fmtWhen = (t) => { const d = new Date(`${t}+04:00`); return isNaN(d) ? t : d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric', hour: 'numeric', minute: '2-digit' }); };
+  async function autoStatus() {
+    const box = el.querySelector('#ab-status'); if (!box || !D.pc) return;
+    box.innerHTML = '<p class="note">Asking your PC…</p>';
+    let a;
+    try { a = await D.pc('/api/photos/backup/auto'); } catch (e) { box.innerHTML = `<p class="note">${esc(e.offline ? 'Your PC is off, so the backup status can’t be shown. It backs up again once the PC is on.' : e.message)}</p>`; return; }
+    const today = new Date().toISOString().slice(0, 10);
+    const rows = [
+      `<div class="row"><span class="meta"><span>${a.checked ? `Last checked ${esc(D.ago(a.checked))}` : 'Not run yet'}</span><small>${a.today ? `${a.today} sent today` : a.last ? `Last sent ${esc(D.ago(a.last))}` : 'Nothing sent yet'}</small></span></div>`,
+      `<label class="row field"><span>${a.started ? 'Next run sends photos taken after' : 'The first run sends photos taken after'} ${esc(fmtWhen(a.after))}. To start from another day, pick it:</span><span class="ab-from"><input type="date" id="ab-day" max="${today}" value="${esc(a.after.slice(0, 10))}"><button class="edit" type="button" id="ab-set">Start from this day</button></span></label>`,
+    ];
+    if (a.wait.length) rows.push(`<div class="row"><span class="meta"><span>Not sent: ${a.wait.length} ${a.wait.length === 1 ? 'file' : 'files'}</span><small>Too big for the Shortcut, or the run was cut short. Send ${a.wait.length === 1 ? 'it' : 'them'} with <a href="/backup">Phone backup</a>: ${a.wait.slice(0, 8).map((w) => esc(`${w.name}${w.taken ? ` (${fmtWhen(w.taken)})` : ''}`)).join(', ')}${a.wait.length > 8 ? ` and ${a.wait.length - 8} more` : ''}.</small></span><button class="edit" type="button" id="ab-clear">Clear</button></div>`);
+    box.innerHTML = `<section class="group">${rows.join('')}</section>`;
+  }
   paint();
-  el.addEventListener('toggle', (e) => { const d = e.target.closest?.('.ph-sec'); if (d?.open) openSec = d.dataset.sec; }, true);
+  if (openSec === 'backup') autoStatus();
+  el.addEventListener('toggle', (e) => { const d = e.target.closest?.('.ph-sec'); if (d?.open) { openSec = d.dataset.sec; if (d.dataset.sec === 'backup') autoStatus(); } }, true);
   const copy = async (text, btn, done = 'Copied') => {
     try { await navigator.clipboard.writeText(text); const was = btn.textContent; btn.textContent = done; setTimeout(() => { btn.textContent = was; }, 1500); }
     catch { alert('This browser did not allow copying.'); }
@@ -99,11 +127,20 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
   el.addEventListener('click', async (e) => {
     const c = e.target.closest('[data-copy]');
     if (c) return copy(c.dataset.copy, c);
+    if (e.target.closest('#ab-set')) {
+      const day = el.querySelector('#ab-day')?.value; if (!day) return;
+      try { await D.pc('/api/photos/backup/auto', { method: 'POST', body: JSON.stringify({ from: day }) }); autoStatus(); } catch (err) { alert(err.message); }
+      return;
+    }
+    if (e.target.closest('#ab-clear')) {
+      try { await D.pc('/api/photos/backup/auto', { method: 'POST', body: JSON.stringify({ clear: true }) }); autoStatus(); } catch (err) { alert(err.message); }
+      return;
+    }
     const s = e.target.closest('#ph-script');
     if (s) return copy(widgetScript(k.token), s, 'Copied. Paste it in Scriptable.');
     if (e.target.closest('#ph-new')) {
       if (k.on && !confirm('Make a new key? The old key stops working: Overland, the Shortcuts and the widget all need the new one.')) return;
-      try { const fresh = await D.edge('/drives/key', { method: 'POST', body: '{}' }); k = { on: true, token: fresh.token, used: 0 }; paint(); } catch (err) { alert(err.message); }
+      try { const fresh = await D.edge('/drives/key', { method: 'POST', body: '{}' }); k = { on: true, token: fresh.token, used: 0 }; paint(); if (openSec === 'backup') autoStatus(); } catch (err) { alert(err.message); }
     }
     if (e.target.closest('#ph-off')) {
       if (!confirm('Switch off the key? Overland, the Shortcuts and the widget stop working until you make a new key.')) return;

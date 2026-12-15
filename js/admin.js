@@ -420,7 +420,7 @@ const PC = 'https://vault.ibadhasan.com';
 async function pc(path, options = {}) {
   let res;
   try { res = await fetch(PC + path, { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}`, ...(options.body ? { 'Content-Type': 'application/json' } : {}) } }); }
-  catch { throw Object.assign(new Error('Your PC is asleep. Turn it on to manage Shortcut keys.'), { offline: true }); }
+  catch { throw Object.assign(new Error('Your PC is asleep. Turn it on and try again.'), { offline: true }); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
   return data;
@@ -453,8 +453,8 @@ async function loadKeys() {
   const draw = async () => {
     if (drawn) return; drawn = true;
     try {
-      const [mod, carsDoc] = await Promise.all([import('./phone.js?v=3'), getValue('cars').catch(() => ({}))]);
-      await mod.mount($('iphone-box'), { edge, esc, ago }, { cars: Array.isArray(carsDoc.cars) ? carsDoc.cars : [], section: new URLSearchParams(location.search).get('open') || '' });
+      const [mod, carsDoc] = await Promise.all([import('./phone.js?v=4'), getValue('cars').catch(() => ({}))]);
+      await mod.mount($('iphone-box'), { edge, pc, esc, ago }, { cars: Array.isArray(carsDoc.cars) ? carsDoc.cars : [], section: new URLSearchParams(location.search).get('open') || '' });
     } catch (e) { drawn = false; $('iphone-box').innerHTML = '<p class="note">Could not load. Check your connection and open this again.</p>'; }
   };
   det.addEventListener('toggle', () => { if (det.open) draw(); });
