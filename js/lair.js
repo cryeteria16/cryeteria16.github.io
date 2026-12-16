@@ -780,13 +780,37 @@ function bindLightbox() {
   const stage = document.querySelector('.lb-stage');
   lbGhost = [0, 1].map(() => { const g = document.createElement('img'); g.className = 'lb-ghost'; g.alt = ''; g.hidden = true; g.draggable = false; stage.appendChild(g); return g; });
   let x0 = 0; let y0 = 0; let t0 = 0; let dx = 0; let dy = 0; let mode = ''; let lbOnBar = false;
+  // zoom by touch (16 Dec 2026): two fingers pinch, one finger moves a zoomed photo, a double tap zooms in or out
+  let p0 = null; let tap = { t: 0, x: 0, y: 0 }; let touchedAt = 0;
+  const two = (e) => { const [a, b] = e.touches; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), m: lbAt((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2) }; };
+  const pinchFrom = (e) => { const s = two(e); p0 = { d: s.d, z: lbZ, px: (s.m[0] - lbX) / lbZ, py: (s.m[1] - lbY) / lbZ }; mode = 'pinch'; };
+  const panFrom = (t) => { x0 = t.clientX; y0 = t.clientY; p0 = { x: lbX, y: lbY }; mode = 'pan'; };
   stage.addEventListener('touchstart', (e) => {
-    mode = e.touches.length > 1 || lbBusy || (window.visualViewport && window.visualViewport.scale > 1.02) ? 'x' : '';
-    const t = e.changedTouches[0]; x0 = t.clientX; y0 = t.clientY; t0 = e.timeStamp; dx = dy = 0;
+    touchedAt = Date.now();
+    const t = e.changedTouches[0];
+    if (e.target.closest('.lb-nav')) { lbOnBar = true; return; }
     const v = e.target.closest('video'); lbOnBar = !!v && t.clientY > v.getBoundingClientRect().bottom - 80; // a video's own controls: no swipe
+    if (lbOnBar) return;
+    const photo = lbImgOn() && !lbBusy;
+    if (photo && e.touches.length === 2) { if (mode === 'h' || mode === 'v') lbPlace(0, 0, true); pinchFrom(e); return; }
+    if (photo && e.touches.length === 1 && lbZ > 1.001) { panFrom(t); t0 = e.timeStamp; dx = dy = 0; return; }
+    mode = e.touches.length > 1 || lbBusy || (window.visualViewport && window.visualViewport.scale > 1.02) ? 'x' : '';
+    x0 = t.clientX; y0 = t.clientY; t0 = e.timeStamp; dx = dy = 0;
   }, { passive: true });
   stage.addEventListener('touchmove', (e) => {
-    if (lbOnBar || mode === 'x') return;
+    if (lbOnBar) return;
+    if (mode === 'pinch') {
+      if (e.touches.length < 2) return;
+      if (e.cancelable) e.preventDefault();
+      const s = two(e); const z = Math.max(0.85, Math.min(LB_MAX * 1.15, p0.z * s.d / p0.d)); // a little give past the ends
+      lbZ = z; lbX = s.m[0] - p0.px * z; lbY = s.m[1] - p0.py * z; lbZoomPaint(false, true); return;
+    }
+    if (mode === 'pan') {
+      if (e.cancelable) e.preventDefault();
+      const t = e.changedTouches[0]; dx = t.clientX - x0; dy = t.clientY - y0;
+      lbX = p0.x + dx; lbY = p0.y + dy; lbZoomPaint(false); return;
+    }
+    if (mode === 'x') return;
     if (e.touches.length > 1) { mode = 'x'; lbPlace(0, 0, true); return; }
     const t = e.changedTouches[0]; dx = t.clientX - x0; dy = t.clientY - y0;
     if (!mode) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; mode = Math.abs(dx) > Math.abs(dy) ? 'h' : dy > 0 ? 'v' : 'x'; if (mode === 'x') return; }
@@ -794,13 +818,110 @@ function bindLightbox() {
     if (mode === 'h') lbPlace(lbList.length > 1 ? dx : dx * 0.3, 0, false); else lbPlace(0, Math.max(0, dy), false);
   }, { passive: false });
   const end = (e) => {
-    if (lbOnBar || (mode !== 'h' && mode !== 'v')) return;
+    if (lbOnBar) return;
+    if (mode === 'pinch') {
+      if (e.touches.length === 1) { panFrom(e.touches[0]); dx = dy = 0; } else mode = '';
+      lbZoomTo(lbZ < 1.08 ? 1 : lbZ, undefined, undefined, true); return; // settle back inside the ends
+    }
+    // a double tap: zoom in where it was tapped, or back out
+    const t = e.changedTouches[0];
+    if (e.type === 'touchend' && !e.touches.length && lbImgOn() && Math.abs(dx) < 10 && Math.abs(dy) < 10 && e.timeStamp - t0 < 300) {
+      if (Date.now() - tap.t < 320 && Math.hypot(t.clientX - tap.x, t.clientY - tap.y) < 40) {
+        tap.t = 0; mode = '';
+        if (lbZ > 1.001) lbZoomTo(1, undefined, undefined, true); else { const [sx, sy] = lbAt(t.clientX, t.clientY); lbZoomTo(2.5, sx, sy, true); }
+        return;
+      }
+      tap = { t: Date.now(), x: t.clientX, y: t.clientY };
+    }
+    if (mode === 'pan') { mode = ''; return; }
+    if (mode !== 'h' && mode !== 'v') return;
     const quick = e.timeStamp - t0 < 280; const was = mode; mode = '';
     if (e.type === 'touchcancel') return lbPlace(0, 0, true);
     if (was === 'v') return dy > 110 || (quick && dy > 45) ? closeLightbox() : lbPlace(0, 0, true);
     if (lbList.length > 1 && (Math.abs(dx) > stage.clientWidth * 0.22 || (quick && Math.abs(dx) > 28))) lbSlide(dx < 0 ? 1 : -1); else lbPlace(0, 0, true);
   };
   stage.addEventListener('touchend', end, { passive: true }); stage.addEventListener('touchcancel', end, { passive: true });
+  // zoom with a mouse: double click, the wheel (or a trackpad pinch), drag to move a zoomed photo
+  const img = $('lightbox-img'); img.draggable = false;
+  stage.addEventListener('dblclick', (e) => {
+    if (!lbImgOn() || Date.now() - touchedAt < 800 || e.target.closest('.lb-nav')) return;
+    if (lbZ > 1.001) lbZoomTo(1, undefined, undefined, true); else { const [sx, sy] = lbAt(e.clientX, e.clientY); lbZoomTo(2.5, sx, sy, true); }
+  });
+  stage.addEventListener('wheel', (e) => {
+    if (!lbImgOn() || e.target.closest('.lb-nav')) return;
+    e.preventDefault();
+    const d = Math.max(-120, Math.min(120, e.deltaMode ? e.deltaY * 40 : e.deltaY));
+    const [sx, sy] = lbAt(e.clientX, e.clientY); lbZoomTo(lbZ * Math.exp(-d * (e.ctrlKey ? 0.01 : 0.0022)), sx, sy, false);
+  }, { passive: false });
+  let drag = null;
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0 || lbZ <= 1.001 || !lbImgOn() || e.target.closest('.lb-nav')) return;
+    e.preventDefault(); drag = { x: e.clientX, y: e.clientY, ox: lbX, oy: lbY }; stage.setPointerCapture(e.pointerId); stage.classList.add('dragging');
+  });
+  stage.addEventListener('pointermove', (e) => { if (!drag) return; lbX = drag.ox + e.clientX - drag.x; lbY = drag.oy + e.clientY - drag.y; lbZoomPaint(false); });
+  const drop = () => { drag = null; stage.classList.remove('dragging'); };
+  stage.addEventListener('pointerup', drop); stage.addEventListener('pointercancel', drop);
+  // the bar under the photo: − slider +
+  const r = $('lb-zr'); let want = null;
+  r.addEventListener('input', () => {
+    const first = want === null; want = Number(r.value);
+    if (first) requestAnimationFrame(() => { const v = want; want = null; lbZoomTo(LB_MAX ** (v / 100), 0, 0, false); });
+  });
+  $('lb-zin').addEventListener('click', () => lbZoomTo(lbZ * 1.6, 0, 0, true));
+  $('lb-zout').addEventListener('click', () => lbZoomTo(lbZ / 1.6 < 1.15 ? 1 : lbZ / 1.6, 0, 0, true));
+  document.addEventListener('keydown', (e) => {
+    if (!$('photo-lightbox').classList.contains('active') || !lbImgOn() || e.target.closest?.('input, textarea')) return;
+    if (e.key === '+' || e.key === '=') lbZoomTo(lbZ * 1.6, 0, 0, true);
+    else if (e.key === '-' || e.key === '_') lbZoomTo(lbZ / 1.6 < 1.15 ? 1 : lbZ / 1.6, 0, 0, true);
+    else if (e.key === '0') lbZoomTo(1, 0, 0, true);
+  });
+  window.addEventListener('resize', () => { if (lbZ > 1.001) lbZoomPaint(false); });
+}
+// Zoom in an open photo (16 Dec 2026, his ask: "zooming in on photos that are open or clicked"), up to 6×: a pinch, a
+// double tap or double click, the mouse wheel, + / − / 0, or the bar under the photo (− slider +). Zoomed in, one finger
+// or the mouse moves the photo about, and swipes do nothing until it is back at 100%; another photo starts at 100%.
+// The viewer shows a 1600px preview, so past 1.6× the original file is fetched behind it (JPEG, PNG, WebP, GIF, AVIF;
+// HEIC only on Safari, which can show it; up to 30 MB) and swapped in once it is ready, so it stays sharp.
+const LB_MAX = 6; let lbZ = 1; let lbX = 0; let lbY = 0; let lbHD = '';
+const lbImgOn = () => !$('lightbox-img').hidden;
+const lbAt = (cx, cy) => { const b = document.querySelector('.lb-stage').getBoundingClientRect(); return [cx - b.left - b.width / 2, cy - b.top - b.height / 2]; };
+function lbZoomPaint(glide, loose = false) {
+  const img = $('lightbox-img'); const st = document.querySelector('.lb-stage');
+  // the photo's edges never come further in than the screen's edges (a pinch may stretch past for a moment)
+  if (!loose) {
+    const mx = Math.max(0, (img.offsetWidth * lbZ - st.clientWidth) / 2); const my = Math.max(0, (img.offsetHeight * lbZ - st.clientHeight) / 2);
+    lbX = Math.max(-mx, Math.min(mx, lbX)); lbY = Math.max(-my, Math.min(my, lbY));
+  }
+  const on = Math.abs(lbZ - 1) > 0.001;
+  img.style.transition = glide ? 'transform .24s cubic-bezier(.2, .8, .2, 1)' : 'none';
+  img.style.transform = on ? `translate3d(${lbX.toFixed(1)}px, ${lbY.toFixed(1)}px, 0) scale(${lbZ.toFixed(4)})` : '';
+  $('photo-lightbox').classList.toggle('zoomed', lbZ > 1.001);
+  const v = Math.round(Math.max(0, Math.log(Math.max(1, lbZ)) / Math.log(LB_MAX)) * 100); const r = $('lb-zr');
+  if (document.activeElement !== r || glide) r.value = String(v);
+  r.style.setProperty('--p', `calc(9px + (100% - 18px) * ${Number(r.value) / 100})`);
+  $('lb-zpct').textContent = `${Math.round(Math.max(1, lbZ) * 100)}%`;
+  $('lb-zout').disabled = lbZ <= 1.001; $('lb-zin').disabled = lbZ >= LB_MAX - 0.01;
+  if (lbZ > 1.6) lbSharp();
+}
+// zoom to z, keeping the point (sx, sy) (from the middle of the photo area) where it is on the screen
+function lbZoomTo(z, sx = 0, sy = 0, glide = false) {
+  z = Math.max(1, Math.min(LB_MAX, z));
+  lbX = sx - (sx - lbX) * z / lbZ; lbY = sy - (sy - lbY) * z / lbZ; lbZ = z;
+  if (z <= 1.001) { lbZ = 1; lbX = lbY = 0; }
+  lbZoomPaint(glide);
+}
+function lbZoomReset() { lbZ = 1; lbX = lbY = 0; lbZoomPaint(false); }
+function lbSharp() {
+  const item = lbList[lbIndex]; if (!item || item.kind === 'video' || !item.url || lbHD === item.path) return;
+  lbHD = item.path;
+  const ext = String(item.name || '').split('.').pop().toLowerCase();
+  const safari = /^((?!chrome|chromium|crios|fxios|edg|android).)*safari/i.test(navigator.userAgent);
+  if (!(['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'].includes(ext) || (safari && ['heic', 'heif'].includes(ext)))) return;
+  if (Number(item.size) > 30 * 2 ** 20) return;
+  const pic = new Image(); pic.decoding = 'async'; let done = false;
+  const swap = () => { if (done) return; done = true; if (lbList[lbIndex] === item && lbImgOn()) $('lightbox-img').src = pic.src; };
+  pic.onload = () => { if (pic.decode) pic.decode().then(swap, swap); setTimeout(swap, 1500); }; // decoded first, so it swaps without a flicker
+  pic.src = TUNNEL_URL + item.url;
 }
 let lbGhost = []; let lbBusy = false; const LB_GAP = 28;
 const lbCur = () => ($('lightbox-video').hidden ? $('lightbox-img') : $('lightbox-video'));
@@ -879,7 +1000,7 @@ function openLightbox(item, list, source = 'vault') {
   showLightboxItem();
   openOverlay($('photo-lightbox'));
 }
-function closeLightbox() { closeOverlay($('photo-lightbox')); lbGhost.forEach((g) => { g.hidden = true; g.removeAttribute('src'); }); lbPlace(0, 0, false); $('lightbox-img').removeAttribute('src'); stopLbVideo(); }
+function closeLightbox() { closeOverlay($('photo-lightbox')); lbZoomReset(); lbGhost.forEach((g) => { g.hidden = true; g.removeAttribute('src'); }); lbPlace(0, 0, false); $('lightbox-img').removeAttribute('src'); stopLbVideo(); }
 function stopLbVideo() {
   const v = $('lightbox-video'); if (!v.getAttribute('src')) return;
   v.pause(); v.removeAttribute('src'); v.removeAttribute('poster'); v.load(); v.hidden = true;
@@ -889,6 +1010,7 @@ function showLightboxItem() {
   const item = lbList[lbIndex]; if (!item) return closeLightbox();
   const vid = $('lightbox-video'); const img = $('lightbox-img');
   stopLbVideo();
+  lbHD = ''; $('lb-zoom').hidden = item.kind === 'video'; $('photo-lightbox').classList.toggle('vid', item.kind === 'video');
   if (item.kind === 'video') { // plays here, with the device's own controls; the poster shows until it starts
     img.hidden = true; img.removeAttribute('src');
     vid.hidden = false; if (item.preview) vid.poster = TUNNEL_URL + item.preview;
@@ -896,6 +1018,7 @@ function showLightboxItem() {
   } else {
     img.hidden = false; img.src = picUrl(item.preview);
   }
+  lbZoomReset();
   img.alt = item.name;
   $('lightbox-name').textContent = [lbSource === 'photos' && item.taken ? takenWhen(item.taken) : item.modified ? whenLabel(item.modified) : '', item.name, fmtBytes(item.size)].filter(Boolean).join(' · ');
   $('lb-prev').style.visibility = $('lb-next').style.visibility = lbList.length > 1 ? 'visible' : 'hidden';
@@ -2260,7 +2383,7 @@ function openStandby() {
 // ================= What's new (js/news.js, 16 Dec 2026, his ask) =================
 // A small popup a moment after The Lair opens, with what that person hasn't seen yet on this device. Search › What's new
 // lists it all. The news itself is written in js/news.js.
-const NEWS_JS = './news.js?v=5';
+const NEWS_JS = './news.js?v=6';
 const newsDeps = () => ({ store, may, isPerson, who: whoKey, openSheet, closeSheet, openView, openStandby });
 function checkNews() {
   if (document.body.classList.contains('standby-on') || current === 'reader' || document.visibilityState !== 'visible') return;

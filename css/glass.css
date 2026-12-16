@@ -87,6 +87,8 @@
 :root[data-glass] :is(.drive.grid .thumb, .album-cover, .bk-cover, .sx-ph, .scan-page, .m-art) { border-radius: 14px; }
 :root[data-glass] .rd-page { border-radius: 24px; }
 :root[data-glass] .lb-actions { border-radius: 999px; }
+:root[data-glass] .lb-zoom { border-radius: 999px; padding: 3px 10px 3px 4px; }
+:root[data-glass] .lb-zoom .lb-zb { border-radius: 50%; }
 :root[data-glass] .r-day { background: transparent; }
 :root[data-glass] .pk-go { background: var(--glass-sheet); }
 :root[data-glass] .card .card { background: var(--glass-2); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }

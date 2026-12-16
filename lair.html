@@ -13,8 +13,8 @@
 <script src="/js/icon.js?v=2"></script>
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
-<script src="/js/light.js?v=18"></script>
-<link rel="stylesheet" href="/css/lair.css?v=71">
+<script src="/js/light.js?v=19"></script>
+<link rel="stylesheet" href="/css/lair.css?v=72">
 </head>
 <body class="auth-pending signed-out">
 <!-- 15 Dec 2026 (his ask: a smooth opening): a remembered sign-in lays The Lair out, still invisible, before its script runs, so the dock does not grow and nothing jumps when it appears -->
@@ -732,6 +732,12 @@
     <video id="lightbox-video" controls playsinline preload="metadata" hidden></video>
     <button class="round lb-nav" id="lb-next" aria-label="Next"><svg class="ic"><use href="#i-chev"/></svg></button>
   </div>
+  <div class="lb-zoom" id="lb-zoom" role="group" aria-label="Zoom">
+    <button class="pill-btn lb-zb" id="lb-zout" aria-label="Zoom out" title="Zoom out">−</button>
+    <input class="ph-size lb-zr" id="lb-zr" type="range" min="0" max="100" step="1" value="0" aria-label="Zoom" title="Zoom">
+    <button class="pill-btn lb-zb" id="lb-zin" aria-label="Zoom in" title="Zoom in">+</button>
+    <span class="lb-zpct" id="lb-zpct">100%</span>
+  </div>
   <div class="lb-actions">
     <button class="lb-act" id="lb-save" aria-label="Save to this device"><svg class="ic"><use href="#i-down"/></svg><span>Save</span></button>
     <button class="lb-act" id="lb-original"><svg class="ic"><use href="#i-image"/></svg><span>Original</span></button>
@@ -740,6 +746,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=75"></script>
+<script type="module" src="/js/lair.js?v=77"></script>
 </body>
 </html>

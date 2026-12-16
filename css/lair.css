@@ -379,6 +379,19 @@ main { max-width: 1080px; margin: 0 auto; padding: 8px 14px calc(var(--safe-b) +
 .lb-stage [hidden] { display: none; }
 .lb-nav { position: absolute; top: 50%; margin-top: -20px; z-index: 2; }
 #lb-prev { left: 0; } #lb-next { right: 0; }
+/* zoom in an open photo (16 Dec 2026, js/lair.js lbZoomTo): the bar under it, and the photo takes every touch (our own pinch) */
+.lb-zoom { align-self: center; display: flex; align-items: center; gap: 6px; margin: -2px 0 8px; padding: 3px 8px; border: 1px solid var(--btnedge); border-radius: 4px; background: var(--face); }
+.lb-zoom[hidden] { display: none; }
+.lb-zoom .lb-zb { width: 30px; height: 28px; padding: 0; justify-content: center; font-size: 17px; line-height: 1; }
+.lb-zoom .lb-zb:disabled { opacity: .4; cursor: default; }
+.lb-zoom .lb-zr { width: 160px; }
+.lb-zpct { min-width: 42px; font-size: 12.5px; font-variant-numeric: tabular-nums; text-align: right; color: var(--ink); }
+.lightbox:not(.vid) .lb-stage { touch-action: none; }
+.lightbox:not(.vid) #lightbox-img { cursor: zoom-in; }
+.lightbox.zoomed #lightbox-img { cursor: grab; }
+.lightbox .lb-stage.dragging #lightbox-img { cursor: grabbing; }
+.lightbox.zoomed .lb-nav { opacity: .35; }
+@media (max-width: 599px) { .lb-zoom .lb-zr { width: 130px; } }
 .lb-actions { align-self: center; display: flex; gap: 4px; padding: 4px; border: 1px solid var(--btnedge); border-radius: 4px; background: var(--face); }
 .lb-act { min-width: 64px; height: 50px; padding: 0 6px; border-radius: 3px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; color: var(--ink); }
 .lb-act .ic { width: 20px; height: 20px; }
