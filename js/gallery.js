@@ -3,7 +3,7 @@
 // folders of the Gallery as a tree, each with who it is shared with, and Hidden (a folder named Hidden in Photos
 // that only he sees). Loaded by lair.js the first time the Gallery opens. PC side: lair-server photos.js
 // (/api/photos/list and /months take ?kind= ?dir= ?view=hidden, /api/photos/folders). An older PC ignores them.
-let D; let level = 'all'; let dens = 1; let cardsToken = 0; let years = []; let months = []; let scrubKey = ''; let folder = { dir: '', hidden: false }; let shownYear = '';
+let D; let level = 'all'; let size = 50; let cardsToken = 0; let years = []; let months = []; let scrubKey = ''; let folder = { dir: '', hidden: false }; let shownYear = '';
 
 const KINDS = [['', 'All'], ['photo', 'Photos'], ['video', 'Videos'], ['shot', 'Screenshots']];
 const TOP = { Backups: 'Phone backups' };
@@ -79,14 +79,44 @@ export async function scrub(show) {
 // Years and Months are big cards (a picture, the name, how many) drawn from /api/photos/months, which gives each month a
 // cover since that day (an older PC gives none: the cards are plain). Days and All are the grid itself: a heading per
 // day or per month, and four tile sizes. − and + (also a pinch, or Ctrl + the wheel) walk through all of it in one line:
-// Years · Months · All small ... All large.
+// Years · Months · All tiny ... All large.
+// The size slider (16 Dec 2026, his ask: "add a zoom slider to the gallery"): between − and +, it sets the picture size
+// smoothly, 0 (10 across on a phone, about 48px on a computer) to 100 (2 across on a phone, about 340px). The size is kept
+// per device (`lair.gal.size`); − / + and a pinch jump between five stops on it. Dragging it from Years or Months opens All.
 const LEVELS_Z = [['years', 'Years'], ['months', 'Months'], ['days', 'Days'], ['all', 'All']];
+const STOPS = [0, 25, 50, 75, 100];
 const monthOf = (ym, month = 'long') => new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1)).toLocaleDateString('en-GB', { month, timeZone: 'UTC' });
+// the picture size in px for a slider value: phones by how many fit across, bigger screens by a fixed range
+function tilePx(v) {
+  const phone = window.innerWidth < 760; const gap = phone ? 2 : 4;
+  // on phones the grid runs 12px past each side of the page (.ph-grid margin)
+  const g = D.$('photos-grid'); const w = g.querySelector('.ph-grid')?.clientWidth || (g.clientWidth ? g.clientWidth + (phone ? 24 : 0) : window.innerWidth);
+  const lo = phone ? (w - 9 * gap) / 10 - 0.5 : 48; const hi = phone ? (w - gap) / 2 - 0.5 : 340;
+  return lo * (hi / lo) ** (v / 100);
+}
+function paintSize() {
+  const g = D.$('photos-grid'); const px = tilePx(size); const phone = window.innerWidth < 760;
+  g.style.setProperty('--ph-tile', `${px.toFixed(1)}px`);
+  g.style.setProperty('--ph-gap', `${phone ? (px < 50 ? 1 : 2) : px < 70 ? 2 : px < 110 ? 3 : 4}px`);
+  // badges and headings follow the size (z0 large ... z3 tiny, as before the slider)
+  const z = px >= 150 ? 0 : px >= 90 ? 1 : px >= 56 ? 2 : 3;
+  g.classList.remove('z0', 'z1', 'z2', 'z3'); g.classList.add(`z${z}`);
+  const r = document.querySelector('#ph-zoom .ph-size');
+  if (r) { r.value = String(size); r.style.setProperty('--p', `calc(9px + (100% - 18px) * ${size / 100})`); r.setAttribute('aria-valuetext', `${Math.round(size)}%`); }
+}
 function paintZoom() {
   document.querySelectorAll('#ph-zoom [data-level]').forEach((b) => { const on = b.dataset.level === level; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-  const g = D.$('photos-grid'); g.classList.remove('z0', 'z1', 'z2', 'z3'); g.classList.add(`z${dens}`); g.classList.toggle('days', level === 'days');
+  const g = D.$('photos-grid'); g.classList.add('sized'); g.classList.toggle('days', level === 'days');
+  paintSize();
   const out = document.querySelector('#ph-zoom [data-z="-1"]'); const inn = document.querySelector('#ph-zoom [data-z="1"]');
-  if (out) out.disabled = level === 'years'; if (inn) inn.disabled = !D.ph.cards && dens === 0;
+  if (out) out.disabled = level === 'years'; if (inn) inn.disabled = !D.ph.cards && size >= 100;
+  document.querySelector('#ph-zoom .ph-size')?.classList.toggle('dim', D.ph.cards);
+}
+// a new size, with the photo at the top of the screen kept where it is while the tiles change
+function resize(v) {
+  const mark = [...document.querySelectorAll('#photos-grid .ph')].find((t) => t.getBoundingClientRect().bottom > 120); const was = mark?.getBoundingClientRect().top;
+  size = Math.max(0, Math.min(100, v)); paintZoom();
+  if (mark) window.scrollBy(0, mark.getBoundingClientRect().top - was);
 }
 // back to the plain Library without loading anything (another section, a folder)
 export function reset() {
@@ -128,25 +158,37 @@ async function drawCards(year = '') {
 // one step closer (+1) or further away (−1)
 function step(dir) {
   if (level === 'years') { if (dir > 0) setLevel('months'); return; }
-  if (level === 'months') { if (dir > 0) { dens = 3; keep(); setLevel('all'); } else setLevel('years'); return; }
-  const next = dens - dir;
-  if (next < 0) return;
-  if (next > 3) { const top = [...document.querySelectorAll('#photos-grid .ph-grid')].find((g) => g.getBoundingClientRect().bottom > 140); setLevel('months', '', (top?.dataset.month || '').slice(0, 4)); return; }
-  // the photo at the top of the screen stays where it is while the tiles change size
-  const mark = [...document.querySelectorAll('#photos-grid .ph')].find((t) => t.getBoundingClientRect().bottom > 120); const was = mark?.getBoundingClientRect().top;
-  dens = next; keep(); paintZoom();
-  if (mark) window.scrollBy(0, mark.getBoundingClientRect().top - was);
+  if (level === 'months') { if (dir > 0) { size = 0; keep(); setLevel('all'); } else setLevel('years'); return; }
+  const next = dir > 0 ? STOPS.find((s) => s > size + 1) : [...STOPS].reverse().find((s) => s < size - 1);
+  if (next === undefined) {
+    if (dir > 0) return;
+    const top = [...document.querySelectorAll('#photos-grid .ph-grid')].find((g) => g.getBoundingClientRect().bottom > 140); setLevel('months', '', (top?.dataset.month || '').slice(0, 4)); return;
+  }
+  resize(next); keep();
 }
-const keep = () => { try { localStorage.setItem('lair.gal.z', String(dens)); } catch { /* private mode */ } };
+const keep = () => { try { localStorage.setItem('lair.gal.size', String(Math.round(size))); } catch { /* private mode */ } };
 function initZoom(box) {
-  const saved = Number(localStorage.getItem('lair.gal.z')); if ([0, 1, 2, 3].includes(saved) && localStorage.getItem('lair.gal.z') !== null) dens = saved;
+  // the size kept on this device; before the slider it was one of four steps (lair.gal.z: 0 large ... 3 tiny)
+  const kept = localStorage.getItem('lair.gal.size'); const old = localStorage.getItem('lair.gal.z');
+  if (kept !== null && Number.isFinite(Number(kept))) size = Math.max(0, Math.min(100, Number(kept)));
+  else if (old !== null && [0, 1, 2, 3].includes(Number(old))) size = [75, 50, 25, 0][Number(old)];
   const z = document.createElement('span'); z.className = 'ph-zoom'; z.id = 'ph-zoom';
-  z.innerHTML = `<button class="pill-btn ph-zb" data-z="-1" aria-label="Zoom out" title="Zoom out">−</button>${LEVELS_Z.map(([k, label]) => `<button class="pill-btn" data-level="${k}">${label}</button>`).join('')}<button class="pill-btn ph-zb" data-z="1" aria-label="Zoom in" title="Zoom in">+</button>`;
+  z.innerHTML = `${LEVELS_Z.map(([k, label]) => `<button class="pill-btn" data-level="${k}">${label}</button>`).join('')}<span class="ph-sz"><button class="pill-btn ph-zb" data-z="-1" aria-label="Zoom out" title="Zoom out">−</button><input class="ph-size" type="range" min="0" max="100" step="1" value="${size}" aria-label="Picture size" title="Picture size"><button class="pill-btn ph-zb" data-z="1" aria-label="Zoom in" title="Zoom in">+</button></span>`;
   box.appendChild(z);
   z.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.z) step(Number(b.dataset.z)); else if (b.dataset.level !== level) setLevel(b.dataset.level);
   });
+  // the slider: drawn once a frame while it moves, kept when let go
+  const r = z.querySelector('.ph-size'); let want = null;
+  r.addEventListener('input', () => {
+    if (D.ph.cards) { size = Number(r.value); setLevel('all'); return; }
+    const first = want === null; want = Number(r.value);
+    if (first) requestAnimationFrame(() => { const v = want; want = null; resize(v); });
+  });
+  r.addEventListener('change', () => { size = Number(r.value); keep(); });
+  // phones turned sideways: the same slider place, the new width
+  let rz = 0; window.addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { if (!D.ph.cards) paintSize(); }); });
   D.$('ph-levels').addEventListener('click', (e) => {
     const b = e.target.closest('.phc'); if (!b) return;
     if (b.dataset.year) setLevel('months', '', b.dataset.year);
