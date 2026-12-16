@@ -5,6 +5,7 @@
 // To announce something new: add it at the TOP of NEWS (a new id, plain words, where a tap goes). Public repo: no
 // private details here. who: 'owner' for his things only; area: one of photos/movies/music/documents/chat/files.
 const NEWS = [
+  { id: 'downloads-tiles', date: '2026-12-16', area: 'movies', title: 'Downloads, tidier and quicker', text: 'Watchables › Downloads now shows your films and shows as tiles (a show once, with how many episodes are here), and Watchables opens faster when lots is downloaded.', go: 'videos' },
   { id: 'gallery-fast', date: '2026-12-16', area: 'photos', title: 'A quicker Gallery', text: 'Pictures you’ve seen stay on this device and show at once. At home they come straight from the PC over Wi-Fi.', go: 'photos' },
   { id: 'book-covers', date: '2026-12-16', who: 'owner', title: 'Covers for every book', text: 'Books with no cover now get one by themselves. To pick a different one: ⋯ on a book › Choose a cover.', go: 'books' },
   { id: 'standby', date: '2026-12-16', title: 'StandBy', text: 'Tap the big clock on Home: a bedside clock with the weather, what’s next and your photos. Red at night.', run: 'standby' },

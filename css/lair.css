@@ -1574,12 +1574,21 @@ html:has(body.tv-on) { overflow: hidden; }
 .wt-head .head-actions { flex: none; }
 .wt-head .v-cats { order: 3; flex: 1 1 100%; margin: 0; }
 .wt-head .wt-search { order: 4; flex: 1 1 100%; margin: 0; }
-@media (min-width: 900px) {
-  body[data-view="videos"] main { max-width: 1800px; padding-left: clamp(14px, 3vw, 56px); padding-right: clamp(14px, 3vw, 56px); }
+.wt-head .v-cats .pill-btn { white-space: nowrap; }
+@media (max-width: 699px) { .wt-head .v-cats { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -2px; padding: 0 2px; } .wt-head .v-cats::-webkit-scrollbar { display: none; } } /* one line on phones, slides sideways */ /* "From links" broke onto two lines on an iPad on its side (16 Dec 2026) */
+/* iPads and small laptops: the kinds and search share the second line; one line for everything only where it fits */
+@media (min-width: 700px) and (max-width: 1199px) {
+  .wt-head::after { content: ''; order: 2; flex: 0 0 100%; height: 0; } /* the line break after the title and its buttons */
+  .wt-head .v-cats { flex: 1 1 auto; } .wt-head .wt-search { flex: 0 1 320px; margin-left: auto; }
+}
+@media (min-width: 1200px) {
   .wt-head { flex-wrap: nowrap; gap: 14px; }
   .wt-head .v-cats { order: 0; flex: 1 1 auto; flex-wrap: nowrap; }
   .wt-head .page-title-wrap { flex: none; }
   .wt-head .wt-search { order: 0; flex: 0 1 300px; margin-left: auto; }
+}
+@media (min-width: 900px) {
+  body[data-view="videos"] main { max-width: 1800px; padding-left: clamp(14px, 3vw, 56px); padding-right: clamp(14px, 3vw, 56px); }
   body[data-view="videos"] .vs-track { grid-auto-columns: clamp(210px, 17vw, 330px); gap: 12px; }
   body[data-view="videos"] .vs-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
   body[data-view="videos"] .player-card { max-width: 1400px; margin-left: auto; margin-right: auto; }
@@ -1927,7 +1936,7 @@ body.theatre #video-card:not(.pl-on) .video-now { position: absolute; left: 0; r
 :root[data-glass] body[data-view="videos"] .vs-hero-btns .vdl-btn.vdl-on { color: #2fd16b; }
 :root[data-glass] .vc-here { top: 8px; left: 8px; border: 0; border-radius: 99px; background: #2fd16b; color: #04210f; padding: 3px 8px 3px 6px; }
 :root[data-glass] .vc-going { background: rgba(0, 0, 0, .7); color: #fff; }
-:root[data-glass] body[data-view="videos"] .vc-show .vc-have { top: auto; left: auto; right: 8px; bottom: 8px; z-index: 2; }
+:root[data-glass] body[data-view="videos"] .vc-show .vc-have { top: 8px; left: auto; right: 8px; bottom: auto; z-index: 2; } /* top right: at the bottom it sat on the name (16 Dec 2026) */
 :root[data-glass] .dl-n { border-radius: 99px; background: #2fd16b; color: #04210f; }
 :root[data-glass] .dl-head { border: 1px solid var(--glass-edge); border-radius: 18px; background: rgba(255, 255, 255, .06); padding: 16px; }
 :root[data-glass][data-light="day"] .dl-head { background: rgba(255, 255, 255, .55); }

@@ -1791,16 +1791,25 @@ async function keepId(path, size) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${whoKey()}|${path}|${size}`));
   return [...new Uint8Array(d)].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
 }
-async function readKept() {
-  kept = new Map(); if (!canKeep) return;
+// Which downloads are here: a short list of their ids on the device (16 Dec 2026, his report: Watchables and Downloads
+// lagged). Walking the whole store meant every 8 MB piece of every download, thousands once a few films are kept;
+// that is now done only once, when the list is missing. One read is shared by everyone asking at the same time.
+const keptIdsKey = () => `lair.kept:${whoKey()}`;
+const keptIdsSave = () => { try { localStorage.setItem(keptIdsKey(), JSON.stringify([...kept.values()].map(m => m.id))); } catch {} };
+let keptRead = null;
+function readKept() { return (keptRead ||= readKeptNow().finally(() => { keptRead = null; })); }
+async function readKeptNow() {
+  const next = new Map(); if (!canKeep) { kept = next; return; }
   try {
     const cache = await caches.open(VCACHE);
-    for (const r of await cache.keys()) {
-      if (!new URL(r.url).pathname.endsWith('/meta')) continue;
-      const m = await (await cache.match(r)).json().catch(() => null);
-      if (m && m.by === whoKey()) kept.set(m.path, m);
-    }
-  } catch {}
+    let ids = null; try { ids = JSON.parse(localStorage.getItem(keptIdsKey()) || 'null'); } catch {}
+    const metas = Array.isArray(ids)
+      ? ids.map(id => `/_video/${id}/meta`)
+      : (await cache.keys()).map(r => r.url).filter(u => new URL(u).pathname.endsWith('/meta'));
+    const got = await Promise.all(metas.map(u => cache.match(u).then(r => (r ? r.json() : null)).catch(() => null)));
+    for (const m of got) if (m && m.by === whoKey()) next.set(m.path, m);
+    kept = next; if (!Array.isArray(ids) || ids.length !== next.size) keptIdsSave();
+  } catch { kept = next; }
 }
 // The address a saved video plays from: sw.js answers it from the device. Without sw.js (rare), the pieces are joined here.
 async function keptSrc(m) {
@@ -1874,14 +1883,16 @@ async function saveOne(v) {
   const size = playSize(v);
   const chunks = Math.max(1, Math.ceil(size / VCHUNK));
   const ext = (v.name.split('.').pop() || '').toLowerCase();
-  const m = { id, path: v.path, name: v.name, folder: v.folder || '', size, chunk: VCHUNK, chunks, type: v.play ? 'video/mp4' : MIME[ext] || 'video/mp4', copy: !!v.play, by: whoKey(), savedAt: Date.now(), done: false };
+  const m = { id, path: v.path, name: v.name, folder: v.folder || '', size, chunk: VCHUNK, chunks, type: v.play ? 'video/mp4' : MIME[ext] || 'video/mp4', copy: !!v.play, by: whoKey(), savedAt: Date.now(), done: false, thumb: v.thumb || '' };
   if (v.subs?.length) { // its subtitles come along (as text, they are tiny)
     m.subs = [];
     for (const s of v.subs.slice(0, 4)) { try { m.subs.push({ label: s.label, lang: s.lang, vtt: await subText(s) }); } catch {} }
   }
+  const resumed = kept.has(v.path); // a part download: some pieces are here already
   await cache.put(`/_video/${id}/meta`, new Response(JSON.stringify(m), { headers: { 'Content-Type': 'application/json' } }));
-  kept.set(v.path, m);
-  const have = new Set((await cache.keys()).map(r => new URL(r.url).pathname));
+  kept.set(v.path, m); keptIdsSave();
+  const have = new Set();
+  if (resumed) await Promise.all(Array.from({ length: chunks }, (_, n) => cache.match(`/_video/${id}/${n}`).then(r => { if (r) have.add(`/_video/${id}/${n}`); }, () => {})));
   vdl.active.total = chunks;
   // Three pieces at a time (14 Dec 2026, his ask: faster downloads; Settings can switch it back to one)
   let next = 0; let got = 0; let halt = null;
@@ -1924,8 +1935,8 @@ async function removeFromDevice(path, quiet = false) {
   const m = kept.get(path); if (!m) { if (waiting && !quiet) renderVideos(); return; }
   if (vdl.active?.path === path) vdl.stop = true;
   const cache = await caches.open(VCACHE);
-  for (const r of await cache.keys()) if (new URL(r.url).pathname.startsWith(`/_video/${m.id}/`)) await cache.delete(r);
-  kept.delete(path); if (quiet) return;
+  await Promise.all([`/_video/${m.id}/meta`, ...Array.from({ length: m.chunks || 0 }, (_, n) => `/_video/${m.id}/${n}`)].map(k => cache.delete(k).catch(() => {})));
+  kept.delete(path); keptIdsSave(); if (quiet) return;
   if (videosOffline) loadVideos(); else renderVideos(); showKeptSpace();
   showToast('Removed from this device. It is still on your PC.', 'success');
 }
@@ -2249,7 +2260,7 @@ function openStandby() {
 // ================= What's new (js/news.js, 16 Dec 2026, his ask) =================
 // A small popup a moment after The Lair opens, with what that person hasn't seen yet on this device. Search › What's new
 // lists it all. The news itself is written in js/news.js.
-const NEWS_JS = './news.js?v=3';
+const NEWS_JS = './news.js?v=4';
 const newsDeps = () => ({ store, may, isPerson, who: whoKey, openSheet, closeSheet, openView, openStandby });
 function checkNews() {
   if (document.body.classList.contains('standby-on') || current === 'reader' || document.visibilityState !== 'visible') return;
@@ -2335,17 +2346,18 @@ function warmVideos() {
 const SKELETON = `<div class="vsk" aria-hidden="true"><p class="empty">Loading…</p><div class="vsk-hero"></div>${'<div class="vsk-row"><i></i><i></i><i></i><i></i><i></i><i></i></div>'.repeat(2)}</div>`;
 async function loadVideos() {
   const list = $('video-list');
-  let shown = '';
+  let shown = ''; let read = false;
   if (!videos) {
     const had = store.get(vlistKey());
     const hm = store.get(vmetaKey()); if (hm && hm.shows && hm.films) { vmeta = hm; vmetaN++; }
-    if (had && Array.isArray(had.items) && Date.now() - had.at < 36 * 3600e3) { await readKept(); videos = had.items; videosOffline = false; shown = JSON.stringify(had.items); renderVideos(); }
+    if (had && Array.isArray(had.items) && Date.now() - had.at < 36 * 3600e3) { await readKept(); read = true; videos = had.items; videosOffline = false; shown = JSON.stringify(had.items); renderVideos(); }
     else list.innerHTML = SKELETON;
   }
-  await readKept();
+  const asked = api('/api/videos'); asked.catch(() => {}); // asked while the downloads are read
+  if (!read) await readKept();
   loadMeta(); syncPos();
   try {
-    const fresh = (await api('/api/videos')).items || []; videosOffline = false;
+    const fresh = (await asked).items || []; videosOffline = false;
     const text = vlistKeep(fresh);
     if (shown && text === shown) { $('videos-add').disabled = false; $('videos-link').disabled = false; return; } // nothing changed: leave the page as it is
     videos = fresh;
@@ -2355,7 +2367,7 @@ async function loadVideos() {
     const mine = [...kept.values()].filter(m => m.done);
     if (e.offline && mine.length) { // PC asleep or no signal: what is saved here still plays
       videosOffline = true;
-      videos = mine.map(m => ({ name: m.name, path: m.path, size: m.size, folder: m.folder, modified: m.savedAt, subs: m.subs }));
+      videos = mine.map(m => ({ name: m.name, path: m.path, size: m.size, folder: m.folder, modified: m.savedAt, subs: m.subs, thumb: m.thumb }));
       renderVideos(); showKeptSpace(); return;
     }
     videos = null;
@@ -2511,6 +2523,7 @@ function renderVideos() {
     const has = { shows: videos.some(v => showOf(v) && showOf(v) !== SHELF_LINKS), films: videos.some(v => !showOf(v)), links: videos.some(v => showOf(v) === SHELF_LINKS), mine: !videosOffline && canKeep };
     if (videoCat && !has[videoCat]) videoCat = '';
     cats.innerHTML = [['', 'All'], ['shows', 'Shows'], ['films', 'Films'], ['links', 'From links'], ['mine', 'Downloads']].filter(([k]) => !k || has[k]).map(([k, label]) => `<button class="pill-btn${k === videoCat ? ' on' : ''}${k === 'mine' ? ' dl-cat' : ''}" data-cat="${k}">${k === 'mine' ? icon('down') : ''}${label}${k === 'mine' && [...kept.values()].some(m => m.done) ? `<b class="dl-n">${[...kept.values()].filter(m => m.done).length}</b>` : ''}</button>`).join('');
+    const on = cats.querySelector('.on'); if (on && cats.scrollWidth > cats.clientWidth) cats.scrollLeft = Math.max(0, on.offsetLeft - cats.offsetLeft - 24); // phones: the chosen kind in sight
   }
 
   if (videoQuery) { // a search looks through everything, shows included
@@ -2688,11 +2701,23 @@ function renderDownloads(frag) {
     }
     box.appendChild(rows);
   };
-  group('Downloading now', going, 'go'); group('Not finished', part, 'part'); group('On this device', done, 'on');
+  group('Downloading now', going, 'go'); group('Not finished', part, 'part');
+  // On this device: cards like the rest of Watchables (16 Dec 2026, his report: the rows did not look like proper tiles).
+  // A film is its own card; a show is one card with how many of its episodes are here, and opens the show's page.
+  if (done.length) {
+    const h = document.createElement('h2'); h.className = 'section-title tight dl-title'; h.textContent = 'On this device'; box.appendChild(h);
+    const groups = new Map(); // in the order they were downloaded, newest first
+    for (const v of done) { const sh = showOf(v) && showOf(v) !== SHELF_LINKS ? showOf(v) : ''; const k = sh ? `s:${sh}` : `f:${v.path}`; if (!groups.has(k)) groups.set(k, sh ? { show: sh } : { v }); }
+    const posters = [...groups.values()].every(g => g.show && vmeta.shows[g.show]?.poster);
+    const grid = document.createElement('div'); grid.className = `vs-grid dl-grid${posters ? ' vs-posters' : ''}`; grid.setAttribute('role', 'list');
+    [...groups.values()].forEach((g, i) => { const c = g.show ? showCard({ show: g.show, n: episodes(g.show).length }, { poster: posters }) : shelfCard(g.v, { progress: false }); c.style.setProperty('--i', Math.min(i, 14)); grid.appendChild(c); });
+    box.appendChild(grid);
+  }
   if (!all.length && !going.length) { const p = document.createElement('p'); p.className = 'empty dl-empty'; p.innerHTML = `Nothing downloaded on this device yet.<br>Tap the ${icon('down')} arrow beside an episode, or Download on a film, and it is kept here.`; box.appendChild(p); }
   frag.appendChild(box); showKeptSpace();
 }
 function renderShelf(frag) {
+  if (videoCat === 'mine') return renderDownloads(frag);
   const pos = positions();
   const up = upNext(); const upAt = new Map();
   for (const [show, u] of Object.entries(up)) { const v = videos.find(x => x.path === u.path); if (v && !pos[v.path] && !videos.some(x => showOf(x) === show && pos[x.path])) upAt.set(v.path, u.at); }
@@ -2715,7 +2740,6 @@ function renderShelf(frag) {
     if (s && s !== SHELF_LINKS) { if (!seenShow.has(s)) { seenShow.add(s); recent.push(showCard(shows.get(s))); } } // wide here: the backdrop if the PC found one
     else recent.push(shelfCard(v, { progress: false }));
   }
-  if (videoCat === 'mine') return renderDownloads(frag);
   if (videoCat) { // one kind only, as a wall of cards
     const wall = videoCat === 'shows' && showList.some(g => vmeta.shows[g.show]?.poster);
     const cards = videoCat === 'shows' ? showList.map(g => showCard(g, { poster: wall })) : (videoCat === 'films' ? films : videoCat === 'links' ? links : []).map(v => shelfCard(v));
