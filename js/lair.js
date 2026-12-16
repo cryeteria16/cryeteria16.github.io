@@ -5,6 +5,19 @@ import { passkeySupported, registerPasskey, loginWithPasskey } from './passkey.j
 
 const EDGE = "https://api.ibadhasan.com";
 const TUNNEL_URL = "https://vault.ibadhasan.com";
+// Pictures (thumbnails and previews) come from the PC too: through the internet like everything else, or at home straight
+// over Wi-Fi by the PC's home door (lair-server lan.js), 16 Dec 2026, his report "taking a lot of time to load pictures":
+// through the internet each picture went via Cloudflare in London and back (~300-550 ms), over Wi-Fi ~10 ms.
+const HOME_LANE = 'https://home.ibadhasan.com:8443';
+let picBase = TUNNEL_URL; let laneAt = 0;
+const picUrl = (u) => (u ? picBase + u : '');
+// At home? The door answers pictures with 403 when no picture is named (a PC that does not hand out pictures there says 404).
+async function picLane() {
+  if (Date.now() - laneAt < 120000) return;
+  laneAt = Date.now();
+  try { const r = await fetch(`${HOME_LANE}/api/drive/preview?size=thumb`, { signal: AbortSignal.timeout(1500), cache: 'no-store' }); picBase = r.status === 403 ? HOME_LANE : TUNNEL_URL; }
+  catch { picBase = TUNNEL_URL; }
+}
 const CHUNK = 8 * 1024 * 1024; // uploads go in 8 MB pieces (Cloudflare limits each request to 100 MB)
 
 // ================= helpers =================
@@ -269,8 +282,9 @@ for (const id of ['home-dates', 'connect-pc-card', 'pc-offline-note', 'home-xfer
 // the helper or on the PC (Dec 2026). What exists only on this device stays: the whiteboard,
 // where videos were stopped and unfinished uploads.
 function forgetDevice() {
+  try { navigator.serviceWorker?.controller?.postMessage({ forget: 'pics' }); caches.delete('lair-pics-v1'); } catch {} // the kept small pictures (sw.js)
   for (const k of ['lair.clip', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars', 'lair.comms', 'lair.docdates']) store.del(k);
-  try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('lair.music.last') || k.startsWith('lair.videoList'))) localStorage.removeItem(k); } } catch {}
+  try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('lair.music.last') || k.startsWith('lair.videoList') || k.startsWith('lair.gal.first'))) localStorage.removeItem(k); } } catch {}
 }
 function signedOut(message = '') {
   session.clear(); store.del(WHO_KEY); forgetDevice();
@@ -382,7 +396,7 @@ async function pollStatus() {
       renderUsage(st.usage);
     }
     if (r.online && !isPerson()) pollTransfers(); else $('home-xfer').hidden = true;
-    if (r.online) { warmVideos(); if (!lastSync) { lastSync = Date.now(); syncPosSoon(1500); } }
+    if (r.online) { picLane(); warmVideos(); if (!lastSync) { lastSync = Date.now(); syncPosSoon(1500); } }
   } catch (e) {
     if (e.offline) $('pc-pill-text').textContent = 'No internet';
   }
@@ -632,7 +646,7 @@ function renderDrive() {
     const el = document.createElement('div'); el.className = 'item';
     const folder = item.type === 'folder';
     const thumb = item.thumb
-      ? `<span class="thumb${item.kind === 'video' ? ' k-video' : ''}">${item.kind === 'video' ? icon('film') : ''}<img src="${esc(TUNNEL_URL + item.thumb)}" alt="" loading="lazy" decoding="async"></span>`
+      ? `<span class="thumb${item.kind === 'video' ? ' k-video' : ''}">${item.kind === 'video' ? icon('film') : ''}<img src="${esc(picUrl(item.thumb))}" alt="" loading="lazy" decoding="async"></span>`
       : `<span class="thumb ${folder ? 'folder' : `k-${esc(item.kind || 'other')}`}">${icon(folder ? 'folder' : KIND_ICON[item.kind] || 'box')}</span>`;
     const meta = item.shared ? ['Shared with you', item.where ? `in ${item.where}` : '', CAN_WORD[item.can].toLowerCase()].filter(Boolean).join(' · ') : folder ? (item.used != null ? fmtBytes(item.used) : item.count != null ? `${item.count} items` : 'Folder') : [fmtBytes(item.size), item.modified ? whenLabel(item.modified) : ''].filter(Boolean).join(' · ');
     el.innerHTML = `
@@ -798,7 +812,7 @@ function lbPlace(dx, dy, glide) {
   const box = $('photo-lightbox'); box.style.transition = glide ? 'background-color .26s' : 'none';
   box.style.backgroundColor = dy > 0 ? `rgba(20, 17, 15, ${Math.max(0.3, 0.96 - dy / 420).toFixed(2)})` : '';
 }
-const lbPic = (it) => (it && it.preview ? TUNNEL_URL + it.preview : '');
+const lbPic = (it) => (it && it.preview ? picUrl(it.preview) : '');
 function lbNeighbours() { // the pictures on each side, loaded ahead so a swipe never shows an empty screen
   lbGhost.forEach((g, i) => {
     const src = lbList.length > 1 ? lbPic(lbList[(lbIndex + (i ? 1 : -1) + lbList.length) % lbList.length]) : '';
@@ -880,7 +894,7 @@ function showLightboxItem() {
     vid.hidden = false; if (item.preview) vid.poster = TUNNEL_URL + item.preview;
     vid.src = TUNNEL_URL + item.url; vid.play().catch(() => {});
   } else {
-    img.hidden = false; img.src = TUNNEL_URL + item.preview;
+    img.hidden = false; img.src = picUrl(item.preview);
   }
   img.alt = item.name;
   $('lightbox-name').textContent = [lbSource === 'photos' && item.taken ? takenWhen(item.taken) : item.modified ? whenLabel(item.modified) : '', item.name, fmtBytes(item.size)].filter(Boolean).join(' · ');
@@ -1073,8 +1087,13 @@ function resumePendingUploads() {
   if (pending.length) showToast(`${pending.length} upload${pending.length > 1 ? 's were' : ' was'} interrupted. Choose the same file${pending.length > 1 ? 's' : ''} again to carry on where ${pending.length > 1 ? 'they' : 'it'} stopped.`);
 }
 
-// A thumbnail or poster that does not load is taken away, so the icon under it shows (Dec 2026)
-document.addEventListener('error', (e) => { const im = e.target; if (im?.tagName === 'IMG' && im.closest('.thumb, .ph')) im.remove(); }, true);
+// A picture that does not come over the home Wi-Fi (he left home) is asked for through the internet instead, and the rest
+// follow. Otherwise a thumbnail or poster that does not load is taken away, so the icon under it shows (Dec 2026)
+document.addEventListener('error', (e) => {
+  const im = e.target; if (im?.tagName !== 'IMG') return;
+  if (im.src.startsWith(`${HOME_LANE}/`)) { e.stopPropagation(); picBase = TUNNEL_URL; laneAt = Date.now(); im.src = TUNNEL_URL + im.src.slice(HOME_LANE.length); return; }
+  if (im.closest('.thumb, .ph')) im.remove();
+}, true);
 
 // ================= PHOTOS =================
 // Library (newest first, by the date each photo was taken), On this day, Homepage and Back up from this phone.
@@ -1085,7 +1104,7 @@ let phItems = [];            // what's shown, in order
 let phNext = null; let phLoading = false; let phTotal = 0;
 let phCounts = null;         // { photos, videos } from the PC (older PCs send only the total)
 const ph = { kind: '', dir: '', hidden: false, zoom: 'all', cards: false }; // filter button, open folder, Hidden (js/gallery.js)
-const GALLERY_JS = './gallery.js?v=4'; let gal = null; let galReady = null;
+const GALLERY_JS = './gallery.js?v=5'; let gal = null; let galReady = null;
 const phQuery = () => { const q = new URLSearchParams({ view: ph.hidden ? 'hidden' : phView }); if (ph.dir) q.set('dir', ph.dir); if (ph.kind) q.set('kind', ph.kind); return q; };
 let phFrom = '';             // "2023-07" after Jump to: the Library starts at that month
 let selecting = false; const selected = new Set();
@@ -1108,7 +1127,7 @@ function initPhotos() {
   // Load more as you scroll near the bottom
   new IntersectionObserver((es) => { if (es[0].isIntersecting && phNext && !phLoading && !ph.cards && current === 'photos' && phSeg !== 'site') loadPhotos(true); }, { rootMargin: '600px' }).observe($('photos-more'));
   galReady = import(GALLERY_JS).then((m) => {
-    m.init({ $, api, edge, esc, icon, PC: TUNNEL_URL, openSheet, showToast, isPerson, ph, cancelSelect: () => { if (selecting) setSelecting(false); }, query: phQuery, from: () => phFrom, setFrom: (v) => { phFrom = v; },
+    m.init({ $, api, edge, esc, icon, PC: TUNNEL_URL, pic: picUrl, openSheet, showToast, isPerson, ph, cancelSelect: () => { if (selecting) setSelecting(false); }, query: phQuery, from: () => phFrom, setFrom: (v) => { phFrom = v; },
       reload: () => loadPhotos(false), clear: () => { phToken++; phItems = []; phNext = null; $('photos-grid').innerHTML = ''; $('photos-sub').textContent = ''; paintPhotoFoot(); } });
     gal = m; if (phSeg === 'all' && phItems.length) m.scrub(true);
   }).catch(() => {});
@@ -1133,19 +1152,41 @@ function setSeg(seg) {
 
 
 let phToken = 0; // only the newest load paints (Search can start one while the first is still on its way)
+// The Library's first 120 as last shown are kept on the device (16 Dec 2026, his report that the Gallery was slow), so it
+// opens at once; the PC's answer replaces them. Forgotten on Lock (forgetDevice).
+const galFirstKey = () => `lair.gal.first:${whoKey()}`;
 async function loadPhotos(more) {
   const grid = $('photos-grid');
-  if (!more) { phItems = []; phNext = null; grid.innerHTML = '<p class="ph-empty">Loading…</p>'; }
+  const q = phQuery(); const plain = !more && q.toString() === 'view=all' && !phFrom && phSeg === 'all';
+  q.set('limit', '120'); if (more && phNext) q.set('before', phNext); else if (phFrom) q.set('from', phFrom);
+  let kept = null;
+  if (!more) {
+    picLane();
+    phItems = []; phNext = null;
+    if (plain) { try { kept = JSON.parse(localStorage.getItem(galFirstKey()) || 'null'); } catch {} }
+    if (kept && Array.isArray(kept.items) && kept.items.length && Date.now() - kept.at < 7 * 864e5) {
+      grid.innerHTML = ''; phTotal = kept.total || 0; phCounts = kept.counts || null;
+      appendPhotos(kept.items); phItems = kept.items.slice();
+      $('photos-sub').textContent = phTotal ? countText() : '';
+    } else { kept = null; grid.innerHTML = '<p class="ph-empty">Loading…</p>'; }
+  }
   const me = more ? phToken : ++phToken;
   phLoading = true;
   try {
-    const q = phQuery(); q.set('limit', '120'); if (more && phNext) q.set('before', phNext); else if (phFrom) q.set('from', phFrom);
     const data = await api(`/api/photos/list?${q}`);
     if (me !== phToken) return;
     if (!Array.isArray(data.items)) data.items = [];
     phNext = data.next || null; phTotal = Number(data.total) || 0;
     phCounts = Number.isFinite(data.photos) && Number.isFinite(data.videos) ? { photos: data.photos, videos: data.videos } : null;
-    if (!more) grid.innerHTML = '';
+    if (plain) { try { localStorage.setItem(galFirstKey(), JSON.stringify({ at: Date.now(), items: data.items, total: phTotal, counts: phCounts })); } catch {} }
+    // the same photos as shown from the device, links less than 20 hours old: keep the grid, take the fresh list
+    if (kept && Date.now() - kept.at < 20 * 36e5 && kept.items.length === data.items.length && kept.items.every((x, i) => x.path === data.items[i].path)) {
+      phItems = data.items.slice();
+      if (phSeg !== 'site') $('photos-sub').textContent = phTotal ? countText() + (data.scanning ? ' · still reading dates…' : '') : '';
+      paintPhotoFoot(); gal?.scrub(true);
+      return;
+    }
+    if (!more) { grid.innerHTML = ''; phItems = []; }
     if (!more && phFrom) { // jumped back in time: a way up to the newest again
       const up = document.createElement('button'); up.className = 'btn ph-newest'; up.innerHTML = `${icon('up')}Back to the newest`;
       up.addEventListener('click', () => { phFrom = ''; loadPhotos(false); window.scrollTo(0, 0); });
@@ -1159,7 +1200,7 @@ async function loadPhotos(more) {
     if (!more) gal?.scrub(true);
   } catch (e) {
     if (me !== phToken) return;
-    if (!more) grid.innerHTML = e.offline
+    if (!more && !kept) grid.innerHTML = e.offline
       ? `<div class="ph-empty"><span class="tile-icon violet">${icon('moon')}</span><strong>Your PC is asleep</strong>Your photos live on it, so they come back when it's on.<br><button class="btn" id="ph-retry">Try again</button></div>`
       : `<p class="ph-empty">${esc(e.message)}</p>`;
     $('ph-retry')?.addEventListener('click', () => loadPhotos(false));
@@ -1207,7 +1248,7 @@ function photoTile(it) {
   b.className = `ph${selected.has(it.path) ? ' sel' : ''}`; b.dataset.path = it.path;
   b.setAttribute('aria-label', `${it.kind === 'video' ? 'Video' : 'Photo'}, ${takenLabel(it.taken)}`);
   b.innerHTML = (it.kind === 'video' || !it.thumb ? `<span class="ph-vid">${icon(it.kind === 'video' ? 'film' : 'image')}</span>` : '')
-    + (it.thumb ? `<img src="${esc(TUNNEL_URL + it.thumb)}" alt="" loading="lazy" decoding="async">` : '')
+    + (it.thumb ? `<img src="${esc(picUrl(it.thumb))}" alt="" loading="lazy" decoding="async">` : '')
     + (it.kind === 'video' ? `<span class="ph-badge"><svg class="ic" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></span>` : '')
     + `<span class="ph-check" aria-hidden="true">${icon('check')}</span>`;
   b.addEventListener('click', () => {
@@ -1368,7 +1409,7 @@ async function loadMemories() {
     const strip = $(`${pre}-memories-strip`); strip.innerHTML = '';
     data.items.slice(0, 12).forEach(it => {
       const b = document.createElement('button'); b.className = 'mem'; b.setAttribute('aria-label', `Photo from ${takenLabel(it.taken)}`);
-      b.innerHTML = `<img src="${esc(TUNNEL_URL + it.thumb)}" alt="" loading="lazy"><span>${esc(it.taken.slice(0, 4))}</span>`;
+      b.innerHTML = `<img src="${esc(picUrl(it.thumb))}" alt="" loading="lazy"><span>${esc(it.taken.slice(0, 4))}</span>`;
       b.addEventListener('click', () => openLightbox(it, data.items, 'photos'));
       strip.appendChild(b);
     });
@@ -1638,7 +1679,7 @@ function renderDocs(q) {
   const frag = document.createDocumentFragment();
   docs.forEach(item => {
     const el = document.createElement('div'); el.className = 'item';
-    const thumb = item.thumb ? `<span class="thumb"><img src="${esc(TUNNEL_URL + item.thumb)}" alt="" loading="lazy" decoding="async"></span>` : `<span class="thumb k-${esc(item.docKind === 'image' ? 'image' : item.docKind === 'pdf' ? 'pdf' : 'text')}">${icon(DOC_ICON[item.docKind] || 'doc')}</span>`;
+    const thumb = item.thumb ? `<span class="thumb"><img src="${esc(picUrl(item.thumb))}" alt="" loading="lazy" decoding="async"></span>` : `<span class="thumb k-${esc(item.docKind === 'image' ? 'image' : item.docKind === 'pdf' ? 'pdf' : 'text')}">${icon(DOC_ICON[item.docKind] || 'doc')}</span>`;
     const meta = [item.folder, item.pages > 1 ? `${item.pages} pages` : '', item.modified ? whenLabel(item.modified) : ''].filter(Boolean).join(' · ');
     el.innerHTML = `<button class="item-main" title="${esc(item.name)}">${thumb}<span class="item-text"><span class="item-name">${esc(item.name)}</span><span class="item-meta">${esc(meta)}</span>${item.snippet ? `<span class="item-snip">${esc(item.snippet)}</span>` : ''}${item.expiryGuess ? `<span class="item-exp">Expires ${esc(longDate(item.expiryGuess))}</span>` : ''}</span></button><button class="item-more" aria-label="More for ${esc(item.name)}">${icon('more')}</button>`;
     el.querySelector('.item-main').addEventListener('click', () => window.open(TUNNEL_URL + item.url, '_blank', 'noopener'));
@@ -2208,7 +2249,7 @@ function openStandby() {
 // ================= What's new (js/news.js, 16 Dec 2026, his ask) =================
 // A small popup a moment after The Lair opens, with what that person hasn't seen yet on this device. Search › What's new
 // lists it all. The news itself is written in js/news.js.
-const NEWS_JS = './news.js?v=2';
+const NEWS_JS = './news.js?v=3';
 const newsDeps = () => ({ store, may, isPerson, who: whoKey, openSheet, closeSheet, openView, openStandby });
 function checkNews() {
   if (document.body.classList.contains('standby-on') || current === 'reader' || document.visibilityState !== 'visible') return;
@@ -2362,7 +2403,7 @@ function videoRow(v, { progress = false } = {}) {
   const meta = saving ? `Downloading… ${vdl.active?.path === v.path ? dlPct() : 0}%`
     : [p ? fmtLeft(p.d - p.t) : '', fmtBytes(v.size), sub, v.subs?.length ? 'subtitles' : '', playsHere(v) || kept.get(v.path)?.copy ? '' : v.ipc === 'making' ? `getting ready for iPhone ${v.ipcPct || 0}%` : v.ipc === 'waiting' ? 'getting ready for iPhone' : 'may not play on iPhone', k && !k.done ? 'part downloaded' : ''].filter(Boolean).join(' · ');
   const row = document.createElement('div'); row.className = `item${playing && playing.path === v.path ? ' now' : ''}`; row.dataset.path = v.path;
-  row.innerHTML = `<button class="item-main" title="${esc(v.name)}"><span class="thumb k-video v-poster">${icon('film')}${v.thumb ? `<img src="${esc(TUNNEL_URL + v.thumb)}" alt="" loading="lazy" decoding="async">` : ''}${p && p.d ? `<i class="v-prog" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></i>` : ''}</span><span class="item-text"><span class="item-name">${esc(title)}</span><span class="item-meta">${here ? `<span class="m-saved" title="Downloaded on this device">${icon('check')}</span>Downloaded · ` : ''}${esc(meta)}</span>${progress && p ? `<span class="v-bar"><span style="width:${Math.min(100, Math.round((p.t / p.d) * 100))}%"></span></span>` : ''}</span></button>
+  row.innerHTML = `<button class="item-main" title="${esc(v.name)}"><span class="thumb k-video v-poster">${icon('film')}${v.thumb ? `<img src="${esc(picUrl(v.thumb))}" alt="" loading="lazy" decoding="async">` : ''}${p && p.d ? `<i class="v-prog" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></i>` : ''}</span><span class="item-text"><span class="item-name">${esc(title)}</span><span class="item-meta">${here ? `<span class="m-saved" title="Downloaded on this device">${icon('check')}</span>Downloaded · ` : ''}${esc(meta)}</span>${progress && p ? `<span class="v-bar"><span style="width:${Math.min(100, Math.round((p.t / p.d) * 100))}%"></span></span>` : ''}</span></button>
     <button class="item-more" aria-label="More for ${esc(title)}">${icon('more')}</button>`;
   row.querySelector('.item-main').addEventListener('click', () => playVideo(v));
   row.querySelector('.item-more').addEventListener('click', () => videoActions(v));
@@ -2507,7 +2548,7 @@ function showPage(show) {
   let season = videoSeason[show] ?? ui.s; if (!seasons.includes(season)) season = seasons[0];
   const tag = (e) => `${e.s ? `S${e.s} ` : ''}${e.e ? `E${e.e}` : ''}`.trim();
   const sm = vmeta.shows[show]; const name = sm?.title || show;
-  const pic = (sm && art(sm.back)) || (up.preview ? TUNNEL_URL + up.preview : wideOf(up) || wideOf(eps.find(v => v.thumb)));
+  const pic = (sm && art(sm.back)) || (up.preview ? picUrl(up.preview) : wideOf(up) || wideOf(eps.find(v => v.thumb)));
   const facts = sm ? [sm.year ? (sm.endYear && sm.endYear !== sm.year ? `${sm.year}–${sm.endYear}` : String(sm.year)) : '', (sm.genres || []).slice(0, 3).join(', '), sm.rating ? `★ ${sm.rating}` : ''].filter(Boolean).join('  ·  ') : '';
   const el = document.createElement('div'); el.className = `vshow${sm?.poster ? ' has-poster' : ''}`;
   el.innerHTML = `<div class="vs-hero"><div class="vs-hero-head">${icon('film')}${esc(show)}</div><div class="vs-hero-body"><span class="vs-hero-pic">${icon('film')}${pic ? `<img class="vs-hero-img" src="${esc(pic)}" alt="" decoding="async" fetchpriority="high">` : ''}</span><div class="vs-hero-text">
@@ -2557,7 +2598,7 @@ function showPage(show) {
 // Continue watching, Recently added, Shows (folders), Films (single videos), Saved from links (Movies › Downloads)
 // and On this device. Pictures are 16:9 cards the PC makes (size=wide); an older PC sends its square ones.
 const SHELF_LINKS = 'Downloads'; // where Save from link puts videos (lair-server grab.js)
-const wideOf = (v) => (v?.thumb ? TUNNEL_URL + v.thumb.replace('size=thumb', 'size=wide') : '');
+const wideOf = (v) => (v?.thumb ? picUrl(v.thumb.replace('size=thumb', 'size=wide')) : '');
 function shelfCard(v, { progress = true, note = '' } = {}) {
   const p = progress ? positions()[v.path] : null; const nice = niceOf(v); const title = nice.title;
   const here = !!kept.get(v.path)?.done;
@@ -2605,7 +2646,7 @@ function shelfHero(v, kicker) {
   const show = showOf(v) && showOf(v) !== SHELF_LINKS ? showOf(v) : '';
   const el = document.createElement('div'); el.className = 'vs-hero';
   const sm = show ? vmeta.shows[show] : null; const fm = vmeta.films[v.path]; const info = sm || fm;
-  const pic = (info && art(info.back)) || (v.preview ? TUNNEL_URL + v.preview : wideOf(v));
+  const pic = (info && art(info.back)) || (v.preview ? picUrl(v.preview) : wideOf(v));
   const facts = info ? [info.year ? (sm && sm.endYear && sm.endYear !== sm.year ? `${sm.year}–${sm.endYear}` : String(info.year)) : '', (info.genres || []).slice(0, 3).join(', '), fm && fm.min ? fmtLeft(fm.min * 60).replace(/ left$/, '') : '', info.rating ? `★ ${info.rating}` : ''].filter(Boolean).join('  ·  ') : '';
   // Classic: a little window (title bar, the picture in a frame, the words beside it). Glass: one big picture with the words over it.
   el.innerHTML = `<div class="vs-hero-head">${icon('film')}${esc(kicker)}</div><div class="vs-hero-body"><span class="vs-hero-pic">${icon('film')}${pic ? `<img class="vs-hero-img" src="${esc(pic)}" alt="" decoding="async" fetchpriority="high">` : ''}</span><div class="vs-hero-text">

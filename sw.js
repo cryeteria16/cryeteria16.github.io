@@ -1,16 +1,22 @@
 // The Lair's helper for bad signal. One small job, nothing else:
 // keep The Lair's own page, styles and scripts on this device (the same files anyone can load),
 // so the app still opens when there is no connection. The newest copy from the internet always wins.
-// It never touches sign-in, or anything going to the always-on helper or the PC.
+// It never touches sign-in or the always-on helper; from the PC it only keeps small pictures (third job, below).
 // Songs saved on the phone are kept and played by js/music.js ("lair-music-v1"), not by this file.
 // Books opened on this device are kept by js/books.js ("lair-books-v1"), not by this file.
 // Second job: play videos that were saved on this device (lair.js keeps them in "lair-videos-v1" in
 // 8 MB pieces). The video player asks /_video/<id>/play for bits of the file; this answers from the pieces.
+// Third job (16 Dec 2026, his ask: the Gallery took a long time to show pictures): the small pictures of the Gallery, the
+// Vault and Watchables are kept on this device once seen ("lair-pics-v1"), so they show at once next time. Their links
+// change every day (the signed pass t=), so they are kept under the link without it. Lock or signing out deletes them.
 
 const SHELL = 'lair-os-v78';
 const VIDEOS = 'lair-videos-v1';
 const VIDEO_PATH = /^\/_video\/([a-f0-9]{32})\/play$/;
 const SHELL_PATHS = /^\/(lair(\.html)?|manifest\.json|(css|js|icons)\/[^?]+)$/;
+const PICS = 'lair-pics-v1';
+const PICS_MAX = 6000; // about 60 MB of small pictures; the oldest go first
+const PIC_HOSTS = /^(vault\.ibadhasan\.com|home\.ibadhasan\.com:8443)$/;
 const WAIT_MS = 3500; // on a weak signal, fall back to the saved copy after this long
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -22,6 +28,9 @@ self.addEventListener('activate', (event) => {
     await self.clients.claim();
   })());
 });
+
+// Lock or signing out: the kept small pictures go (asked here, so this worker stops using them at once)
+self.addEventListener('message', (event) => { if (event.data && event.data.forget === 'pics') event.waitUntil(caches.delete(PICS)); });
 
 // lair.js sends the list of its own files once the page is up
 self.addEventListener('message', (event) => {
@@ -96,10 +105,33 @@ async function savedVideo(request, id) {
   return new Response(body, { status: partial ? 206 : 200, headers });
 }
 
+// A small picture from the PC: the kept copy, else from the PC (then kept). Kept under the internet address without the
+// pass, so one from the home Wi-Fi door and one through the internet are the same picture.
+let picPuts = 0;
+async function smallPic(request, url) {
+  const key = `https://vault.ibadhasan.com/api/drive/preview?p=${encodeURIComponent(url.searchParams.get('p') || '')}&v=${url.searchParams.get('v') || ''}&size=${url.searchParams.get('size')}`;
+  const cache = await caches.open(PICS);
+  const saved = await cache.match(key);
+  if (saved) return saved;
+  let res;
+  try { res = await fetch(request.url, { mode: 'cors', credentials: 'omit' }); } catch { return fetch(request); }
+  if (res.ok && res.type === 'cors') {
+    cache.put(key, res.clone()).then(async () => {
+      if (++picPuts % 200) return;
+      const keys = await cache.keys();
+      for (const k of keys.slice(0, Math.max(0, keys.length - PICS_MAX))) await cache.delete(k);
+    }).catch(() => {});
+  }
+  return res;
+}
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
+  if (PIC_HOSTS.test(url.host) && url.pathname === '/api/drive/preview' && /^(thumb|wide)$/.test(url.searchParams.get('size') || '') && url.searchParams.get('p')) {
+    event.respondWith(smallPic(request, url)); return;
+  }
   if (url.origin !== self.location.origin) return;
   const v = VIDEO_PATH.exec(url.pathname);
   if (v) { event.respondWith(savedVideo(request, v[1])); return; }

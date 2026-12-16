@@ -105,6 +105,8 @@ export function setLevel(l, from = '', year = '') {
   if (D.ph.cards) { D.cancelSelect(); D.$('photos-foot').hidden = true; again(box); drawCards(year); }
   else { cardsToken++; D.setFrom(from); again(grid); D.reload(); window.scrollTo(0, 0); }
 }
+// a picture from the PC: over home Wi-Fi when at home (lair.js picUrl), else through the internet
+const gPic = (u) => (D.pic ? D.pic(u) : D.PC + u);
 async function drawCards(year = '') {
   const box = D.$('ph-levels'); const mine = ++cardsToken;
   if (!box.innerHTML) box.innerHTML = '<p class="ph-empty">Loading…</p>';
@@ -113,7 +115,7 @@ async function drawCards(year = '') {
   D.$('ph-years').hidden = level === 'years' || years.length < 2;
   const ms = months.filter((m) => /^\d{4}-\d{2}$/.test(m.ym));
   if (!ms.length) { box.innerHTML = '<p class="ph-empty">Nothing here.</p>'; return; }
-  const pic = (m, big) => (m && (m.big || m.cover) ? `<img src="${D.esc(D.PC + ((big ? m.big : m.cover) || m.cover || m.big))}" alt="" loading="lazy" decoding="async">` : '');
+  const pic = (m, big) => (m && (m.big || m.cover) ? `<img src="${D.esc(gPic((big ? m.big : m.cover) || m.cover || m.big))}" alt="" loading="lazy" decoding="async">` : '');
   const byYear = new Map(); for (const m of ms) { const y = m.ym.slice(0, 4); (byYear.get(y) || byYear.set(y, []).get(y)).push(m); }
   if (level === 'years') {
     box.innerHTML = `<div class="phc-grid phc-years">${[...byYear].map(([y, list]) => `<button class="phc" data-year="${y}" aria-label="${y}, ${n(list.reduce((a, m) => a + m.n, 0))} items">${D.icon('photos')}${pic(list.find((m) => m.big || m.cover), true)}<span class="phc-t">${y}</span><span class="phc-n">${n(list.reduce((a, m) => a + m.n, 0))}</span></button>`).join('')}</div>`;
@@ -189,7 +191,7 @@ export async function openFolder(dir, hidden = false) {
   if (folder.dir !== dir || folder.hidden !== hidden) return;
   const parts = hidden ? ['Hidden'] : nice(dir);
   const head = inside ? `<div class="pf-head"><button class="round" id="pf-back" aria-label="Back">${D.icon('back')}</button><span class="pf-crumb">${parts.map((p, i) => `<span${i === parts.length - 1 ? ' class="here"' : ''}>${D.esc(p)}</span>`).join('<i>›</i>')}</span>${!D.isPerson() && dir && !hidden ? `<button class="pill-btn" id="pf-share">${D.icon('face')}Sharing</button>` : ''}</div>${hidden ? '<p class="soft pf-note">Only you see these. They stay out of the Library, On this day and every shared folder.</p>' : ''}` : '';
-  const card = (f) => `<button class="pf" data-dir="${D.esc(f.path)}"><span class="pf-art">${D.icon('folder')}${f.cover ? `<img src="${D.esc(D.PC + f.cover)}" alt="" loading="lazy" decoding="async">` : ''}</span><span class="pf-name">${D.esc(f.name)}</span><span class="pf-count">${n(f.count)}</span></button>`;
+  const card = (f) => `<button class="pf" data-dir="${D.esc(f.path)}"><span class="pf-art">${D.icon('folder')}${f.cover ? `<img src="${D.esc(gPic(f.cover))}" alt="" loading="lazy" decoding="async">` : ''}</span><span class="pf-name">${D.esc(f.name)}</span><span class="pf-count">${n(f.count)}</span></button>`;
   const hid = data.hidden && !dir ? `<button class="pf pf-hidden" data-hidden="1"><span class="pf-art">${D.icon('eye')}</span><span class="pf-name">Hidden</span><span class="pf-count">${n(data.hidden.count)}</span></button>` : '';
   box.innerHTML = head + (data.folders.length || hid ? `<div class="pf-grid">${data.folders.map(card).join('')}${hid}</div>` : inside ? '' : '<p class="ph-empty">No folders yet.</p>');
   box.querySelector('#pf-back')?.addEventListener('click', () => openFolder(hidden ? '' : data.parent));

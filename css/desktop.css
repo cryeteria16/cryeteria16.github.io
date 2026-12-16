@@ -175,7 +175,7 @@ a.btn { text-decoration: none; }
 .start { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 0 22px 0 10px; border-radius: 0 16px 16px 0; background: var(--start);
   font: italic 700 19px/1 var(--head); color: #fff; text-shadow: 1px 2px 2px rgba(0, 0, 0, .55);
   box-shadow: inset 0 2px 2px rgba(255, 255, 255, .5), inset -3px -3px 6px rgba(0, 0, 0, .28), 2px 0 5px rgba(0, 0, 0, .4); }
-.start svg { width: 24px; height: 24px; filter: drop-shadow(1px 1px 1px rgba(0, 0, 0, .5)); }
+.start svg { display: block; width: 24px; height: 24px; filter: drop-shadow(1px 1px 1px rgba(0, 0, 0, .5)); }
 .start:hover { filter: brightness(1.08); }
 .start[aria-expanded="true"] { filter: brightness(.85); box-shadow: inset 2px 3px 6px rgba(0, 0, 0, .5); }
 .tasks { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; overflow: hidden; }
