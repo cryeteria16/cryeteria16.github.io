@@ -2058,6 +2058,20 @@ body.theatre #video-card:not(.pl-on) .video-now { position: absolute; left: 0; r
 .cm-write { flex: none; display: flex; align-items: flex-end; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--line); background: var(--face); }
 .cm-write textarea { flex: 1; min-width: 0; min-height: 40px; max-height: 140px; padding: 9px 10px; border: 1px solid var(--field); border-radius: 0; background: var(--paper); color: var(--ink); font: 16px/1.35 var(--ui); resize: none; }
 .vr-pill { cursor: pointer; }
+/* The Lounge while watching (16 Dec 2026): what the others are watching, Join, and the player's Sit in the Lounge */
+.tg-btn.tg-join { width: auto; padding: 0 10px; font: inherit; font-weight: 700; }
+:root[data-glass] .tg-btn.tg-join, body.theatre .tg-btn.tg-join { border-radius: 99px; background: #fff; color: #000; }
+.cm-v-watch { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--rule); }
+.cm-v-w { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.cm-v-w > .ic { flex: none; width: 16px; height: 16px; }
+.cm-v-wt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm-v-wj, .cm-v-wy { flex: none; }
+.video-lounge { flex: none; gap: 6px; }
+.video-lounge .ic { width: 16px; height: 16px; }
+.pl-lounge { flex: none; margin-left: auto; }
+@media (max-width: 420px) { .video-lounge { padding-inline: 10px; font-size: 12.5px; } }
+/* on phones the strips sit above the dock: the second one goes above the first, not on top of it */
+@media (max-width: 560px) { body:not(.theatre) .vr-pill ~ .tg-pill:not(.vr-pill), body:not(.theatre) .tg-pill:not(.vr-pill) ~ .vr-pill { margin-top: 0; bottom: calc(var(--safe-b, 0px) + 130px); } }
 .vr-pill .tg-btn.off { color: var(--err); }
 .vr-pill ~ .tg-pill:not(.vr-pill), .tg-pill:not(.vr-pill) ~ .vr-pill { margin-top: 40px; }
 @media (min-width: 900px) {

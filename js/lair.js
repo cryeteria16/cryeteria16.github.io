@@ -2383,7 +2383,7 @@ function openStandby() {
 // ================= What's new (js/news.js, 16 Dec 2026, his ask) =================
 // A small popup a moment after The Lair opens, with what that person hasn't seen yet on this device. Search › What's new
 // lists it all. The news itself is written in js/news.js.
-const NEWS_JS = './news.js?v=6';
+const NEWS_JS = './news.js?v=7';
 const newsDeps = () => ({ store, may, isPerson, who: whoKey, openSheet, closeSheet, openView, openStandby });
 function checkNews() {
   if (document.body.classList.contains('standby-on') || current === 'reader' || document.visibilityState !== 'visible') return;
@@ -2428,6 +2428,7 @@ function initVideos() {
     showToast(NATIVE_OK.test(playing.path) || playing.copy ? (kept.get(playing.path)?.done ? "Couldn't play the copy on this device. Remove it and save it again." : "Couldn't play this video. Is your PC on?") : "This phone or computer can't play this kind of file. Use Download instead, or save it as MP4.", 'error');
   });
   $('video-close').addEventListener('click', closeVideo);
+  $('video-lounge').addEventListener('click', sitInLounge);
   // a picture that does not come (PC asleep, an old file) leaves the film icon showing instead of a broken image
   $('video-list').addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);
   $('videos-search').addEventListener('input', (e) => { videoQuery = e.target.value.trim().toLowerCase(); renderVideos(); });
@@ -2586,27 +2587,29 @@ function tgSheet(v, id) {
   body.querySelector('#tg-go').addEventListener('click', () => { closeSheet(); if (!on) tgJoin(v, id); });
   body.querySelector('#tg-end')?.addEventListener('click', () => { closeSheet(); tgEnd(); });
 }
-async function tgJoin(v, id) {
+async function tgJoin(v, id, lounge = false) {
   tgLeave();
   let mod; try { mod = await import(TG_JS); } catch { return showToast('Could not start watching together. Check the connection.', 'error'); }
-  tg = { id, path: v.path, here: [], room: null }; // before playVideo, which would otherwise leave the room
-  playVideo(v, false);
+  tg = { id, path: v.path, here: [], room: null, lounge }; // before playVideo, which would otherwise leave the room
+  if (!lounge || playing?.path !== v.path) playVideo(v, false); // a Lounge room made for the film already playing leaves it running
   tg.room = mod.join({ base: TUNNEL_URL, id, video: $('video-el'), name: isPerson() ? who.name || who.username : 'Ibad', onEvent: (e) => {
     if (!tg || tg.id !== id) return;
     if (e.here) { tg.here = e.here; tgPill(); }
     if (e.joined) showToast(`${e.joined} joined`);
     if (e.left) showToast(`${e.left} left`);
     if (e.by) tgPill(`${e.by} ${e.playing ? 'pressed play' : 'paused'}`);
+    if (e.blocked) { tgPill('Tap play to join in'); $('video-el').addEventListener('play', () => tg?.room?.sync(), { once: true }); } // the browser wanted a tap: go to where the others are, not back to where this one stood
     if (e.lost) tgPill('Connection lost…');
     if (e.back) tgPill();
     if (e.end) { tg.room = null; tgLeave(); showToast(e.why || 'Watching together has ended.'); }
   } });
-  tgPill();
+  tgPill(); loungeTell();
 }
 let tgFlash = 0;
 function tgPill(text) {
   let el = $('tg-pill');
   if (!tg) { el?.remove(); return; }
+  if (tg.lounge && tg.here.length < 2 && !text) { el?.remove(); return; } // alone in a Lounge room: nothing to say
   if (!el) {
     el = document.createElement('div'); el.id = 'tg-pill'; el.className = 'tg-pill';
     el.innerHTML = `<i class="tg-dot"></i><span class="tg-text"></span><button class="tg-btn" data-tg="link" aria-label="The link" title="The link">${icon('link')}</button><button class="tg-btn" data-tg="end" aria-label="End watching together" title="End watching together">${icon('x')}</button>`;
@@ -2614,11 +2617,50 @@ function tgPill(text) {
     document.body.appendChild(el);
   }
   const n = tg.here.length;
+  el.querySelectorAll('.tg-btn').forEach((b) => { b.hidden = !!tg.lounge; }); // a Lounge room has no link, and closes by itself
   el.querySelector('.tg-text').textContent = text || (n > 1 ? `Together · ${n} watching` : 'Together · waiting for them');
   clearTimeout(tgFlash); if (text) tgFlash = setTimeout(() => tgPill(), 3500);
 }
 // stop following the line on this device; the link itself keeps working until it is ended
-function tgLeave() { if (!tg) return; try { tg.room?.leave(); } catch {} tg = null; clearTimeout(tgFlash); $('tg-pill')?.remove(); }
+function tgLeave() { if (!tg) return; try { tg.room?.leave(); } catch {} tg = null; clearTimeout(tgFlash); $('tg-pill')?.remove(); loungeTell(); }
+// ---- The Lounge while watching (16 Dec 2026, his ask: "a simple button to sit in lounge (connect to voice chat) while
+// watching stuff. Anyone in the room can pause scrub") ----
+// The player has Sit in the Lounge (the voice room of js/comms.js; the microphone stays off until he taps it). Whoever
+// sits in the Lounge and plays a video gets a room for it on the PC by itself (lair-server together.js, { lounge: true }:
+// one per video, gone three minutes after the last one left), and the Lounge is told what is on (comms.js setWatch).
+// The others see "<name> is watching <title>" with Join, which lands here in loungeJoin. For anyone with both
+// Communication and the Videos area; a link he made himself (above) is told to the Lounge the same way.
+const inLounge = () => !!commsMod?.inVoice();
+function loungeBtn() { const show = may('chat') && !inLounge(); $('video-lounge').hidden = !show; pl?.lounge(show); }
+async function sitInLounge() {
+  if (!may('chat') || inLounge()) return;
+  let m; try { m = await loadComms(); } catch { return showToast('Could not reach the Lounge. Check your connection.', 'error'); }
+  await m.joinVoice({ muted: true });
+  if (m.inVoice()) showToast('You are in the Lounge. Your microphone is off until you tap it.');
+}
+function loungeVoice(on) { // he sat down in the Lounge, or left it
+  loungeBtn();
+  if (!on) return;
+  const v = playing && videos?.find((x) => x.path === playing.path);
+  if (v && $('video-card').hidden === false) loungeShare(v);
+  loungeTell();
+}
+async function loungeShare(v) {
+  if (!inLounge() || !may('movies') || !v.url || videosOffline || tg) return;
+  const el = $('video-el'); let r;
+  try { r = await postJSON('/api/together', { path: v.path, lounge: true, playing: !el.paused && !el.ended, t: el.currentTime || Number(el.dataset.resume) || 0 }); } catch { return; } // quietly: the film goes on by itself
+  if (!r?.id || r.lounge !== true || !inLounge() || playing?.path !== v.path || tg) return;
+  tgJoin(v, r.id, true);
+}
+function loungeTell() { commsMod?.setWatch(tg && playing ? { id: tg.id, path: tg.path, title: playing.title } : null); }
+async function loungeJoin(w) {
+  if (!w?.id || !may('movies')) return;
+  if (tg?.id === w.id) { if (current !== 'videos') openView('videos'); return; }
+  if (!videos) { try { await loadVideos(); } catch { /* said below */ } }
+  const v = videos?.find((x) => x.path === w.path);
+  if (!v || !v.url || videosOffline) return showToast(videosOffline ? 'That needs the PC, and it is asleep.' : 'That video could not be found.', 'error');
+  tgJoin(v, w.id, true);
+}
 async function tgEnd() {
   if (!tg) return; const id = tg.id; tgLeave(); store.del('lair.tg');
   try { await api(`/api/together/${id}`, { method: 'DELETE' }); showToast('Watching together ended. The link no longer works.', 'success'); } catch (e) { showToast(e.message, 'error'); }
@@ -2918,7 +2960,7 @@ async function loadSubs(v) {
 }
 // Called straight from a tap, so the phone lets it start playing (and go full screen on iPhone)
 // The cinema player (js/player.js): Horizon only, and not on iPhone, which always uses its own full-screen player
-const PLAYER_JS = './player.js?v=1';
+const PLAYER_JS = './player.js?v=2';
 let plMod = null; let pl = null;
 const cinemaFits = () => document.documentElement.hasAttribute('data-glass') && !/iPhone|iPod/.test(navigator.userAgent);
 async function cinemaOpen(v) {
@@ -2926,9 +2968,10 @@ async function cinemaOpen(v) {
   document.body.classList.add('theatre'); // at once, so the page does not jump under the film
   try { plMod ||= await import(PLAYER_JS); } catch { document.body.classList.remove('theatre'); return; }
   if (!playing || playing.path !== v.path) { if (!playing) document.body.classList.remove('theatre'); return; }
-  pl ||= plMod.attach({ card: $('video-card'), video: $('video-el'), onClose: closeVideo, onNext: (n) => playVideo(n.v), esc });
+  pl ||= plMod.attach({ card: $('video-card'), video: $('video-el'), onClose: closeVideo, onNext: (n) => playVideo(n.v), onLounge: sitInLounge, esc });
   const nice = niceOf(v); const n = nextEpisode(v.path);
   pl.open({ title: nice.title, sub: nice.sub !== nice.title ? nice.sub : '', next: n ? { v: n, label: `${niceOf(n).title} · ${niceOf(n).sub}` } : null });
+  loungeBtn();
 }
 function playVideo(v, autoplay = true) {
   if (current !== 'videos') openView('videos');
@@ -2948,6 +2991,7 @@ function playVideo(v, autoplay = true) {
   if (autoplay) el.play().catch(() => {});
   loadSubs(v);
   cinemaOpen(v);
+  loungeBtn(); loungeShare(v);
   renderVideos();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -3064,11 +3108,11 @@ function loadPc() {
 }
 
 // Communication (15 Dec 2026, his ask): chat and the voice room, js/comms.js, loaded the first time it is opened
-const COMMS_JS = './comms.js?v=2';
+const COMMS_JS = './comms.js?v=3';
 let commsReady = null; let commsMod = null;
 function loadComms() {
   commsReady ||= import(COMMS_JS).then((m) => {
-    m.init({ $, esc, icon, store, newId, edge, edgeJSON, authFetch: fetchWithAuth, EDGE, showToast, actionSheet, openView, onUnread: paintCommsTile });
+    m.init({ $, esc, icon, store, newId, edge, edgeJSON, authFetch: fetchWithAuth, EDGE, showToast, actionSheet, openView, onUnread: paintCommsTile, onVoice: loungeVoice, watchJoin: loungeJoin, canWatch: () => may('movies') });
     commsMod = m; return m;
   });
   commsReady.catch(() => { commsReady = null; });
@@ -3081,7 +3125,7 @@ function paintCommsTile(n, inRoom) {
   const b = $('cm-badge'); const sub = $('cm-sub'); if (!b || !sub) return;
   if (n == null) n = commsN; else commsN = n; // null = the count is not known here, keep the last one
   b.hidden = !n; b.textContent = n > 99 ? '99+' : String(n || '');
-  sub.textContent = inRoom?.length ? `${inRoom.slice(0, 2).join(', ')}${inRoom.length > 2 ? ` +${inRoom.length - 2}` : ''} in the voice room` : n ? `${n} new ${n === 1 ? 'message' : 'messages'}` : 'Chat and voice room';
+  sub.textContent = inRoom?.length ? `${inRoom.slice(0, 2).join(', ')}${inRoom.length > 2 ? ` +${inRoom.length - 2}` : ''} in the Lounge` : n ? `${n} new ${n === 1 ? 'message' : 'messages'}` : 'Chat and the Lounge';
   sub.classList.toggle('live', !!(n || inRoom?.length));
   $('tile-comms').classList.toggle('live', !!inRoom?.length);
 }

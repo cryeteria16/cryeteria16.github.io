@@ -27,10 +27,10 @@ export const fits = () => document.documentElement.hasAttribute('data-glass') &&
 
 let P = null; // the one player
 
-export function attach({ card, video, onClose, onNext, esc }) {
+export function attach({ card, video, onClose, onNext, onLounge, esc }) {
   if (P) return P;
   const ui = document.createElement('div'); ui.className = 'pl'; ui.innerHTML = `
-    <div class="pl-top"><button class="pl-b pl-back" data-a="close" aria-label="Back to Watchables">${I.back}</button><div class="pl-names"><b class="pl-title"></b><span class="pl-sub"></span></div></div>
+    <div class="pl-top"><button class="pl-b pl-back" data-a="close" aria-label="Back to Watchables">${I.back}</button><div class="pl-names"><b class="pl-title"></b><span class="pl-sub"></span></div><button class="pl-pill pl-lounge" data-a="lounge" hidden><svg viewBox="0 0 24 24" class="pl-i"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg>Sit in the Lounge</button></div>
     <button class="pl-big" data-a="play" aria-label="Play or pause">${I.play}</button>
     <div class="pl-wait" hidden><i></i></div>
     <div class="pl-flash" aria-hidden="true"></div>
@@ -86,6 +86,7 @@ export function attach({ card, video, onClose, onNext, esc }) {
   const act = {
     close: () => { stopCount(); if (isFull()) full(); onClose(); },
     play: toggle, rew: () => seek(-10), fwd: () => seek(10),
+    lounge: () => onLounge?.(),
     mute: () => { video.muted = !video.muted; if (!video.muted && !video.volume) video.volume = 0.6; state(); },
     cc, speed, full,
     next: () => { if (nextUp) { stopCount(); onNext(nextUp); } },
@@ -157,6 +158,7 @@ export function attach({ card, video, onClose, onNext, esc }) {
       if (isFull()) full();
       card.classList.remove('pl-on', 'pl-show', 'pl-paused', 'pl-drag'); document.body.classList.remove('theatre'); video.controls = true;
     },
+    lounge(show) { q('.pl-lounge').hidden = !show; }, // Sit in the Lounge, while he may and is not in it yet
     get on() { return has; },
   };
   void esc;

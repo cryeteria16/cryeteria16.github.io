@@ -14,7 +14,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
 <script src="/js/light.js?v=19"></script>
-<link rel="stylesheet" href="/css/lair.css?v=72">
+<link rel="stylesheet" href="/css/lair.css?v=73">
 </head>
 <body class="auth-pending signed-out">
 <!-- 15 Dec 2026 (his ask: a smooth opening): a remembered sign-in lays The Lair out, still invisible, before its script runs, so the dock does not grow and nothing jumps when it appears -->
@@ -217,10 +217,10 @@
         <span class="tile-icon rose"><svg class="ic"><use href="#i-music"/></svg></span>
         <span class="app-name">Music</span><span class="app-sub">Songs and playlists</span>
       </button>
-      <!-- Communication (15 Dec 2026, his ask): chat and a voice room for him and the people he ticks it for (js/comms.js) -->
+      <!-- Communication (15 Dec 2026, his ask): chat and the Lounge (a voice room) for him and the people he ticks it for (js/comms.js) -->
       <button class="app need-chat" data-go="comms" id="tile-comms" data-hk="comms">
         <span class="tile-icon teal"><svg class="ic"><use href="#i-chat"/></svg><b class="app-badge" id="cm-badge" hidden></b></span>
-        <span class="app-name">Chat</span><span class="app-sub" id="cm-sub">Chat and voice room</span>
+        <span class="app-name">Chat</span><span class="app-sub" id="cm-sub">Chat and the Lounge</span>
       </button>
       <button class="app owner-only" data-go="books" id="tile-books" data-hk="books">
         <span class="tile-icon violet"><svg class="ic"><use href="#i-book"/></svg></span>
@@ -385,6 +385,7 @@
       <video id="video-el" class="video-el" controls preload="metadata"></video>
       <div class="video-now">
         <span class="video-now-title" id="video-title"></span>
+        <button class="btn video-lounge" id="video-lounge" hidden><svg class="ic"><use href="#i-mic"/></svg>Sit in the Lounge</button>
         <button class="round" id="video-close" aria-label="Close the player"><svg class="ic"><use href="#i-x"/></svg></button>
       </div>
     </div>
@@ -746,6 +747,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=77"></script>
+<script type="module" src="/js/lair.js?v=78"></script>
 </body>
 </html>

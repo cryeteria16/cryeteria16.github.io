@@ -14,7 +14,8 @@ const NEWS = [
   { id: 'book-scroll', date: '2026-12-16', who: 'owner', title: 'Scroll or turn pages', text: 'In a book, Aa now lets you scroll through a chapter instead of turning pages.', go: 'books' },
   { id: 'book-website', date: '2026-12-16', who: 'owner', title: 'Your books on the homepage', text: 'Books › Website: tick the books visitors can see, with a note for each.', go: 'books' },
   { id: 'books-v2', date: '2026-12-15', who: 'owner', title: 'A new Books', text: 'A Continue reading card, a sorted Library, and full-screen pages that turn like a real book.', go: 'books' },
-  { id: 'comms', date: '2026-12-15', area: 'chat', title: 'Chat and a voice room', text: 'Home › Chat: message everyone or one person, or join the voice room to talk.', go: 'comms' },
+  { id: 'lounge', date: '2026-12-16', area: 'chat', title: 'The Lounge', text: 'The voice room is now the Lounge. Sit in it from any video, and join what the others are watching.', go: 'comms' },
+  { id: 'comms', date: '2026-12-15', area: 'chat', title: 'Chat and a voice room', text: 'Home › Chat: message everyone or one person, or join the Lounge to talk.', go: 'comms' },
   { id: 'year-chips', date: '2026-12-15', area: 'photos', title: 'Jump to a year in the Gallery', text: 'A row of years under the filters takes you straight to any year.', go: 'photos' },
   { id: 'tidy-home', date: '2026-12-15', title: 'A tidier Home', text: 'Your most-used apps first, with All apps under them for the rest.', go: 'home' },
 ];
