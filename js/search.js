@@ -167,6 +167,7 @@ function places() {
     { label: 'What’s new', words: 'whats new what\'s new news updates changes features latest new in the lair', icon: 'star', run: () => L.openNews() },
     { label: 'StandBy', words: 'standby stand by bedside clock night charger photo frame screensaver big clock', icon: 'moon', run: () => L.openStandby() },
     { label: 'Remote PC', words: 'remote desktop pc computer access control chrome screen', icon: 'pc', run: () => L.openRemote(), ok: !p },
+    { label: 'Google Hub', words: 'google hub web app script work', icon: 'grid', run: () => { const a = L.$('tile-ghub'); if (a) window.open(a.href, '_blank', 'noopener'); }, ok: !p },
     { label: 'Phone backup', words: 'phone backup back up upload samsung iphone', icon: 'cloudup', href: '/backup' },
     { label: 'Settings', words: 'settings wallpaper people password face id security homepage', icon: 'settings', href: '/admin', ok: !p },
     { label: 'Back to the desktop', words: 'desktop homepage website ibadhasan start', icon: 'globe', href: '/' },

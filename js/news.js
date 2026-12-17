@@ -5,6 +5,7 @@
 // To announce something new: add it at the TOP of NEWS (a new id, plain words, where a tap goes). Public repo: no
 // private details here. who: 'owner' for his things only; area: one of photos/movies/music/documents/chat/files.
 const NEWS = [
+  { id: 'google-hub', date: '2026-12-17', who: 'owner', title: 'Google Hub on Home', text: 'Home has a Google Hub app now: it opens the Hub’s Google link in a new tab. It’s also in Search.', go: 'home' },
   { id: 'photo-zoom', date: '2026-12-16', area: 'photos', title: 'Zoom into your photos', text: 'Open a photo and pinch, double-tap or use the slider under it to look closer (up to 6×). The Gallery also has a slider for picture size.', go: 'photos' },
   { id: 'downloads-tiles', date: '2026-12-16', area: 'movies', title: 'Downloads, tidier and quicker', text: 'Watchables › Downloads now shows your films and shows as tiles (a show once, with how many episodes are here), and Watchables opens faster when lots is downloaded.', go: 'videos' },
   { id: 'gallery-fast', date: '2026-12-16', area: 'photos', title: 'A quicker Gallery', text: 'Pictures you’ve seen stay on this device and show at once. At home they come straight from the PC over Wi-Fi.', go: 'photos' },
