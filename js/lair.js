@@ -2383,7 +2383,7 @@ function openStandby() {
 // ================= What's new (js/news.js, 16 Dec 2026, his ask) =================
 // A small popup a moment after The Lair opens, with what that person hasn't seen yet on this device. Search › What's new
 // lists it all. The news itself is written in js/news.js.
-const NEWS_JS = './news.js?v=8';
+const NEWS_JS = './news.js?v=9';
 const newsDeps = () => ({ store, may, isPerson, who: whoKey, openSheet, closeSheet, openView, openStandby });
 function checkNews() {
   if (document.body.classList.contains('standby-on') || current === 'reader' || document.visibilityState !== 'visible') return;
@@ -2636,7 +2636,7 @@ async function sitInLounge() {
   if (!may('chat') || inLounge()) return;
   let m; try { m = await loadComms(); } catch { return showToast('Could not reach the Lounge. Check your connection.', 'error'); }
   await m.joinVoice({ muted: true });
-  if (m.inVoice()) showToast('You are in the Lounge. Your microphone is off until you tap it.');
+  if (m.inVoice()) showToast(store.get('lair.lounge.ptt') === 1 ? 'You are in the Lounge. Hold Talk to speak.' : 'You are in the Lounge. Your microphone is off until you tap it.');
 }
 function loungeVoice(on) { // he sat down in the Lounge, or left it
   loungeBtn();
@@ -3108,7 +3108,7 @@ function loadPc() {
 }
 
 // Communication (15 Dec 2026, his ask): chat and the voice room, js/comms.js, loaded the first time it is opened
-const COMMS_JS = './comms.js?v=3';
+const COMMS_JS = './comms.js?v=4';
 let commsReady = null; let commsMod = null;
 function loadComms() {
   commsReady ||= import(COMMS_JS).then((m) => {

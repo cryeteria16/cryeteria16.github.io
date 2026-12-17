@@ -38,6 +38,15 @@ export function init(deps) {
   v.addEventListener('click', onClick);
   document.addEventListener('visibilitychange', () => { if (shown) { if (document.hidden) stop(); else { tick(); } } });
   window.addEventListener('pagehide', () => voice.leave(true));
+  // walkie-talkie (17 Dec 2026, his ask): any button marked data-ptt (the Lounge box, the strip) talks while held.
+  // Letting go is heard on the whole window, so a repaint or a finger sliding off never leaves the microphone on.
+  document.addEventListener('pointerdown', (e) => { if (e.button > 0 || !e.target.closest?.('[data-ptt]')) return; e.preventDefault(); voice.press(); }, true);
+  for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, () => voice.release(), true);
+  document.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && e.target.closest?.('[data-ptt]')) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) voice.press(); } }, true);
+  document.addEventListener('keyup', (e) => { if ((e.key === ' ' || e.key === 'Enter') && voice.holding) { e.preventDefault(); voice.release(); } }, true);
+  document.addEventListener('contextmenu', (e) => { if (e.target.closest?.('[data-ptt]')) e.preventDefault(); }, true);
+  window.addEventListener('blur', () => voice.release());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) voice.release(); });
 }
 export async function show() {
   shown = true;
@@ -234,6 +243,7 @@ async function onClick(e) {
   if (what === 'watch') { const p = S.voice.find(x => x.watch?.id === b.dataset.w); if (p) D.watchJoin?.(p.watch); }
   if (what === 'leave') voice.leave();
   if (what === 'mute') voice.mute();
+  if (what === 'pttmode') voice.setPtt(b.checked);
 }
 
 // ---------------- the voice room ----------------
@@ -241,11 +251,12 @@ function paintVoice() {
   const box = D.$('cm-voice'); if (!box) return;
   const list = S.voice; const inIt = voice.on;
   box.innerHTML = `<div class="cm-v-head"><span class="cm-v-ic${list.length ? ' live' : ''}">${D.icon('mic')}</span><span class="cm-v-text"><b>Lounge</b><span class="soft">${list.length ? `${list.length} in the Lounge` : 'Nobody is in the Lounge'}</span></span>
-    ${inIt ? `<button class="round cm-v-mute${voice.muted ? ' off' : ''}" data-cm="mute" aria-label="${voice.muted ? 'Switch your microphone on' : 'Mute your microphone'}" title="${voice.muted ? 'Your microphone is off' : 'Mute'}">${D.icon(voice.muted ? 'micoff' : 'mic')}</button><button class="btn cm-v-leave" data-cm="leave">Leave</button>`
+    ${inIt ? `${voice.ptt ? `<button class="btn cm-v-ptt${voice.holding ? ' held' : ''}" data-cm="ptt" data-ptt aria-label="Hold to talk" title="Hold to talk, let go to stop">${D.icon('mic')}<span>Hold to talk</span></button>` : `<button class="round cm-v-mute${voice.muted ? ' off' : ''}" data-cm="mute" aria-label="${voice.muted ? 'Switch your microphone on' : 'Mute your microphone'}" title="${voice.muted ? 'Your microphone is off' : 'Mute'}">${D.icon(voice.muted ? 'micoff' : 'mic')}</button>`}<button class="btn cm-v-leave" data-cm="leave">Leave</button>`
     : `<button class="btn btn-primary cm-v-join" data-cm="join"${list.length >= S.max || voice.joining ? ' disabled' : ''}>${voice.joining ? 'Joining…' : list.length >= S.max ? 'Full' : 'Join'}</button>`}</div>
     ${list.length ? `<div class="cm-v-people">${list.map(p => `<span class="cm-v-p${p.muted ? ' muted' : ''}" data-peer="${esc(p.peer)}"><span class="cm-av">${esc(initials(p.name))}</span><span class="cm-v-name">${esc(p.peer === voice.peer ? 'You' : p.name)}</span>${p.muted ? D.icon('micoff') : ''}</span>`).join('')}</div>` : ''}
     ${watching(list)}
-    ${inIt ? `<p class="soft cm-v-note">${esc(voice.note || (voice.muted ? 'You are in, with your microphone off. Tap the microphone to talk.' : 'You are in. Keep The Lair open on screen: a locked phone usually cuts the sound.'))}</p>` : ''}`;
+    <label class="cm-v-mode"><input type="checkbox" data-cm="pttmode"${voice.ptt ? ' checked' : ''}> <span><b>Walkie-talkie</b> <span class="soft">hold a button to talk, let go to stop</span></span></label>
+    ${inIt ? `<p class="soft cm-v-note">${esc(voice.note || (voice.ptt ? 'Hold to talk here or on the Lounge strip. Keep The Lair open on screen: a locked phone usually cuts the sound.' : voice.muted ? 'You are in, with your microphone off. Tap the microphone to talk.' : 'You are in. Keep The Lair open on screen: a locked phone usually cuts the sound.'))}</p>` : ''}`;
   voice.ring();
 }
 // what the people in the Lounge are watching, one line per video, with Join for someone who may open Watchables
@@ -256,7 +267,7 @@ function watching(list) {
   return rows.length ? `<div class="cm-v-watch">${rows.join('')}</div>` : '';
 }
 const voice = {
-  on: false, joining: false, muted: false, peer: '', servers: null, stream: null, pcs: new Map(), timer: 0, fastUntil: 0, note: '', ctx: null, meters: new Map(), meterTimer: 0, ice: new Map(), iceTimer: 0, watch: null, offer: null, seen: new Set(), offerTimer: 0, ducked: null,
+  on: false, joining: false, muted: false, peer: '', servers: null, stream: null, pcs: new Map(), timer: 0, fastUntil: 0, note: '', ctx: null, meters: new Map(), meterTimer: 0, ice: new Map(), iceTimer: 0, watch: null, offer: null, seen: new Set(), offerTimer: 0, ducked: null, holding: false,
   async join(opts = {}) {
     if (this.on || this.joining) return;
     if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) return D.showToast('This browser cannot do voice.', 'error');
@@ -264,7 +275,7 @@ const voice = {
     try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { /* no rings then */ } // made inside the tap, or the browser keeps it asleep
     try { this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }); }
     catch (e) { this.joining = false; try { this.ctx?.close(); } catch { /* gone */ } this.ctx = null; paintVoice(); return D.showToast(e.name === 'NotAllowedError' ? 'The microphone was not allowed. Allow it for this site, then tap Join again.' : 'No microphone was found on this device.', 'error'); }
-    this.peer = `v${D.newId().slice(0, 20)}`; this.muted = !!opts.muted; this.note = '';
+    this.peer = `v${D.newId().slice(0, 20)}`; this.muted = !!opts.muted || this.ptt; this.note = ''; this.holding = false;
     this.stream.getAudioTracks().forEach(t => { t.enabled = !this.muted; });
     try { const r = await D.edge('/voice/ice'); this.servers = r.servers?.length ? r.servers : ICE; } catch { this.servers = ICE; }
     try {
@@ -358,12 +369,31 @@ const voice = {
     }
     this.duck(others);
   },
-  mute() { if (!this.on) return; this.ctx?.resume?.().catch(() => {}); this.muted = !this.muted; this.stream.getAudioTracks().forEach(t => { t.enabled = !this.muted; }); const me = S.voice.find(p => p.peer === this.peer); if (me) me.muted = this.muted; this.fastUntil = Date.now() + 3000; paintVoice(); this.pill();
-    const v = document.getElementById('video-el');
-    if (!this.muted && v && !v.paused && !D.store.get('lair.lounge.hint')) { D.store.set('lair.lounge.hint', 1); D.showToast('Headphones keep the film from echoing to the others.'); } // said once per device
+  setMuted(m) { this.muted = m; this.stream?.getAudioTracks().forEach(t => { t.enabled = !m; }); const me = S.voice.find(p => p.peer === this.peer); if (me) me.muted = m; },
+  mute() { if (!this.on) return; this.ctx?.resume?.().catch(() => {}); this.setMuted(!this.muted); this.fastUntil = Date.now() + 3000; paintVoice(); this.pill(); if (!this.muted) this.hint(); },
+  hint() { const v = document.getElementById('video-el'); if (v && !v.paused && !D.store.get('lair.lounge.hint')) { D.store.set('lair.lounge.hint', 1); D.showToast('Headphones keep the film from echoing to the others.'); } }, // said once per device
+  // walkie-talkie: kept per device; with it on the microphone is off except while a talk button is held
+  get ptt() { return D.store.get('lair.lounge.ptt') === 1; },
+  setPtt(on) {
+    D.store.set('lair.lounge.ptt', on ? 1 : 0); this.holding = false;
+    if (this.on) { this.setMuted(true); this.fastUntil = Date.now() + 3000; }
+    paintVoice(); this.pill();
+  },
+  press() {
+    if (!this.on || !this.ptt || this.holding) return;
+    this.holding = true; this.ctx?.resume?.().catch(() => {}); this.setMuted(false); this.held(); this.chirp(true);
+    try { navigator.vibrate?.(12); } catch { /* no buzz here */ }
+    this.hint();
+  },
+  release() { if (!this.holding) return; this.holding = false; this.setMuted(true); this.held(); this.chirp(false); },
+  held() { document.querySelectorAll('[data-ptt]').forEach(b => b.classList.toggle('held', this.holding)); },
+  // a short soft click like a radio, heard on this device only (it never goes into the microphone's sound)
+  chirp(down) {
+    const c = this.ctx; if (!c || c.state !== 'running') return;
+    try { const o = c.createOscillator(); const g = c.createGain(); const t = c.currentTime; o.frequency.value = down ? 1150 : 760; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.08); } catch { /* silent then */ }
   },
   stop() {
-    const was = this.on; this.duck(false); clearTimeout(this.offerTimer); this.offer = null; this.seen.clear();
+    const was = this.on; this.holding = false; this.duck(false); clearTimeout(this.offerTimer); this.offer = null; this.seen.clear();
     clearTimeout(this.timer); clearInterval(this.meterTimer); clearTimeout(this.iceTimer); this.ice.clear();
     for (const id of [...this.pcs.keys()]) this.drop(id);
     try { this.stream?.getTracks().forEach(t => t.stop()); } catch { /* gone */ } this.stream = null;
@@ -383,12 +413,12 @@ const voice = {
     if (!this.on) { el?.remove(); return; }
     if (!el) {
       el = document.createElement('div'); el.id = 'vr-pill'; el.className = 'tg-pill vr-pill';
-      el.addEventListener('click', (e) => { const b = e.target.closest('[data-vr]'); if (!b) return D.openView('comms'); if (b.dataset.vr === 'mute') this.mute(); else if (b.dataset.vr === 'watch') { const o = this.offer; this.offer = null; this.pill(); if (o) D.watchJoin?.(o); } else { this.leave(); } });
+      el.addEventListener('click', (e) => { const b = e.target.closest('[data-vr]'); if (!b) return D.openView('comms'); if (b.dataset.vr === 'ptt') return; if (b.dataset.vr === 'mute') this.mute(); else if (b.dataset.vr === 'watch') { const o = this.offer; this.offer = null; this.pill(); if (o) D.watchJoin?.(o); } else { this.leave(); } });
       document.body.appendChild(el);
     }
     const n = S.voice.length;
     let o = this.offer; if (o && (Date.now() > o.until || o.id === this.watch?.id || !S.voice.some(p => p.watch?.id === o.id))) o = this.offer = null;
-    el.innerHTML = `<i class="tg-dot"></i><span class="tg-text">${o ? `${esc(o.name)} is watching ${esc(o.title)}` : `Lounge · ${n > 1 ? `${n} here` : 'only you'}`}</span>${o ? '<button class="tg-btn tg-join" data-vr="watch">Join</button>' : ''}<button class="tg-btn${this.muted ? ' off' : ''}" data-vr="mute" aria-label="${this.muted ? 'Switch your microphone on' : 'Mute'}" title="${this.muted ? 'Your microphone is off' : 'Mute'}">${D.icon(this.muted ? 'micoff' : 'mic')}</button><button class="tg-btn" data-vr="leave" aria-label="Leave the Lounge" title="Leave">${D.icon('x')}</button>`;
+    el.innerHTML = `<i class="tg-dot"></i><span class="tg-text">${o ? `${esc(o.name)} is watching ${esc(o.title)}` : `Lounge · ${n > 1 ? `${n} here` : 'only you'}`}</span>${o ? '<button class="tg-btn tg-join" data-vr="watch">Join</button>' : ''}${this.ptt ? `<button class="tg-btn tg-ptt${this.holding ? ' held' : ''}" data-vr="ptt" data-ptt aria-label="Hold to talk" title="Hold to talk, let go to stop">${D.icon('mic')}<span>Talk</span></button>` : `<button class="tg-btn${this.muted ? ' off' : ''}" data-vr="mute" aria-label="${this.muted ? 'Switch your microphone on' : 'Mute'}" title="${this.muted ? 'Your microphone is off' : 'Mute'}">${D.icon(this.muted ? 'micoff' : 'mic')}</button>`}<button class="tg-btn" data-vr="leave" aria-label="Leave the Lounge" title="Leave">${D.icon('x')}</button>`;
   },
 };
 export const inVoice = () => voice.on;

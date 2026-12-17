@@ -2073,6 +2073,15 @@ body.theatre #video-card:not(.pl-on) .video-now { position: absolute; left: 0; r
 /* on phones the strips sit above the dock: the second one goes above the first, not on top of it */
 @media (max-width: 560px) { body:not(.theatre) .vr-pill ~ .tg-pill:not(.vr-pill), body:not(.theatre) .tg-pill:not(.vr-pill) ~ .vr-pill { margin-top: 0; bottom: calc(var(--safe-b, 0px) + 130px); } }
 .vr-pill .tg-btn.off { color: var(--err); }
+/* walkie-talkie (17 Dec 2026): hold to talk; lit green while held */
+[data-ptt] { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.cm-v-ptt { min-height: 36px; gap: 6px; }
+.cm-v-ptt .ic { width: 16px; height: 16px; }
+.tg-btn.tg-ptt { width: auto; gap: 5px; padding: 0 10px; font: inherit; font-weight: 700; }
+:root[data-glass] .tg-btn.tg-ptt, body.theatre .tg-btn.tg-ptt { border-radius: 99px; }
+.cm-v-ptt.held, .tg-btn.tg-ptt.held, :root[data-glass] .cm-v-ptt.held, :root[data-glass] .tg-btn.tg-ptt.held, body.theatre .tg-btn.tg-ptt.held { border-color: #2fb65a; background: #2fb65a; color: #fff; }
+.cm-v-mode { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--rule); font-size: 13px; cursor: pointer; }
+.cm-v-mode input { flex: none; margin: 0; width: 16px; height: 16px; }
 .vr-pill ~ .tg-pill:not(.vr-pill), .tg-pill:not(.vr-pill) ~ .vr-pill { margin-top: 40px; }
 @media (min-width: 900px) {
   body[data-view="comms"] main { max-width: 1180px; }
