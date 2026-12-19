@@ -2369,3 +2369,20 @@ body.standby-on .gl-world { display: none; }
   .pl-row .pl-speed { width: auto; min-width: 38px; padding-inline: 6px; }
   .pl-row .pl-q { padding-inline: 8px; font-size: 12.5px; }
 }
+
+/* Watchables' top picture on phones (19 Dec 2026, his report: "the continue watching isnt visible"): the words were
+   taller than the 4:3 box, so the label was cut off at the top and the text sat on the bright part of the picture.
+   Now the card is as tall as its words need, the picture is darkened under all of them, and the buttons fit one line. */
+@media (max-width: 560px) {
+  :root[data-glass] body[data-view="videos"] .vs-hero { aspect-ratio: auto; height: auto; max-height: none; min-height: 0; }
+  :root[data-glass] body[data-view="videos"] .vs-hero-text { width: 100%; padding: 96px 14px 14px; gap: 5px; }
+  :root[data-glass] body[data-view="videos"] .vs-hero-pic::after { background: linear-gradient(to top, rgba(0, 0, 0, .94) 0, rgba(0, 0, 0, .78) 45%, rgba(0, 0, 0, .35) 78%, rgba(0, 0, 0, .05) 100%); }
+  :root[data-glass] body[data-view="videos"] .vs-hero-title { font-size: 26px; }
+  :root[data-glass] body[data-view="videos"] .vs-about { -webkit-line-clamp: 2; font-size: 13.5px; }
+  :root[data-glass] body[data-view="videos"] .vs-facts { font-size: 12.5px; }
+  :root[data-glass] body[data-view="videos"] .vs-hero-btns { gap: 8px; flex-wrap: nowrap; }
+  :root[data-glass] body[data-view="videos"] .vs-hero-btns .btn { min-height: 44px; padding: 0 16px; font-size: 14.5px; white-space: nowrap; }
+  :root[data-glass] body[data-view="videos"] .vs-hero-btns .vdl-btn { flex: none; width: 44px; padding: 0; justify-content: center; font-size: 0; gap: 0; }
+  :root[data-glass] body[data-view="videos"] .vs-hero-btns .vdl-btn .ic, :root[data-glass] body[data-view="videos"] .vs-hero-btns .vdl-btn svg { width: 20px; height: 20px; }
+  :root[data-glass] body[data-view="videos"] .vs-hero-btns .round { flex: none; width: 44px; height: 44px; }
+}
