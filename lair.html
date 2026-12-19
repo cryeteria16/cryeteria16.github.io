@@ -14,7 +14,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
 <script src="/js/light.js?v=21"></script>
-<link rel="stylesheet" href="/css/lair.css?v=85">
+<link rel="stylesheet" href="/css/lair.css?v=86">
 </head>
 <body class="auth-pending signed-out">
 <!-- 15 Dec 2026 (his ask: a smooth opening): a remembered sign-in lays The Lair out, still invisible, before its script runs, so the dock does not grow and nothing jumps when it appears -->
@@ -309,7 +309,6 @@
     <div class="segmented" role="tablist" id="photos-seg">
       <button role="tab" class="seg active" data-seg="all" aria-selected="true">Library</button>
       <button role="tab" class="seg" data-seg="folders" aria-selected="false">Folders</button>
-      <button role="tab" class="seg need-movies" data-seg="videos" aria-selected="false">Watchables</button>
       <button role="tab" class="seg owner-only" data-seg="site" aria-selected="false">Homepage</button>
     </div>
     <div id="photos-folders" hidden></div>
@@ -642,7 +641,8 @@
   <a class="start" href="/" aria-label="Back to the desktop"><svg aria-hidden="true"><use href="#i-bulb"/></svg>start</a>
   <div class="tabs app-only">
     <button class="tab active" data-target="home" id="tab-home"><svg class="ic"><use href="#i-home"/></svg><span>Home</span></button>
-    <button class="tab need-gallery" data-target="photos" data-also="videos" id="tab-photos"><svg class="ic"><use href="#i-photos"/></svg><span>Gallery</span></button>
+    <button class="tab need-photos" data-target="photos" id="tab-photos"><svg class="ic"><use href="#i-photos"/></svg><span>Gallery</span></button>
+    <button class="tab need-movies" data-target="videos" id="tab-videos"><svg class="ic"><use href="#i-film"/></svg><span>Watchables</span></button>
     <button class="tab" data-target="vault" id="tab-vault"><svg class="ic"><use href="#i-folder"/></svg><span>Vault</span></button>
     <a class="tab owner-only" href="/admin" id="tab-settings"><svg class="ic"><use href="#i-settings"/></svg><span>Settings</span></a>
   </div>
@@ -755,6 +755,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=91"></script>
+<script type="module" src="/js/lair.js?v=92"></script>
 </body>
 </html>

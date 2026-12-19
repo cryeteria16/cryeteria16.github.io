@@ -5,6 +5,7 @@
 // To announce something new: add it at the TOP of NEWS (a new id, plain words, where a tap goes). Public repo: no
 // private details here. who: 'owner' for his things only; area: one of photos/movies/music/documents/chat/files.
 const NEWS = [
+  { id: 'wt-own', date: '2026-12-19', area: 'movies', title: 'Watchables has its own button', text: 'It sits in the bar at the bottom now, beside the Gallery, with new “Because you watched” rows.', go: 'videos' },
   { id: 'velvet', date: '2026-12-19', title: 'A calmer Horizon', text: 'The blue is gone: Horizon in The Lair is now neutral with a hint of deep purple, and every menu has the new look.', go: 'home' },
   { id: 'hover-peek', date: '2026-12-19', area: 'movies', title: 'Hover previews in Watchables', text: 'On a computer in Horizon, rest the pointer on a title to see what it is about, with Play and Download.', go: 'videos' },
   { id: 'cinema', date: '2026-12-19', area: 'movies', title: 'Watchables goes cinematic', text: 'In Horizon at night the big picture now fills the screen edge to edge and fades into the rows.', go: 'videos' },

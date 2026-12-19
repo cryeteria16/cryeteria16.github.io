@@ -218,7 +218,7 @@ function applyWho() {
   for (const a of ['photos', 'files', 'movies', 'documents', 'music', 'chat']) document.body.classList.toggle(`no-${a}`, !may(a));
   // Gallery (Dec 2026, his ask): photos and videos in one place. Someone with only videos lands on Videos.
   document.body.classList.toggle('no-gallery', !may('photos') && !may('movies'));
-  $('tab-photos').dataset.target = may('photos') ? 'photos' : 'videos';
+  // Watchables has its own dock button since 19 Dec 2026 (his ask: "a proper section of its own"); the Gallery is photos only
   $('topbar-title').textContent = isPerson() ? `The Lair · ${who.name || who.username}` : 'The Lair';
   if (isPerson()) { // words for someone who isn't the owner
     $('tile-vault-big').textContent = 'My folder'; $('tile-vault-label').textContent = 'Vault';
@@ -2517,7 +2517,7 @@ function openStandby() {
 // ================= What's new (js/news.js, 16 Dec 2026, his ask) =================
 // A small popup a moment after The Lair opens, with what that person hasn't seen yet on this device. Search › What's new
 // lists it all. The news itself is written in js/news.js.
-const NEWS_JS = './news.js?v=20';
+const NEWS_JS = './news.js?v=21';
 const newsDeps = () => ({ store, may, isPerson, who: whoKey, openSheet, closeSheet, openView, openStandby });
 function checkNews() {
   if (document.body.classList.contains('standby-on') || current === 'reader' || document.visibilityState !== 'visible') return;
@@ -2579,7 +2579,7 @@ function initVideos() {
   $('video-list').addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);
   $('videos-search').addEventListener('input', (e) => { videoQuery = e.target.value.trim().toLowerCase(); renderVideos(); });
   // Back: out of a show first, then to the page he came from (the Gallery, Home or Search)
-  $('videos-back').addEventListener('click', () => { if (videoShow) return leaveShow(); openView(videosFrom && videosFrom !== 'videos' ? videosFrom : may('photos') ? 'photos' : 'home'); });
+  $('videos-back').addEventListener('click', () => { if (videoShow) return leaveShow(); openView(videosFrom && videosFrom !== 'videos' ? videosFrom : 'home'); });
   $('videos-cats').addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (!b) return; if (b.dataset.cat === '?') return surprise(); if (b.dataset.cat === videoCat) return; videoCat = b.dataset.cat; shelfIntro = true; vSwap(() => renderVideos()); });
   // Esc clears the search box, or steps back out of a show ("/" is the Lair's own Search everywhere)
   document.addEventListener('keydown', (e) => {
@@ -3196,6 +3196,22 @@ function renderShelf(frag, list) {
   const cardOf = (x) => (x.g ? showCard(x.g) : shelfCard(x.v));
   const best = known.filter(x => Number(x.m.rating) >= 7.5).sort((a, b) => Number(b.m.rating) - Number(a.m.rating)).slice(0, 20);
   if (best.length >= 4) frag.appendChild(shelfRow('Top rated', best.map(cardOf)));
+  // Because you watched … (19 Dec 2026, his pick): for the two titles he watched or was in most recently, the others in
+  // his library that share their genres (most shared first, then rating), leaving out what he has already watched.
+  const keyOf = (x) => (x.g ? 's:' + x.g.show : 'f:' + x.v.path); const lastAt = new Map(); const seenNow = seenAll();
+  const note = (path, at) => { const v = videos.find(y => y.path === path); if (!v || !at) return; const s = showOf(v); const k = s && s !== SHELF_LINKS ? 's:' + s : 'f:' + path; if ((lastAt.get(k) || 0) < at) lastAt.set(k, at); };
+  for (const [path, n] of Object.entries(seenNow)) if (n && n.on) note(path, n.at);
+  for (const [path, n] of Object.entries(pos)) note(path, n.at);
+  const doneOf = (x) => (x.g ? episodes(x.g.show).every(e => seenNow[e.path]?.on) : !!seenNow[x.v.path]?.on);
+  const usedBy = new Set();
+  known.filter(x => lastAt.has(keyOf(x)) && (x.m.genres || []).length).sort((a, b) => lastAt.get(keyOf(b)) - lastAt.get(keyOf(a))).slice(0, 2).forEach((src) => {
+    const gs = new Set(src.m.genres.slice(0, 4));
+    const like = known.filter(x => x !== src && !usedBy.has(keyOf(x)) && !doneOf(x)).map(x => ({ x, n: (x.m.genres || []).filter(n => gs.has(n)).length })).filter(o => o.n > 0)
+      .sort((a, b) => b.n - a.n || Number(b.x.m.rating || 0) - Number(a.x.m.rating || 0)).slice(0, 18).map(o => o.x);
+    if (like.length < 4) return;
+    like.forEach(x => usedBy.add(keyOf(x)));
+    frag.appendChild(shelfRow('Because you watched ' + (src.m.title || (src.g ? src.g.show : niceOf(src.v).title)), like.map(cardOf)));
+  });
   const byGenre = new Map();
   for (const x of known) for (const n of (x.m.genres || []).slice(0, 3)) { if (typeof n !== 'string' || !n) continue; const l = byGenre.get(n) || []; l.push(x); byGenre.set(n, l); }
   [...byGenre].filter(([, l]) => l.length >= 4).sort((a, b) => b[1].length - a[1].length).slice(0, 6).forEach(([n, l]) => frag.appendChild(shelfRow(n, l.slice(0, 24).map(cardOf))));

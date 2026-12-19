@@ -2515,3 +2515,10 @@ body.standby-on .gl-world { display: none; }
 :root[data-light="day"] .vpk .vpk-btns :is(.round, .vdl):hover { border-color: #111; }
 :root[data-light="day"] .vpk .vpk-btns .vpk-play { background: #111; color: #fff; border-color: #111; }
 @media (prefers-reduced-motion: reduce) { .vpk { transition: opacity .15s; transform: none; } }
+
+/* One more button in the taskbar / dock (Watchables, 19 Dec 2026): keep it on one line on phones */
+@media (max-width: 420px) { :root[data-glass] .tabbar :is(.tab, .start, .tray button, .gl-dot) { width: 40px; height: 40px; } }
+@media (max-width: 370px) { :root[data-glass] .tabbar :is(.tab, .start, .tray button, .gl-dot) { width: 36px; height: 36px; } }
+@media (max-width: 335px) { :root[data-glass] .tabbar :is(.tab, .start, .tray button, .gl-dot) { width: 32px; height: 32px; } :root[data-glass] .tabbar .ic, :root[data-glass] .tabbar svg { width: 18px; height: 18px; } }
+@media (max-width: 370px) { :root:not([data-glass]) .tabbar .start { font-size: 0; padding: 0 8px; min-width: 0; } :root:not([data-glass]) .tabbar .start svg { margin: 0; } }
+@media (max-width: 335px) { :root:not([data-glass]) .tabbar .start { padding: 0 4px; } :root:not([data-glass]) .tray button { width: 34px; } }
