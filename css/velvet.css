@@ -114,3 +114,22 @@ html:root[data-velvet] .np-extra .btn.on { background: rgba(124, 77, 255, .3); c
   html:root[data-velvet] .np-art { width: min(100%, 46vh); }
 }
 @media (prefers-reduced-motion: reduce) { html:root[data-velvet] .np-art { transition: none; transform: none; } }
+
+/* ---------- the photo viewer, quiet (19 Dec 2026, his pick: "gallery photo viewer polish") ----------
+   Pure black, the photo edge to edge, controls as soft floating pills that fade away when the mouse rests (computers),
+   and the photo grows out of the picture that was tapped (lbGrow in js/lair.js). Opacity and transform only. */
+html:root[data-velvet] .lightbox { background: #000; padding-left: 0; padding-right: 0; }
+html:root[data-velvet] .lb-top { padding: 0 12px; }
+html:root[data-velvet] .lb-name { color: rgba(255, 255, 255, .72); font-size: 13px; }
+html:root[data-velvet] .lb-stage { margin: 6px 0; }
+html:root[data-velvet] .lightbox .round { border: 0; background: rgba(34, 34, 38, .78); color: #fff; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html:root[data-velvet] .lb-actions, html:root[data-velvet] .lb-zoom { border: 0; border-radius: 999px; background: rgba(28, 28, 32, .88); padding: 4px 10px; box-shadow: none; }
+html:root[data-velvet] .lb-act { color: #fff; background: none; border-radius: 16px; }
+html:root[data-velvet] .lb-act:active { background: rgba(124, 77, 255, .22); color: #fff; }
+html:root[data-velvet] .lb-act.danger { color: #ff8a80; }
+html:root[data-velvet] .lb-act.on.fav-btn { color: #ff9bab; }
+html:root[data-velvet] .lb-zpct { color: #fff; }
+html:root[data-velvet] .lb-zoom .lb-zb { border: 0; background: none; color: #fff; box-shadow: none; }
+html:root[data-velvet] .lb-top, html:root[data-velvet] .lb-actions, html:root[data-velvet] .lb-zoom, html:root[data-velvet] .lb-nav { transition: opacity .35s ease; }
+html:root[data-velvet] .lightbox.quiet :is(.lb-top, .lb-actions, .lb-zoom, .lb-nav) { opacity: 0; pointer-events: none; }
+html:root[data-velvet] .lightbox.quiet { cursor: none; }

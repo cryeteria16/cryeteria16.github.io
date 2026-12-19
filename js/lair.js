@@ -1045,14 +1045,33 @@ async function saveToDevice(items, btn) {
   }
 }
 // list: the photos and videos to swipe through (defaults to the open Vault folder); source 'photos' is the Gallery
+// Horizon polish (19 Dec 2026, his pick): the photo grows out of the picture that was tapped, and on a computer the
+// controls fade away while the mouse rests. Classic opens it plainly, as before.
+let lbFrom = null; let lbFromAt = 0; let lbQuietT = 0;
+document.addEventListener('pointerdown', (e) => { lbFrom = e.target instanceof Element ? e.target.closest('img, .thumb, .ph-tile, .photo') : null; lbFromAt = Date.now(); }, true);
+function lbGrow() {
+  const box = $('photo-lightbox'); const stage = box.querySelector('.lb-stage');
+  if (!document.documentElement.hasAttribute('data-velvet') || matchMedia('(prefers-reduced-motion: reduce)').matches || !stage.animate) return;
+  const ease = 'cubic-bezier(.2, .8, .2, 1)'; const s = stage.getBoundingClientRect();
+  const r = lbFrom && lbFrom.isConnected && Date.now() - lbFromAt < 1500 ? lbFrom.getBoundingClientRect() : null;
+  const from = r && r.width > 8 && s.width > 8 ? `translate(${Math.round(r.left + r.width / 2 - (s.left + s.width / 2))}px, ${Math.round(r.top + r.height / 2 - (s.top + s.height / 2))}px) scale(${Math.max(.08, Math.min(.6, r.width / s.width)).toFixed(3)})` : 'scale(.92)';
+  stage.animate([{ transform: from, opacity: .2 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: ease });
+  box.animate([{ backgroundColor: 'rgba(0, 0, 0, 0)' }, { backgroundColor: '#000' }], { duration: 260, easing: 'ease-out' });
+}
+function lbWake() {
+  const box = $('photo-lightbox'); box.classList.remove('quiet'); clearTimeout(lbQuietT);
+  if (document.documentElement.hasAttribute('data-velvet') && matchMedia('(hover: hover) and (pointer: fine)').matches && box.classList.contains('active')) lbQuietT = setTimeout(() => { if (!box.querySelector(':focus-visible') && !box.classList.contains('vid')) box.classList.add('quiet'); }, 2800);
+}
+$('photo-lightbox').addEventListener('mousemove', lbWake); $('photo-lightbox').addEventListener('keydown', lbWake);
 function openLightbox(item, list, source = 'vault') {
   lbSource = source;
   lbList = (list || sortedItems()).filter(i => i.preview || i.kind === 'video'); // videos play right in the viewer (Dec 2026, his ask)
   lbIndex = Math.max(0, lbList.findIndex(i => i.path === item.path));
   showLightboxItem();
   openOverlay($('photo-lightbox'));
+  lbGrow(); lbWake();
 }
-function closeLightbox() { closeOverlay($('photo-lightbox')); lbZoomReset(); lbGhost.forEach((g) => { g.hidden = true; g.removeAttribute('src'); }); lbPlace(0, 0, false); $('lightbox-img').removeAttribute('src'); stopLbVideo(); }
+function closeLightbox() { clearTimeout(lbQuietT); $('photo-lightbox').classList.remove('quiet'); closeOverlay($('photo-lightbox')); lbZoomReset(); lbGhost.forEach((g) => { g.hidden = true; g.removeAttribute('src'); }); lbPlace(0, 0, false); $('lightbox-img').removeAttribute('src'); stopLbVideo(); }
 function stopLbVideo() {
   const v = $('lightbox-video'); if (!v.getAttribute('src')) return;
   v.pause(); v.removeAttribute('src'); v.removeAttribute('poster'); v.load(); v.hidden = true;
