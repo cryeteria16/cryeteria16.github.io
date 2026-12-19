@@ -354,3 +354,7 @@ async function load() {
 const want = (query.get('open') || '').split(',').find((id) => APPS[id] && !APPS[id].link && !hide.includes(id));
 if (want) openApp(want);
 load();
+
+// the site keeps itself on this device for visits with no connection (js/offline.js), once the page has settled
+addEventListener('load', () => setTimeout(() => import('./offline.js?v=1').catch(() => {}), 2500));
+if (document.readyState === 'complete') setTimeout(() => import('./offline.js?v=1').catch(() => {}), 2500);

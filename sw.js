@@ -10,10 +10,20 @@
 // Vault and Watchables are kept on this device once seen ("lair-pics-v1"), so they show at once next time. Their links
 // change every day (the signed pass t=), so they are kept under the link without it. Lock or signing out deletes them.
 
-const SHELL = 'lair-os-v78';
+const SHELL = 'lair-os-v79';
 const VIDEOS = 'lair-videos-v1';
 const VIDEO_PATH = /^\/_video\/([a-f0-9]{32})\/play$/;
-const SHELL_PATHS = /^\/(lair(\.html)?|manifest\.json|(css|js|icons)\/[^?]+)$/;
+// Fourth job (19 Dec 2026, his ask: "can you also make the website work when its offline"): the public pages too. The
+// homepage in both looks, the PDF Tool and the 404 page, with their pictures and fonts, are kept like The Lair's own files;
+// what the homepage asks the helper (/public/...: his profile, wallpaper, homepage photos, the bookshelf) is kept as last
+// seen ("site-data-v1"); the PDF Tool's two libraries from cdnjs are kept for good ("site-libs-v1", their links carry
+// the version). All of it is public already. A page must have been opened once with a connection.
+const SHELL_PATHS = /^\/((lair|index|horizon|pdf|404)(\.html)?|manifest\.json|favicon\.ico|(css|js|icons|img|fonts)\/[^?]+)?$/;
+const PAGES = /^\/((lair|index|horizon|pdf|404)(\.html)?)?$/; // kept without their ?query, so /?open=film finds the saved /
+const DATA = 'site-data-v1'; const DATA_MAX = 300;
+const DATA_HOST = 'api.ibadhasan.com';
+const LIBS = 'site-libs-v1';
+const LIB_URL = /^https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/(pdf-lib|pdf\.js)\/[\w.@-]+\/[\w./-]+\.js$/;
 const PICS = 'lair-pics-v1';
 const PICS_MAX = 6000; // about 60 MB of small pictures; the oldest go first
 const PIC_HOSTS = /^(vault\.ibadhasan\.com|home\.ibadhasan\.com:8443)$/;
@@ -42,9 +52,10 @@ self.addEventListener('message', (event) => {
       try {
         const url = new URL(item, self.location.origin);
         if (url.origin !== self.location.origin || !SHELL_PATHS.test(url.pathname)) continue;
-        if (await cache.match(url.href)) continue;
+        const key = keyOf(url);
+        if (await cache.match(key)) { if (/^\/pdf/.test(url.pathname)) keepLibs(await cache.match(key)); continue; }
         const res = await fetch(url.href, { cache: 'no-cache' });
-        if (res.ok) { await cache.put(url.href, res); await keepOne(cache, url.href); }
+        if (res.ok && !res.redirected) { if (/^\/pdf/.test(url.pathname)) keepLibs(res.clone()); await cache.put(key, res); await keepOne(cache, key); }
       } catch { /* try again on the next visit */ }
     }
   })());
@@ -56,11 +67,48 @@ async function keepOne(cache, href) {
   const want = new URL(href);
   for (const r of await cache.keys()) { const k = new URL(r.url); if (k.pathname === want.pathname && k.search !== want.search) await cache.delete(r); }
 }
+const keyOf = (url) => (PAGES.test(url.pathname) ? url.origin + url.pathname : url.href);
+// the PDF Tool's libraries, named in its page: kept the first time the page is
+async function keepLibs(res) {
+  try {
+    const text = await res.text(); const cache = await caches.open(LIBS);
+    for (const u of new Set(text.match(/https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/[\w.@/-]+\.js/g) || [])) {
+      if (!LIB_URL.test(u) || (await cache.match(u))) continue;
+      const r = await fetch(u, { mode: 'cors', credentials: 'omit' }); if (r.ok) await cache.put(u, r);
+    }
+  } catch { /* next time */ }
+}
+async function lib(request) {
+  const cache = await caches.open(LIBS);
+  const saved = await cache.match(request.url);
+  if (saved) return saved;
+  const res = await fetch(request);
+  if (res.ok || res.type === 'opaque') cache.put(request.url, res.clone()).catch(() => {});
+  return res;
+}
+// What the homepage asks the helper: the newest when there is a connection, else what was last seen
+let dataPuts = 0;
+async function siteData(request) {
+  const cache = await caches.open(DATA);
+  const fresh = fetch(request).then((res) => {
+    if (res.ok || res.type === 'opaque') cache.put(request.url, res.clone()).then(async () => {
+      if (++dataPuts % 50) return;
+      const keys = await cache.keys(); for (const k of keys.slice(0, Math.max(0, keys.length - DATA_MAX))) await cache.delete(k);
+    }).catch(() => {});
+    return res;
+  });
+  const saved = await cache.match(request.url);
+  if (!saved) return fresh;
+  fresh.catch(() => {});
+  const late = new Promise((resolve) => setTimeout(() => resolve(null), WAIT_MS));
+  try { return (await Promise.race([fresh, late])) || saved; } catch { return saved; }
+}
 async function shell(request) {
   const cache = await caches.open(SHELL);
-  const saved = await cache.match(request, { ignoreVary: true });
+  const key = keyOf(new URL(request.url));
+  const saved = await cache.match(key, { ignoreVary: true });
   const fresh = fetch(request).then((res) => {
-    if (res.ok) cache.put(request, res.clone()).then(() => keepOne(cache, request.url)).catch(() => {});
+    if (res.ok && !res.redirected) { if (/\/pdf(\.html)?$/.test(key)) keepLibs(res.clone()); cache.put(key, res.clone()).then(() => keepOne(cache, key)).catch(() => {}); }
     return res;
   });
   if (!saved) return fresh;
@@ -132,6 +180,8 @@ self.addEventListener('fetch', (event) => {
   if (PIC_HOSTS.test(url.host) && url.pathname === '/api/drive/preview' && /^(thumb|wide)$/.test(url.searchParams.get('size') || '') && url.searchParams.get('p')) {
     event.respondWith(smallPic(request, url)); return;
   }
+  if (url.host === DATA_HOST && url.pathname.startsWith('/public/')) { event.respondWith(siteData(request)); return; }
+  if (LIB_URL.test(url.href)) { event.respondWith(lib(request)); return; }
   if (url.origin !== self.location.origin) return;
   const v = VIDEO_PATH.exec(url.pathname);
   if (v) { event.respondWith(savedVideo(request, v[1])); return; }

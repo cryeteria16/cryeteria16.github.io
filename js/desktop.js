@@ -654,3 +654,7 @@ else {
   boot.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') switchOn(); });
   boot.focus();
 }
+
+// the site keeps itself on this device for visits with no connection (js/offline.js), once the page has settled
+addEventListener('load', () => setTimeout(() => import('./offline.js?v=1').catch(() => {}), 2500));
+if (document.readyState === 'complete') setTimeout(() => import('./offline.js?v=1').catch(() => {}), 2500);

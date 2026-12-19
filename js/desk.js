@@ -41,15 +41,15 @@ const EVERY = { '': "Doesn't repeat", week: 'Every week', month: 'Every month', 
 let events = [];
 let calYm = ''; let calSel = '';
 const clean = (list) => (Array.isArray(list) ? list.filter((e) => e && typeof e.title === 'string' && isDay(e.date)) : []);
+// changes made with no connection went up (lair.js outFlush): show the merged lists
+document.addEventListener('lair-outbox', () => { events = clean(D.store.get(CAL_CACHE)); wishes = cleanWish(D.store.get(WISH_CACHE)); try { paintCal(); } catch {} try { paintWish(); } catch {} try { paintHome(); } catch {} });
 async function loadCal() {
   const d = await D.edge('/data/calendar');
-  events = clean(d.value?.items); D.store.set(CAL_CACHE, events);
+  events = clean(D.outApply('calendar', d.value?.items)); D.store.set(CAL_CACHE, events);
 }
 // read the newest list first, so two devices don't overwrite each other
 async function changeCal(change) {
-  await loadCal();
-  events = change(events).slice(0, 500);
-  await D.edgeJSON('PUT', '/data/calendar', { value: { items: events } });
+  events = await D.docChange('calendar', events, (list) => change(clean(list)), 500); // with no connection: kept here, sent later
   D.store.set(CAL_CACHE, events);
   paintCal(); paintHome();
 }
@@ -191,12 +191,10 @@ let wishes = [];
 const cleanWish = (list) => (Array.isArray(list) ? list.filter((w) => w && typeof w.name === 'string' && w.name && typeof w.id === 'string') : []);
 async function loadWish() {
   const d = await D.edge('/data/wishlist');
-  wishes = cleanWish(d.value?.items); D.store.set(WISH_CACHE, wishes);
+  wishes = cleanWish(D.outApply('wishlist', d.value?.items)); D.store.set(WISH_CACHE, wishes);
 }
 async function changeWish(change) {
-  await loadWish();
-  wishes = change(wishes).slice(0, 300);
-  await D.edgeJSON('PUT', '/data/wishlist', { value: { items: wishes } });
+  wishes = await D.docChange('wishlist', wishes, (list) => change(cleanWish(list)), 300);
   D.store.set(WISH_CACHE, wishes);
   paintWish(); paintHome();
 }

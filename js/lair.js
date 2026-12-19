@@ -136,6 +136,58 @@ const postJSON = (path, body) => api(path, { method: 'POST', headers: { 'Content
 const edge = (path, options = {}) => call(EDGE, path, options, 'No internet connection.');
 const edgeJSON = (method, path, body) => edge(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
+// ================= changes made with no connection (19 Dec 2026, his yes) =================
+// Calendar, Wishlist and Clipboard are lists in the helper. With no connection a change is made on this device and noted
+// here, item by item (what was added or changed, what was removed); when the connection is back the newest list is read,
+// the noted changes are laid over it and it is sent. So a change another device made meanwhile to a different item is
+// kept; for the same item, the one sent last wins. The note survives Lock, or the change would be lost.
+const OUT_KEY = 'lair.outbox'; const OUT_COPY = { calendar: 'lair.cal', wishlist: 'lair.wish', clipboard: 'lair.clip' };
+const outAll = () => { const o = store.get(OUT_KEY); return o && typeof o === 'object' ? o : {}; };
+const outHas = () => Object.keys(outAll()).length > 0;
+function outNote(doc, before, after) {
+  const all = outAll(); const p = all[doc] || { put: {}, del: [] };
+  const was = new Map(before.map((x) => [x.id, JSON.stringify(x)])); const now = new Set(after.map((x) => x.id));
+  for (const x of after) if (x.id && was.get(x.id) !== JSON.stringify(x)) { p.put[x.id] = x; p.del = p.del.filter((id) => id !== x.id); }
+  for (const x of before) if (x.id && !now.has(x.id)) { delete p.put[x.id]; if (!p.del.includes(x.id)) p.del.push(x.id); }
+  all[doc] = p; store.set(OUT_KEY, all);
+}
+function outApply(doc, list, front = doc === 'clipboard') {
+  const p = outAll()[doc]; const items = Array.isArray(list) ? list.filter((x) => x && typeof x === 'object') : [];
+  if (!p) return items;
+  const out = items.filter((x) => !p.del.includes(x.id)).map((x) => p.put[x.id] || x);
+  const fresh = Object.values(p.put).filter((x) => !items.some((y) => y.id === x.id));
+  return front ? [...fresh.sort((a, b) => (b.at || 0) - (a.at || 0)), ...out] : [...out, ...fresh];
+}
+const outDone = (doc) => { const all = outAll(); delete all[doc]; if (Object.keys(all).length) store.set(OUT_KEY, all); else store.del(OUT_KEY); };
+let outTold = 0;
+// One change to one of those lists: read the newest, change it, send it; with no connection, change the device's copy and note it
+async function docChange(doc, local, change, max) {
+  let list; let off = false;
+  try { list = outApply(doc, (await edge(`/data/${doc}`)).value?.items); } catch (e) { if (!e.offline) throw e; off = true; list = local; }
+  const next = change(list).slice(0, max);
+  if (!off) { try { await edgeJSON('PUT', `/data/${doc}`, { value: { items: next } }); outDone(doc); return next; } catch (e) { if (!e.offline) throw e; } }
+  outNote(doc, list, next);
+  if (Date.now() - outTold > 60000) { outTold = Date.now(); showToast('No connection: kept on this device. It goes up by itself when you are back online.'); }
+  return next;
+}
+// back online: send what waited
+let outBusy = false;
+async function outFlush() {
+  if (outBusy || !outHas() || !session.get() || isPerson()) return;
+  outBusy = true; let sent = 0;
+  try {
+    for (const doc of Object.keys(outAll())) {
+      if (!OUT_COPY[doc]) { outDone(doc); continue; }
+      const list = outApply(doc, (await edge(`/data/${doc}`)).value?.items).slice(0, doc === 'calendar' ? 500 : doc === 'wishlist' ? 300 : 40);
+      await edgeJSON('PUT', `/data/${doc}`, { value: { items: list } });
+      outDone(doc); store.set(OUT_COPY[doc], list); sent++;
+    }
+    if (sent) { showToast('Back online: your changes are saved everywhere.', 'success'); document.dispatchEvent(new CustomEvent('lair-outbox')); }
+  } catch { /* still no connection, or signed out: next time */ }
+  outBusy = false;
+}
+window.addEventListener('online', () => setTimeout(outFlush, 1500));
+
 // ================= clock (once a minute, not every second) =================
 function tickClock() {
   const now = new Date();
@@ -1570,12 +1622,16 @@ function backupFinished() {
 // Text and links he passes between his devices: put it in on the phone, pick it up on the PC.
 // Kept in the always-on helper (owner only), so it works with the PC off. Newest first, the last 40.
 let clips = [];
+document.addEventListener('lair-outbox', () => { clips = store.get('lair.clip') || clips; }); // offline changes went up: the merged list
 // a copy stays on this device so the sheet fills at once (Dec 2026: it said Loading… for a moment on his work laptop)
-async function loadClips() { const d = await edge('/data/clipboard'); clips = Array.isArray(d.value?.items) ? d.value.items.filter(c => c && typeof c.text === 'string') : []; store.set('lair.clip', clips); }
-async function saveClips() {
-  clips = clips.slice(0, 40);
-  while (clips.length > 1 && new Blob([JSON.stringify(clips)]).size > 90_000) clips.pop(); // the helper takes up to 100 KB
-  await edgeJSON('PUT', '/data/clipboard', { value: { items: clips } });
+async function loadClips() { const d = await edge('/data/clipboard'); clips = outApply('clipboard', d.value?.items).filter(c => c && typeof c.text === 'string'); store.set('lair.clip', clips); }
+// one change to the Clipboard (with no connection it is kept here and sent later: docChange)
+async function changeClips(change) {
+  clips = await docChange('clipboard', clips, (list) => {
+    const next = change(list.filter(c => c && typeof c.text === 'string')).slice(0, 40);
+    while (next.length > 1 && new Blob([JSON.stringify(next)]).size > 90_000) next.pop(); // the helper takes up to 100 KB
+    return next;
+  }, 40);
   store.set('lair.clip', clips);
 }
 const linkify = (text) => esc(text).replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
@@ -1605,9 +1661,9 @@ function clipSheet() {
     const text = input.value.trim().slice(0, 20000); if (!text) return input.focus();
     add.disabled = true;
     try {
-      await loadClips(); // pick up anything another device added a moment ago
-      clips = [{ id: newId().slice(0, 12), text, at: Date.now() }, ...clips.filter(c => c.text !== text)];
-      await saveClips(); input.value = ''; paint(); showToast('Kept. Open Clipboard on your other device.', 'success');
+      const mine = { id: newId().slice(0, 12), text, at: Date.now() };
+      await changeClips((list) => [mine, ...list.filter(c => c.text !== text)]); // on the newest list, so another device's note is not lost
+      input.value = ''; paint(); if (!outAll().clipboard) showToast('Kept. Open Clipboard on your other device.', 'success');
     } catch (e) { fail(e); }
     add.disabled = false;
   });
@@ -1617,9 +1673,8 @@ function clipSheet() {
     if (b.dataset.clear && !(await showConfirm('Remove everything from the Clipboard?', 'It goes from all your devices.', 'Remove'))) return;
     try {
       const gone = b.dataset.clear ? null : clips[Number(b.dataset.drop)];
-      await loadClips();
-      clips = gone ? clips.filter(c => c.id !== gone.id) : [];
-      await saveClips(); paint();
+      await changeClips((list) => (gone ? list.filter(c => c.id !== gone.id) : []));
+      paint();
     } catch (err) { fail(err); }
   });
 }
@@ -2060,6 +2115,8 @@ async function saveOne(v) {
     m.subs = [];
     for (const s of v.subs.slice(0, 4)) { try { m.subs.push({ label: s.label, lang: s.lang, vtt: await subText(s) }); } catch {} }
   }
+  // no subtitle file: the PC's automatic ones come along when it has them (and are asked for, if this device uses Auto)
+  if (!m.subs?.length) { const a = await autoText(v, autoWanted()); if (a) m.subs = [a]; }
   const resumed = kept.has(v.path); // a part download: some pieces are here already
   await cache.put(`/_video/${id}/meta`, new Response(JSON.stringify(m), { headers: { 'Content-Type': 'application/json' } }));
   kept.set(v.path, m); keptIdsSave();
@@ -2098,6 +2155,7 @@ async function saveOne(v) {
   const lanes = localStorage.getItem('lair.dl.fast') === '0' ? 1 : 3;
   await Promise.all(Array.from({ length: Math.min(lanes, chunks) }, () => lane().catch((e) => { halt ||= e; })));
   if (halt) throw halt;
+  if (!m.subs?.length) { const a = await autoText(v, false); if (a) m.subs = [a]; } // written while it downloaded
   m.done = true;
   await cache.put(`/_video/${id}/meta`, new Response(JSON.stringify(m), { headers: { 'Content-Type': 'application/json' } }));
 }
@@ -2455,7 +2513,7 @@ function openStandby() {
 // ================= What's new (js/news.js, 16 Dec 2026, his ask) =================
 // A small popup a moment after The Lair opens, with what that person hasn't seen yet on this device. Search › What's new
 // lists it all. The news itself is written in js/news.js.
-const NEWS_JS = './news.js?v=14';
+const NEWS_JS = './news.js?v=15';
 const newsDeps = () => ({ store, may, isPerson, who: whoKey, openSheet, closeSheet, openView, openStandby });
 function checkNews() {
   if (document.body.classList.contains('standby-on') || current === 'reader' || document.visibilityState !== 'visible') return;
@@ -3089,6 +3147,17 @@ function clearSubs() {
 // is remembered on the device (AUTO_KEY), so later videos without subtitles get them too; Off switches both off.
 const AUTO_KEY = 'lair.videoSubs.auto'; let autoTimer = 0; let autoNow = null; const autoTold = new Set();
 const autoWanted = () => store.get(AUTO_KEY) === '1' && store.get(SUBS_KEY) !== 'off';
+// the PC's automatic subtitles for a video as text, if it has them ({ label, lang, vtt, auto }); make: ask it to write them
+async function autoText(v, make) {
+  if (!v.url || videosOffline) return null;
+  try {
+    const q = v.url.split('?')[1];
+    const r = await fetch(`${TUNNEL_URL}/api/videos/autosub?${q}&info=1${make ? '&make=1' : ''}`); if (!r.ok) return null;
+    const d = await r.json(); if (d.state !== 'ready') return null;
+    const t = await fetch(`${TUNNEL_URL}/api/videos/autosub?${q}`); if (!t.ok) return null;
+    return { label: 'Auto', lang: d.lang || 'en', vtt: await t.text(), auto: 1 };
+  } catch { return null; }
+}
 async function autoSubs(v, make) {
   clearTimeout(autoTimer);
   if (!v.url || videosOffline) return;
@@ -3136,6 +3205,7 @@ async function loadSubs(v) {
       if (!playing || playing.path !== v.path) return; // another video was opened meanwhile
       const url = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' })); subUrls.push(url);
       const t = document.createElement('track'); t.kind = 'subtitles'; t.label = s.label || 'Subtitles'; t.srclang = s.lang || 'en'; t.src = url;
+      if (s.auto) t.dataset.auto = '1'; // kept with a download: the PC's are not added a second time
       if (i === 0 && want) t.default = true;
       el.appendChild(t);
     } catch { /* a subtitle file that cannot be read is just left out */ }
@@ -3264,7 +3334,7 @@ function initMusic() {
 }
 
 // ================= Calendar, Whiteboard, Wishlist (their own file, js/desk.js) =================
-const DESK_JS = './desk.js?v=7';
+const DESK_JS = './desk.js?v=8';
 let deskReady = null;
 // one picture or file straight to a folder on the PC, without the upload list
 async function sendFile(file, dir) {
@@ -3275,7 +3345,7 @@ async function sendFile(file, dir) {
 }
 function loadDesk() {
   deskReady ||= import(DESK_JS).then((m) => {
-    m.init({ $, esc, icon, ago, store, newId, dayKey, EDGE, edge, edgeJSON, fetchWithAuth, postJSON, sendFile, showToast, showConfirm, openSheet, closeSheet, actionSheet, openView, dates: () => dateItems });
+    m.init({ $, esc, icon, ago, store, newId, dayKey, EDGE, edge, edgeJSON, docChange, outApply, fetchWithAuth, postJSON, sendFile, showToast, showConfirm, openSheet, closeSheet, actionSheet, openView, dates: () => dateItems });
     return m;
   });
   deskReady.catch(() => { deskReady = null; });
@@ -3447,6 +3517,6 @@ if ('serviceWorker' in navigator) {
 // ================= start (last, so everything above is ready) =================
 // A remembered session goes straight in; the helper confirms it in the background.
 if (session.get()) {
-  signedIn();
+  signedIn(); setTimeout(outFlush, 4000);
   checkWho().then((ok) => { if (!ok) signedOut(); }).catch(() => {});
 } else signedOut();
