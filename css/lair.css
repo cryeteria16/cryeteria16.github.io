@@ -2560,3 +2560,13 @@ body.standby-on .gl-world { display: none; }
 :root[data-glass] .pf:active { transform: scale(.96); }
 :root[data-glass] .pf-n { font-weight: 500; font-size: 14px; }
 :root[data-glass] #pf-picked .pf-av { width: 44px; height: 44px; font-size: 18px; }
+
+/* Watchables tidy-up (19 Dec 2026, his OK on five fixes). Horizon only.
+   Names run to two lines instead of being cut; a show without a poster still gets an upright tile in a poster row,
+   with its name on it; the dock slides away while scrolling down the rows (class dock-away, set in js/lair.js). */
+:root[data-glass] body[data-view="videos"] .vc:not(.vc-poster) .vc-title, :root[data-glass] body[data-view="videos"] .vc-bare .vc-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.2; text-wrap: balance; }
+:root[data-glass] body[data-view="videos"] .vc-bare .vc-title { bottom: 12px; }
+:root[data-glass] body[data-view="videos"] .vc-bare .vc-art::after { background: linear-gradient(to top, rgba(0, 0, 0, .82) 0, rgba(0, 0, 0, 0) 55%); }
+:root[data-glass] .tabbar { transition: transform .42s cubic-bezier(.2, .8, .2, 1), opacity .3s ease; }
+:root[data-glass] body.dock-away[data-view="videos"] .tabbar { transform: translate(-50%, calc(100% + var(--safe-b) + 24px)); opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { :root[data-glass] .tabbar { transition: none; } }

@@ -2584,6 +2584,13 @@ function openStandby() {
 // ================= What's new (js/news.js, 16 Dec 2026, his ask) =================
 // A small popup a moment after The Lair opens, with what that person hasn't seen yet on this device. Search › What's new
 // lists it all. The news itself is written in js/news.js.
+// In Watchables the Horizon dock slides out of the way while scrolling down and comes back on the way up or near the top
+// (19 Dec 2026, his OK: it sat on top of the tiles). Only a class; the slide is CSS, and Classic's taskbar never moves.
+{
+  let lastY = 0; let tick = 0;
+  const look = () => { tick = 0; const y = window.scrollY; const on = current === 'videos' && !videoShow; if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6) document.body.classList.add('dock-away'); lastY = y; };
+  window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
+}
 const NEWS_JS = './news.js?v=25';
 // New in Watchables, in the same popup (19 Dec 2026, his ask: "in the same new in the lair popup, i also want info about new
 // shows/movies etc that have landed in watchables"). The device keeps a short code for every show episode and film it has
@@ -3096,9 +3103,12 @@ function shelfCard(v, { progress = true, note = '' } = {}) {
 }
 function showCard(g, { poster = false } = {}) {
   const eps = episodes(g.show); const cover = eps.find(v => v.thumb); const pos = positions(); const sm = vmeta.shows[g.show];
-  const img = poster && sm?.poster ? art(sm.poster, 400) : sm?.back && !poster ? art(sm.back, 400) : cover ? wideOf(cover) : '';
+  // In a row or wall of posters every tile is upright, also a show the PC found no poster for: its wide picture cut to
+  // that shape, with the name on it (19 Dec 2026, his report: one wide tile beside a tall poster looked broken).
+  const bare = poster && !sm?.poster;
+  const img = poster && sm?.poster ? art(sm.poster, 400) : sm?.back ? art(sm.back, 400) : cover ? wideOf(cover) : '';
   const started = eps.filter(v => pos[v.path]).length; const have = eps.filter(v => kept.get(v.path)?.done).length; const sn = eps.filter(v => isSeen(v.path)).length;
-  const el = document.createElement('div'); el.className = `vc vc-show${poster && sm?.poster ? ' vc-poster' : ''}`; el.setAttribute('role', 'listitem'); el.dataset.show = g.show;
+  const el = document.createElement('div'); el.className = `vc vc-show${poster ? ' vc-poster' : ''}${bare ? ' vc-bare' : ''}`; el.setAttribute('role', 'listitem'); el.dataset.show = g.show;
   el.innerHTML = `<button class="vc-main" title="${esc(sm?.title || g.show)}"><span class="vc-art">${icon('folder')}${img ? `<img src="${esc(img)}" alt="" loading="lazy" decoding="async">` : ''}<span class="vc-count">${g.n}</span></span>
     <span class="vc-title">${esc(sm?.title || g.show)}</span><span class="vc-meta">${g.n} ${g.n === 1 ? 'episode' : 'episodes'}${sn ? (sn === g.n ? ' · all watched' : ` · ${sn} watched`) : started ? ' · watching' : ''}${have ? ` · ${have === g.n ? 'all' : have} downloaded` : ''}</span>${have ? `<span class="vc-here vc-have" title="${have} of ${g.n} downloaded on this device">${icon('check')}<b>${have === g.n ? 'Downloaded' : `${have} of ${g.n}`}</b></span>` : ''}</button>`;
   el.querySelector('.vc-main').addEventListener('click', () => openShow(g.show));
@@ -3278,12 +3288,18 @@ function renderShelf(frag, list) {
   const hero = going[0] || newest[0];
   if (hero) frag.appendChild(shelfHero(hero, !going[0] ? 'Newest' : upAt.has(hero.path) ? 'Up next' : 'Continue watching'));
   if (going.length) frag.appendChild(shelfRow('Continue watching', going.map(v => shelfCard(v, { note: upAt.has(v.path) ? 'Up next' : '' }))));
-  if (recent.length > 1 && !videosOffline) frag.appendChild(shelfRow('Recently added', recent));
+  // Not the same films twice on one screen (19 Dec 2026, his OK): Films leaves out what Recently added just showed, when at
+  // least four are left; with a small library Recently added steps aside instead, since Shows and Films already hold it all.
+  const inRecent = new Set(recent.map(c => c.dataset.path).filter(Boolean));
+  const restFilms = films.filter(v => !inRecent.has(v.path)); const split = restFilms.length >= 4;
+  const showRecent = recent.length > 1 && !videosOffline && (split || !films.length);
+  if (showRecent) frag.appendChild(shelfRow('Recently added', recent));
   // a long row stops at 24 with a card that opens the whole wall (a row of 150 was slow to build and to scroll)
   const ROW = 24;
   const allCard = (cat, label, poster) => { const el = document.createElement('div'); el.className = `vc vc-all${poster ? ' vc-poster' : ''}`; el.setAttribute('role', 'listitem'); el.innerHTML = `<button class="vc-main"><span class="vc-art"><b>${esc(label)}</b></span><span class="vc-title">See all</span><span class="vc-meta">&nbsp;</span></button>`; el.querySelector('button').addEventListener('click', () => { videoCat = cat; shelfIntro = true; vSwap(() => { renderVideos(); window.scrollTo({ top: 0 }); }); }); return el; };
-  if (showList.length) { const posters = showList.some(g => vmeta.shows[g.show]?.poster); const cards = showList.slice(0, ROW).map(g => showCard(g, { poster: posters })); if (showList.length > ROW) cards.push(allCard('shows', `All ${showList.length} shows`, posters)); const row = shelfRow('Shows', cards); if (posters) row.classList.add('vs-posters'); frag.appendChild(row); }
-  if (films.length) { const cards = films.slice(0, ROW).map(v => shelfCard(v)); if (films.length > ROW) cards.push(allCard('films', `All ${films.length} films`)); frag.appendChild(shelfRow('Films', cards)); }
+  if (showList.length) { const posters = showList.length >= 6 && showList.some(g => vmeta.shows[g.show]?.poster); // a few shows sit tighter as wide tiles (19 Dec 2026)
+    const cards = showList.slice(0, ROW).map(g => showCard(g, { poster: posters })); if (showList.length > ROW) cards.push(allCard('shows', `All ${showList.length} shows`, posters)); const row = shelfRow('Shows', cards); if (posters) row.classList.add('vs-posters'); frag.appendChild(row); }
+  if (films.length) { const rowFilms = showRecent && split ? restFilms : films; const cards = rowFilms.slice(0, ROW).map(v => shelfCard(v)); if (films.length > ROW) cards.push(allCard('films', `All ${films.length} films`)); frag.appendChild(shelfRow('Films', cards)); }
   // Rows by rating and genre (19 Dec 2026, his pick), from what the PC looked up: shows and films together
   const known = [...showList.map(g => ({ g, m: vmeta.shows[g.show] })), ...films.map(v => ({ v, m: vmeta.films[v.path] }))].filter(x => x.m);
   const cardOf = (x) => (x.g ? showCard(x.g) : shelfCard(x.v));
