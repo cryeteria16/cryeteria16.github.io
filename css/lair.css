@@ -2386,3 +2386,50 @@ body.standby-on .gl-world { display: none; }
   :root[data-glass] body[data-view="videos"] .vs-hero-btns .vdl-btn .ic, :root[data-glass] body[data-view="videos"] .vs-hero-btns .vdl-btn svg { width: 20px; height: 20px; }
   :root[data-glass] body[data-view="videos"] .vs-hero-btns .round { flex: none; width: 44px; height: 44px; }
 }
+
+/* ===== Smooth Watchables (19 Dec 2026, his ask: "smooth animations ... overall clicks and animations") =====
+   Only opacity and transform move, so the graphics chip does it; nothing blurs; all of it is off when the device asks
+   for less motion. Classic keeps to quick, small XP-like changes; the springs are Horizon's. */
+/* rows off the screen are not laid out or painted until they come near */
+#video-list.shelf > .vs-row { content-visibility: auto; contain-intrinsic-size: auto 250px; }
+.vc-all .vc-art { color: var(--ink); text-align: center; }
+.vc-all .vc-art b { font: 700 14px/1.25 var(--ui); padding: 0 10px; }
+:root[data-glass] .vc-all .vc-art { background: rgba(255, 255, 255, .08); color: #fff; border: 1px dashed rgba(255, 255, 255, .28); }
+:root[data-glass][data-light="day"] .vc-all .vc-art { background: rgba(0, 0, 0, .05); color: #111; border-color: rgba(0, 0, 0, .25); }
+.ex-li { overflow: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  /* a page of Watchables fading into the next (vSwap in js/lair.js) */
+  :root.v-swap::view-transition-old(root) { animation: v-out .16s ease both; }
+  :root.v-swap::view-transition-new(root) { animation: v-in .24s ease both; }
+  /* cards that arrive a moment after the first screens of a wall */
+  .vs-grid > .vc.late { animation: v-in .3s ease both; }
+  /* presses: everything tappable in Watchables gives a little under the finger */
+  .vc-main, .ex-main, .ex-add, .ve-main, #videos-cats .pill-btn, .ex-tabs .pill-btn, .ex-chips .pill-btn { transition: transform .12s ease, opacity .12s ease, background-color .18s ease, color .18s ease; }
+  .vc-main:active, .ex-main:active, .ve-main:active { transform: scale(.97); }
+  #videos-cats .pill-btn:active, .ex-tabs .pill-btn:active, .ex-chips .pill-btn:active { transform: scale(.95); }
+  .ex-add:active { transform: scale(.86); }
+  /* the watchlist: + turns into a tick, the label slides up, the count bumps, a removed line folds away */
+  .ex-add.ex-pop { animation: ex-pop .28s ease both; }
+  .ex-tag-in { animation: ex-tag-in .22s ease both; }
+  .ex-tag-out { animation: ex-tag-in .2s ease reverse both; }
+  .ex-bump { animation: ex-pop .3s ease both; }
+  .ex-li { transition: height .24s ease, opacity .2s ease, transform .24s ease, padding .24s ease, margin .24s ease, border-width .24s ease; }
+  .ex-li.ex-li-out { opacity: 0; transform: translateX(-16px); padding-top: 0; padding-bottom: 0; margin-bottom: -6px; border-width: 0; }
+  .ex-art img { transition: opacity .25s ease; }
+  /* a new page of Explore: its pieces rise in one after another */
+  .ex.ex-arrive > .ex-row, .ex.ex-arrive > .ex-genres, .ex.ex-arrive > .ex-grid, .ex.ex-arrive > .ex-list, .ex.ex-arrive > .ex-crumb { animation: ex-rise .32s ease both; }
+  .ex.ex-arrive > :nth-child(4) { animation-delay: .05s; } .ex.ex-arrive > :nth-child(5) { animation-delay: .1s; } .ex.ex-arrive > :nth-child(n+6) { animation-delay: .15s; }
+  .ex.ex-arrive .ex-li { animation: ex-rise .3s ease both; animation-delay: calc(min(var(--n, 0), 8) * 30ms); }
+  /* Horizon: springier, and the poster lifts a touch under a mouse */
+  :root[data-glass] .ex-add.ex-pop, :root[data-glass] .ex-bump { animation: ex-spring .5s var(--spring, cubic-bezier(.3, 1.5, .5, 1)) both; }
+  :root[data-glass] .ex-art, :root[data-glass] .vc-art { transition: transform .28s cubic-bezier(.2, .8, .2, 1); }
+  :root[data-glass] .ex-main:active .ex-art { transform: scale(.985); }
+  :root[data-glass] .vs-grid > .vc.late { animation: ex-rise .36s cubic-bezier(.2, .8, .2, 1) both; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { :root[data-glass] .ex-main:hover .ex-art { transform: translateY(-4px) scale(1.02); } }
+@keyframes v-out { to { opacity: 0; } }
+@keyframes v-in { from { opacity: 0; } }
+@keyframes ex-pop { 0% { transform: scale(1); } 45% { transform: scale(1.22); } 100% { transform: scale(1); } }
+@keyframes ex-spring { 0% { transform: scale(.6); } 100% { transform: scale(1); } }
+@keyframes ex-tag-in { from { opacity: 0; transform: translateY(100%); } to { opacity: 1; transform: none; } }
+@keyframes ex-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }

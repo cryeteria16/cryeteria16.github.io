@@ -33,8 +33,9 @@ function head() {
   </div>`;
 }
 
-function paint() {
+function paint(arrive) {
   if (!root || !root.isConnected) return;
+  root.classList.toggle('ex-arrive', !!arrive); // the new page's pieces rise in, once
   const keepQ = document.activeElement?.classList?.contains('ex-q'); let body = '';
   if (st.tab === 'list') body = listHtml();
   else if (home?.off) body = '<p class="empty">Explore needs the film list switched on at the PC.</p>';
@@ -55,7 +56,7 @@ function listHtml() {
   const line = (it) => {
     const who = it.by.map((y) => (y.who === wl.me ? 'you' : y.name)).join(', ');
     const here = !it.got && ctx.have(it.title, it.kind);
-    return `<div class="ex-li${it.got ? ' got' : ''}" role="listitem"><span class="ex-li-art">${it.poster ? `<img src="${esc(it.poster)}" alt="" loading="lazy">` : ''}</span>
+    return `<div class="ex-li${it.got ? ' got' : ''}" role="listitem" data-key="${it.key}"><span class="ex-li-art">${it.poster ? `<img src="${esc(it.poster)}" alt="" loading="lazy">` : ''}</span>
       <span class="ex-li-w"><b>${esc(it.title)}</b><span>${it.kind === 'tv' ? 'Show' : 'Film'}${it.year ? ` · ${it.year}` : ''}${who ? ` · asked by ${esc(who)}` : ''}${here ? ' · looks like it is in the Lair now' : ''}</span></span>
       ${ctx.owner ? `<button class="btn" data-got="${it.key}" data-on="${it.got ? 0 : 1}">${it.got ? 'Not yet' : 'Got it'}</button>` : ''}
       ${ctx.owner || (mine(it) && !it.got) ? `<button class="round" data-rm="${it.key}" aria-label="Remove" title="Remove">✕</button>` : ''}</div>`;
@@ -65,16 +66,54 @@ function listHtml() {
   return `<div class="ex-list" role="list">${open.map(line).join('') || '<p class="empty">Nothing waiting.</p>'}</div>${got.length ? `<h2 class="section-title tight">Got</h2><div class="ex-list" role="list">${got.map(line).join('')}</div>` : ''}`;
 }
 
-async function change(body, okMsg) {
+// Smooth (19 Dec 2026, his ask: "smooth animations ... when adding or removing stuff in watchlist"): a tap shows at once
+// on the poster itself (the + turns into a tick with a little spring, the label slides up) and the PC is told behind it;
+// nothing else on the page is redrawn, so rows stay where they are. If the PC says no, it is put back.
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function tabsPaint(bump) {
+  const t = root?.querySelector('.ex-tabs [data-tab="list"]'); if (!t) return;
+  const n = waiting().length; t.innerHTML = `Watchlist${n ? ` <b class="dl-n${bump ? ' ex-bump' : ''}">${n}</b>` : ''}`;
+}
+// one title's posters, wherever they are on the page, brought in line with the watchlist
+function cardSync(key, lively) {
+  if (!root) return;
+  const x = byKey.get(key); const on = wanted(key); const isMine = !!on && mine(on);
+  for (const el of root.querySelectorAll(`.ex-c[data-key="${key}"]`)) {
+    if (el.classList.contains('here')) continue;
+    el.classList.toggle('on', !!on);
+    const b = el.querySelector('.ex-add'); const label = isMine ? 'Take off the watchlist' : 'Add to the watchlist';
+    if (b) { b.textContent = isMine ? '✓' : '+'; b.title = label; b.setAttribute('aria-label', label); if (lively && !calm()) { b.classList.remove('ex-pop'); void b.offsetWidth; b.classList.add('ex-pop'); } }
+    const art = el.querySelector('.ex-art'); let tag = art.querySelector('.ex-tag');
+    if (on && !tag) { tag = document.createElement('b'); tag.className = `ex-tag${lively ? ' ex-tag-in' : ''}`; tag.textContent = 'On the watchlist'; art.appendChild(tag); }
+    else if (!on && tag) { if (lively && !calm()) { tag.classList.add('ex-tag-out'); setTimeout(() => tag.remove(), 220); } else tag.remove(); }
+  }
+  void x;
+}
+async function send(body, okMsg, key) {
   try { wl = await ctx.post('/api/explore/list', body); wlAt = Date.now(); if (okMsg) ctx.toast(okMsg, 'success'); }
-  catch (e) { ctx.toast(e.message, 'error'); }
-  paint(); ctx.count(waiting().length);
+  catch (e) { ctx.toast(e.message, 'error'); try { wl = await ctx.api('/api/explore/list'); } catch { /* keeps what it had */ } }
+  if (st.tab === 'list') paint(); else { if (key) cardSync(key, false); tabsPaint(false); }
+  ctx.count(waiting().length);
+}
+// a line of the watchlist folds away, then the list is told
+function change(body) {
+  const key = body.remove || body.got; const row = root?.querySelector(`.ex-li[data-key="${key}"]`);
+  if (!row || calm()) return send(body);
+  row.style.height = `${row.offsetHeight}px`; void row.offsetHeight; row.classList.add('ex-li-out'); row.style.height = '0px';
+  return new Promise((r) => setTimeout(r, 260)).then(() => send(body));
 }
 function toggle(key) {
   const x = byKey.get(key) || wl.items.find((i) => i.key === key); if (!x) return;
-  const on = wanted(key);
-  if (on && mine(on)) return change({ remove: key }, `${x.title} is off the watchlist.`);
-  return change({ add: { key, title: x.title, year: x.year, poster: x.poster } }, on ? `Noted: you would like ${x.title} too.` : `${x.title} is on the watchlist.`);
+  const on = wanted(key); const me = wl.me || 'me';
+  if (on && mine(on)) { // shown at once: my name comes off
+    on.by = on.by.filter((y) => y.who !== wl.me); if (!on.by.length) wl.items = wl.items.filter((i) => i !== on);
+    cardSync(key, true); tabsPaint(true);
+    return send({ remove: key }, `${x.title} is off the watchlist.`, key);
+  }
+  if (on) on.by.push({ who: me, name: 'you', at: Date.now() }); else wl.items.unshift({ key, id: x.id, kind: x.kind, title: x.title, year: x.year, poster: x.poster, by: [{ who: me, name: 'you', at: Date.now() }], got: 0 });
+  if (!wl.me) wl.me = me;
+  cardSync(key, true); tabsPaint(true);
+  return send({ add: { key, title: x.title, year: x.year, poster: x.poster } }, on ? `Noted: you would like ${x.title} too.` : `${x.title} is on the watchlist.`, key);
 }
 function sheet(key) {
   const x = byKey.get(key); if (!x) return;
@@ -95,18 +134,18 @@ async function load() {
     if (st.q) { const d = await ctx.api(`/api/explore?q=${encodeURIComponent(st.q)}`); if (n !== ask) return; st.list = d.items || []; }
     else if (st.kind) { const d = await ctx.api(`/api/explore?kind=${st.kind}&genre=${st.genre}&page=${st.page}`); if (n !== ask) return; st.list = st.page > 1 ? st.list.concat(d.items.filter((x) => !st.list.some((y) => y.key === x.key))) : d.items; st.pages = d.pages || 1; }
   } catch (e) { if (n === ask) ctx.toast(e.message, 'error'); }
-  if (n === ask) { st.busy = false; paint(); }
+    if (n === ask) { st.busy = false; paint(st.page === 1 && !st.q); }
 }
 
 function wire() {
   root.addEventListener('click', (e) => {
     const t = (sel) => e.target.closest(sel);
     let b;
-    if ((b = t('[data-tab]'))) { st.tab = b.dataset.tab; paint(); if (st.tab === 'list') fresh(true); return; }
+    if ((b = t('[data-tab]'))) { if (st.tab === b.dataset.tab) return; st.tab = b.dataset.tab; ctx.swap(() => paint(true)); if (st.tab === 'list') fresh(true); return; }
     if ((b = t('[data-add]'))) return toggle(b.dataset.add);
     if ((b = t('[data-open]'))) return sheet(b.dataset.open);
     if ((b = t('[data-genre]'))) { Object.assign(st, { kind: b.dataset.kind, genre: b.dataset.genre, gname: b.dataset.name, page: 1, list: [] }); load(); root.scrollIntoView({ block: 'start' }); return; }
-    if (t('[data-back]')) { Object.assign(st, { kind: '', genre: '', list: [] }); ask++; st.busy = false; return paint(); }
+    if (t('[data-back]')) { Object.assign(st, { kind: '', genre: '', list: [] }); ask++; st.busy = false; return ctx.swap(() => paint(true)); }
     if (t('[data-more]')) { st.page++; return load(); }
     if ((b = t('[data-got]'))) return change({ got: b.dataset.got, on: b.dataset.on === '1' });
     if ((b = t('[data-rm]'))) return change({ remove: b.dataset.rm });
@@ -129,6 +168,6 @@ export async function render(el, c) {
   ctx = c;
   if (root !== el || !el.querySelector('.ex-head')) { root = el; if (!el._ex) { el._ex = true; wire(); } paint(); }
   fresh(false);
-  if (!home) { try { home = await ctx.api('/api/explore'); } catch (e) { root.innerHTML = head() + `<p class="empty">${esc(e.message)}</p>`; return; } paint(); }
+  if (!home) { try { home = await ctx.api('/api/explore'); } catch (e) { root.innerHTML = head() + `<p class="empty">${esc(e.message)}</p>`; return; } paint(true); }
 }
 export const count = () => waiting().length;

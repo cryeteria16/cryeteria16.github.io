@@ -2233,10 +2233,14 @@ function niceOf(v) {
   const fm = vmeta.films[v.path];
   const t = fm ? fm.title : v.title || videoTitle(v.name); return { title: t, sub: show || (fm && fm.year ? String(fm.year) : ''), full: t };
 }
-const positions = () => store.get(posKey()) || {};
+// Smooth Watchables (19 Dec 2026, his ask: "it shouldnt feel clunky"): one repaint used to read these notes from the
+// device's storage once per card (a second of work on a phone with a big library). While a repaint runs (pass) they are
+// read once; outside it, always fresh.
+let pass = null;
+const positions = () => (pass ? (pass.pos ||= store.get(posKey()) || {}) : store.get(posKey()) || {});
 // Up next (13 Dec 2026): an episode watched to the end puts the one after it in Continue watching, per show
 const nextKey = () => `${posKey()}.next`;
-const upNext = () => store.get(nextKey()) || {};
+const upNext = () => (pass ? (pass.next ||= store.get(nextKey()) || {}) : store.get(nextKey()) || {});
 // Carried between his devices, and each person's own (13 Dec 2026): the PC keeps the notes per sign-in (lair-server
 // watch.js). This device sends what it has and takes what is newer; a finished video leaves a "gone" note.
 const goneKey = () => `${posKey()}.gone`;
@@ -2513,7 +2517,7 @@ function openStandby() {
 // ================= What's new (js/news.js, 16 Dec 2026, his ask) =================
 // A small popup a moment after The Lair opens, with what that person hasn't seen yet on this device. Search › What's new
 // lists it all. The news itself is written in js/news.js.
-const NEWS_JS = './news.js?v=15';
+const NEWS_JS = './news.js?v=16';
 const newsDeps = () => ({ store, may, isPerson, who: whoKey, openSheet, closeSheet, openView, openStandby });
 function checkNews() {
   if (document.body.classList.contains('standby-on') || current === 'reader' || document.visibilityState !== 'visible') return;
@@ -2576,7 +2580,7 @@ function initVideos() {
   $('videos-search').addEventListener('input', (e) => { videoQuery = e.target.value.trim().toLowerCase(); renderVideos(); });
   // Back: out of a show first, then to the page he came from (the Gallery, Home or Search)
   $('videos-back').addEventListener('click', () => { if (videoShow) return leaveShow(); openView(videosFrom && videosFrom !== 'videos' ? videosFrom : may('photos') ? 'photos' : 'home'); });
-  $('videos-cats').addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (!b) return; if (b.dataset.cat === '?') return surprise(); videoCat = b.dataset.cat; shelfIntro = true; renderVideos(); });
+  $('videos-cats').addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (!b) return; if (b.dataset.cat === '?') return surprise(); if (b.dataset.cat === videoCat) return; videoCat = b.dataset.cat; shelfIntro = true; vSwap(() => renderVideos()); });
   // Esc clears the search box, or steps back out of a show ("/" is the Lair's own Search everywhere)
   document.addEventListener('keydown', (e) => {
     if (current !== 'videos' || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.overlay.active')) return;
@@ -2658,8 +2662,12 @@ const showOf = (v) => {
   }
   const top = (v.folder || '').split('/')[0]; return solo.has(top) ? '' : top;
 };
+let epFor = null; let epMap = null; // each show's episodes in order, worked out once per list of videos
 const byName = (a, b) => `${a.folder}/${a.name}`.localeCompare(`${b.folder}/${b.name}`, undefined, { numeric: true, sensitivity: 'base' });
-const episodes = (show) => (videos || []).filter(v => showOf(v) === show).sort(byName);
+const episodes = (show) => {
+  if (epFor !== videos) { epFor = videos; epMap = new Map(); for (const v of videos || []) { const s = showOf(v); if (!s) continue; const l = epMap.get(s); if (l) l.push(v); else epMap.set(s, [v]); } for (const l of epMap.values()) l.sort(byName); }
+  return (epMap.get(show) || []).slice();
+};
 function nextEpisode(path) {
   const v = (videos || []).find(x => x.path === path); if (!v || !showOf(v)) return null;
   const eps = episodes(showOf(v)); const i = eps.findIndex(x => x.path === path);
@@ -2673,7 +2681,7 @@ const shelfSeen = 'IntersectionObserver' in window ? new IntersectionObserver((l
 let videoCat = ''; // Watchables' buttons: '' (everything, in rows) | shows | films | links | mine | explore
 // Explore and the watchlist (19 Dec 2026, his ask): js/explore.js, loaded the first time it is opened. What is out there
 // (the PC asks the film list), and one watchlist everyone adds to so he knows what to get.
-const EXPLORE_JS = './explore.js?v=1'; let exMod = null; let exN = 0; let exAsked = false;
+const EXPLORE_JS = './explore.js?v=2'; let exMod = null; let exN = 0; let exAsked = false;
 const exNorm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '');
 function exHave(title, kind) { // is it in the Lair already? by name
   const t = exNorm(title); if (!t || !videos) return false;
@@ -2684,7 +2692,7 @@ function exCount(n) { if (n === exN) return; exN = n; const b = document.querySe
 async function openExplore(el) {
   try { exMod ||= await import(EXPLORE_JS); } catch { showToast('Explore could not load. Check the connection.', 'error'); return; }
   if (videoCat !== 'explore') return;
-  exMod.render(el, { api, post: postJSON, esc, toast: showToast, sheet: openSheet, closeSheet, have: exHave, owner: !isPerson(), count: exCount,
+  exMod.render(el, { api, post: postJSON, esc, toast: showToast, sheet: openSheet, closeSheet, have: exHave, owner: !isPerson(), count: exCount, swap: vSwap,
     find: (title) => { videoCat = ''; videoQuery = title.toLowerCase(); $('videos-search').value = title; renderVideos(); } });
 }
 // how many wait on the watchlist, for the owner's button: asked once per visit
@@ -2827,13 +2835,26 @@ async function tgEnd() {
   try { await api(`/api/together/${id}`, { method: 'DELETE' }); showToast('Watching together ended. The link no longer works.', 'success'); } catch (e) { showToast(e.message, 'error'); }
 }
 let shelfRows = new Map(); let shelfY = 0; // where the page was when a show was opened: Back returns there
-function openShow(show) { shelfY = window.scrollY; videoShow = show; shelfIntro = true; renderVideos(); window.scrollTo({ top: 0 }); }
-function leaveShow() { videoShow = ''; renderVideos(); window.scrollTo({ top: shelfY }); }
-function renderVideos() {
+// A change of page inside Watchables (a kind, a show, back): Horizon cross-fades the old into the new, where the browser
+// can (opacity only, 0.22 s, off when the device asks for less motion). Classic changes at once, as XP did.
+function vSwap(change) {
+  const calm = !document.documentElement.hasAttribute('data-glass') || !document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (calm) return change();
+  document.documentElement.classList.add('v-swap');
+  const off = () => document.documentElement.classList.remove('v-swap'); let done = false; const once = () => { if (!done) { done = true; change(); } };
+  try { const t = document.startViewTransition(once); t.finished.then(off, off); t.ready.catch(() => {}); setTimeout(off, 900); }
+  catch { off(); once(); }
+}
+// What is chosen changes at once (a quick second tap must see it); only the drawing waits for the fade.
+function openShow(show) { shelfY = window.scrollY; videoShow = show; shelfIntro = true; vSwap(() => { renderVideos(); window.scrollTo({ top: 0 }); }); }
+function leaveShow() { videoShow = ''; vSwap(() => { renderVideos(); window.scrollTo({ top: shelfY }); }); }
+function renderVideos() { const own = !pass; if (own) pass = {}; try { return renderVideosNow(); } finally { if (own) pass = null; } }
+function renderVideosNow() {
   const list = $('video-list'); if (!videos) return;
   $('videos-asleep').hidden = !videosOffline;
   // the same page again (a timer, a save that changed nothing here)? leave it: no flicker, pictures stay
-  const sig = JSON.stringify([vmetaN, videos.length, videos[0]?.path, videos.map(v => (v.ipc || '') + (v.ipcPct || '') + (v.modified || '')).join(), videoCat, videoShow, videoQuery, videosOffline, playing?.path || '', positions(), upNext(), seenAll(), videoSeason, [...kept.values()].map(k => k.path + (k.done ? 1 : 0)).join(), vdl.active?.path || '', vdl.queue.length]);
+  const shelfSig = JSON.stringify([vmetaN, videos.length, videos[0]?.path, videos.map(v => (v.ipc || '') + (v.ipcPct || '') + (v.modified || '')).join(), videosOffline, playing?.path || '', positions(), upNext(), seenAll(), [...kept.values()].map(k => k.path + (k.done ? 1 : 0)).join(), vdl.active?.path || '', vdl.queue.length]); // everything the rows page shows
+  const sig = JSON.stringify([shelfSig, videoCat, videoShow, videoQuery, videoSeason]);
   if (!shelfIntro && list._sig === sig && list._first && list._first === list.firstElementChild) return;
   const rowsNow = [...list.querySelectorAll('.vs-row')]; if (rowsNow.length) shelfRows = new Map(rowsNow.map(r => [r.dataset.t, r.querySelector('.vs-track').scrollLeft]));
   const rowAt = shelfRows; // kept across a show's page too, so Back finds every row where he left it
@@ -2843,15 +2864,28 @@ function renderVideos() {
   });
   const head = (text) => { const h = document.createElement('h2'); h.className = 'section-title tight v-head'; h.textContent = text; return h; };
   const exOn = videoCat === 'explore' && !videoQuery && !videoShow && !videosOffline;
+  // The rows page is the heavy one (hundreds of cards). Leaving it for a show, a kind or a search sets it aside whole;
+  // coming back puts it in again as it was (pictures loaded, rows where he left them) unless something on it changed.
+  const mainNow = !videoCat && !videoShow && !videoQuery && videos.length > 0;
+  clearTimeout(list._more);
+  if (list._onShelf) { list._onShelf = false; const f = document.createDocumentFragment(); f.append(...list.childNodes); list._stash = f; }
+  if (mainNow && list._stash && list._stashSig === shelfSig) {
+    list.innerHTML = ''; list.classList.remove('fresh', 'ex'); list.classList.add('shelf'); list.appendChild(list._stash); list._stash = null; list._onShelf = true; shelfIntro = false;
+    paintCats(); return;
+  }
+  if (mainNow) { list._stash = null; list._stashSig = shelfSig; }
   if (!exOn || !list.querySelector('.ex-head')) list.innerHTML = '';
   list.classList.remove('shelf'); list.classList.toggle('ex', exOn);
   const frag = document.createDocumentFragment();
+  paintCats();
+  function paintCats() {
   const cats = $('videos-cats'); cats.hidden = !!videoQuery || !!videoShow || !videos.length;
   if (!cats.hidden) {
     const has = { shows: videos.some(v => showOf(v) && showOf(v) !== SHELF_LINKS), films: videos.some(v => !showOf(v)), links: videos.some(v => showOf(v) === SHELF_LINKS), mine: !videosOffline && canKeep, explore: !videosOffline && may('movies') };
     if (videoCat && !has[videoCat]) videoCat = '';
     cats.innerHTML = [['', 'All'], ['shows', 'Shows'], ['films', 'Films'], ['links', 'From links'], ['mine', 'Downloads'], ['explore', 'Explore']].filter(([k]) => !k || has[k]).map(([k, label]) => `<button class="pill-btn${k === videoCat ? ' on' : ''}${k === 'mine' ? ' dl-cat' : ''}" data-cat="${k}">${k === 'mine' ? icon('down') : ''}${label}${k === 'mine' && [...kept.values()].some(m => m.done) ? `<b class="dl-n">${[...kept.values()].filter(m => m.done).length}</b>` : ''}${k === 'explore' && exN ? `<b class="dl-n">${exN}</b>` : ''}</button>`).join('') + `<button class="pill-btn vs-lucky" data-cat="?">${icon('shuffle')}Surprise me</button>`;
     const on = cats.querySelector('.on'); if (on && cats.scrollWidth > cats.clientWidth) cats.scrollLeft = Math.max(0, on.offsetLeft - cats.offsetLeft - 24); // phones: the chosen kind in sight
+  }
   }
 
   if (exOn) { list.classList.remove('fresh'); shelfIntro = false; openExplore(list); return; }
@@ -2876,8 +2910,9 @@ function renderVideos() {
     return;
   }
   list.classList.add('shelf');
-  renderShelf(frag);
+  renderShelf(frag, list);
   list.appendChild(frag);
+  if (mainNow) list._onShelf = true;
   shelfIntro = false;
 }
 
@@ -3057,7 +3092,7 @@ function renderDownloads(frag) {
   if (!all.length && !going.length) { const p = document.createElement('p'); p.className = 'empty dl-empty'; p.innerHTML = `Nothing downloaded on this device yet.<br>Tap the ${icon('down')} arrow beside an episode, or Download on a film, and it is kept here.`; box.appendChild(p); }
   frag.appendChild(box); showKeptSpace();
 }
-function renderShelf(frag) {
+function renderShelf(frag, list) {
   if (videoCat === 'mine') return renderDownloads(frag);
   const pos = positions();
   const up = upNext(); const upAt = new Map();
@@ -3083,15 +3118,24 @@ function renderShelf(frag) {
   }
   if (videoCat) { // one kind only, as a wall of cards
     const wall = videoCat === 'shows' && showList.some(g => vmeta.shows[g.show]?.poster);
-    const cards = videoCat === 'shows' ? showList.map(g => showCard(g, { poster: wall })) : (videoCat === 'films' ? films : videoCat === 'links' ? links : []).map(v => shelfCard(v));
-    const grid = document.createElement('div'); grid.className = `vs-grid${wall ? ' vs-posters' : ''}`; grid.setAttribute('role', 'list'); cards.forEach((c, i) => { c.style.setProperty('--i', Math.min(i, 14)); grid.appendChild(c); }); frag.appendChild(grid); return;
+    const src = videoCat === 'shows' ? showList : videoCat === 'films' ? films : videoCat === 'links' ? links : [];
+    const make = (x) => (videoCat === 'shows' ? showCard(x, { poster: wall }) : shelfCard(x));
+    const grid = document.createElement('div'); grid.className = `vs-grid${wall ? ' vs-posters' : ''}`; grid.setAttribute('role', 'list');
+    // the first screens at once; the rest in small helpings, so a tap answers at once however long the wall is
+    const FIRST = 36; src.slice(0, FIRST).forEach((x, i) => { const c = make(x); c.style.setProperty('--i', Math.min(i, 14)); grid.appendChild(c); });
+    let at = FIRST; const more = () => { if (!grid.isConnected || at >= src.length) return; const own = !pass; if (own) pass = {}; try { src.slice(at, at + 48).forEach((x) => { const c = make(x); c.classList.add('late'); grid.appendChild(c); }); } finally { if (own) pass = null; } at += 48; list._more = setTimeout(more, 60); };
+    if (src.length > FIRST) list._more = setTimeout(more, 120);
+    frag.appendChild(grid); return;
   }
   const hero = going[0] || newest[0];
   if (hero) frag.appendChild(shelfHero(hero, !going[0] ? 'Newest' : upAt.has(hero.path) ? 'Up next' : 'Continue watching'));
   if (going.length) frag.appendChild(shelfRow('Continue watching', going.map(v => shelfCard(v, { note: upAt.has(v.path) ? 'Up next' : '' }))));
   if (recent.length > 1 && !videosOffline) frag.appendChild(shelfRow('Recently added', recent));
-  if (showList.length) { const posters = showList.some(g => vmeta.shows[g.show]?.poster); const row = shelfRow('Shows', showList.map(g => showCard(g, { poster: posters }))); if (posters) row.classList.add('vs-posters'); frag.appendChild(row); }
-  if (films.length) frag.appendChild(shelfRow('Films', films.map(v => shelfCard(v))));
+  // a long row stops at 24 with a card that opens the whole wall (a row of 150 was slow to build and to scroll)
+  const ROW = 24;
+  const allCard = (cat, label, poster) => { const el = document.createElement('div'); el.className = `vc vc-all${poster ? ' vc-poster' : ''}`; el.setAttribute('role', 'listitem'); el.innerHTML = `<button class="vc-main"><span class="vc-art"><b>${esc(label)}</b></span><span class="vc-title">See all</span><span class="vc-meta">&nbsp;</span></button>`; el.querySelector('button').addEventListener('click', () => { videoCat = cat; shelfIntro = true; vSwap(() => { renderVideos(); window.scrollTo({ top: 0 }); }); }); return el; };
+  if (showList.length) { const posters = showList.some(g => vmeta.shows[g.show]?.poster); const cards = showList.slice(0, ROW).map(g => showCard(g, { poster: posters })); if (showList.length > ROW) cards.push(allCard('shows', `All ${showList.length} shows`, posters)); const row = shelfRow('Shows', cards); if (posters) row.classList.add('vs-posters'); frag.appendChild(row); }
+  if (films.length) { const cards = films.slice(0, ROW).map(v => shelfCard(v)); if (films.length > ROW) cards.push(allCard('films', `All ${films.length} films`)); frag.appendChild(shelfRow('Films', cards)); }
   // Rows by rating and genre (19 Dec 2026, his pick), from what the PC looked up: shows and films together
   const known = [...showList.map(g => ({ g, m: vmeta.shows[g.show] })), ...films.map(v => ({ v, m: vmeta.films[v.path] }))].filter(x => x.m);
   const cardOf = (x) => (x.g ? showCard(x.g) : shelfCard(x.v));
@@ -3100,9 +3144,9 @@ function renderShelf(frag) {
   const byGenre = new Map();
   for (const x of known) for (const n of (x.m.genres || []).slice(0, 3)) { if (typeof n !== 'string' || !n) continue; const l = byGenre.get(n) || []; l.push(x); byGenre.set(n, l); }
   [...byGenre].filter(([, l]) => l.length >= 4).sort((a, b) => b[1].length - a[1].length).slice(0, 6).forEach(([n, l]) => frag.appendChild(shelfRow(n, l.slice(0, 24).map(cardOf))));
-  if (links.length) frag.appendChild(shelfRow('Saved from links', links.map(v => shelfCard(v))));
+  if (links.length) { const cards = links.slice(0, ROW).map(v => shelfCard(v)); if (links.length > ROW) cards.push(allCard('links', `All ${links.length} from links`)); frag.appendChild(shelfRow('Saved from links', cards)); }
   const mine = videosOffline ? [] : videos.filter(v => kept.get(v.path)?.done);
-  if (mine.length) frag.appendChild(shelfRow('Downloaded on this device', mine.map(v => shelfCard(v))));
+  if (mine.length) { const cards = mine.slice(0, ROW).map(v => shelfCard(v)); if (mine.length > ROW) cards.push(allCard('mine', `All ${mine.length} downloads`)); frag.appendChild(shelfRow('Downloaded on this device', cards)); }
 }
 
 // Surprise me (19 Dec 2026, his pick): something he has not watched, with what it is about; Play, or Another one
