@@ -313,7 +313,7 @@ function signedIn() {
   const opening = document.body.classList.contains('auth-pending');
   document.body.classList.remove('signed-out', 'auth-pending');
   if (opening) { document.body.classList.add('lair-in'); setTimeout(() => document.body.classList.remove('lair-in'), 800); } // fades in (lair.css)
-  if (!booted) { booted = true; boot(); homeSince = performance.now(); }
+  if (!booted) { booted = true; boot(); homeSince = performance.now(); setTimeout(keepProfiles, 3000); }
 }
 // Cards that arrive on Home after it is on screen (Important dates, PC asleep, Arriving on your PC, On this day) open
 // smoothly, so what is under them glides down instead of jumping (15 Dec 2026, his ask: a smooth opening).
@@ -343,8 +343,51 @@ function signedOut(message = '') {
   if (booted) { location.reload(); return; }
   $('signin-error').textContent = message;
   document.body.classList.add('signed-out'); document.body.classList.remove('auth-pending');
-  showFaceIdIfSetUp();
+  showSignin();
 }
+
+// ---- Who is signing in? (19 Dec 2026, his ask: "a netflix style user pick ... choose their profile and log in with their
+// password instead of typing their usernames") ----
+// A device that has been signed in before remembers the names of everyone with a sign-in (asked from the helper while
+// signed in, at most every 12 hours; kept through Lock on purpose). The sign-in screen then shows them as profiles: tap
+// one, type the password. A device nobody has signed in on shows the plain form, so the internet is never told who has
+// an account. "Someone else" is always there.
+const PROFILES_KEY = 'lair.profiles';
+function profiles() { try { const l = JSON.parse(localStorage.getItem(PROFILES_KEY) || '[]'); return Array.isArray(l) ? l.filter((p) => p && typeof p.u === 'string' && p.u) : []; } catch { return []; } }
+async function keepProfiles() {
+  try {
+    if (profiles().length && Date.now() - (Number(localStorage.getItem(PROFILES_KEY + '.at')) || 0) < 12 * 3600e3) return;
+    const r = await fetchWithAuth(`${EDGE}/auth/profiles`); if (!r.ok) return;
+    const list = ((await r.json()).profiles || []).slice(0, 40).map((p) => ({ u: String(p.username || ''), n: String(p.name || p.username || '').slice(0, 40), o: p.owner ? 1 : 0 })).filter((p) => p.u);
+    if (list.length) { localStorage.setItem(PROFILES_KEY, JSON.stringify(list)); localStorage.setItem(PROFILES_KEY + '.at', String(Date.now())); }
+  } catch { /* offline, or an older helper: the last list stays */ }
+}
+const pfHue = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+const pfAv = (p) => `<span class="pf-av" style="--h:${pfHue(p.u)}" aria-hidden="true">${esc((p.n || p.u).trim().charAt(0).toUpperCase())}</span>`;
+function pfMode(mode) { // 'pick' the profiles, 'one' a chosen profile, 'plain' the old form
+  const form = $('signin-form'); form.dataset.pf = mode;
+  $('profile-box').hidden = mode !== 'pick'; $('pf-picked').hidden = mode === 'pick' || !profiles().length;
+  $('signin-user-field').hidden = mode === 'one';
+  if (mode === 'pick') { $('faceid-box').hidden = true; $('password-box').hidden = true; }
+  if (mode === 'plain') { $('pf-av').outerHTML = '<span class="pf-av" id="pf-av" hidden></span>'; $('pf-name').textContent = ''; $('pf-back').textContent = 'Back to profiles'; }
+}
+async function showSignin() {
+  const list = profiles();
+  if (!list.length) { pfMode('plain'); return showFaceIdIfSetUp(); }
+  $('pf-list').innerHTML = list.map((p, i) => `<button type="button" class="pf" role="listitem" data-pf="${i}">${pfAv(p)}<span class="pf-n">${esc(p.n || p.u)}</span></button>`).join('');
+  pfMode('pick');
+}
+$('pf-list').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-pf]'); const p = b && profiles()[Number(b.dataset.pf)]; if (!p) return;
+  $('signin-error').textContent = ''; $('signin-user').value = p.u; $('signin-pass').value = '';
+  pfMode('one');
+  const av = document.createElement('span'); av.innerHTML = pfAv(p); av.firstChild.id = 'pf-av'; $('pf-av').replaceWith(av.firstChild);
+  $('pf-name').textContent = p.n || p.u; $('pf-back').textContent = 'Switch profile';
+  if (p.o) await showFaceIdIfSetUp(); else { $('faceid-box').hidden = true; $('password-box').hidden = false; }
+  if (!$('password-box').hidden) $('signin-pass').focus({ preventScroll: true });
+});
+$('pf-other').addEventListener('click', () => { $('signin-error').textContent = ''; $('signin-user').value = ''; pfMode('plain'); $('faceid-box').hidden = true; $('password-box').hidden = false; $('signin-user').focus(); });
+$('pf-back').addEventListener('click', () => { $('signin-error').textContent = ''; $('signin-pass').value = ''; showSignin(); });
 
 // ---- Face ID ----
 // This device remembers that it has Face ID set up for The Lair, so the sign-in screen can lead with it
@@ -353,9 +396,9 @@ async function showFaceIdIfSetUp() {
   const on = store.get(FACEID_KEY) && await passkeySupported();
   $('faceid-box').hidden = !on;
   $('password-box').hidden = !!on;
-  if (!on) $('signin-user').focus({ preventScroll: true });
+  if (!on && !$('signin-user-field').hidden) $('signin-user').focus({ preventScroll: true });
 }
-$('btn-show-password').addEventListener('click', () => { $('faceid-box').hidden = true; $('password-box').hidden = false; $('signin-user').focus(); });
+$('btn-show-password').addEventListener('click', () => { $('faceid-box').hidden = true; $('password-box').hidden = false; ($('signin-user-field').hidden ? $('signin-pass') : $('signin-user')).focus(); });
 $('btn-faceid').addEventListener('click', async () => {
   const btn = $('btn-faceid'); const err = $('signin-error');
   btn.disabled = true; err.textContent = '';
@@ -2536,7 +2579,7 @@ function openStandby() {
 // ================= What's new (js/news.js, 16 Dec 2026, his ask) =================
 // A small popup a moment after The Lair opens, with what that person hasn't seen yet on this device. Search › What's new
 // lists it all. The news itself is written in js/news.js.
-const NEWS_JS = './news.js?v=22';
+const NEWS_JS = './news.js?v=23';
 const newsDeps = () => ({ store, may, isPerson, who: whoKey, openSheet, closeSheet, openView, openStandby });
 function checkNews() {
   if (document.body.classList.contains('standby-on') || current === 'reader' || document.visibilityState !== 'visible') return;

@@ -14,7 +14,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
 <script src="/js/light.js?v=23"></script>
-<link rel="stylesheet" href="/css/lair.css?v=87">
+<link rel="stylesheet" href="/css/lair.css?v=88">
 </head>
 <body class="auth-pending signed-out">
 <!-- 15 Dec 2026 (his ask: a smooth opening): a remembered sign-in lays The Lair out, still invisible, before its script runs, so the dock does not grow and nothing jumps when it appears -->
@@ -100,12 +100,18 @@
       <div><h1>The Lair</h1><p class="signin-sub">Private. Sign in to continue.</p></div>
     </div>
     <div class="signin-body">
+    <div id="profile-box" hidden>
+      <p class="pf-ask">Who is signing in?</p>
+      <div class="pf-list" id="pf-list" role="list"></div>
+      <button type="button" class="link-btn" id="pf-other">Someone else</button>
+    </div>
+    <div id="pf-picked" hidden><span class="pf-av" id="pf-av" aria-hidden="true"></span><b id="pf-name"></b><button type="button" class="link-btn" id="pf-back">Switch profile</button></div>
     <div id="faceid-box" hidden>
       <button type="button" class="btn btn-primary btn-block btn-faceid" id="btn-faceid"><svg class="ic"><use href="#i-face"/></svg>Sign in with Face ID</button>
       <button type="button" class="link-btn" id="btn-show-password">Use password instead</button>
     </div>
     <div id="password-box">
-      <label class="field">
+      <label class="field" id="signin-user-field">
         <span>Username</span>
         <input type="text" id="signin-user" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required>
       </label>
@@ -756,6 +762,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=95"></script>
+<script type="module" src="/js/lair.js?v=96"></script>
 </body>
 </html>
