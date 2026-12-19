@@ -8,9 +8,9 @@
   // Two looks (Dec 2026): Classic, and Horizon for a visitor who switched to it on the homepage (localStorage os.look).
   // Horizon is a skin laid over the page's own styles, plus the grid and the bubble (js/horizon-fx.js).
   var horizon = false;
-  var SKIN = '/css/horizon-skin.css?v=3', GLASS_CSS = '/css/glass.css?v=10', GLASS_JS = '/js/glass.js?v=8', FX_JS = '/js/horizon-fx.js?v=6';
+  var SKIN = '/css/horizon-skin.css?v=3', GLASS_CSS = '/css/glass.css?v=10', GLASS_JS = '/js/glass.js?v=8', FX_JS = '/js/horizon-fx.js?v=6', VELVET = '/css/velvet.css?v=1';
   // Horizon's own files, so The Lair can keep them on the device while it is in Classic (the look switch works offline)
-  window.__lookFiles = [SKIN, GLASS_CSS, GLASS_JS, FX_JS, '/js/room-open.js?v=1', '/fonts/imperial-script.woff2'];
+  window.__lookFiles = [SKIN, VELVET, GLASS_CSS, GLASS_JS, FX_JS, '/js/room-open.js?v=1', '/fonts/imperial-script.woff2'];
   // His own pick on this device wins (os.look); otherwise the site's default from Settings, as last seen (os.look.default).
   try { var mine = localStorage.getItem('os.look'); horizon = mine === 'horizon' || (!mine && localStorage.getItem('os.look.default') === 'horizon'); } catch (e) {}
   // The Lair's glass look (Dec 2026, his OK after the trial): frosted glass over a moving grid (css/glass.css, js/glass.js)
@@ -45,6 +45,10 @@
       var fx = document.createElement('script'); fx.type = 'module'; fx.src = FX_JS;
       document.body.appendChild(fx);
     });
+    // Velvet (19 Dec 2026, his pick): neutral greys with a hint of deep purple, and the menus; last, so it wins
+    root.setAttribute('data-velvet', '');
+    var vv = document.createElement('link'); vv.rel = 'stylesheet'; vv.href = VELVET; vv.setAttribute('blocking', 'render');
+    document.head.appendChild(vv);
   }
   function set(mode) {
     root.setAttribute('data-light', mode);

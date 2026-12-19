@@ -1,0 +1,80 @@
+/* Velvet (19 Dec 2026, his pick from four mockups: "i like B - Velvet, implement that overall at every menu throughout the
+   lair, i want a consistent look and feel"; "the blue color sort of gives the lair a theme, i dont want it to really
+   incline towards any color ... simple with a hint of nice deep purple").
+   Horizon in The Lair, Settings and Phone backup only (js/light.js sets <html data-velvet> and loads this last, after
+   horizon-skin.css and glass.css). The Horizon homepage and Horizon Hub keep their blue grid; Classic is untouched.
+   What it does: every surface, edge and line is a neutral grey; the one colour left is a deep purple, used sparingly:
+   the highlight in menus, focus rings, links, progress lines, the chosen thing. Menus (sheets and dialogs) lose their
+   inner panel and dividers: quiet rows with rounded highlights, a faint purple glow at the top. No blur, no new motion. */
+html:root[data-velvet] {
+  --vv: #6a3fd6; --vv-soft: #a98bff; --vv-wash: rgba(124, 77, 255, .16);
+  --hz-accent: #9273f0; --hz-blue: #a98bff; --hz-edge: rgba(255, 255, 255, .13);
+  --winedge: #2a2a2e; --titletext: #f4f4f5; --title: linear-gradient(#050506, #050506);
+  --face: #08080a; --paper: #111113; --ink: #f4f4f5; --soft: #9a9aa3; --line: #26262b; --field: #3a3a42;
+  --btn: linear-gradient(#151518, #151518); --btnedge: #3a3a42; --ring: #a98bff;
+  --tabface: linear-gradient(#151518, #151518); --tbtn: linear-gradient(#151518, #151518); --tbedge: #3a3a42;
+  --sel: #6a3fd6; --seltext: #fff; --hover: #1a1a1f; --link: #b9a4ff; --headink: #f4f4f5; --orange: #9273f0;
+  --bar: linear-gradient(#050506, #050506); --start: linear-gradient(#6a3fd6, #6a3fd6); --startedge: #6a3fd6;
+  --tray: linear-gradient(#050506, #050506); --trayedge: #26262b; --taskon: linear-gradient(#1d1d22, #1d1d22);
+  --tip: #151518; --tipink: #f4f4f5; --tipedge: #3a3a42;
+  --well: rgba(255, 255, 255, .07); --rule: rgba(255, 255, 255, .1);
+  --accent: #6a3fd6; --accent-ink: #fff;
+  --blue: #c9c9d2; --blue-bg: rgba(255, 255, 255, .08);
+}
+html:root[data-velvet][data-light="day"] {
+  --vv: #5b34c2; --vv-soft: #5b34c2; --vv-wash: rgba(91, 52, 194, .1);
+  --hz-accent: #5b34c2; --hz-blue: #5b34c2; --hz-edge: rgba(17, 17, 20, .16);
+  --winedge: #c9c9cf; --titletext: #111114; --title: linear-gradient(#f3f1ea, #f3f1ea);
+  --face: #f3f1ea; --paper: #fff; --ink: #111114; --soft: #63636c; --line: #dcdce0; --field: #b4b4bd;
+  --btn: linear-gradient(#fff, #fff); --btnedge: #b4b4bd; --ring: #5b34c2;
+  --tabface: linear-gradient(#fff, #fff); --tbtn: linear-gradient(#fff, #fff); --tbedge: #b4b4bd;
+  --sel: #5b34c2; --hover: #ececef; --link: #5b34c2; --headink: #111114; --orange: #5b34c2;
+  --bar: linear-gradient(#f3f1ea, #f3f1ea); --start: linear-gradient(#5b34c2, #5b34c2); --startedge: #5b34c2;
+  --tray: linear-gradient(#f3f1ea, #f3f1ea); --trayedge: #dcdce0; --taskon: linear-gradient(#e4e4e8, #e4e4e8);
+  --tip: #fff; --tipink: #111114; --tipedge: #b4b4bd;
+  --well: rgba(17, 17, 20, .06); --rule: rgba(17, 17, 20, .1);
+  --accent: #5b34c2;
+  --blue: #4a4a55; --blue-bg: rgba(17, 17, 20, .06);
+}
+/* the glass pieces: the same greys, without the blue-black */
+html:root[data-velvet][data-glass] {
+  --glass: rgba(18, 18, 21, .88); --glass-sheet: rgba(16, 16, 18, .985); --glass-bar: rgba(22, 22, 26, .78);
+  --solid-on: #f4f4f5; --solid-ink: #0a0a0b; --sel: #6a3fd6;
+}
+html:root[data-velvet][data-glass][data-light="day"] {
+  --glass: rgba(255, 255, 255, .88); --glass-sheet: rgba(251, 251, 250, .985); --glass-bar: rgba(255, 255, 255, .8);
+  --solid-on: #111114; --solid-ink: #fff; --sel: #5b34c2;
+}
+html:root[data-velvet][data-glass] .vs-hero-prog .bar-fill, html:root[data-velvet][data-glass] .vc-bar .bar-fill { background: var(--vv); }
+html:root[data-velvet][data-glass] .dl-n { background: var(--vv); color: #fff; }
+html:root[data-velvet] .nw-glass .nw-ic { background: linear-gradient(140deg, #a98bff, #5b34c2); }
+html:root[data-velvet] .nw-glass .nw-more { color: var(--link); }
+
+/* ---------- menus: every sheet and dialog ---------- */
+html:root[data-velvet] .sheet, html:root[data-velvet] .dialog {
+  background: linear-gradient(to bottom, #17131f 0, #101012 190px); border: 1px solid rgba(255, 255, 255, .08);
+  box-shadow: 0 -20px 60px rgba(0, 0, 0, .6), 0 -1px 0 rgba(169, 139, 255, .22);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html:root[data-velvet] .sheet { border-bottom: 0; border-radius: 20px 20px 0 0; }
+html:root[data-velvet] .dialog { border-radius: 20px; box-shadow: 0 26px 64px rgba(0, 0, 0, .7), 0 -1px 0 rgba(169, 139, 255, .22); }
+html:root[data-velvet][data-light="day"] .sheet, html:root[data-velvet][data-light="day"] .dialog {
+  background: linear-gradient(to bottom, #f4f0ff 0, #fbfbfa 190px); border-color: rgba(17, 17, 20, .1);
+  box-shadow: 0 -18px 50px rgba(17, 17, 20, .18), 0 -1px 0 rgba(91, 52, 194, .2);
+}
+html:root[data-velvet] .sheet h2 { font-weight: 600; font-size: 15px; }
+html:root[data-velvet] :is(.sheet-group, .kv-group) { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+html:root[data-velvet] .sheet-btn { border-radius: 10px; min-height: 48px; color: var(--ink); transition: background-color .15s ease; }
+html:root[data-velvet] .sheet-btn + .sheet-btn { margin-top: 1px; }
+html:root[data-velvet] .sheet-btn::before, html:root[data-velvet] .sheet-btn + .sheet-btn::before { content: none; }
+html:root[data-velvet] .sheet-btn .ic { color: inherit; opacity: .92; }
+html:root[data-velvet] .sheet-btn.danger, html:root[data-velvet] .sheet-btn.danger .ic { color: var(--err); }
+html:root[data-velvet] .sheet-btn:active { background: var(--vv-wash); color: var(--ink); }
+html:root[data-velvet] .sheet-btn.danger:active { color: var(--err); }
+@media (hover: hover) {
+  html:root[data-velvet] .sheet-btn:hover { background: var(--vv-wash); color: var(--ink); }
+  html:root[data-velvet] .sheet-btn.danger:hover { color: var(--err); }
+  html:root[data-velvet] .sheet-btn:hover .ic, html:root[data-velvet] .sheet-btn:hover .soft { color: inherit; }
+  html:root[data-velvet] .sheet-btn:hover::before, html:root[data-velvet] .sheet-btn + .sheet-btn:hover::before { content: ""; position: absolute; left: 0; right: auto; top: 10px; bottom: 10px; width: 3px; height: auto; border-radius: 2px; background: var(--vv-soft); }
+}
+html:root[data-velvet] .sheet-btn:focus-visible { outline: 0; background: var(--vv-wash); box-shadow: inset 0 0 0 1px var(--vv-soft); }

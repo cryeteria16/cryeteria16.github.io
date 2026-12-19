@@ -1642,7 +1642,7 @@ html:has(body.tv-on) { overflow: hidden; }
 :root[data-glass] body[data-view="videos"] .page-title { font-weight: 800; letter-spacing: -.01em; }
 /* the top picture */
 :root[data-glass] body[data-view="videos"] .vs-hero { border-radius: 14px; overflow: hidden; }
-:root[data-glass] body[data-view="videos"] .vs-kicker { display: inline-block; align-self: flex-start; padding: 5px 9px; border-radius: 4px; background: #e50914; color: #fff; font-size: 10.5px; letter-spacing: .06em; opacity: 1; }
+:root[data-glass] body[data-view="videos"] .vs-kicker { display: inline-block; align-self: flex-start; padding: 5px 9px; border-radius: 4px; background: #7c52e8; color: #fff; font-size: 10.5px; letter-spacing: .06em; opacity: 1; }
 :root[data-glass] body[data-view="videos"] .vs-hero-title { font-weight: 800; }
 :root[data-glass] body[data-view="videos"] .vs-hero-meta { font-weight: 600; }
 :root[data-glass] body[data-view="videos"] .vs-hero-btns { gap: 10px; margin-top: 10px; }
@@ -1680,7 +1680,7 @@ html:has(body.tv-on) { overflow: hidden; }
 :root[data-glass] body[data-view="videos"] .vc-main:has(.vc-meta:empty) .vc-title { bottom: 11px; }
 :root[data-glass] body[data-view="videos"] .vc-bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; height: 3px; margin: 0; border-radius: 0; background: rgba(255, 255, 255, .28); }
 :root[data-glass] body[data-view="videos"] .vc-more { top: 6px; right: 6px; bottom: auto; z-index: 3; width: 28px; height: 28px; border-radius: 50%; background: rgba(0, 0, 0, .55); color: #fff; transition: opacity .2s, background-color .2s; }
-:root[data-glass] body[data-view="videos"] .vc-count { top: 8px; left: 8px; right: auto; bottom: auto; z-index: 1; border-radius: 4px; background: #e50914; padding: 2px 6px; font-size: 10.5px; letter-spacing: .03em; }
+:root[data-glass] body[data-view="videos"] .vc-count { top: 8px; left: 8px; right: auto; bottom: auto; z-index: 1; border-radius: 4px; background: #7c52e8; padding: 2px 6px; font-size: 10.5px; letter-spacing: .03em; }
 :root[data-glass] body[data-view="videos"] .vc-count::after { content: " EP"; }
 :root[data-glass] body[data-view="videos"] .vc-show .vc-art { background: #1c1c1f; color: rgba(255, 255, 255, .5); }
 :root[data-glass] body[data-view="videos"] .vc.now .vc-main { box-shadow: 0 0 0 2px #fff; }
@@ -1823,8 +1823,8 @@ body.theatre #video-card:not(.pl-on) .video-now { position: absolute; left: 0; r
 .pl-line::before, .pl-buf, .pl-done { content: ""; position: absolute; left: 0; top: 9px; height: 4px; border-radius: 2px; transition: height .15s, top .15s; }
 .pl-line::before { right: 0; background: rgba(255, 255, 255, .26); }
 .pl-buf { background: rgba(255, 255, 255, .42); }
-.pl-done { background: #e50914; }
-.pl-knob { position: absolute; top: 11px; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #e50914; transform: scale(0); transition: transform .15s var(--pl-ease); }
+.pl-done { background: #7c52e8; }
+.pl-knob { position: absolute; top: 11px; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #7c52e8; transform: scale(0); transition: transform .15s var(--pl-ease); }
 .pl-line:hover::before, .pl-line:hover .pl-buf, .pl-line:hover .pl-done, .pl-drag .pl-line::before, .pl-drag .pl-buf, .pl-drag .pl-done, .pl-line:focus-visible::before, .pl-line:focus-visible .pl-done { top: 8px; height: 6px; }
 .pl-line:hover .pl-knob, .pl-drag .pl-knob, .pl-line:focus-visible .pl-knob { transform: scale(1); }
 .pl-tip { position: absolute; bottom: 24px; transform: translateX(-50%); padding: 4px 8px; border-radius: 6px; background: rgba(20, 20, 22, .95); font-size: 12.5px; font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }
@@ -2447,7 +2447,7 @@ body.standby-on .gl-world { display: none; }
    What makes it read as cinema: the picture runs edge to edge and up behind the bar, fades into the page instead of
    ending in a box, the rows start inside that fade, The Lair's own bar steps aside, sharper tiles, one accent colour.
    Opacity and transform only; the slow drift of the picture is for computers and stops with less-motion. */
-:root[data-glass][data-light="night"] body[data-view="videos"] { --wt-bg: #0a0a0b; --wt-accent: #ff4d3d; background: var(--wt-bg); }
+:root[data-glass][data-light="night"] body[data-view="videos"] { --wt-bg: #0a0a0b; --wt-accent: #7c52e8; background: var(--wt-bg); }
 :root[data-glass][data-light="night"] body[data-view="videos"] .topbar { display: none; }
 :root[data-glass][data-light="night"] body[data-view="videos"] main { padding-top: calc(var(--safe-t) + 10px); }
 :root[data-glass][data-light="night"] body[data-view="videos"] .videos-note { display: none; }
@@ -2497,7 +2497,7 @@ body.standby-on .gl-world { display: none; }
 .vpk-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .vpk-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, #18181b 0, rgba(24, 24, 27, 0) 38%); pointer-events: none; }
 .vpk-bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; height: 3px; margin: 0; padding: 0; border: 0; border-radius: 0; background: rgba(255, 255, 255, .28); }
-.vpk-bar .bar-fill { background: var(--wt-accent, #ff4d3d); -webkit-mask: none; mask: none; height: 100%; display: block; }
+.vpk-bar .bar-fill { background: var(--wt-accent, #7c52e8); -webkit-mask: none; mask: none; height: 100%; display: block; }
 .vpk-body { display: flex; flex-direction: column; gap: 5px; padding: 12px 14px 15px; }
 .vpk-btns { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
 .vpk .vpk-btns :is(.round, .vdl) { flex: none; width: 38px; height: 38px; min-height: 0; padding: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .38); background: rgba(255, 255, 255, .06); color: #fff; box-shadow: none; display: flex; align-items: center; justify-content: center; transition: transform .15s ease, border-color .15s ease, background-color .15s ease; }

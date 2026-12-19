@@ -104,7 +104,7 @@ function paintGrid() {
   if (room) return;
   g.clearRect(0, 0, W, H);
   const night = isNight();
-  const rgb = night ? '64,176,240' : '27,86,166';
+  const rgb = document.documentElement.hasAttribute('data-velvet') ? (night ? '150,140,190' : '70,62,110') : night ? '64,176,240' : '27,86,166';
   const dim = home ? 1 : 0.34;                             // behind The Lair's pages it stays faint
   const t = hy / H; const fade = g.createLinearGradient(0, 0, 0, H);   // brightest at the horizon
   fade.addColorStop(0, `rgba(${rgb},${(night ? 0.5 : 0.3) * dim})`);

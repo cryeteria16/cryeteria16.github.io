@@ -5,7 +5,7 @@
 // Used by js/glass.js (the gliding room) and js/horizon-fx.js (the still grid with the bubble).
 export function openRoom({ els, hy, night, z = -1 }) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || !els.length) return;
-  const rgb = night ? '64,176,240' : '27,86,166';
+  const rgb = document.documentElement.hasAttribute('data-velvet') ? (night ? '150,140,190' : '70,62,110') : night ? '64,176,240' : '27,86,166';
   const beam = document.createElement('div');
   beam.setAttribute('aria-hidden', 'true');
   beam.style.cssText = `position:fixed;left:0;width:100%;top:${hy - 1}px;height:2px;pointer-events:none;z-index:${z};`

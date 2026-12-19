@@ -44,7 +44,9 @@ let W = 0, H = 0, dpr = 1, hy = 0, top = 0;
 const R = 1.28, C = 17.9;                 // the rows: each gap 1.28 times the last, like the Horizon homepage
 const SQ = Math.sqrt(R);
 const night = () => root.getAttribute('data-light') !== 'day';
-const tone = () => night() ? { rgb: '64,176,240', a: [0.5, 0.95, 0.36] } : { rgb: '27,86,166', a: [0.3, 0.62, 0.24] };
+// Velvet (The Lair, Settings, Phone backup): the same room in a quiet grey with a breath of purple, fainter
+const velvet = () => document.documentElement.hasAttribute('data-velvet');
+const tone = () => velvet() ? (night() ? { rgb: '150,140,190', a: [0.34, 0.62, 0.24] } : { rgb: '70,62,110', a: [0.24, 0.5, 0.2] }) : night() ? { rgb: '64,176,240', a: [0.5, 0.95, 0.36] } : { rgb: '27,86,166', a: [0.3, 0.62, 0.24] };
 const DIM = homeDesk ? 1 : 0.72;
 let vx = 0;
 function stops() { const t = hy / H; return [[0, 0], [Math.max(0, t - 0.05), 1], [Math.min(1, t + 0.03), 1], [1, 2]]; }
