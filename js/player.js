@@ -18,6 +18,7 @@ const I = {
   next: '<svg viewBox="0 0 24 24" class="pl-i fill"><path d="M5 5v14l10-7zM17 5h2.5v14H17z"/></svg>',
   full: '<svg viewBox="0 0 24 24" class="pl-i"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
   small: '<svg viewBox="0 0 24 24" class="pl-i"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
+  pip: '<svg viewBox="0 0 24 24" class="pl-i"><rect x="3" y="5" width="18" height="14" rx="2.5"/><rect x="12" y="11.5" width="6.5" height="5" rx="1" class="fill"/></svg>',
 };
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 const clock = (s) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
@@ -47,6 +48,7 @@ export function attach({ card, video, onClose, onNext, onLounge, esc }) {
         <button class="pl-b pl-nextb" data-a="next" aria-label="Next episode" hidden>${I.next}</button>
         <button class="pl-b pl-ccb" data-a="cc" aria-label="Subtitles" hidden>${I.cc}</button>
         <button class="pl-b pl-speed" data-a="speed" aria-label="Speed">1×</button>
+        <button class="pl-b pl-pipb" data-a="pip" aria-label="Picture in picture" title="Picture in picture (P)"${document.pictureInPictureEnabled ? '' : ' hidden'}>${I.pip}</button>
         <button class="pl-b" data-a="full" aria-label="Full screen">${I.full}</button>
       </div>
     </div>`;
@@ -89,6 +91,7 @@ export function attach({ card, video, onClose, onNext, onLounge, esc }) {
     lounge: () => onLounge?.(),
     mute: () => { video.muted = !video.muted; if (!video.muted && !video.volume) video.volume = 0.6; state(); },
     cc, speed, full,
+    pip: () => { if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {}); else { if (isFull()) full(); video.requestPictureInPicture?.().catch(() => {}); } },
     next: () => { if (nextUp) { stopCount(); onNext(nextUp); } },
     'next-now': () => { if (nextUp) { stopCount(); onNext(nextUp); } },
     'next-stop': () => { stopCount(); show(); },
@@ -129,7 +132,7 @@ export function attach({ card, video, onClose, onNext, onLounge, esc }) {
     const k = e.key.toLowerCase();
     const run = { ' ': toggle, k: toggle, arrowleft: () => seek(-10), arrowright: () => seek(10), j: () => seek(-10), l: () => seek(10),
       arrowup: () => { video.muted = false; video.volume = Math.min(1, video.volume + 0.1); state(); }, arrowdown: () => { video.volume = Math.max(0, video.volume - 0.1); state(); },
-      f: full, m: act.mute, c: cc, n: act.next, escape: () => { if (!isFull()) act.close(); } }[k];
+      f: full, m: act.mute, c: cc, n: act.next, p: act.pip, escape: () => { if (!isFull()) act.close(); } }[k];
     if (!run) return;
     if (k === ' ' && e.target.closest?.('button')) return; // Space on a button presses that button
     e.preventDefault(); e.stopImmediatePropagation(); run();

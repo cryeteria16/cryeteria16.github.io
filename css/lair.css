@@ -2268,3 +2268,22 @@ body.standby-on .gl-world { display: none; }
 :root[data-glass] .bk-cv { border-radius: 12px; }
 :root[data-glass] .bk-cv img { border: 0; border-radius: 6px; box-shadow: 0 8px 20px rgba(0, 0, 0, .35); }
 @media (min-width: 560px) { .bk-cv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* ---- Watchables, 19 Dec 2026: watched ticks, Surprise me. Classic: a small XP tip-style label; rounded only under glass ---- */
+.ve-seen, .vc-seen { position: absolute; top: 6px; right: 6px; z-index: 2; display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px 2px 4px; border: 1px solid var(--tipedge); background: var(--tip); color: var(--tipink); font: 700 10.5px/1.3 var(--ui); }
+.ve-seen { top: 4px; right: 4px; padding: 2px; }
+.ve-seen .ic, .vc-seen .ic { flex: none; width: 12px; height: 12px; stroke-width: 3; }
+.ve.seen .ve-art img, .vc.seen .vc-art img { filter: brightness(.62); }
+.ve.seen .ve-name { color: var(--soft); }
+:root[data-glass] .ve-seen, :root[data-glass] .vc-seen { border: 0; border-radius: 4px; background: rgba(0, 0, 0, .72); color: #fff; }
+:root[data-glass] body[data-view="videos"] .vc-seen { top: 8px; right: 8px; }
+.vs-lucky .ic { width: 14px; height: 14px; margin-right: 5px; vertical-align: -2px; }
+.lucky { display: grid; gap: 6px; margin-bottom: 12px; }
+.lucky-pic { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border: 1px solid var(--field); background: #000; }
+.lucky-title { font-size: 17px; }
+.lucky-facts { font-size: 12.5px; }
+.lucky-about { margin: 2px 0 0; font-size: 13.5px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+:root[data-glass] .lucky-pic { border: 0; border-radius: 12px; }
+#video-pip .ic { stroke: currentColor; fill: none; stroke-width: 1.8; }
+:root[data-glass] body[data-view="videos"] .vc-seen { right: auto; left: 8px; } /* the ••• button owns the top right there */
+:root[data-glass] body[data-view="videos"] .vc-here ~ .vc-seen { top: 32px; }

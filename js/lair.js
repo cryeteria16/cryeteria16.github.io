@@ -2133,6 +2133,21 @@ const upNext = () => store.get(nextKey()) || {};
 // Carried between his devices, and each person's own (13 Dec 2026): the PC keeps the notes per sign-in (lair-server
 // watch.js). This device sends what it has and takes what is newer; a finished video leaves a "gone" note.
 const goneKey = () => `${posKey()}.gone`;
+// Watched ticks (19 Dec 2026, his ask): a video watched to the end is ticked by itself; ••• can tick or untick by hand.
+// { path: { on: 1|0, at } }, per person, carried between devices with the places (the newer note wins).
+const seenKey = () => `${posKey()}.seen`;
+let seenMemo = null; let seenMemoKey = '';
+const seenAll = () => { const k = seenKey(); if (seenMemoKey !== k) { seenMemoKey = k; seenMemo = store.get(k) || {}; } return seenMemo; };
+const isSeen = (path) => !!seenAll()[path]?.on;
+const saveSeen = (s) => { seenMemo = Object.fromEntries(Object.entries(s).sort((a, b) => b[1].at - a[1].at).slice(0, 4000)); seenMemoKey = seenKey(); store.set(seenMemoKey, seenMemo); };
+function markSeen(paths, on) { const s = { ...seenAll() }; const at = Date.now(); for (const p of paths) s[p] = { on: on ? 1 : 0, at }; saveSeen(s); }
+// by hand, from a menu: ticking also takes the video out of Continue watching
+function setWatched(list, on) {
+  markSeen(list.map(v => v.path), on);
+  if (on) for (const v of list) if (positions()[v.path]) savePos(v.path, 0, 0);
+  syncPosSoon(600); renderVideos(); showContinue();
+  showToast(list.length === 1 ? (on ? 'Marked as watched.' : 'Marked as not watched.') : `${list.length} ${on ? 'marked as watched.' : 'marked as not watched.'}`, 'success');
+}
 let posOff = false; let posBusy = false; let posTimer = 0; let posAgain = false;
 async function syncPos() {
   clearTimeout(posTimer);
@@ -2142,13 +2157,20 @@ async function syncPos() {
   try {
     const L = positions(); const G = store.get(goneKey()) || {}; const N = upNext();
     const mine = {}; for (const [p, v] of Object.entries(L)) mine[p] = v; for (const [p, at] of Object.entries(G)) if (!L[p] || L[p].at < at) mine[p] = { gone: 1, at };
-    const srv = await postJSON('/api/videos/pos', { pos: mine, next: N });
+    // only the ticks changed since the last time this device sent them (the whole list would be sent every half minute)
+    const upKey = `${seenKey()}.up`; const upAt = Number(store.get(upKey)) || 0; const tick = {}; let tickMax = upAt;
+    for (const [p, v] of Object.entries(seenAll())) if (v.at > upAt) { tick[p] = v; if (v.at > tickMax) tickMax = v.at; }
+    const srv = await postJSON('/api/videos/pos', { pos: mine, next: N, seen: tick });
+    if (srv.seen && tickMax > upAt) store.set(upKey, tickMax);
     const L2 = positions(); const G2 = store.get(goneKey()) || {}; const N2 = upNext(); let changed = false; // read again: he may have watched on meanwhile
     for (const [p, v] of Object.entries(srv.pos || {})) {
       if (v.at <= Math.max(L2[p]?.at || 0, G2[p] || 0)) continue; changed = true;
       if (v.gone) { delete L2[p]; G2[p] = v.at; } else { L2[p] = { t: v.t, d: v.d, at: v.at, title: v.title }; delete G2[p]; }
     }
     for (const [show, v] of Object.entries(srv.next || {})) if (v.at > (N2[show]?.at || 0)) { N2[show] = v; changed = true; }
+    const S2 = { ...seenAll() }; let seenNew = false; // an older PC sends none: this device's own ticks do
+    for (const [p, v] of Object.entries(srv.seen || {})) if (v.at > (S2[p]?.at || 0)) { S2[p] = { on: v.on ? 1 : 0, at: v.at }; seenNew = true; }
+    if (seenNew) { saveSeen(S2); changed = true; }
     if (changed) {
       store.set(posKey(), Object.fromEntries(Object.entries(L2).sort((a, b) => b[1].at - a[1].at).slice(0, 300)));
       store.set(goneKey(), Object.fromEntries(Object.entries(G2).sort((a, b) => b[1] - a[1]).slice(0, 300))); store.set(nextKey(), N2);
@@ -2163,6 +2185,7 @@ const syncPosSoon = (ms = 2500) => { clearTimeout(posTimer); posTimer = setTimeo
 function savePos(path, t, d, title) {
   const all = positions(); const gone = store.get(goneKey()) || {};
   const done = !d || !isFinite(d) || t < 20 || t > d - 90;
+  if (d && isFinite(d) && t > d - 90 && !isSeen(path)) markSeen([path], true); // as good as finished: ticked
   if (done) { if (all[path] || (d && isFinite(d) && t > d - 90)) gone[path] = Date.now(); } else delete gone[path];
   store.set(goneKey(), gone);
   const v = (videos || []).find(x => x.path === path); const show = v && showOf(v) !== SHELF_LINKS ? showOf(v) : '';
@@ -2241,7 +2264,7 @@ function bindContinue() {
   el.addEventListener('timeupdate', () => { if (!cw) return; if (Date.now() - saved > 5000) { saved = Date.now(); savePos(cw.path, el.currentTime, el.duration, cw.title); } if (el.duration) $('cw-fill').style.width = `${(el.currentTime / el.duration) * 100}%`; });
   el.addEventListener('play', showContinue);
   el.addEventListener('pause', () => { if (cw && el.duration) savePos(cw.path, el.currentTime, el.duration, cw.title); showContinue(); });
-  el.addEventListener('ended', () => { if (cw) savePos(cw.path, 0, 0); cwStop(); });
+  el.addEventListener('ended', () => { if (cw) { if (!isSeen(cw.path)) markSeen([cw.path], true); savePos(cw.path, 0, 0); } cwStop(); });
   el.addEventListener('error', () => { if (cw) { showToast('That video could not play here. Opening Videos.'); const p = cw.path; cwStop(); openView('videos'); const v = (videos || []).find(x => x.path === p); if (v) playVideo(v, false); } });
   $('upnext-play').addEventListener('click', cwStart);
   $('upnext-open').addEventListener('click', () => { if (cw) return cwFull(); openView('videos'); });
@@ -2383,7 +2406,7 @@ function openStandby() {
 // ================= What's new (js/news.js, 16 Dec 2026, his ask) =================
 // A small popup a moment after The Lair opens, with what that person hasn't seen yet on this device. Search › What's new
 // lists it all. The news itself is written in js/news.js.
-const NEWS_JS = './news.js?v=9';
+const NEWS_JS = './news.js?v=10';
 const newsDeps = () => ({ store, may, isPerson, who: whoKey, openSheet, closeSheet, openView, openStandby });
 function checkNews() {
   if (document.body.classList.contains('standby-on') || current === 'reader' || document.visibilityState !== 'visible') return;
@@ -2413,6 +2436,7 @@ function initVideos() {
   el.addEventListener('pause', savePlaying);
   el.addEventListener('ended', () => {
     const next = playing ? nextEpisode(playing.path) : null;
+    if (playing && !isSeen(playing.path)) markSeen([playing.path], true);
     if (playing) savePos(playing.path, 0, 0);
     if (playing) smartDownload(playing.path, next);
     syncPosSoon(800);
@@ -2429,12 +2453,21 @@ function initVideos() {
   });
   $('video-close').addEventListener('click', closeVideo);
   $('video-lounge').addEventListener('click', sitInLounge);
+  // Picture in picture (19 Dec 2026, his ask): the video floats over other apps and windows. Computers and Android get a
+  // button; iPhone has its own in its full-screen player. Android also pops it out by itself when he leaves the app.
+  const pipOk = !!document.pictureInPictureEnabled && !/iPhone|iPod/.test(navigator.userAgent);
+  $('video-pip').hidden = !pipOk;
+  $('video-pip').addEventListener('click', () => togglePip());
+  if (pipOk) {
+    try { el.autoPictureInPicture = true; } catch { /* not this browser */ }
+    try { navigator.mediaSession?.setActionHandler?.('enterpictureinpicture', () => { if (playing && !el.paused) el.requestPictureInPicture().catch(() => {}); }); } catch { /* not this browser */ }
+  }
   // a picture that does not come (PC asleep, an old file) leaves the film icon showing instead of a broken image
   $('video-list').addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);
   $('videos-search').addEventListener('input', (e) => { videoQuery = e.target.value.trim().toLowerCase(); renderVideos(); });
   // Back: out of a show first, then to the page he came from (the Gallery, Home or Search)
   $('videos-back').addEventListener('click', () => { if (videoShow) return leaveShow(); openView(videosFrom && videosFrom !== 'videos' ? videosFrom : may('photos') ? 'photos' : 'home'); });
-  $('videos-cats').addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (!b) return; videoCat = b.dataset.cat; shelfIntro = true; renderVideos(); });
+  $('videos-cats').addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (!b) return; if (b.dataset.cat === '?') return surprise(); videoCat = b.dataset.cat; shelfIntro = true; renderVideos(); });
   // Esc clears the search box, or steps back out of a show ("/" is the Lair's own Search everywhere)
   document.addEventListener('keydown', (e) => {
     if (current !== 'videos' || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.overlay.active')) return;
@@ -2554,6 +2587,7 @@ function videoActions(v) {
   else if (canKeep && here) acts.push({ label: 'Remove the download', icon: 'x', run: () => removeFromDevice(v.path) });
   else if (canKeep && v.url) acts.push({ label: k ? 'Finish downloading' : 'Download to this device', icon: 'down', run: () => saveOnDevice(v) });
   if (!isPerson() && v.url && !videosOffline) acts.push(tg?.path === v.path ? { label: 'Watching together: the link', icon: 'link', run: () => tgSheet(v, tg.id) } : { label: 'Watch together', icon: 'link', run: () => tgStart(v) });
+  acts.push(isSeen(v.path) ? { label: 'Mark as not watched', icon: 'undo', run: () => setWatched([v], false) } : { label: 'Mark as watched', icon: 'check', run: () => setWatched([v], true) });
   if (v.url) acts.push({ label: 'Get the original file', icon: 'save', run: () => downloadItem(v) });
   if (!isPerson() && v.url) acts.push({ label: 'Delete from your PC', icon: 'x', danger: true, run: () => deleteItem(v, loadVideos) });
   actionSheet(title, acts);
@@ -2672,7 +2706,7 @@ function renderVideos() {
   const list = $('video-list'); if (!videos) return;
   $('videos-asleep').hidden = !videosOffline;
   // the same page again (a timer, a save that changed nothing here)? leave it: no flicker, pictures stay
-  const sig = JSON.stringify([vmetaN, videos.length, videos[0]?.path, videos.map(v => (v.ipc || '') + (v.ipcPct || '') + (v.modified || '')).join(), videoCat, videoShow, videoQuery, videosOffline, playing?.path || '', positions(), upNext(), videoSeason, [...kept.values()].map(k => k.path + (k.done ? 1 : 0)).join(), vdl.active?.path || '', vdl.queue.length]);
+  const sig = JSON.stringify([vmetaN, videos.length, videos[0]?.path, videos.map(v => (v.ipc || '') + (v.ipcPct || '') + (v.modified || '')).join(), videoCat, videoShow, videoQuery, videosOffline, playing?.path || '', positions(), upNext(), seenAll(), videoSeason, [...kept.values()].map(k => k.path + (k.done ? 1 : 0)).join(), vdl.active?.path || '', vdl.queue.length]);
   if (!shelfIntro && list._sig === sig && list._first && list._first === list.firstElementChild) return;
   const rowsNow = [...list.querySelectorAll('.vs-row')]; if (rowsNow.length) shelfRows = new Map(rowsNow.map(r => [r.dataset.t, r.querySelector('.vs-track').scrollLeft]));
   const rowAt = shelfRows; // kept across a show's page too, so Back finds every row where he left it
@@ -2687,7 +2721,7 @@ function renderVideos() {
   if (!cats.hidden) {
     const has = { shows: videos.some(v => showOf(v) && showOf(v) !== SHELF_LINKS), films: videos.some(v => !showOf(v)), links: videos.some(v => showOf(v) === SHELF_LINKS), mine: !videosOffline && canKeep };
     if (videoCat && !has[videoCat]) videoCat = '';
-    cats.innerHTML = [['', 'All'], ['shows', 'Shows'], ['films', 'Films'], ['links', 'From links'], ['mine', 'Downloads']].filter(([k]) => !k || has[k]).map(([k, label]) => `<button class="pill-btn${k === videoCat ? ' on' : ''}${k === 'mine' ? ' dl-cat' : ''}" data-cat="${k}">${k === 'mine' ? icon('down') : ''}${label}${k === 'mine' && [...kept.values()].some(m => m.done) ? `<b class="dl-n">${[...kept.values()].filter(m => m.done).length}</b>` : ''}</button>`).join('');
+    cats.innerHTML = [['', 'All'], ['shows', 'Shows'], ['films', 'Films'], ['links', 'From links'], ['mine', 'Downloads']].filter(([k]) => !k || has[k]).map(([k, label]) => `<button class="pill-btn${k === videoCat ? ' on' : ''}${k === 'mine' ? ' dl-cat' : ''}" data-cat="${k}">${k === 'mine' ? icon('down') : ''}${label}${k === 'mine' && [...kept.values()].some(m => m.done) ? `<b class="dl-n">${[...kept.values()].filter(m => m.done).length}</b>` : ''}</button>`).join('') + `<button class="pill-btn vs-lucky" data-cat="?">${icon('shuffle')}Surprise me</button>`;
     const on = cats.querySelector('.on'); if (on && cats.scrollWidth > cats.clientWidth) cats.scrollLeft = Math.max(0, on.offsetLeft - cats.offsetLeft - 24); // phones: the chosen kind in sight
   }
 
@@ -2722,7 +2756,8 @@ function showPage(show) {
   const eps = episodes(show); const pos = positions();
   const seasons = [...new Set(eps.map(v => epOf(v).s))].sort((x, y) => x - y);
   const going = eps.filter(v => pos[v.path]).sort((x, y) => pos[y.path].at - pos[x.path].at)[0];
-  const up = going || eps[0]; const ui = epOf(up); const p = pos[up.path];
+  const seen = seenAll(); const nSeen = eps.filter(v => seen[v.path]?.on).length;
+  const up = going || eps.find(v => !seen[v.path]?.on) || eps[0]; const ui = epOf(up); const p = pos[up.path];
   let season = videoSeason[show] ?? ui.s; if (!seasons.includes(season)) season = seasons[0];
   const tag = (e) => `${e.s ? `S${e.s} ` : ''}${e.e ? `E${e.e}` : ''}`.trim();
   const sm = vmeta.shows[show]; const name = sm?.title || show;
@@ -2732,10 +2767,10 @@ function showPage(show) {
   el.innerHTML = `<div class="vs-hero"><div class="vs-hero-head">${icon('film')}${esc(show)}</div><div class="vs-hero-body"><span class="vs-hero-pic">${icon('film')}${pic ? `<img class="vs-hero-img" src="${esc(pic)}" alt="" decoding="async" fetchpriority="high">` : ''}</span><div class="vs-hero-text">
     <button class="vshow-back">${icon('back')}Watchables</button>${sm?.poster ? `<img class="vshow-poster" src="${esc(art(sm.poster, 400))}" alt="" decoding="async">` : ''}<h2 class="vs-hero-title">${esc(name)}</h2>
     ${facts ? `<span class="vs-facts">${esc(facts)}</span>` : ''}
-    <span class="vs-hero-meta">${esc([seasons.length > 1 ? `${seasons.length} seasons` : '', `${eps.length} ${eps.length === 1 ? 'episode' : 'episodes'}`, p ? `${tag(ui)} · ${fmtLeft(p.d - p.t)}` : ''].filter(Boolean).join(' · '))}</span>
+    <span class="vs-hero-meta">${esc([seasons.length > 1 ? `${seasons.length} seasons` : '', `${eps.length} ${eps.length === 1 ? 'episode' : 'episodes'}`, nSeen ? (nSeen === eps.length ? 'all watched' : `${nSeen} watched`) : '', p ? `${tag(ui)} · ${fmtLeft(p.d - p.t)}` : ''].filter(Boolean).join(' · '))}</span>
     ${sm?.summary ? `<span class="vs-about">${esc(sm.summary)}</span>` : ''}
     ${p && p.d ? `<span class="bar vs-hero-prog"><span class="bar-fill" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></span></span>` : ''}
-    <span class="vs-hero-btns"><button class="btn btn-primary vs-play">${icon('playf')}${p ? 'Resume' : 'Play'}${tag(ui) ? ` ${esc(tag(ui))}` : ''}</button><span class="vs-season-dl"></span></span></div></div></div>
+    <span class="vs-hero-btns"><button class="btn btn-primary vs-play">${icon('playf')}${p ? 'Resume' : 'Play'}${tag(ui) ? ` ${esc(tag(ui))}` : ''}</button><span class="vs-season-dl"></span><button class="round vs-more vshow-more" aria-label="More for ${esc(name)}">${icon('more')}</button></span></div></div></div>
     ${seasons.length > 1 ? `<div class="ph-filters vshow-seasons">${seasons.map(n => `<button class="pill-btn${n === season ? ' on' : ''}" data-season="${n}">${n ? `Season ${n}` : 'Extras'}</button>`).join('')}</div>` : ''}
     <div class="ve-list"></div>`;
   el.querySelector('.vshow-back').addEventListener('click', leaveShow);
@@ -2743,6 +2778,14 @@ function showPage(show) {
   el.querySelectorAll('[data-season]').forEach(b => b.addEventListener('click', () => { videoSeason[show] = Number(b.dataset.season); renderVideos(); }));
   const box = el.querySelector('.ve-list');
   const inSeason = eps.filter(v => epOf(v).s === season);
+  el.querySelector('.vshow-more').addEventListener('click', () => {
+    const sName = seasons.length > 1 ? (season ? `season ${season}` : 'the extras') : 'every episode';
+    const acts = [];
+    if (inSeason.some(v => !seen[v.path]?.on)) acts.push({ label: `Mark ${sName} as watched`, icon: 'check', run: () => setWatched(inSeason, true) });
+    if (inSeason.some(v => seen[v.path]?.on)) acts.push({ label: `Mark ${sName} as not watched`, icon: 'undo', run: () => setWatched(inSeason.filter(v => seen[v.path]?.on), false) });
+    if (seasons.length > 1 && nSeen < eps.length) acts.push({ label: 'Mark the whole show as watched', icon: 'check', run: () => setWatched(eps, true) });
+    actionSheet(name, acts);
+  });
   if (canKeep && !videosOffline) { // the whole season at once
     const st = inSeason.map(dlState); const on = st.filter(x => x === 'on').length; const busy = st.filter(x => x === 'go' || x === 'wait').length;
     const what = seasons.length > 1 && season ? `season ${season}` : 'all';
@@ -2758,10 +2801,11 @@ function showPage(show) {
   inSeason.forEach((v, i) => {
     const e = epOf(v); const q = pos[v.path]; const k = kept.get(v.path);
     const saving = vdl.active?.path === v.path || vdl.queue.some(x => x.path === v.path);
-    const meta = [q ? fmtLeft(q.d - q.t) : '', saving ? (vdl.active?.path === v.path ? 'downloading…' : 'waiting to download') : k?.done ? 'downloaded' : k ? 'part downloaded' : '', v.subs?.length ? 'subtitles' : '',
+    const sn = !q && !!seen[v.path]?.on;
+    const meta = [q ? fmtLeft(q.d - q.t) : sn ? 'watched' : '', saving ? (vdl.active?.path === v.path ? 'downloading…' : 'waiting to download') : k?.done ? 'downloaded' : k ? 'part downloaded' : '', v.subs?.length ? 'subtitles' : '',
       playsHere(v) || k?.copy ? '' : v.ipc === 'making' ? `converting to MP4 ${v.ipcPct || 0}%` : v.ipc === 'waiting' ? 'waiting to be converted to MP4' : 'may not play on iPhone'].filter(Boolean).join(' · ');
-    const row = document.createElement('div'); row.className = `ve${playing && playing.path === v.path ? ' now' : ''}${up === v ? ' up' : ''}`; row.dataset.path = v.path;
-    row.innerHTML = `<button class="ve-main" title="${esc(v.name)}"><span class="ve-art">${icon('film')}${v.thumb ? `<img src="${esc(wideOf(v))}" alt="" loading="lazy" decoding="async">` : ''}<span class="ve-play">${icon('playf')}</span>${q && q.d ? `<span class="bar vc-bar"><span class="bar-fill" style="width:${Math.min(100, (q.t / q.d) * 100).toFixed(1)}%"></span></span>` : ''}</span>
+    const row = document.createElement('div'); row.className = `ve${playing && playing.path === v.path ? ' now' : ''}${up === v ? ' up' : ''}${sn ? ' seen' : ''}`; row.dataset.path = v.path;
+    row.innerHTML = `<button class="ve-main" title="${esc(v.name)}"><span class="ve-art">${icon('film')}${v.thumb ? `<img src="${esc(wideOf(v))}" alt="" loading="lazy" decoding="async">` : ''}<span class="ve-play">${icon('playf')}</span>${sn ? `<span class="ve-seen" title="Watched">${icon('check')}</span>` : ''}${q && q.d ? `<span class="bar vc-bar"><span class="bar-fill" style="width:${Math.min(100, (q.t / q.d) * 100).toFixed(1)}%"></span></span>` : ''}</span>
       <span class="ve-text"><span class="ve-name">${e.e || i + 1}. ${esc(epName(show, e))}</span><span class="ve-meta">${esc([epInfo(show, e)?.min ? `${epInfo(show, e).min} min` : '', meta].filter(Boolean).join(' · '))}</span>${epInfo(show, e)?.summary ? `<span class="ve-about">${esc(epInfo(show, e).summary)}</span>` : ''}</span></button>${dlButton(v)}<button class="item-more" aria-label="More for ${esc(e.name)}">${icon('more')}</button>`;
     dlWire(row, v);
     row.querySelector('.ve-main').addEventListener('click', () => playVideo(v));
@@ -2779,11 +2823,11 @@ const SHELF_LINKS = 'Downloads'; // where Save from link puts videos (lair-serve
 const wideOf = (v) => (v?.thumb ? picUrl(v.thumb.replace('size=thumb', 'size=wide')) : '');
 function shelfCard(v, { progress = true, note = '' } = {}) {
   const p = progress ? positions()[v.path] : null; const nice = niceOf(v); const title = nice.title;
-  const here = !!kept.get(v.path)?.done;
+  const here = !!kept.get(v.path)?.done; const sn = !p && isSeen(v.path);
   const saving = vdl.active?.path === v.path || vdl.queue.some(q => q.path === v.path);
   const meta = saving ? (vdl.active?.path === v.path ? `Downloading… ${dlPct()}%` : 'Waiting to download') : [nice.sub !== title ? nice.sub : '', p ? fmtLeft(p.d - p.t) : note].filter(Boolean).join(' · ');
-  const el = document.createElement('div'); el.className = `vc${playing && playing.path === v.path ? ' now' : ''}`; el.dataset.path = v.path; el.setAttribute('role', 'listitem');
-  el.innerHTML = `<button class="vc-main" title="${esc(v.name)}"><span class="vc-art">${icon('film')}${vmeta.films[v.path]?.back ? `<img src="${esc(art(vmeta.films[v.path].back, 400))}" alt="" loading="lazy" decoding="async">` : v.thumb ? `<img src="${esc(wideOf(v))}" alt="" loading="lazy" decoding="async">` : ''}${here ? `<span class="vc-here" title="Downloaded on this device">${icon('check')}<b>Downloaded</b></span>` : saving ? `<span class="vc-here vc-going">${icon('down')}<b>Downloading</b></span>` : ''}</span>${p && p.d ? `<span class="bar vc-bar"><span class="bar-fill" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></span></span>` : ''}
+  const el = document.createElement('div'); el.className = `vc${playing && playing.path === v.path ? ' now' : ''}${sn ? ' seen' : ''}`; el.dataset.path = v.path; el.setAttribute('role', 'listitem');
+  el.innerHTML = `<button class="vc-main" title="${esc(v.name)}"><span class="vc-art">${icon('film')}${vmeta.films[v.path]?.back ? `<img src="${esc(art(vmeta.films[v.path].back, 400))}" alt="" loading="lazy" decoding="async">` : v.thumb ? `<img src="${esc(wideOf(v))}" alt="" loading="lazy" decoding="async">` : ''}${here ? `<span class="vc-here" title="Downloaded on this device">${icon('check')}<b>Downloaded</b></span>` : saving ? `<span class="vc-here vc-going">${icon('down')}<b>Downloading</b></span>` : ''}${sn ? `<span class="vc-seen" title="Watched">${icon('check')}<b>Watched</b></span>` : ''}</span>${p && p.d ? `<span class="bar vc-bar"><span class="bar-fill" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></span></span>` : ''}
     <span class="vc-title">${esc(title)}</span><span class="vc-meta">${esc(meta)}</span></button><button class="vc-more" aria-label="More for ${esc(title)}">${icon('more')}</button>`;
   el.querySelector('.vc-main').addEventListener('click', () => playVideo(v));
   el.querySelector('.vc-more').addEventListener('click', () => videoActions(v));
@@ -2792,10 +2836,10 @@ function shelfCard(v, { progress = true, note = '' } = {}) {
 function showCard(g, { poster = false } = {}) {
   const eps = episodes(g.show); const cover = eps.find(v => v.thumb); const pos = positions(); const sm = vmeta.shows[g.show];
   const img = poster && sm?.poster ? art(sm.poster, 400) : sm?.back && !poster ? art(sm.back, 400) : cover ? wideOf(cover) : '';
-  const started = eps.filter(v => pos[v.path]).length; const have = eps.filter(v => kept.get(v.path)?.done).length;
+  const started = eps.filter(v => pos[v.path]).length; const have = eps.filter(v => kept.get(v.path)?.done).length; const sn = eps.filter(v => isSeen(v.path)).length;
   const el = document.createElement('div'); el.className = `vc vc-show${poster && sm?.poster ? ' vc-poster' : ''}`; el.setAttribute('role', 'listitem');
   el.innerHTML = `<button class="vc-main" title="${esc(sm?.title || g.show)}"><span class="vc-art">${icon('folder')}${img ? `<img src="${esc(img)}" alt="" loading="lazy" decoding="async">` : ''}<span class="vc-count">${g.n}</span></span>
-    <span class="vc-title">${esc(sm?.title || g.show)}</span><span class="vc-meta">${g.n} ${g.n === 1 ? 'episode' : 'episodes'}${started ? ' · watching' : ''}${have ? ` · ${have === g.n ? 'all' : have} downloaded` : ''}</span>${have ? `<span class="vc-here vc-have" title="${have} of ${g.n} downloaded on this device">${icon('check')}<b>${have === g.n ? 'Downloaded' : `${have} of ${g.n}`}</b></span>` : ''}</button>`;
+    <span class="vc-title">${esc(sm?.title || g.show)}</span><span class="vc-meta">${g.n} ${g.n === 1 ? 'episode' : 'episodes'}${sn ? (sn === g.n ? ' · all watched' : ` · ${sn} watched`) : started ? ' · watching' : ''}${have ? ` · ${have === g.n ? 'all' : have} downloaded` : ''}</span>${have ? `<span class="vc-here vc-have" title="${have} of ${g.n} downloaded on this device">${icon('check')}<b>${have === g.n ? 'Downloaded' : `${have} of ${g.n}`}</b></span>` : ''}</button>`;
   el.querySelector('.vc-main').addEventListener('click', () => openShow(g.show));
   return el;
 }
@@ -2916,9 +2960,33 @@ function renderShelf(frag) {
   if (recent.length > 1 && !videosOffline) frag.appendChild(shelfRow('Recently added', recent));
   if (showList.length) { const posters = showList.some(g => vmeta.shows[g.show]?.poster); const row = shelfRow('Shows', showList.map(g => showCard(g, { poster: posters }))); if (posters) row.classList.add('vs-posters'); frag.appendChild(row); }
   if (films.length) frag.appendChild(shelfRow('Films', films.map(v => shelfCard(v))));
+  // Rows by rating and genre (19 Dec 2026, his pick), from what the PC looked up: shows and films together
+  const known = [...showList.map(g => ({ g, m: vmeta.shows[g.show] })), ...films.map(v => ({ v, m: vmeta.films[v.path] }))].filter(x => x.m);
+  const cardOf = (x) => (x.g ? showCard(x.g) : shelfCard(x.v));
+  const best = known.filter(x => Number(x.m.rating) >= 7.5).sort((a, b) => Number(b.m.rating) - Number(a.m.rating)).slice(0, 20);
+  if (best.length >= 4) frag.appendChild(shelfRow('Top rated', best.map(cardOf)));
+  const byGenre = new Map();
+  for (const x of known) for (const n of (x.m.genres || []).slice(0, 3)) { if (typeof n !== 'string' || !n) continue; const l = byGenre.get(n) || []; l.push(x); byGenre.set(n, l); }
+  [...byGenre].filter(([, l]) => l.length >= 4).sort((a, b) => b[1].length - a[1].length).slice(0, 6).forEach(([n, l]) => frag.appendChild(shelfRow(n, l.slice(0, 24).map(cardOf))));
   if (links.length) frag.appendChild(shelfRow('Saved from links', links.map(v => shelfCard(v))));
   const mine = videosOffline ? [] : videos.filter(v => kept.get(v.path)?.done);
   if (mine.length) frag.appendChild(shelfRow('Downloaded on this device', mine.map(v => shelfCard(v))));
+}
+
+// Surprise me (19 Dec 2026, his pick): something he has not watched, with what it is about; Play, or Another one
+function surprise(not = '') {
+  const seen = seenAll(); const pos = positions(); const pool = [];
+  const names = new Set();
+  for (const v of videos || []) { const s = showOf(v); if (s && s !== SHELF_LINKS) names.add(s); else if (!s && !seen[v.path]?.on && !pos[v.path]) pool.push({ id: v.path, v }); }
+  for (const s of names) { const eps = episodes(s); if (eps.some(v => !seen[v.path]?.on) && !eps.some(v => pos[v.path])) pool.push({ id: `s:${s}`, show: s, v: eps.find(v => !seen[v.path]?.on) }); }
+  if (!pool.length) return showToast('Nothing new to suggest: you have started or watched everything here.');
+  const rest = pool.length > 1 ? pool.filter(x => x.id !== not) : pool; const x = rest[Math.floor(Math.random() * rest.length)];
+  const m = x.show ? vmeta.shows[x.show] : vmeta.films[x.v.path]; const title = x.show ? (m?.title || x.show) : niceOf(x.v).title;
+  const facts = m ? [m.year || '', (m.genres || []).slice(0, 3).join(', '), m.rating ? `★ ${m.rating}` : ''].filter(Boolean).join('  ·  ') : '';
+  const pic = (m && art(m.back, 640)) || wideOf(x.v);
+  const body = openSheet('How about this?', `<div class="lucky">${pic ? `<img class="lucky-pic" src="${esc(pic)}" alt="" decoding="async">` : ''}<strong class="lucky-title">${esc(title)}</strong>${facts ? `<span class="soft lucky-facts">${esc(facts)}</span>` : ''}${m?.summary ? `<p class="lucky-about">${esc(m.summary)}</p>` : ''}</div>
+    <div class="sheet-group"><button class="sheet-btn" data-a="play">${icon('playf')}${x.show ? `Play ${esc(niceOf(x.v).sub.split(' · ')[0] || 'the first episode')}` : 'Play'}</button>${x.show ? `<button class="sheet-btn" data-a="eps">${icon('list')}Episodes</button>` : ''}${pool.length > 1 ? `<button class="sheet-btn" data-a="more">${icon('shuffle')}Another one</button>` : ''}</div>`);
+  body.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => { closeSheet(); if (b.dataset.a === 'play') playVideo(x.v); else if (b.dataset.a === 'eps') openShow(x.show); else surprise(x.id); }));
 }
 
 // ---- subtitles: a .srt or .vtt file beside the video on the PC ----
@@ -2960,7 +3028,7 @@ async function loadSubs(v) {
 }
 // Called straight from a tap, so the phone lets it start playing (and go full screen on iPhone)
 // The cinema player (js/player.js): Horizon only, and not on iPhone, which always uses its own full-screen player
-const PLAYER_JS = './player.js?v=2';
+const PLAYER_JS = './player.js?v=3';
 let plMod = null; let pl = null;
 const cinemaFits = () => document.documentElement.hasAttribute('data-glass') && !/iPhone|iPod/.test(navigator.userAgent);
 async function cinemaOpen(v) {
@@ -2972,6 +3040,12 @@ async function cinemaOpen(v) {
   const nice = niceOf(v); const n = nextEpisode(v.path);
   pl.open({ title: nice.title, sub: nice.sub !== nice.title ? nice.sub : '', next: n ? { v: n, label: `${niceOf(n).title} · ${niceOf(n).sub}` } : null });
   loungeBtn();
+}
+function togglePip() {
+  const el = $('video-el');
+  if (document.pictureInPictureElement) return document.exitPictureInPicture().catch(() => {});
+  if (!el.getAttribute('src')) return;
+  el.requestPictureInPicture?.().catch(() => showToast('Start the video first, then try again.'));
 }
 function playVideo(v, autoplay = true) {
   if (current !== 'videos') openView('videos');
