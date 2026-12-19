@@ -13,14 +13,59 @@ async function edge(path, options = {}) {
   if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
   return data;
 }
+// Small messages and questions in the page's own look (19 Dec 2026, his ask: Settings "shouldnt feel clunky"): they replace
+// the browser's grey alert and confirm boxes, here and in js/phone.js (window.lairToast / window.lairAsk).
+function toast(msg, kind = 'bad') {
+  const box = $('a-toasts'); if (!box) return;
+  const t = document.createElement('div'); t.className = 'a-toast ' + kind; t.textContent = String(msg); box.appendChild(t);
+  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, kind === 'ok' ? 1600 : 4200);
+}
+function ask(msg, yes = 'Yes') {
+  return new Promise((done) => {
+    const back = document.createElement('div'); back.className = 'a-ask'; back.setAttribute('role', 'dialog'); back.setAttribute('aria-modal', 'true');
+    back.innerHTML = '<div class="a-ask-card"><div class="a-ask-bar">Settings</div><p></p><div class="a-ask-btns"><button type="button" class="btn btn-glass" data-no>Cancel</button><button type="button" class="btn" data-yes></button></div></div>';
+    back.querySelector('p').textContent = String(msg); back.querySelector('[data-yes]').textContent = yes;
+    const end = (v) => { document.removeEventListener('keydown', key, true); back.classList.add('out'); setTimeout(() => back.remove(), 180); done(v); };
+    const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); end(false); } };
+    back.addEventListener('click', (e) => { if (e.target === back || e.target.closest('[data-no]')) end(false); else if (e.target.closest('[data-yes]')) end(true); });
+    document.addEventListener('keydown', key, true);
+    document.body.appendChild(back); back.querySelector('[data-yes]').focus();
+  });
+}
+window.lairToast = toast; window.lairAsk = ask;
+
+// Sections (19 Dec 2026): Settings is a set of pages with a list to pick from (down the side on a computer, a row of
+// buttons on a phone) instead of one long scroll. /admin#people etc. open one; the last one is remembered for the visit.
+const PANES = ['look', 'homepage', 'people', 'signin', 'device', 'iphone', 'links'];
+function showPane(id, quiet) {
+  if (!PANES.includes(id) || !$('pane-' + id)) id = 'look';
+  document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === 'pane-' + id));
+  document.querySelectorAll('#set-nav button').forEach((b) => { const on = b.dataset.pane === id; b.classList.toggle('on', on); if (on) { b.setAttribute('aria-current', 'page'); if (!quiet) b.scrollIntoView({ block: 'nearest', inline: 'center' }); } else b.removeAttribute('aria-current'); });
+  try { sessionStorage.setItem('admin.pane', id); } catch { /* private mode */ }
+  if (id === 'iphone') { const d = $('iphone'); if (d && !d.open) d.open = true; }
+  if (!quiet) { history.replaceState(null, '', location.pathname + location.search + '#' + id); window.scrollTo(0, 0); }
+}
+{
+  const nav = $('set-nav');
+  if (nav) {
+    nav.innerHTML = PANES.map((id) => { const p = $('pane-' + id); return p ? '<button type="button" data-pane="' + id + '">' + p.dataset.name + '</button>' : ''; }).join('');
+    nav.addEventListener('click', (e) => { const b = e.target.closest('[data-pane]'); if (b) showPane(b.dataset.pane); });
+    document.documentElement.classList.add('set-js');
+    const fromHash = () => location.hash.slice(1);
+    let first = fromHash(); if (!PANES.includes(first)) { try { first = sessionStorage.getItem('admin.pane') || 'look'; } catch { first = 'look'; } }
+    showPane(first, true);
+    window.addEventListener('hashchange', () => { if (PANES.includes(fromHash())) showPane(fromHash(), true); });
+  }
+}
+
 const getValue = async (key) => (await edge(`/data/${key}`)).value || {};
 async function merge(key, patch, button) {
   const label = button.textContent; button.disabled = true; button.textContent = 'Saving…';
   try {
     const current = await getValue(key);
     await edge(`/data/${key}`, { method: 'PUT', body: JSON.stringify({ value: { ...current, ...patch } }) });
-    button.textContent = 'Saved';
-  } catch (e) { button.textContent = 'Not saved'; alert(e.message); }
+    button.textContent = 'Saved'; toast('Saved', 'ok');
+  } catch (e) { button.textContent = 'Not saved'; toast(e.message); }
   setTimeout(() => { button.textContent = label; button.disabled = false; }, 1600);
 }
 
@@ -40,7 +85,7 @@ for (const [id, key] of [['dl-smart', 'lair.dl.smart'], ['dl-fast', 'lair.dl.fas
 // Saving the homepage or website parts only after they were read (Dec 2026: a failed read left blank boxes, and Save
 // would then have hidden everything on the homepage and emptied the bio and links)
 let profileLoaded = false;
-const notLoaded = () => { if (profileLoaded) return false; alert('Settings did not load properly. Reload the page before saving, so nothing is lost.'); return true; };
+const notLoaded = () => { if (profileLoaded) return false; toast('Settings did not load properly. Reload the page before saving, so nothing is lost.'); return true; };
 (async () => {
   // Settings are only for the owner; someone else he let in is sent back
   const me = await edge('/auth/check');
@@ -95,7 +140,7 @@ $('btn-save-hub').addEventListener('click', async (e) => {
   setTimeout(() => { btn.textContent = 'Save Horizon Hub sign-in'; btn.disabled = false; }, 1600);
 });
 $('btn-reset-hub').addEventListener('click', async () => {
-  if (!confirm("Go back to The Lair's username and password for Horizon Hub? Every device is signed out of it.")) return;
+  if (!await ask("Go back to The Lair's username and password for Horizon Hub? Every device is signed out of it.")) return;
   try { await edge('/hub/account', { method: 'DELETE' }); await loadHub(); } catch (err) { $('hub-error').textContent = err.message; }
 });
 
@@ -146,7 +191,7 @@ async function drawWalls() {
 async function pickWall(id) {
   const before = wallChoice; wallChoice = id; drawWallMarks();
   try { const current = await getValue('profile'); await edge('/data/profile', { method: 'PUT', body: JSON.stringify({ value: { ...current, wallpaper: id } }) }); }
-  catch (e) { wallChoice = before; drawWallMarks(); alert(e.message); }
+  catch (e) { wallChoice = before; drawWallMarks(); toast(e.message); }
 }
 function drawWallMarks() {
   $('wall-grid').querySelectorAll('.wall-opt[role=radio]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.id === wallChoice)));
@@ -180,7 +225,7 @@ $('wall-input').addEventListener('change', async (e) => {
     await send(blob, ''); await send(phone, '?size=small');
     ownWall = URL.createObjectURL(blob);
     wallChoice = 'custom'; await drawWalls(); await pickWall('custom');
-  } catch (err) { alert(err.message); drawWalls(); }
+  } catch (err) { toast(err.message); drawWalls(); }
 });
 
 $('btn-save-profile').addEventListener('click', (e) => !notLoaded() && merge('profile', {
@@ -238,14 +283,27 @@ $('icon-input').addEventListener('change', async (e) => {
     const res = await fetch(`${EDGE}/siteicon`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'image/png' }, body: png });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Error ${res.status}`);
     await drawIcon();
-  } catch (err) { alert(err.message); }
+  } catch (err) { toast(err.message); }
   btn.disabled = false; btn.textContent = 'Choose a picture for the icon';
 });
 $('btn-icon-reset').addEventListener('click', async () => {
-  try { await edge('/siteicon', { method: 'DELETE' }); await drawIcon(); } catch (err) { alert(err.message); }
+  try { await edge('/siteicon', { method: 'DELETE' }); await drawIcon(); } catch (err) { toast(err.message); }
 });
 
-// Website: the look visitors get first, and what shows on the homepage
+// Website: the look visitors get first, and what shows on the homepage. A switch saves by itself, a moment after the
+// last change (19 Dec 2026); the old Save button is still there, hidden.
+{
+  let t = 0;
+  const save = async () => {
+    if (!profileLoaded) return toast('Settings did not load properly. Reload the page before changing these.');
+    try {
+      const current = await getValue('profile');
+      await edge('/data/profile', { method: 'PUT', body: JSON.stringify({ value: { ...current, look: document.querySelector('#look-pick input:checked')?.value === 'horizon' ? 'horizon' : 'classic', hide: [...document.querySelectorAll('#show-list input')].filter((c) => !c.checked).map((c) => c.value) } }) });
+      toast('Saved', 'ok');
+    } catch (e) { toast('Not saved: ' + e.message); }
+  };
+  for (const id of ['look-pick', 'show-list']) $(id).addEventListener('change', () => { clearTimeout(t); t = setTimeout(save, 600); });
+}
 $('btn-save-site').addEventListener('click', (e) => !notLoaded() && merge('profile', {
   look: document.querySelector('#look-pick input:checked')?.value === 'horizon' ? 'horizon' : 'classic',
   hide: [...document.querySelectorAll('#show-list input')].filter((c) => !c.checked).map((c) => c.value),
@@ -253,8 +311,8 @@ $('btn-save-site').addEventListener('click', (e) => !notLoaded() && merge('profi
 
 $('btn-logout-others').addEventListener('click', async (e) => {
   const btn = e.currentTarget;
-  if (!confirm('Sign out every other phone, tablet and computer?')) return;
-  try { await edge('/auth/logout-others', { method: 'POST', body: '{}' }); loadSessions(); btn.textContent = 'Done'; } catch (err) { alert(err.message); }
+  if (!await ask('Sign out every other phone, tablet and computer?')) return;
+  try { await edge('/auth/logout-others', { method: 'POST', body: '{}' }); loadSessions(); btn.textContent = 'Done'; } catch (err) { toast(err.message); }
 });
 
 // ---- People: others the owner lets into The Lair ----
@@ -264,9 +322,32 @@ const monthsWord = (n) => (n === 12 ? '1 year' : n === 24 ? '2 years' : `${n} ${
 function legacyShow() { const on = $('legacy-on').checked; $('legacy-months-row').hidden = !on; $('legacy-note-row').hidden = !on; $('legacy-hint').hidden = !on; }
 $('legacy-on').addEventListener('change', legacyShow);
 const legacyValue = () => ($('legacy-on').checked ? { months: Number($('legacy-months').value) || 6, note: $('legacy-note').value.trim() } : null);
+// Who shows as a profile on the sign-in screen (19 Dec 2026, his choice: "show everywhere but i can select which ones show").
+// Everyone shows unless switched off here; a switch saves at once. Kept by the helper: the extra 'hide-signin' on a person,
+// and for him PUT /people/me.
+function drawSigninShow(me) {
+  const box = $('signin-show'); if (!box) return; box.innerHTML = '';
+  const row = (label, small, on, save) => {
+    const l = document.createElement('label'); l.className = 'row';
+    const meta = document.createElement('span'); meta.className = 'meta'; const a = document.createElement('span'); a.textContent = label; const b = document.createElement('small'); b.textContent = small; meta.append(a, b);
+    const c = document.createElement('input'); c.type = 'checkbox'; c.className = 'switch'; c.checked = on;
+    c.addEventListener('change', async () => { c.disabled = true; try { await save(c.checked); toast('Saved', 'ok'); } catch (e) { c.checked = !c.checked; toast(e.message); } c.disabled = false; });
+    l.append(meta, c); box.appendChild(l);
+  };
+  if (me) row(me.name + ' (you)', 'the owner', me.showSignin !== false, (on) => edge('/people/me', { method: 'PUT', body: JSON.stringify({ showSignin: on }) }));
+  else box.innerHTML = '<div class="row"><span class="soft">This arrives in a few minutes. Reload the page then.</span></div>';
+  for (const p of people) {
+    if (p.legacy) continue;
+    row(p.name, p.username, !(p.extras || []).includes('hide-signin'), async (on) => {
+      const extras = (p.extras || []).filter((x) => x !== 'hide-signin'); if (!on) extras.push('hide-signin');
+      await edge('/people/' + encodeURIComponent(p.id), { method: 'PATCH', body: JSON.stringify({ extras }) }); p.extras = extras;
+    });
+  }
+}
 async function loadPeople() {
   const box = $('people-list');
-  try { people = (await edge('/people')).people || []; } catch { box.innerHTML = '<div class="row"><span class="soft">Could not load.</span></div>'; return; }
+  let got; try { got = await edge('/people'); people = got.people || []; } catch { box.innerHTML = '<div class="row"><span class="soft">Could not load.</span></div>'; return; }
+  drawSigninShow(got.me);
   box.innerHTML = '';
   if (!people.length) box.innerHTML = '<div class="row"><span class="soft">Only you for now.</span></div>';
   people.forEach((p) => {
@@ -307,7 +388,8 @@ function openPersonForm(p = null) {
   $('person-more').hidden = !p;
   $('person-error').textContent = '';
   $('person-form').hidden = false; $('btn-add-person').hidden = true;
-  $('person-name').focus();
+  $('person-form').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  $('person-name').focus({ preventScroll: true });
 }
 function closePersonForm() { $('person-form').hidden = true; $('btn-add-person').hidden = false; editing = null; }
 $('btn-add-person').addEventListener('click', () => openPersonForm());
@@ -317,6 +399,7 @@ $('person-form').addEventListener('submit', async (e) => {
   const btn = $('person-save'); const err = $('person-error'); err.textContent = '';
   const areas = [...document.querySelectorAll('#person-areas input:checked')].map((c) => c.value);
   const extras = [...document.querySelectorAll('#person-extras input:checked')].map((c) => c.value);
+  if (editing && (editing.extras || []).includes('hide-signin')) extras.push('hide-signin'); // set in Sign-in screen above, kept here
   const password = $('person-password').value;
   if (password && password.length < 8) { err.textContent = 'The password must be at least 8 characters.'; return; }
   btn.disabled = true;
@@ -388,12 +471,12 @@ $('fp-share').addEventListener('click', () => {
 });
 
 $('person-signout').addEventListener('click', async () => {
-  if (!editing || !confirm(`Sign ${editing.name} out on every device? They can sign in again with their password.`)) return;
-  try { await edge(`/people/${encodeURIComponent(editing.id)}/logout`, { method: 'POST', body: '{}' }); closePersonForm(); loadPeople(); } catch (e) { alert(e.message); }
+  if (!editing || !await ask(`Sign ${editing.name} out on every device? They can sign in again with their password.`)) return;
+  try { await edge(`/people/${encodeURIComponent(editing.id)}/logout`, { method: 'POST', body: '{}' }); closePersonForm(); loadPeople(); } catch (e) { toast(e.message); }
 });
 $('person-remove').addEventListener('click', async () => {
-  if (!editing || !confirm(`Remove ${editing.name} from The Lair? They are signed out and can't come back in. Their folder stays on your PC (Vault › People) until you delete it.`)) return;
-  try { await edge(`/people/${encodeURIComponent(editing.id)}`, { method: 'DELETE' }); closePersonForm(); loadPeople(); } catch (e) { alert(e.message); }
+  if (!editing || !await ask(`Remove ${editing.name} from The Lair? They are signed out and can't come back in. Their folder stays on your PC (Vault › People) until you delete it.`)) return;
+  try { await edge(`/people/${encodeURIComponent(editing.id)}`, { method: 'DELETE' }); closePersonForm(); loadPeople(); } catch (e) { toast(e.message); }
 });
 
 // ---- Face ID devices ----
@@ -412,8 +495,8 @@ async function loadPasskeys() {
     meta.append(name, when);
     const rm = document.createElement('button'); rm.className = 'remove'; rm.textContent = 'Remove';
     rm.addEventListener('click', async () => {
-      if (!confirm(`Remove Face ID for ${p.device}? That device will need the password next time.`)) return;
-      try { await edge(`/auth/passkeys/${encodeURIComponent(p.id)}`, { method: 'DELETE' }); loadPasskeys(); } catch (e) { alert(e.message); }
+      if (!await ask(`Remove Face ID for ${p.device}? That device will need the password next time.`)) return;
+      try { await edge(`/auth/passkeys/${encodeURIComponent(p.id)}`, { method: 'DELETE' }); loadPasskeys(); } catch (e) { toast(e.message); }
     });
     row.append(meta, rm); box.appendChild(row);
   });
@@ -425,7 +508,7 @@ $('btn-add-passkey').addEventListener('click', async (e) => {
     await registerPasskey(token);
     try { localStorage.setItem('lair.faceid', 'true'); } catch {}
     btn.textContent = 'Face ID is ready'; loadPasskeys();
-  } catch (err) { btn.textContent = label; if (!err.cancelled) alert(err.message); }
+  } catch (err) { btn.textContent = label; if (!err.cancelled) toast(err.message); }
   setTimeout(() => { btn.textContent = label; btn.disabled = false; }, 1800);
 });
 
@@ -453,8 +536,8 @@ async function loadKeys() {
     meta.append(name, when);
     const rm = document.createElement('button'); rm.className = 'remove'; rm.textContent = 'Remove';
     rm.addEventListener('click', async () => {
-      if (!confirm('Remove this key? A Shortcut still using it will stop working until you give it the key above.')) return;
-      try { await pc(`/api/photos/backup/keys/${encodeURIComponent(k.id)}`, { method: 'DELETE' }); loadKeys(); } catch (e) { alert(e.message); }
+      if (!await ask('Remove this key? A Shortcut still using it will stop working until you give it the key above.')) return;
+      try { await pc(`/api/photos/backup/keys/${encodeURIComponent(k.id)}`, { method: 'DELETE' }); loadKeys(); } catch (e) { toast(e.message); }
     });
     row.append(meta, rm); box.appendChild(row);
   });
@@ -467,12 +550,13 @@ async function loadKeys() {
   const draw = async () => {
     if (drawn) return; drawn = true;
     try {
-      const [mod, carsDoc] = await Promise.all([import('./phone.js?v=5'), getValue('cars').catch(() => ({}))]);
+      const [mod, carsDoc] = await Promise.all([import('./phone.js?v=6'), getValue('cars').catch(() => ({}))]);
       await mod.mount($('iphone-box'), { edge, pc, esc, ago }, { cars: Array.isArray(carsDoc.cars) ? carsDoc.cars : [], section: new URLSearchParams(location.search).get('open') || '' });
     } catch (e) { drawn = false; $('iphone-box').innerHTML = '<p class="note">Could not load. Check your connection and open this again.</p>'; }
   };
   det.addEventListener('toggle', () => { if (det.open) draw(); });
-  const fromLink = () => { if (location.hash === '#iphone') { det.open = true; draw(); setTimeout(() => det.scrollIntoView({ block: 'start' }), 300); } };
+  const fromLink = () => { if (location.hash === '#iphone') { det.open = true; draw(); } };
+  if (det.open) draw();
   window.addEventListener('hashchange', fromLink); fromLink();
 }
 

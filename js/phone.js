@@ -130,29 +130,29 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
   el.addEventListener('toggle', (e) => { const d = e.target.closest?.('.ph-sec'); if (d?.open) { openSec = d.dataset.sec; if (d.dataset.sec === 'backup') autoStatus(); } }, true);
   const copy = async (text, btn, done = 'Copied') => {
     try { await navigator.clipboard.writeText(text); const was = btn.textContent; btn.textContent = done; setTimeout(() => { btn.textContent = was; }, 1500); }
-    catch { alert('This browser did not allow copying.'); }
+    catch { (window.lairToast || alert)('This browser did not allow copying.'); }
   };
   el.addEventListener('click', async (e) => {
     const c = e.target.closest('[data-copy]');
     if (c) return copy(c.dataset.copy, c);
     if (e.target.closest('#ab-set')) {
       const day = el.querySelector('#ab-day')?.value; if (!day) return;
-      try { await D.pc('/api/photos/backup/auto', { method: 'POST', body: JSON.stringify({ from: day }) }); autoStatus(); } catch (err) { alert(err.message); }
+      try { await D.pc('/api/photos/backup/auto', { method: 'POST', body: JSON.stringify({ from: day }) }); autoStatus(); } catch (err) { (window.lairToast || alert)(err.message); }
       return;
     }
     if (e.target.closest('#ab-clear')) {
-      try { await D.pc('/api/photos/backup/auto', { method: 'POST', body: JSON.stringify({ clear: true }) }); autoStatus(); } catch (err) { alert(err.message); }
+      try { await D.pc('/api/photos/backup/auto', { method: 'POST', body: JSON.stringify({ clear: true }) }); autoStatus(); } catch (err) { (window.lairToast || alert)(err.message); }
       return;
     }
     const s = e.target.closest('#ph-script');
     if (s) return copy(widgetScript(k.token), s, 'Copied. Paste it in Scriptable.');
     if (e.target.closest('#ph-new')) {
-      if (k.on && !confirm('Make a new key? The old key stops working: Overland, the Shortcuts and the widget all need the new one.')) return;
-      try { const fresh = await D.edge('/drives/key', { method: 'POST', body: '{}' }); k = { on: true, token: fresh.token, used: 0 }; paint(); if (openSec === 'backup') autoStatus(); } catch (err) { alert(err.message); }
+      if (k.on && !await (window.lairAsk || ((m) => Promise.resolve(confirm(m))))('Make a new key? The old key stops working: Overland, the Shortcuts and the widget all need the new one.')) return;
+      try { const fresh = await D.edge('/drives/key', { method: 'POST', body: '{}' }); k = { on: true, token: fresh.token, used: 0 }; paint(); if (openSec === 'backup') autoStatus(); } catch (err) { (window.lairToast || alert)(err.message); }
     }
     if (e.target.closest('#ph-off')) {
-      if (!confirm('Switch off the key? Overland, the Shortcuts and the widget stop working until you make a new key.')) return;
-      try { await D.edge('/drives/key', { method: 'DELETE' }); k = { on: false }; paint(); } catch (err) { alert(err.message); }
+      if (!await (window.lairAsk || ((m) => Promise.resolve(confirm(m))))('Switch off the key? Overland, the Shortcuts and the widget stop working until you make a new key.')) return;
+      try { await D.edge('/drives/key', { method: 'DELETE' }); k = { on: false }; paint(); } catch (err) { (window.lairToast || alert)(err.message); }
     }
   });
 }

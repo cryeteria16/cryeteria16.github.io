@@ -11,7 +11,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Settings · The Lair</title>
 <script src="/js/light.js?v=23"></script>
-<link rel="stylesheet" href="/css/admin.css?v=17">
+<link rel="stylesheet" href="/css/admin.css?v=18">
 </head>
 <body>
 <div class="wallpaper" aria-hidden="true"></div>
@@ -27,6 +27,10 @@
 <main>
   <h1>Settings</h1>
 
+  <div class="set-wrap">
+  <nav class="set-nav" id="set-nav" aria-label="Settings sections"></nav>
+  <div class="set-body">
+  <section class="pane" id="pane-look" data-name="Website">
   <h2 class="group-title">Desktop wallpaper</h2>
   <p class="note">What ibadhasan.com shows behind the icons. Tap one to use it; it changes within a minute.</p>
   <div class="wall-grid" id="wall-grid" role="radiogroup" aria-label="Desktop wallpaper"></div>
@@ -38,7 +42,7 @@
     <label class="row"><span>Classic <small>the early-2000s desktop</small></span><input type="radio" name="look" class="switch" value="classic"></label>
     <label class="row"><span>Horizon <small>the modern look</small></span><input type="radio" name="look" class="switch" value="horizon"></label>
   </section>
-  <p class="note">What shows on the homepage, in both looks. Untick to hide.</p>
+  <p class="note">What shows on the homepage, in both looks. Untick to hide. Changes here save by themselves.</p>
   <section class="group" id="show-list">
     <label class="row"><span>Welcome</span><input type="checkbox" class="switch" value="welcome"></label>
     <label class="row"><span>Film</span><input type="checkbox" class="switch" value="film"></label>
@@ -51,7 +55,7 @@
     <label class="row"><span>Say Hello</span><input type="checkbox" class="switch" value="hello"></label>
     <label class="row"><span>Switch to modern website <small>the icon in Classic</small></span><input type="checkbox" class="switch" value="horizon"></label>
   </section>
-  <button class="btn" id="btn-save-site">Save website</button>
+  <button class="btn" id="btn-save-site" hidden>Save website</button>
   <p class="note">The site's icon, in the browser tab and on a phone's home screen. Pick a picture: a square from its middle is used.</p>
   <section class="group">
     <div class="row"><span><b id="icon-name">Standard icon</b><br><small id="icon-note">The IH icon</small></span><img class="icon-preview" id="icon-preview" src="/icons/apple-touch-icon.png" alt="" width="52" height="52"></div>
@@ -60,6 +64,8 @@
   <button class="btn btn-glass" id="btn-icon-reset" hidden>Use the standard icon</button>
   <input type="file" id="icon-input" accept="image/*" hidden>
 
+  </section>
+  <section class="pane" id="pane-device" data-name="This device">
   <h2 class="group-title">The Lair on this device</h2>
   <p class="note">Only changes this phone or computer, nobody else's.</p>
   <section class="group">
@@ -74,6 +80,8 @@
     <div class="row"><span>Watch together <small>in Watchables: ••• on a film or episode, then Watch together. You get a link to send; it works for a day, for that one video.</small></span></div>
   </section>
 
+  </section>
+  <section class="pane" id="pane-homepage" data-name="Homepage">
   <h2 class="group-title">Homepage</h2>
   <section class="group">
     <label class="row field"><span>About (shown in Welcome.txt)</span><textarea id="edit-bio" rows="4"></textarea></label>
@@ -85,6 +93,11 @@
   </section>
   <button class="btn" id="btn-save-profile">Save homepage</button>
 
+  </section>
+  <section class="pane" id="pane-people" data-name="People">
+  <h2 class="group-title">Sign-in screen</h2>
+  <p class="note">Anyone who opens The Lair sees these as profiles to tap, by name. Switch one off and that person types their username instead. People kept for later never show.</p>
+  <section class="group" id="signin-show"><div class="row"><span class="soft">Loading…</span></div></section>
   <h2 class="group-title">People</h2>
   <p class="note">Let other people into The Lair with their own username and a password you choose. Each gets a private folder in the Vault and can back up their phone into it. They see nothing of yours until you give it to them: a whole area (look and play only), or single folders, each at its own level. Settings, Radar, your important dates and the PC stay yours only. Everything counts toward the same 500 GB.</p>
   <section class="group" id="people-list"><div class="row"><span class="soft">Loading…</span></div></section>
@@ -135,6 +148,8 @@
   </form>
   <button class="btn" id="btn-add-person">Add a person</button>
 
+  </section>
+  <section class="pane" id="pane-signin" data-name="Sign-in">
   <h2 class="group-title">Horizon Hub sign-in</h2>
   <p class="note" id="hub-note">Horizon Hub (ibadhasan.com/hub, the website copy of the Hub) has its own sign-in, apart from The Lair's.</p>
   <section class="group">
@@ -155,6 +170,8 @@
   <button class="btn btn-glass danger" id="btn-logout-others">Sign out all other devices</button>
   <p class="note">To change your password, update the <b>LAIR_PASSWORD</b> secret in the <b>lair-edge</b> repository on GitHub (Settings › Secrets and variables › Actions), then run <b>Actions › Deploy › Run workflow</b>. It signs out every device.</p>
 
+  </section>
+  <section class="pane" id="pane-links" data-name="Links">
   <h2 class="group-title">Links</h2>
   <section class="group">
     <a class="row link-row" href="https://github.com/cryeteria16" target="_blank" rel="noopener"><span>GitHub <small>the code behind the site and The Lair</small></span><span class="go">Open</span></a>
@@ -162,6 +179,8 @@
     <a class="row link-row" href="/" target="_blank" rel="noopener"><span>ibadhasan.com <small>the homepage</small></span><span class="go">Open</span></a>
   </section>
 
+  </section>
+  <section class="pane" id="pane-iphone" data-name="iPhone">
   <details class="more-group" id="iphone">
     <summary>iPhone: key, Shortcuts and widget</summary>
     <p class="note">Everything your iPhone does with The Lair by itself, with one key: drives in the background, the right car, Share to The Lair, photo backup and the Home Screen widget.</p>
@@ -171,8 +190,12 @@
       <section class="group" id="key-list"></section>
     </div>
   </details>
+  </section>
+  </div>
+  </div>
 </main>
+<div class="a-toasts" id="a-toasts" aria-live="polite"></div>
 
-<script type="module" src="/js/admin.js?v=24"></script>
+<script type="module" src="/js/admin.js?v=25"></script>
 </body>
 </html>

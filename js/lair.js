@@ -313,7 +313,7 @@ function signedIn() {
   const opening = document.body.classList.contains('auth-pending');
   document.body.classList.remove('signed-out', 'auth-pending');
   if (opening) { document.body.classList.add('lair-in'); setTimeout(() => document.body.classList.remove('lair-in'), 800); } // fades in (lair.css)
-  if (!booted) { booted = true; boot(); homeSince = performance.now(); setTimeout(keepProfiles, 3000); }
+  if (!booted) { booted = true; boot(); homeSince = performance.now(); }
 }
 // Cards that arrive on Home after it is on screen (Important dates, PC asleep, Arriving on your PC, On this day) open
 // smoothly, so what is under them glides down instead of jumping (15 Dec 2026, his ask: a smooth opening).
@@ -354,13 +354,17 @@ function signedOut(message = '') {
 // an account. "Someone else" is always there.
 const PROFILES_KEY = 'lair.profiles';
 function profiles() { try { const l = JSON.parse(localStorage.getItem(PROFILES_KEY) || '[]'); return Array.isArray(l) ? l.filter((p) => p && typeof p.u === 'string' && p.u) : []; } catch { return []; } }
+// Since later that day (his choice: "show everywhere but i can select which ones show"): the list is the helper's public
+// one, /public/profiles: everyone he has not switched off in Settings › People › Sign-in screen. Any device gets it; the
+// copy kept here only makes it show at once, and with no connection.
 async function keepProfiles() {
   try {
-    if (profiles().length && Date.now() - (Number(localStorage.getItem(PROFILES_KEY + '.at')) || 0) < 12 * 3600e3) return;
-    const r = await fetchWithAuth(`${EDGE}/auth/profiles`); if (!r.ok) return;
+    const r = await fetch(`${EDGE}/public/profiles`); if (!r.ok) return false;
     const list = ((await r.json()).profiles || []).slice(0, 40).map((p) => ({ u: String(p.username || ''), n: String(p.name || p.username || '').slice(0, 40), o: p.owner ? 1 : 0 })).filter((p) => p.u);
-    if (list.length) { localStorage.setItem(PROFILES_KEY, JSON.stringify(list)); localStorage.setItem(PROFILES_KEY + '.at', String(Date.now())); }
-  } catch { /* offline, or an older helper: the last list stays */ }
+    const was = localStorage.getItem(PROFILES_KEY) || '[]'; const next = JSON.stringify(list);
+    localStorage.setItem(PROFILES_KEY, next);
+    return was !== next;
+  } catch { return false; } // offline: the last list stays
 }
 const pfHue = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const pfAv = (p) => `<span class="pf-av" style="--h:${pfHue(p.u)}" aria-hidden="true">${esc((p.n || p.u).trim().charAt(0).toUpperCase())}</span>`;
@@ -371,8 +375,9 @@ function pfMode(mode) { // 'pick' the profiles, 'one' a chosen profile, 'plain' 
   if (mode === 'pick') { $('faceid-box').hidden = true; $('password-box').hidden = true; }
   if (mode === 'plain') { $('pf-av').outerHTML = '<span class="pf-av" id="pf-av" hidden></span>'; $('pf-name').textContent = ''; $('pf-back').textContent = 'Back to profiles'; }
 }
-async function showSignin() {
+async function showSignin(again) {
   const list = profiles();
+  if (!again) keepProfiles().then((changed) => { if (changed && document.body.classList.contains('signed-out') && ($('signin-form').dataset.pf === 'pick' || (!list.length && !$('signin-user').value && !$('signin-pass').value))) showSignin(true); });
   if (!list.length) { pfMode('plain'); return showFaceIdIfSetUp(); }
   $('pf-list').innerHTML = list.map((p, i) => `<button type="button" class="pf" role="listitem" data-pf="${i}">${pfAv(p)}<span class="pf-n">${esc(p.n || p.u)}</span></button>`).join('');
   pfMode('pick');
@@ -387,7 +392,7 @@ $('pf-list').addEventListener('click', async (e) => {
   if (!$('password-box').hidden) $('signin-pass').focus({ preventScroll: true });
 });
 $('pf-other').addEventListener('click', () => { $('signin-error').textContent = ''; $('signin-user').value = ''; pfMode('plain'); $('faceid-box').hidden = true; $('password-box').hidden = false; $('signin-user').focus(); });
-$('pf-back').addEventListener('click', () => { $('signin-error').textContent = ''; $('signin-pass').value = ''; showSignin(); });
+$('pf-back').addEventListener('click', () => { $('signin-error').textContent = ''; $('signin-pass').value = ''; showSignin(true); });
 
 // ---- Face ID ----
 // This device remembers that it has Face ID set up for The Lair, so the sign-in screen can lead with it
@@ -2579,7 +2584,7 @@ function openStandby() {
 // ================= What's new (js/news.js, 16 Dec 2026, his ask) =================
 // A small popup a moment after The Lair opens, with what that person hasn't seen yet on this device. Search › What's new
 // lists it all. The news itself is written in js/news.js.
-const NEWS_JS = './news.js?v=23';
+const NEWS_JS = './news.js?v=24';
 const newsDeps = () => ({ store, may, isPerson, who: whoKey, openSheet, closeSheet, openView, openStandby });
 function checkNews() {
   if (document.body.classList.contains('standby-on') || current === 'reader' || document.visibilityState !== 'visible') return;

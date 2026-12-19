@@ -155,3 +155,73 @@ input::placeholder, textarea::placeholder { color: var(--soft); opacity: .8; }
 .ab-from input { flex: 1; min-width: 0; }
 .ab-from .edit { flex: none; white-space: nowrap; }
 #iphone-box a.btn { text-decoration: none; box-sizing: border-box; }
+
+/* ---------- Sections (19 Dec 2026, his ask: Settings "shouldnt feel clunky") ----------
+   A list of sections and one section at a time, instead of one long scroll. Classic: an XP Control Panel side list on a
+   computer, tabs on a phone. Horizon's own shapes are at the end of this block, under data-glass. */
+.set-js .pane:not(.on) { display: none; }
+.set-js .pane.on { animation: pane-in .28s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes pane-in { from { opacity: 0; transform: translateY(8px); } }
+.pane > .group-title:first-child { margin-top: 14px; }
+.set-nav { display: flex; gap: 3px; overflow-x: auto; scrollbar-width: none; position: sticky; z-index: 5; top: calc(env(safe-area-inset-top, 0px) + 42px); margin: 0 -14px; padding: 8px 14px 0; background: var(--face); border-bottom: 1px solid var(--btnedge); }
+.set-nav::-webkit-scrollbar { display: none; }
+.set-nav button { flex: none; min-height: 34px; padding: 0 12px; border: 1px solid var(--btnedge); border-bottom: 0; border-radius: 4px 4px 0 0; background: var(--btn); color: var(--ink); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.set-nav button.on { background: var(--paper); font-weight: 700; box-shadow: inset 0 3px 0 var(--accent); position: relative; top: 1px; }
+.set-nav button:focus-visible { outline: 2px solid var(--ring); outline-offset: -3px; }
+@media (min-width: 900px) {
+  main { max-width: 940px; }
+  .set-wrap { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 26px; align-items: start; margin-top: 16px; }
+  .set-nav { flex-direction: column; gap: 0; top: calc(env(safe-area-inset-top, 0px) + 50px); margin: 14px 0 0; padding: 0; overflow: visible; border: 1px solid var(--btnedge); border-radius: 4px 4px 2px 2px; background: var(--paper); }
+  .set-nav::before { content: "Settings"; display: block; padding: 6px 10px; background: var(--title); color: var(--titletext, #fff); font: 700 13px/1.3 var(--head); border-radius: 3px 3px 0 0; }
+  .set-nav button { min-height: 32px; border: 0; border-radius: 0; background: none; text-align: left; color: var(--link, var(--ink)); }
+  .set-nav button:hover { text-decoration: underline; }
+  .set-nav button.on { top: 0; background: var(--sel); color: var(--seltext, #fff); box-shadow: none; text-decoration: none; }
+}
+@media (prefers-reduced-motion: reduce) { .set-js .pane.on { animation: none; } }
+.more-group[open] > summary { display: none; } .pane > .more-group { margin-top: 14px; }
+/* small messages (they replace the browser's alert boxes) */
+.a-toasts { position: fixed; z-index: 60; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; padding: 0 14px; }
+.a-toast { max-width: 440px; padding: 8px 14px; border: 1px solid var(--btnedge); border-radius: 3px; background: #ffffe1; color: #000; font-size: 13.5px; box-shadow: 2px 2px 4px rgba(0, 0, 0, .3); animation: a-toast-in .25s ease both; transition: opacity .28s ease, transform .28s ease; }
+.a-toast.bad { border-color: var(--err); }
+.a-toast.out { opacity: 0; transform: translateY(6px); }
+@keyframes a-toast-in { from { opacity: 0; transform: translateY(8px); } }
+[data-light="night"] .a-toast { background: #000; color: #eee; border-color: #555; }
+/* a question (replaces the browser's confirm box): an XP message box */
+.a-ask { position: fixed; z-index: 70; inset: 0; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(0, 0, 0, .35); animation: a-fade .16s ease both; transition: opacity .18s ease; }
+.a-ask.out { opacity: 0; }
+@keyframes a-fade { from { opacity: 0; } }
+.a-ask-card { width: 100%; max-width: 380px; background: var(--face); border: 3px solid var(--winedge, var(--btnedge)); border-top: 0; border-radius: 8px 8px 0 0; box-shadow: 3px 5px 14px rgba(0, 0, 0, .45); overflow: hidden; }
+.a-ask-bar { padding: 6px 10px; background: var(--title); color: var(--titletext, #fff); font: 700 13px/1.3 var(--head); }
+.a-ask-card p { margin: 0; padding: 16px 14px 6px; font-size: 14.5px; line-height: 1.45; }
+.a-ask-btns { display: flex; justify-content: flex-end; gap: 8px; padding: 6px 14px 14px; }
+.a-ask-btns .btn { width: auto; min-width: 92px; min-height: 36px; margin: 0; }
+/* Horizon */
+:root[data-glass] .set-nav { top: calc(env(safe-area-inset-top, 0px) + 60px); gap: 6px; margin: 6px -14px 0; padding: 8px 14px; background: none; border: 0; }
+:root[data-glass] body.gl-scrolled .set-nav { background: var(--glass-bar); }
+:root[data-glass] .set-nav::before { content: none; }
+:root[data-glass] .set-nav button { min-height: 38px; padding: 0 16px; border: 1px solid var(--glass-edge, rgba(255, 255, 255, .12)); border-radius: 999px; background: rgba(255, 255, 255, .05); color: var(--ink); top: 0; font-size: 14px; box-shadow: none; transition: background .2s ease, color .2s ease, transform .3s var(--spring, ease); }
+:root[data-glass] .set-nav button:active { transform: scale(.95); }
+:root[data-glass] .set-nav button.on { background: #fff; color: #000; border-color: transparent; font-weight: 600; box-shadow: none; }
+:root[data-glass][data-light="day"] .set-nav button { background: rgba(255, 255, 255, .6); border-color: rgba(0, 0, 0, .08); }
+:root[data-glass][data-light="day"] .set-nav button.on { background: #111; color: #fff; }
+@media (min-width: 900px) {
+  :root[data-glass] .set-nav { top: calc(env(safe-area-inset-top, 0px) + 76px); margin: 18px 0 0; padding: 8px; gap: 2px; border: 1px solid var(--glass-edge, rgba(255, 255, 255, .1)); border-radius: 22px; background: rgba(255, 255, 255, .04); }
+  :root[data-glass] body.gl-scrolled .set-nav { background: rgba(255, 255, 255, .04); }
+  :root[data-glass] .set-nav button { border: 0; border-radius: 12px; background: none; min-height: 40px; padding: 0 14px; text-decoration: none; position: relative; }
+  :root[data-glass] .set-nav button:hover { background: rgba(255, 255, 255, .06); text-decoration: none; }
+  :root[data-glass] .set-nav button.on { background: var(--vv-wash, rgba(124, 77, 255, .16)); color: var(--ink); }
+  :root[data-glass] .set-nav button.on::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--vv-soft, #a98bff); }
+  :root[data-glass][data-light="day"] .set-nav { background: rgba(255, 255, 255, .55); }
+  :root[data-glass][data-light="day"] .set-nav button { background: none; }
+  :root[data-glass][data-light="day"] .set-nav button.on { background: rgba(91, 52, 194, .12); color: #111; }
+}
+:root[data-glass] .a-toast { border: 1px solid rgba(255, 255, 255, .14); border-radius: 999px; padding: 10px 18px; background: rgba(22, 22, 26, .96); color: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
+:root[data-glass] .a-toast.ok::before { content: "✓  "; color: #a98bff; }
+:root[data-glass] .a-toast.bad { border-color: rgba(255, 138, 128, .6); }
+:root[data-glass] .a-ask { background: rgba(0, 0, 0, .55); }
+:root[data-glass] .a-ask-card { border: 1px solid rgba(255, 255, 255, .1); border-radius: 20px; background: linear-gradient(to bottom, #17131f, #101012 140px); color: #fff; box-shadow: 0 30px 80px rgba(0, 0, 0, .7); animation: a-pop .3s var(--spring, ease) both; }
+@keyframes a-pop { from { transform: scale(.94); } }
+:root[data-glass] .a-ask-bar { display: none; }
+:root[data-glass] .a-ask-card p { padding: 22px 20px 8px; font-size: 15px; }
+:root[data-glass] .a-ask-btns { padding: 10px 16px 16px; }
+:root[data-glass][data-light="day"] .a-ask-card { background: #fff; color: #111; border-color: rgba(0, 0, 0, .08); }
