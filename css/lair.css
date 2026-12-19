@@ -2287,3 +2287,10 @@ body.standby-on .gl-world { display: none; }
 #video-pip .ic { stroke: currentColor; fill: none; stroke-width: 1.8; }
 :root[data-glass] body[data-view="videos"] .vc-seen { right: auto; left: 8px; } /* the ••• button owns the top right there */
 :root[data-glass] body[data-view="videos"] .vc-here ~ .vc-seen { top: 32px; }
+
+/* preview pictures on the player's line (19 Dec 2026) */
+.pl-tip.has-pic { bottom: 26px; padding: 4px 4px 3px; border-radius: 8px; display: grid; justify-items: center; gap: 3px; }
+.pl-tip[hidden] { display: none; }
+.pl-tip-pic { display: block; border-radius: 5px; background-color: #000; background-repeat: no-repeat; }
+.pl-tip-pic[hidden] { display: none; }
+.pl-tip-t { font-weight: 500; }

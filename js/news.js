@@ -5,6 +5,7 @@
 // To announce something new: add it at the TOP of NEWS (a new id, plain words, where a tap goes). Public repo: no
 // private details here. who: 'owner' for his things only; area: one of photos/movies/music/documents/chat/files.
 const NEWS = [
+  { id: 'scrub-pics', date: '2026-12-19', area: 'movies', title: 'See where you’ll land in a film', text: 'In the Horizon player, move along the line and a small picture shows that moment. A film gets its pictures the first time it’s played.', go: 'videos' },
   { id: 'watched-ticks', date: '2026-12-19', area: 'movies', title: 'Watched ticks, genres and Surprise me', text: 'Watchables now ticks what you finish, has rows like Top rated and Comedy, and a Surprise me button for something you haven’t seen. The player also has a picture-in-picture button.', go: 'videos' },
   { id: 'walkie', date: '2026-12-17', area: 'chat', title: 'Walkie-talkie in the Lounge', text: 'Tick Walkie-talkie in Chat’s Lounge box, then hold Talk to speak and let go to stop. Handy on a phone.', go: 'comms' },
   { id: 'google-hub', date: '2026-12-17', who: 'owner', title: 'Google Hub on Home', text: 'Home has a Google Hub app now: it opens the Hub’s Google link in a new tab. It’s also in Search.', go: 'home' },

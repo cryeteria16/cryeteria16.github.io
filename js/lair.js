@@ -2406,7 +2406,7 @@ function openStandby() {
 // ================= What's new (js/news.js, 16 Dec 2026, his ask) =================
 // A small popup a moment after The Lair opens, with what that person hasn't seen yet on this device. Search › What's new
 // lists it all. The news itself is written in js/news.js.
-const NEWS_JS = './news.js?v=10';
+const NEWS_JS = './news.js?v=11';
 const newsDeps = () => ({ store, may, isPerson, who: whoKey, openSheet, closeSheet, openView, openStandby });
 function checkNews() {
   if (document.body.classList.contains('standby-on') || current === 'reader' || document.visibilityState !== 'visible') return;
@@ -3028,7 +3028,7 @@ async function loadSubs(v) {
 }
 // Called straight from a tap, so the phone lets it start playing (and go full screen on iPhone)
 // The cinema player (js/player.js): Horizon only, and not on iPhone, which always uses its own full-screen player
-const PLAYER_JS = './player.js?v=3';
+const PLAYER_JS = './player.js?v=4';
 let plMod = null; let pl = null;
 const cinemaFits = () => document.documentElement.hasAttribute('data-glass') && !/iPhone|iPod/.test(navigator.userAgent);
 async function cinemaOpen(v) {
@@ -3039,7 +3039,24 @@ async function cinemaOpen(v) {
   pl ||= plMod.attach({ card: $('video-card'), video: $('video-el'), onClose: closeVideo, onNext: (n) => playVideo(n.v), onLounge: sitInLounge, esc });
   const nice = niceOf(v); const n = nextEpisode(v.path);
   pl.open({ title: nice.title, sub: nice.sub !== nice.title ? nice.sub : '', next: n ? { v: n, label: `${niceOf(n).title} · ${niceOf(n).sub}` } : null });
-  loungeBtn();
+  loungeBtn(); loadStrip(v);
+}
+// Preview pictures on the player's line (19 Dec 2026, his pick): the PC makes one sheet of small pictures per film the
+// first time it is played (lair-server strips.js, about half a minute), so the page asks again a few times, then stops.
+async function loadStrip(v) {
+  pl?.strip(null);
+  const q = v.url && !videosOffline ? v.url.split('?')[1] : ''; if (!q) return;
+  for (const wait of [0, 25000, 60000, 120000]) {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    if (!pl || !playing || playing.path !== v.path) return;
+    let d; try { const r = await fetch(`${TUNNEL_URL}/api/videos/strip?${q}&info=1`); if (!r.ok) return; d = await r.json(); } catch { return; } // an older PC, or asleep
+    if (d.ready) {
+      const url = `${TUNNEL_URL}/api/videos/strip?${q}`; const img = new Image();
+      img.onload = () => { if (pl && playing && playing.path === v.path) pl.strip({ ...d, url }); };
+      img.src = url; return;
+    }
+    if (!d.making) return;
+  }
 }
 function togglePip() {
   const el = $('video-el');

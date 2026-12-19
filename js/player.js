@@ -37,7 +37,7 @@ export function attach({ card, video, onClose, onNext, onLounge, esc }) {
     <div class="pl-flash" aria-hidden="true"></div>
     <div class="pl-next" hidden><span class="pl-next-k">Next episode in <b class="pl-next-n">8</b></span><b class="pl-next-t"></b><span class="pl-next-b"><button class="pl-pill on" data-a="next-now">${I.play}Play now</button><button class="pl-pill" data-a="next-stop">Cancel</button></span></div>
     <div class="pl-bot">
-      <div class="pl-line" role="slider" tabindex="0" aria-label="Place in the video" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="pl-buf"></i><i class="pl-done"></i><i class="pl-knob"></i><span class="pl-tip" hidden></span></div>
+      <div class="pl-line" role="slider" tabindex="0" aria-label="Place in the video" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="pl-buf"></i><i class="pl-done"></i><i class="pl-knob"></i><span class="pl-tip" hidden><i class="pl-tip-pic" hidden></i><b class="pl-tip-t"></b></span></div>
       <div class="pl-row">
         <button class="pl-b" data-a="play" aria-label="Play or pause">${I.play}</button>
         <button class="pl-b" data-a="rew" aria-label="Back 10 seconds">${I.rew}</button>
@@ -54,7 +54,8 @@ export function attach({ card, video, onClose, onNext, onLounge, esc }) {
     </div>`;
   card.appendChild(ui);
   const q = (c) => ui.querySelector(c);
-  const line = q('.pl-line'); const tip = q('.pl-tip');
+  const line = q('.pl-line'); const tip = q('.pl-tip'); const tipPic = q('.pl-tip-pic'); const tipT = q('.pl-tip-t');
+  let strip = null; // the film's sheet of preview pictures, once the PC has made it: { url, every, n, cols, rows, w, h }
   let hideT = 0; let dragging = false; let countT = 0; let nextUp = null; let has = false;
 
   const show = () => { card.classList.add('pl-show'); clearTimeout(hideT); if (!video.paused && !dragging && q('.pl-next').hidden) hideT = setTimeout(() => card.classList.remove('pl-show'), 3000); };
@@ -111,7 +112,13 @@ export function attach({ card, video, onClose, onNext, onLounge, esc }) {
   line.addEventListener('pointerdown', (e) => { if (!video.duration) return; dragging = true; line.setPointerCapture(e.pointerId); P._dragT = at(e) * video.duration; card.classList.add('pl-drag'); paint(); });
   line.addEventListener('pointermove', (e) => {
     if (!video.duration) return; const f = at(e);
-    tip.hidden = false; tip.textContent = clock(f * video.duration); tip.style.left = `${f * 100}%`;
+    tip.hidden = false; tipT.textContent = clock(f * video.duration);
+    if (strip) { // the picture of that moment: one tile of the sheet
+      const i = Math.max(0, Math.min(strip.n - 1, Math.floor((f * video.duration) / strip.every)));
+      tipPic.style.backgroundPosition = `-${(i % strip.cols) * strip.w}px -${Math.floor(i / strip.cols) * strip.h}px`;
+    }
+    const lw = line.clientWidth; const half = (strip ? strip.w + 8 : 56) / 2; // kept inside the line's two ends
+    tip.style.left = `${Math.max(half, Math.min(lw - half, f * lw))}px`;
     if (dragging) { P._dragT = f * video.duration; paint(); }
   });
   const drop = () => { if (!dragging) return; dragging = false; card.classList.remove('pl-drag'); video.currentTime = Math.min(video.duration - 0.5, P._dragT); paint(); show(); };
@@ -161,7 +168,12 @@ export function attach({ card, video, onClose, onNext, onLounge, esc }) {
       if (isFull()) full();
       card.classList.remove('pl-on', 'pl-show', 'pl-paused', 'pl-drag'); document.body.classList.remove('theatre'); video.controls = true;
     },
-    lounge(show) { q('.pl-lounge').hidden = !show; }, // Sit in the Lounge, while he may and is not in it yet
+    lounge(show) { q('.pl-lounge').hidden = !show; },
+    // preview pictures for the line (null: none for this video)
+    strip(s) {
+      strip = s && s.n ? s : null; tipPic.hidden = !strip; tip.classList.toggle('has-pic', !!strip);
+      if (strip) { tipPic.style.width = `${strip.w}px`; tipPic.style.height = `${strip.h}px`; tipPic.style.backgroundSize = `${strip.cols * strip.w}px ${strip.rows * strip.h}px`; tipPic.style.backgroundImage = `url("${strip.url}")`; } else tipPic.style.backgroundImage = '';
+    }, // Sit in the Lounge, while he may and is not in it yet
     get on() { return has; },
   };
   void esc;
