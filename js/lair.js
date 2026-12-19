@@ -2584,8 +2584,34 @@ function openStandby() {
 // ================= What's new (js/news.js, 16 Dec 2026, his ask) =================
 // A small popup a moment after The Lair opens, with what that person hasn't seen yet on this device. Search › What's new
 // lists it all. The news itself is written in js/news.js.
-const NEWS_JS = './news.js?v=24';
-const newsDeps = () => ({ store, may, isPerson, who: whoKey, openSheet, closeSheet, openView, openStandby });
+const NEWS_JS = './news.js?v=25';
+// New in Watchables, in the same popup (19 Dec 2026, his ask: "in the same new in the lair popup, i also want info about new
+// shows/movies etc that have landed in watchables"). The device keeps a short code for every show episode and film it has
+// been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
+// those is new. The first time nothing is new. Videos saved from links are left out. Needs the PC on; it waits at most
+// 3.5 s for the list so the popup is not held up.
+const landKey = () => `lair.news.vids:${whoKey()}`;
+const landCode = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+let landNow = null;
+async function landed() {
+  if (!may('movies') || pcOnline === false) return '';
+  let items = videos;
+  if (!items) { try { items = (await Promise.race([api('/api/videos'), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 3500))])).items || []; if (!videos) vlistKeep(items); } catch { return ''; } }
+  const top = (v) => (v.folder || '').split('/')[0];
+  const all = items.filter((v) => top(v) !== SHELF_LINKS); const codes = all.map((v) => landCode(v.path));
+  const had = store.get(landKey()); landNow = codes;
+  if (!Array.isArray(had)) { store.set(landKey(), codes); return ''; } // the first time: nothing counts as new
+  const old = new Set(had); const fresh = all.filter((v, i) => !old.has(codes[i]));
+  if (!fresh.length) { if (had.length !== codes.length) store.set(landKey(), codes); return ''; }
+  const size = new Map(); for (const v of all) if (top(v)) size.set(top(v), (size.get(top(v)) || 0) + 1);
+  const shows = new Map(); const films = [];
+  for (const v of fresh) { const s = top(v); if (s && size.get(s) > 1) shows.set(s, (shows.get(s) || 0) + 1); else films.push(niceOf(v).title || videoTitle(v.name)); }
+  const parts = [...shows].map(([s, n]) => `${vmeta?.shows?.[s]?.title || s} (${n === 1 ? 'a new episode' : `${n} new episodes`})`).concat(films);
+  return parts.slice(0, 4).join(', ') + (parts.length > 4 ? ` and ${parts.length - 4} more` : '') + '.';
+}
+function landedSeen() { if (landNow) store.set(landKey(), landNow); }
+const newsBusy = () => document.body.classList.contains('standby-on') || document.body.classList.contains('theatre') || current === 'reader' || document.visibilityState !== 'visible' || document.body.classList.contains('signed-out');
+const newsDeps = () => ({ store, may, isPerson, who: whoKey, openSheet, closeSheet, openView, openStandby, landed, landedSeen, busy: newsBusy });
 function checkNews() {
   if (document.body.classList.contains('standby-on') || current === 'reader' || document.visibilityState !== 'visible') return;
   import(NEWS_JS).then((m) => m.check(newsDeps())).catch(() => {});

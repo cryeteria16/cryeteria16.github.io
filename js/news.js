@@ -3,8 +3,10 @@
 // and may use; tap one to open it. Classic: a yellow Windows XP balloon from the tray above the taskbar. Horizon: a glass
 // banner that slides down from the top. All of it again: Search › What's new.
 // To announce something new: add it at the TOP of NEWS (a new id, plain words, where a tap goes). Public repo: no
-// private details here. who: 'owner' for his things only; area: one of photos/movies/music/documents/chat/files.
+// private details here. New shows and films in Watchables join the popup by themselves (`landed` in js/lair.js).
+// who: 'owner' for his things only; area: one of photos/movies/music/documents/chat/files.
 const NEWS = [
+  { id: 'landed-news', date: '2026-12-19', area: 'movies', title: 'New arrivals, here', text: 'This popup now also tells you when new shows, episodes and films land in Watchables.', go: 'videos' },
   { id: 'settings-sections', date: '2026-12-19', who: 'owner', title: 'Settings in sections', text: 'Settings is split into sections you pick from a list, switches save by themselves, and you choose who shows on the sign-in screen (People).', go: 'home' },
   { id: 'profiles', date: '2026-12-19', title: 'Pick your profile', text: 'After a Lock, the sign-in screen shows everyone’s profile: tap yours and type only your password.', go: 'home' },
   { id: 'music-explore', date: '2026-12-19', area: 'music', title: 'Explore music', text: 'Music has an Explore section: look up any song or album and put it on the Wanted list. The player has a new look in Horizon too.', go: 'music' },
@@ -47,12 +49,15 @@ const glass = () => document.documentElement.dataset.look === 'horizon';
 const dayLabel = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 // Called by lair.js a moment after The Lair opens
-export function check(deps) {
+export async function check(deps) {
   L = deps;
   const seen = new Set(L.store.get(seenKey()) || []);
   const cutoff = Date.now() - KEEP_DAYS * 864e5;
   const fresh = NEWS.filter((n) => forMe(n) && !seen.has(n.id) && Date.parse(`${n.date}T23:59:59+04:00`) > cutoff);
-  if (!fresh.length) return;
+  // what has landed in Watchables since this device last said so (worked out by lair.js), first in the same popup
+  let land = ''; try { land = (await L.landed?.()) || ''; } catch { /* the PC is asleep */ }
+  if (land) fresh.unshift({ id: 'landed', landed: true, title: 'New in Watchables', text: land, go: 'videos' });
+  if (!fresh.length || L.busy?.()) return;
   show(fresh);
 }
 // Search › What's new: everything, newest first
@@ -101,7 +106,7 @@ function hide() {
 }
 function markSeen(items) {
   const seen = new Set(L.store.get(seenKey()) || []);
-  for (const n of items) seen.add(n.id);
+  for (const n of items) { if (n.landed) L.landedSeen?.(); else seen.add(n.id); }
   L.store.set(seenKey(), [...seen].slice(-200));
 }
 function openItem(n) {
