@@ -5,6 +5,7 @@
 // To announce something new: add it at the TOP of NEWS (a new id, plain words, where a tap goes). Public repo: no
 // private details here. who: 'owner' for his things only; area: one of photos/movies/music/documents/chat/files.
 const NEWS = [
+  { id: 'hover-peek', date: '2026-12-19', area: 'movies', title: 'Hover previews in Watchables', text: 'On a computer in Horizon, rest the pointer on a title to see what it is about, with Play and Download.', go: 'videos' },
   { id: 'cinema', date: '2026-12-19', area: 'movies', title: 'Watchables goes cinematic', text: 'In Horizon at night the big picture now fills the screen edge to edge and fades into the rows.', go: 'videos' },
   { id: 'look-switch', date: '2026-12-19', title: 'Switch look from the taskbar', text: 'The new button beside the light switch flips The Lair between Classic and Horizon. It works with no connection too.', go: 'home' },
   { id: 'smooth', date: '2026-12-19', area: 'movies', title: 'Smoother Watchables', text: 'Pages open faster and fade into each other, going back is instant, and adding to the watchlist answers at once with a little spring.', go: 'videos' },

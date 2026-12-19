@@ -2517,7 +2517,7 @@ function openStandby() {
 // ================= What's new (js/news.js, 16 Dec 2026, his ask) =================
 // A small popup a moment after The Lair opens, with what that person hasn't seen yet on this device. Search › What's new
 // lists it all. The news itself is written in js/news.js.
-const NEWS_JS = './news.js?v=18';
+const NEWS_JS = './news.js?v=19';
 const newsDeps = () => ({ store, may, isPerson, who: whoKey, openSheet, closeSheet, openView, openStandby });
 function checkNews() {
   if (document.body.classList.contains('standby-on') || current === 'reader' || document.visibilityState !== 'visible') return;
@@ -2851,6 +2851,7 @@ function leaveShow() { videoShow = ''; vSwap(() => { renderVideos(); window.scro
 function renderVideos() { const own = !pass; if (own) pass = {}; try { return renderVideosNow(); } finally { if (own) pass = null; } }
 function renderVideosNow() {
   const list = $('video-list'); if (!videos) return;
+  if (!list._peek) { list._peek = true; peekWire(list); }
   $('videos-asleep').hidden = !videosOffline;
   // the same page again (a timer, a save that changed nothing here)? leave it: no flicker, pictures stay
   const shelfSig = JSON.stringify([vmetaN, videos.length, videos[0]?.path, videos.map(v => (v.ipc || '') + (v.ipcPct || '') + (v.modified || '')).join(), videosOffline, playing?.path || '', positions(), upNext(), seenAll(), [...kept.values()].map(k => k.path + (k.done ? 1 : 0)).join(), vdl.active?.path || '', vdl.queue.length]); // everything the rows page shows
@@ -3004,7 +3005,7 @@ function showCard(g, { poster = false } = {}) {
   const eps = episodes(g.show); const cover = eps.find(v => v.thumb); const pos = positions(); const sm = vmeta.shows[g.show];
   const img = poster && sm?.poster ? art(sm.poster, 400) : sm?.back && !poster ? art(sm.back, 400) : cover ? wideOf(cover) : '';
   const started = eps.filter(v => pos[v.path]).length; const have = eps.filter(v => kept.get(v.path)?.done).length; const sn = eps.filter(v => isSeen(v.path)).length;
-  const el = document.createElement('div'); el.className = `vc vc-show${poster && sm?.poster ? ' vc-poster' : ''}`; el.setAttribute('role', 'listitem');
+  const el = document.createElement('div'); el.className = `vc vc-show${poster && sm?.poster ? ' vc-poster' : ''}`; el.setAttribute('role', 'listitem'); el.dataset.show = g.show;
   el.innerHTML = `<button class="vc-main" title="${esc(sm?.title || g.show)}"><span class="vc-art">${icon('folder')}${img ? `<img src="${esc(img)}" alt="" loading="lazy" decoding="async">` : ''}<span class="vc-count">${g.n}</span></span>
     <span class="vc-title">${esc(sm?.title || g.show)}</span><span class="vc-meta">${g.n} ${g.n === 1 ? 'episode' : 'episodes'}${sn ? (sn === g.n ? ' · all watched' : ` · ${sn} watched`) : started ? ' · watching' : ''}${have ? ` · ${have === g.n ? 'all' : have} downloaded` : ''}</span>${have ? `<span class="vc-here vc-have" title="${have} of ${g.n} downloaded on this device">${icon('check')}<b>${have === g.n ? 'Downloaded' : `${have} of ${g.n}`}</b></span>` : ''}</button>`;
   el.querySelector('.vc-main').addEventListener('click', () => openShow(g.show));
@@ -3029,6 +3030,60 @@ function shelfRow(title, cards) {
   if (shelfSeen) shelfSeen.observe(sec); else { sec.classList.add('in'); setTimeout(mark, 0); }
   sec.querySelectorAll('[data-dir]').forEach(b => b.addEventListener('click', () => track.scrollBy({ left: Number(b.dataset.dir) * track.clientWidth * 0.85, behavior: 'smooth' })));
   return sec;
+}
+// Hover preview (19 Dec 2026, his pick): on a computer in Horizon, resting the pointer on a tile for a moment grows it
+// into a small card: the picture, Play, Episodes or Download, •••, the facts and what it is about. One card at a time,
+// made when needed and removed after; it closes when the pointer leaves it, on scrolling, on Esc and on any repaint.
+// Opacity and transform only. Phones, tablets and Classic never see it.
+let peekEl = null; let peekT = 0; let peekFor = null;
+const peekOk = () => document.documentElement.hasAttribute('data-glass') && matchMedia('(hover: hover) and (min-width: 900px)').matches;
+function peekMove(e) { if (peekEl && !peekEl.contains(e.target)) peekClose(); }
+function peekKey(e) { if (e.key === 'Escape') peekClose(); }
+function peekClose(now) {
+  clearTimeout(peekT); peekFor = null; const el = peekEl; if (!el) return; peekEl = null;
+  document.removeEventListener('mousemove', peekMove); document.removeEventListener('keydown', peekKey); window.removeEventListener('scroll', peekScroll, true);
+  el.classList.remove('in'); setTimeout(() => el.remove(), now ? 0 : 200);
+}
+function peekScroll() { peekClose(); }
+function peekOpen(card) {
+  if (!card.isConnected || !videos || !peekOk() || peekFor !== card) return;
+  const show = card.dataset.show || ''; let v = show ? null : videos.find(x => x.path === card.dataset.path);
+  const pos = positions();
+  if (show) { const eps = episodes(show); v = eps.filter(e => pos[e.path]).sort((a, b) => (pos[b.path].at || 0) - (pos[a.path].at || 0))[0] || eps.find(e => !isSeen(e.path)) || eps[0]; }
+  if (!v) return;
+  const inShow = show || (showOf(v) && showOf(v) !== SHELF_LINKS ? showOf(v) : '');
+  const sm = inShow ? vmeta.shows[inShow] : null; const fm = vmeta.films[v.path]; const info = sm || fm; const nice = niceOf(v); const p = pos[v.path];
+  const title = show ? (sm?.title || show) : nice.title;
+  const sub = show ? (p ? `${nice.sub} · ${fmtLeft(p.d - p.t)}` : `${episodes(show).length} episodes`) : [nice.sub !== title && !(fm && nice.sub === String(fm.year)) ? nice.sub : '', p ? fmtLeft(p.d - p.t) : ''].filter(Boolean).join(' · ');
+  const facts = info ? [info.year ? String(info.year) : '', (info.genres || []).slice(0, 3).join(', '), fm && fm.min ? fmtLeft(fm.min * 60).replace(/ left$/, '') : '', info.rating ? `★ ${info.rating}` : ''].filter(Boolean).join('  ·  ') : '';
+  const pic = (info && info.back ? art(info.back, 400) : '') || card.querySelector('img')?.currentSrc || '';
+  const el = document.createElement('div'); el.className = 'vpk'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', title);
+  el.innerHTML = `<button class="vpk-art" aria-label="Play ${esc(title)}">${pic ? `<img src="${esc(pic)}" alt="">` : icon('film')}${p && p.d ? `<span class="bar vpk-bar"><span class="bar-fill" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></span></span>` : ''}</button>
+    <div class="vpk-body"><div class="vpk-btns"><button class="round vpk-play" aria-label="${p ? 'Resume' : 'Play'}" title="${p ? 'Resume' : 'Play'}">${icon('playf')}</button>${inShow ? `<button class="round vpk-eps" aria-label="Episodes" title="Episodes">${icon('list')}</button>` : ''}${show || videosOffline ? '' : dlButton(v)}${show ? '' : `<button class="round vpk-more" aria-label="More" title="More">${icon('more')}</button>`}</div>
+    <b class="vpk-title">${esc(title)}</b>${sub ? `<span class="vpk-sub">${esc(sub)}</span>` : ''}${facts ? `<span class="vpk-facts">${esc(facts)}</span>` : ''}${info && info.summary ? `<span class="vpk-about">${esc(info.summary)}</span>` : ''}</div>`;
+  const r = card.getBoundingClientRect(); const W = Math.round(Math.max(320, Math.min(440, r.width * 1.5)));
+  const left = Math.max(12, Math.min(window.innerWidth - W - 12, r.left + r.width / 2 - W / 2));
+  el.style.width = `${W}px`; el.style.left = `${Math.round(left)}px`; el.style.top = '0px';
+  el.style.transformOrigin = `${Math.round(r.left + r.width / 2 - left)}px ${Math.round(W * 9 / 32)}px`;
+  document.body.appendChild(el);
+  const H = el.offsetHeight; const top = Math.max(12, Math.min(window.innerHeight - H - 92, r.top + r.height / 2 - W * 9 / 32 - 8));
+  el.style.top = `${Math.round(top)}px`;
+  const go = (fn) => (e) => { e.stopPropagation(); peekClose(true); fn(); };
+  el.querySelector('.vpk-art').addEventListener('click', go(() => playVideo(v)));
+  el.querySelector('.vpk-play').addEventListener('click', go(() => playVideo(v)));
+  el.querySelector('.vpk-eps')?.addEventListener('click', go(() => openShow(inShow)));
+  el.querySelector('.vpk-more')?.addEventListener('click', go(() => videoActions(v)));
+  el.querySelector('[data-dl]')?.addEventListener('click', go(() => dlTap(v)));
+  peekEl = el; void el.offsetWidth; el.classList.add('in');
+  document.addEventListener('mousemove', peekMove); document.addEventListener('keydown', peekKey); window.addEventListener('scroll', peekScroll, { capture: true, passive: true });
+}
+function peekWire(list) {
+  list.addEventListener('mouseover', (e) => {
+    if (!peekOk()) return; const c = e.target.closest('.vc'); if (!c || c.classList.contains('vc-all') || c === peekFor) return;
+    clearTimeout(peekT); peekFor = c; peekT = setTimeout(() => peekOpen(c), 480);
+  });
+  list.addEventListener('mouseout', (e) => { const c = e.target.closest('.vc'); if (c && c === peekFor && !peekEl && !c.contains(e.relatedTarget)) { clearTimeout(peekT); peekFor = null; } });
+  list.addEventListener('click', () => { if (!peekEl) { clearTimeout(peekT); peekFor = null; } }, true);
 }
 function shelfHero(v, kicker) {
   const p = positions()[v.path]; const nice = niceOf(v); const title = nice.title;
