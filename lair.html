@@ -13,8 +13,8 @@
 <script src="/js/icon.js?v=2"></script>
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
-<script src="/js/light.js?v=19"></script>
-<link rel="stylesheet" href="/css/lair.css?v=81">
+<script src="/js/light.js?v=20"></script>
+<link rel="stylesheet" href="/css/lair.css?v=82">
 </head>
 <body class="auth-pending signed-out">
 <!-- 15 Dec 2026 (his ask: a smooth opening): a remembered sign-in lays The Lair out, still invisible, before its script runs, so the dock does not grow and nothing jumps when it appears -->
@@ -646,7 +646,7 @@
     <button class="tab" data-target="vault" id="tab-vault"><svg class="ic"><use href="#i-folder"/></svg><span>Vault</span></button>
     <a class="tab owner-only" href="/admin" id="tab-settings"><svg class="ic"><use href="#i-settings"/></svg><span>Settings</span></a>
   </div>
-  <div class="tray"><button type="button" data-lamp aria-label="Switch between day and night"><svg aria-hidden="true"><use href="#i-bulb"/></svg></button></div>
+  <div class="tray"><button type="button" class="look-sw app-only" data-look-switch aria-label="Switch look"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="13" height="10" rx="1.5"/><path d="M8 18h11a2 2 0 0 0 2-2V9"/></svg></button><button type="button" data-lamp aria-label="Switch between day and night"><svg aria-hidden="true"><use href="#i-bulb"/></svg></button></div>
 </nav>
 
 <!-- Music: the small player above the taskbar, and the Now Playing window -->
@@ -755,6 +755,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=87"></script>
+<script type="module" src="/js/lair.js?v=88"></script>
 </body>
 </html>

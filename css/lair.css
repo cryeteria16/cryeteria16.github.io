@@ -2433,3 +2433,11 @@ body.standby-on .gl-world { display: none; }
 @keyframes ex-spring { 0% { transform: scale(.6); } 100% { transform: scale(1); } }
 @keyframes ex-tag-in { from { opacity: 0; transform: translateY(100%); } to { opacity: 1; transform: none; } }
 @keyframes ex-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+/* The look switch beside the light switch (19 Dec 2026, his ask: "a button to switch lair to classic") */
+.tray .look-sw svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tray { gap: 2px; }
+:root[data-glass] .tray { display: flex; gap: 6px; }
+:root[data-glass] .tray .look-sw svg { display: block; width: 20px; height: 20px; stroke-width: 1.6; }
+:root[data-glass] .tray .look-sw::before { content: none; }
+@media (max-width: 350px) { :root[data-glass] .tabbar :is(.tab, .start, .tray button, .gl-dot) { width: 36px; height: 36px; } }

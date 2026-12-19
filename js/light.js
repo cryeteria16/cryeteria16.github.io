@@ -8,6 +8,9 @@
   // Two looks (Dec 2026): Classic, and Horizon for a visitor who switched to it on the homepage (localStorage os.look).
   // Horizon is a skin laid over the page's own styles, plus the grid and the bubble (js/horizon-fx.js).
   var horizon = false;
+  var SKIN = '/css/horizon-skin.css?v=3', GLASS_CSS = '/css/glass.css?v=10', GLASS_JS = '/js/glass.js?v=8', FX_JS = '/js/horizon-fx.js?v=6';
+  // Horizon's own files, so The Lair can keep them on the device while it is in Classic (the look switch works offline)
+  window.__lookFiles = [SKIN, GLASS_CSS, GLASS_JS, FX_JS, '/js/room-open.js?v=1', '/fonts/imperial-script.woff2'];
   // His own pick on this device wins (os.look); otherwise the site's default from Settings, as last seen (os.look.default).
   try { var mine = localStorage.getItem('os.look'); horizon = mine === 'horizon' || (!mine && localStorage.getItem('os.look.default') === 'horizon'); } catch (e) {}
   // The Lair's glass look (Dec 2026, his OK after the trial): frosted glass over a moving grid (css/glass.css, js/glass.js)
@@ -28,18 +31,18 @@
   if (glass) horizon = true;
   if (horizon) {
     root.setAttribute('data-look', 'horizon');
-    var skin = document.createElement('link'); skin.rel = 'stylesheet'; skin.href = '/css/horizon-skin.css?v=3';
+    var skin = document.createElement('link'); skin.rel = 'stylesheet'; skin.href = SKIN;
     document.head.appendChild(skin);
     if (glass) {
       root.setAttribute('data-glass', '');
-      var gl = document.createElement('link'); gl.rel = 'stylesheet'; gl.href = '/css/glass.css?v=10';
+      var gl = document.createElement('link'); gl.rel = 'stylesheet'; gl.href = GLASS_CSS;
       gl.setAttribute('blocking', 'render');                       // the page never shows without its glass
       document.head.appendChild(gl);
       // fetched at once and run as soon as the page is read, so the room is there on the first frame
-      var gs = document.createElement('script'); gs.type = 'module'; gs.src = '/js/glass.js?v=8';
+      var gs = document.createElement('script'); gs.type = 'module'; gs.src = GLASS_JS;
       document.head.appendChild(gs);
     } else document.addEventListener('DOMContentLoaded', function () {
-      var fx = document.createElement('script'); fx.type = 'module'; fx.src = '/js/horizon-fx.js?v=6';
+      var fx = document.createElement('script'); fx.type = 'module'; fx.src = FX_JS;
       document.body.appendChild(fx);
     });
   }
@@ -51,8 +54,22 @@
     for (var i = 0; i < lamps.length; i++) lamps[i].setAttribute('aria-pressed', String(mode === 'night'));
   }
   set(recall() === 'night' || (horizon && recall() !== 'day') ? 'night' : 'day'); // Horizon starts as the black room
-  document.addEventListener('DOMContentLoaded', function () { set(root.getAttribute('data-light')); });
+  // The look switch (19 Dec 2026, his ask: "a button to switch lair to classic"): any [data-look-switch] button goes to the
+  // other look, for this device, the homepage included (the same note the homepage's own switch keeps). No internet needed.
+  function lookLabel() {
+    var b = document.querySelectorAll('[data-look-switch]'); var t = horizon ? 'Switch to Classic' : 'Switch to Horizon';
+    for (var i = 0; i < b.length; i++) { b[i].setAttribute('aria-label', t); b[i].title = t; }
+  }
+  function lookSwitch() {
+    try { localStorage.setItem('os.look', horizon ? 'classic' : 'horizon'); if (!horizon) localStorage.removeItem('lair.look'); } catch (e) { return; }
+    var q = location.search.replace(/([?&])look=[^&]*&?/, '$1').replace(/[?&]$/, '');
+    root.style.transition = 'opacity .18s'; root.style.opacity = '0';
+    setTimeout(function () { if (q === location.search) location.reload(); else location.replace(location.pathname + q + location.hash); }, 170);
+  }
+  window.lookSwitch = lookSwitch;
+  document.addEventListener('DOMContentLoaded', function () { set(root.getAttribute('data-light')); lookLabel(); });
   document.addEventListener('click', function (e) {
+    if (e.target && e.target.closest && e.target.closest('[data-look-switch]')) return lookSwitch();
     var lamp = e.target && e.target.closest ? e.target.closest('[data-lamp]') : null;
     if (!lamp) return;
     var next = root.getAttribute('data-light') === 'night' ? 'day' : 'night';

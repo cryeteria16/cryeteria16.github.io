@@ -170,6 +170,7 @@ function places() {
     { label: 'Google Hub', words: 'google hub web app script work', icon: 'grid', run: () => { const a = L.$('tile-ghub'); if (a) window.open(a.href, '_blank', 'noopener'); }, ok: !p },
     { label: 'Phone backup', words: 'phone backup back up upload samsung iphone', icon: 'cloudup', href: '/backup' },
     { label: 'Settings', words: 'settings wallpaper people password face id security homepage', icon: 'settings', href: '/admin', ok: !p },
+    { label: document.documentElement.dataset.look === 'horizon' ? 'Switch to Classic look' : 'Switch to Horizon look', words: 'switch look classic horizon modern xp glass theme style', icon: 'pc', run: () => window.lookSwitch && window.lookSwitch() },
     { label: 'Back to the desktop', words: 'desktop homepage website ibadhasan start', icon: 'globe', href: '/' },
   ];
   return list.filter((x) => x.ok !== false);
