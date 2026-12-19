@@ -3435,7 +3435,7 @@ async function tvList() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=12';
+const MUSIC_JS = './music.js?v=13';
 let music = null; let musicReady = null;
 function initMusic() {
   if (musicReady) return musicReady; // already started from Home's Resume music

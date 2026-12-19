@@ -534,7 +534,8 @@ function paintNow() {
   const playing = !audio.paused || (wantPlay && audio.readyState < 3);
   const url = coverUrl(t);
   const pic = url ? `<img class="m-art" src="${L.esc(url)}" alt="">` : '';
-  if ($('pb-art').dataset.id !== t.id) { $('pb-art').dataset.id = t.id; $('pb-art').innerHTML = pic + L.icon('music'); $('np-art').innerHTML = pic + L.icon('music'); }
+  if ($('pb-art').dataset.id !== t.id) { $('pb-art').dataset.id = t.id; $('pb-art').innerHTML = pic + L.icon('music'); $('np-art').innerHTML = pic + L.icon('music'); $('np-art').closest('.np').style.setProperty('--np-pic', url ? `url("${url.replace(/["\\]/g, '')}")` : 'none'); }
+  $('np-art').closest('.np').classList.toggle('playing', playing); // Horizon: the cover sinks a little when paused
   $('pb-title').textContent = $('np-title').textContent = t.title;
   $('pb-artist').textContent = $('np-artist').textContent = artistOf(t);
   const times = playsOf(t.id).n;
