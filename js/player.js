@@ -28,7 +28,7 @@ export const fits = () => document.documentElement.hasAttribute('data-glass') &&
 
 let P = null; // the one player
 
-export function attach({ card, video, onClose, onNext, onLounge, onQuality, esc }) {
+export function attach({ card, video, onClose, onNext, onLounge, onQuality, onSubs, esc }) {
   if (P) return P;
   const ui = document.createElement('div'); ui.className = 'pl'; ui.innerHTML = `
     <div class="pl-top"><button class="pl-b pl-back" data-a="close" aria-label="Back to Watchables">${I.back}</button><div class="pl-names"><b class="pl-title"></b><span class="pl-sub"></span></div><button class="pl-pill pl-lounge" data-a="lounge" hidden><svg viewBox="0 0 24 24" class="pl-i"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg>Sit in the Lounge</button></div>
@@ -46,7 +46,7 @@ export function attach({ card, video, onClose, onNext, onLounge, onQuality, esc 
         <span class="pl-time"><b class="pl-now">0:00</b> / <span class="pl-all">0:00</span></span>
         <span class="pl-gap"></span>
         <button class="pl-b pl-nextb" data-a="next" aria-label="Next episode" hidden>${I.next}</button>
-        <button class="pl-b pl-ccb" data-a="cc" aria-label="Subtitles" hidden>${I.cc}</button>
+        <button class="pl-b pl-ccb" data-a="subs" aria-label="Subtitles" title="Subtitles" hidden>${I.cc}</button>
         <button class="pl-b pl-speed pl-q" data-a="quality" aria-label="Quality" title="Quality">Auto</button>
         <button class="pl-b pl-speed" data-a="speed" aria-label="Speed">1×</button>
         <button class="pl-b pl-pipb" data-a="pip" aria-label="Picture in picture" title="Picture in picture (P)"${document.pictureInPictureEnabled ? '' : ' hidden'}>${I.pip}</button>
@@ -76,7 +76,7 @@ export function attach({ card, video, onClose, onNext, onLounge, onQuality, esc 
     q('[data-a="mute"]').innerHTML = video.muted || !video.volume ? I.mute : I.vol; q('.pl-vol-in').value = video.muted ? 0 : video.volume;
     q('[data-a="full"]').innerHTML = isFull() ? I.small : I.full;
     const tracks = [...video.textTracks].filter((t) => t.kind === 'subtitles' || t.kind === 'captions');
-    q('.pl-ccb').hidden = !tracks.length; q('.pl-ccb').classList.toggle('on', tracks.some((t) => t.mode === 'showing'));
+    q('.pl-ccb').hidden = !tracks.length && !onSubs; q('.pl-ccb').classList.toggle('on', tracks.some((t) => t.mode === 'showing'));
     q('.pl-speed:not(.pl-q)').textContent = `${video.playbackRate}×`;
     show();
   };
@@ -92,6 +92,7 @@ export function attach({ card, video, onClose, onNext, onLounge, onQuality, esc 
     play: toggle, rew: () => seek(-10), fwd: () => seek(10),
     lounge: () => onLounge?.(),
     quality: () => onQuality?.(),
+    subs: () => (onSubs ? onSubs() : cc()),
     mute: () => { video.muted = !video.muted; if (!video.muted && !video.volume) video.volume = 0.6; state(); },
     cc, speed, full,
     pip: () => { if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {}); else { if (isFull()) full(); video.requestPictureInPicture?.().catch(() => {}); } },
@@ -172,6 +173,7 @@ export function attach({ card, video, onClose, onNext, onLounge, onQuality, esc 
     },
     lounge(show) { q('.pl-lounge').hidden = !show; },
     quality(label) { q('.pl-q').textContent = label; }, // what the quality button says
+    subs() { state(); }, // subtitles were switched from outside: light the button
     // preview pictures for the line (null: none for this video)
     strip(s) {
       strip = s && s.n ? s : null; tipPic.hidden = !strip; tip.classList.toggle('has-pic', !!strip);

@@ -5,6 +5,7 @@
 // To announce something new: add it at the TOP of NEWS (a new id, plain words, where a tap goes). Public repo: no
 // private details here. who: 'owner' for his things only; area: one of photos/movies/music/documents/chat/files.
 const NEWS = [
+  { id: 'autosubs', date: '2026-12-19', area: 'movies', title: 'Subtitles for everything', text: 'No subtitles on a film? Tap the Subtitles button in the player and pick Auto: the PC writes them in a few minutes. Off switches them off again.', go: 'videos' },
   { id: 'explore', date: '2026-12-19', area: 'movies', title: 'Explore, and a watchlist', text: 'Watchables has an Explore button: browse films and shows by genre and tap + on what you’d like to watch. It goes on a watchlist for Ibad to get.', go: 'videos' },
   { id: 'quality', date: '2026-12-19', area: 'movies', title: 'Pick the quality', text: 'The player has a Quality button: Auto, Original, 720p or 480p. Lighter copies save mobile data; the PC makes one the first time, in a few minutes.', go: 'videos' },
   { id: 'scrub-pics', date: '2026-12-19', area: 'movies', title: 'See where you’ll land in a film', text: 'In the Horizon player, move along the line and a small picture shows that moment. A film gets its pictures the first time it’s played.', go: 'videos' },

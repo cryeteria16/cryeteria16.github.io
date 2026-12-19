@@ -2350,3 +2350,22 @@ body.standby-on .gl-world { display: none; }
 :root[data-glass] .ex-sheet-pic { border: 0; border-radius: 12px; }
 @media (hover: hover) { :root[data-glass] .ex-main:hover .ex-art { outline: 2px solid #fff; outline-offset: 2px; } }
 @media (min-width: 900px) { .ex-track .ex-c { flex-basis: 150px; } .ex-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } }
+
+/* subtitles button; on phones the title row keeps to icons so it fits (19 Dec 2026) */
+#video-cc { flex: none; }
+@media (max-width: 480px) {
+  .video-now { gap: 6px; padding-left: 8px; }
+  .video-q { width: 40px; min-width: 40px; padding: 0; justify-content: center; }
+  .video-q span { display: none; }
+  .video-lounge { width: 40px; min-width: 40px; padding: 0; justify-content: center; font-size: 0; gap: 0; }
+  .video-lounge .ic { width: 18px; height: 18px; }
+}
+
+/* cinema player on a phone held upright: the time goes on its own line so every button fits (19 Dec 2026) */
+@media (max-width: 520px) {
+  .pl-row { flex-wrap: wrap; gap: 0; }
+  .pl-row .pl-time { order: -1; flex: 0 0 calc(100% - 8px); margin: 0 0 2px 8px; }
+  .pl-row .pl-b { width: 38px; min-width: 38px; padding: 0; }
+  .pl-row .pl-speed { width: auto; min-width: 38px; padding-inline: 6px; }
+  .pl-row .pl-q { padding-inline: 8px; font-size: 12.5px; }
+}

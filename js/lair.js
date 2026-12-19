@@ -2455,7 +2455,7 @@ function openStandby() {
 // ================= What's new (js/news.js, 16 Dec 2026, his ask) =================
 // A small popup a moment after The Lair opens, with what that person hasn't seen yet on this device. Search › What's new
 // lists it all. The news itself is written in js/news.js.
-const NEWS_JS = './news.js?v=13';
+const NEWS_JS = './news.js?v=14';
 const newsDeps = () => ({ store, may, isPerson, who: whoKey, openSheet, closeSheet, openView, openStandby });
 function checkNews() {
   if (document.body.classList.contains('standby-on') || current === 'reader' || document.visibilityState !== 'visible') return;
@@ -2508,6 +2508,7 @@ function initVideos() {
   $('video-pip').hidden = !pipOk;
   $('video-pip').addEventListener('click', () => togglePip());
   $('video-q').addEventListener('click', qualitySheet);
+  $('video-cc').addEventListener('click', subsSheet);
   if (pipOk) {
     try { el.autoPictureInPicture = true; } catch { /* not this browser */ }
     try { navigator.mediaSession?.setActionHandler?.('enterpictureinpicture', () => { if (playing && !el.paused) el.requestPictureInPicture().catch(() => {}); }); } catch { /* not this browser */ }
@@ -3083,6 +3084,47 @@ function clearSubs() {
   const el = $('video-el'); el.querySelectorAll('track').forEach(t => t.remove());
   subUrls.forEach(u => URL.revokeObjectURL(u)); subUrls = [];
 }
+// Automatic subtitles (19 Dec 2026, his pick): for a video with no subtitle file the PC can listen to it and write the
+// words down (lair-server autosubs.js, about 3 minutes an episode). Picking Auto in the Subtitles menu asks for them and
+// is remembered on the device (AUTO_KEY), so later videos without subtitles get them too; Off switches both off.
+const AUTO_KEY = 'lair.videoSubs.auto'; let autoTimer = 0; let autoNow = null; const autoTold = new Set();
+const autoWanted = () => store.get(AUTO_KEY) === '1' && store.get(SUBS_KEY) !== 'off';
+async function autoSubs(v, make) {
+  clearTimeout(autoTimer);
+  if (!v.url || videosOffline) return;
+  let d; try { const r = await fetch(`${TUNNEL_URL}/api/videos/autosub?${v.url.split('?')[1]}&info=1${make ? '&make=1' : ''}`); if (!r.ok) return; d = await r.json(); } catch { return; } // an older PC, or asleep
+  if (!playing || playing.path !== v.path) return;
+  autoNow = { path: v.path, ...d };
+  const el = $('video-el');
+  if (d.state === 'ready' && !el.querySelector('track[data-auto]')) {
+    try {
+      const r = await fetch(`${TUNNEL_URL}/api/videos/autosub?${v.url.split('?')[1]}`); if (!r.ok) throw new Error('no');
+      const text = await r.text(); if (!playing || playing.path !== v.path) return;
+      const url = URL.createObjectURL(new Blob([text], { type: 'text/vtt' })); subUrls.push(url);
+      const t = document.createElement('track'); t.kind = 'subtitles'; t.label = 'Auto'; t.srclang = d.lang || 'en'; t.dataset.auto = '1'; t.src = url; el.appendChild(t);
+      const show = autoWanted() && ![...el.textTracks].some((x) => x.mode === 'showing');
+      t.track.mode = show ? 'showing' : 'hidden';
+      if (show && autoTold.has(v.path)) showToast('Automatic subtitles are on.', 'success');
+    } catch { /* left out */ }
+  } else if (d.state === 'making' || d.state === 'waiting') {
+    if (make && !autoTold.has(v.path)) { autoTold.add(v.path); showToast('Your PC is writing the subtitles. They switch on by themselves in a few minutes.'); }
+    autoTimer = setTimeout(() => autoSubs(v, false), 15000);
+  } else if (d.state === 'failed' && make) showToast('Your PC could not make subtitles for this one.', 'error');
+  pl?.subs?.();
+}
+function subsSheet() {
+  const el = $('video-el'); const v = playing && videos?.find((x) => x.path === playing.path);
+  const tracks = [...el.querySelectorAll('track')]; const showing = tracks.find((t) => t.track.mode === 'showing');
+  const pick = (t) => () => { tracks.forEach((x) => { x.track.mode = x === t ? 'showing' : 'hidden'; }); store.set(SUBS_KEY, t ? 'on' : 'off'); if (!t) store.del(AUTO_KEY); if (t?.dataset.auto) store.set(AUTO_KEY, '1'); pl?.subs?.(); };
+  const acts = [{ label: 'Off', icon: !showing ? 'check' : 'film', run: pick(null) }];
+  for (const t of tracks) acts.push({ label: t.dataset.auto ? 'Auto · written by your PC, may have mistakes' : t.label || 'Subtitles', icon: t === showing ? 'check' : 'film', run: pick(t) });
+  const a = autoNow?.path === playing?.path ? autoNow : null;
+  if (v?.url && !videosOffline && a && a.state !== 'off' && !tracks.some((t) => t.dataset.auto)) {
+    const busy = a.state === 'making' || a.state === 'waiting';
+    acts.push({ label: busy ? `Auto · being written${a.pct ? `, ${a.pct}%` : ''}` : 'Auto · your PC writes them, a few minutes', icon: autoWanted() ? 'check' : 'film', run: () => { store.set(SUBS_KEY, 'on'); store.set(AUTO_KEY, '1'); autoSubs(v, true); } });
+  }
+  actionSheet('Subtitles', acts);
+}
 async function loadSubs(v) {
   clearSubs();
   const list = v.subs?.length ? v.subs : kept.get(v.path)?.subs;
@@ -3101,7 +3143,7 @@ async function loadSubs(v) {
 }
 // Called straight from a tap, so the phone lets it start playing (and go full screen on iPhone)
 // The cinema player (js/player.js): Horizon only, and not on iPhone, which always uses its own full-screen player
-const PLAYER_JS = './player.js?v=5';
+const PLAYER_JS = './player.js?v=6';
 let plMod = null; let pl = null;
 const cinemaFits = () => document.documentElement.hasAttribute('data-glass') && !/iPhone|iPod/.test(navigator.userAgent);
 async function cinemaOpen(v) {
@@ -3109,7 +3151,7 @@ async function cinemaOpen(v) {
   document.body.classList.add('theatre'); // at once, so the page does not jump under the film
   try { plMod ||= await import(PLAYER_JS); } catch { document.body.classList.remove('theatre'); return; }
   if (!playing || playing.path !== v.path) { if (!playing) document.body.classList.remove('theatre'); return; }
-  pl ||= plMod.attach({ card: $('video-card'), video: $('video-el'), onClose: closeVideo, onNext: (n) => playVideo(n.v), onLounge: sitInLounge, onQuality: qualitySheet, esc });
+  pl ||= plMod.attach({ card: $('video-card'), video: $('video-el'), onClose: closeVideo, onNext: (n) => playVideo(n.v), onLounge: sitInLounge, onQuality: qualitySheet, onSubs: subsSheet, esc });
   const nice = niceOf(v); const n = nextEpisode(v.path);
   pl.open({ title: nice.title, sub: nice.sub !== nice.title ? nice.sub : '', next: n ? { v: n, label: `${niceOf(n).title} · ${niceOf(n).sub}` } : null });
   loungeBtn(); loadStrip(v); qPaint();
@@ -3157,7 +3199,7 @@ function playVideo(v, autoplay = true) {
   }
   else { showToast('That video needs your PC, and it is asleep.', 'error'); return; }
   if (autoplay) el.play().catch(() => {});
-  loadSubs(v);
+  autoNow = null; loadSubs(v).then(() => { if (playing?.path === v.path) autoSubs(v, autoWanted() && !$('video-el').querySelector('track')); });
   cinemaOpen(v);
   qPaint();
   loungeBtn(); loungeShare(v);
@@ -3166,7 +3208,7 @@ function playVideo(v, autoplay = true) {
 }
 function closeVideo() {
   const el = $('video-el');
-  clearTimeout(liteTimer); tgLeave(); el.pause(); savePlaying(); pl?.close(); document.body.classList.remove('theatre');
+  clearTimeout(liteTimer); clearTimeout(autoTimer); tgLeave(); el.pause(); savePlaying(); pl?.close(); document.body.classList.remove('theatre');
   playing = null; clearSubs(); if (el.src.startsWith('blob:')) URL.revokeObjectURL(el.src); el.removeAttribute('src'); el.load();
   $('video-card').hidden = true;
   renderVideos(); showContinue();
