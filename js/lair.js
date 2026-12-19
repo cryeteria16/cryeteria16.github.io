@@ -2517,7 +2517,7 @@ function openStandby() {
 // ================= What's new (js/news.js, 16 Dec 2026, his ask) =================
 // A small popup a moment after The Lair opens, with what that person hasn't seen yet on this device. Search › What's new
 // lists it all. The news itself is written in js/news.js.
-const NEWS_JS = './news.js?v=17';
+const NEWS_JS = './news.js?v=18';
 const newsDeps = () => ({ store, may, isPerson, who: whoKey, openSheet, closeSheet, openView, openStandby });
 function checkNews() {
   if (document.body.classList.contains('standby-on') || current === 'reader' || document.visibilityState !== 'visible') return;
