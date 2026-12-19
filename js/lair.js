@@ -1897,6 +1897,55 @@ const posKey = () => (isPerson() ? `lair.videoPos:${whoKey()}` : 'lair.videoPos'
 const NATIVE_OK = /\.(mp4|m4v|mov|webm)$/i; // what every phone and computer can play
 // MKV / AVI: the PC makes an MP4 copy by itself (lair-server playable.js); v.play is that copy, v.playSize its size
 const playSrc = (v) => v.play || v.url;
+// Quality (19 Dec 2026, his pick): Auto, Original, 720p or 480p, kept per device. The PC makes the lighter copy the first
+// time a film is asked for in that quality (lair-server lite.js, a few minutes) and /api/videos then lists it as v.lite.
+// Auto: 720p on mobile data, the original otherwise. iPhone cannot tell a page which it is on, so Auto is the original there.
+const Q_KEY = 'lair.video.q'; const Q_NAMES = { auto: 'Auto', orig: 'Original', 720: '720p', 480: '480p' };
+const qWanted = () => { const q = String(store.get(Q_KEY) || 'auto'); return Q_NAMES[q] ? q : 'auto'; };
+const onMobileData = () => { const c = navigator.connection; return !!c && (!!c.saveData || c.type === 'cellular'); };
+const qNow = () => { const w = qWanted(); return w === 'auto' ? (onMobileData() ? '720' : 'orig') : w; };
+const liteUrl = (v, q) => `/api/videos/lite?${v.url.split('?')[1]}&q=${q}`;
+const srcFor = (v) => { const q = qNow(); return q !== 'orig' && v.url && v.lite?.[q] ? { src: liteUrl(v, q), q } : { src: playSrc(v), q: 'orig' }; };
+let liteTimer = 0; const liteTold = new Set();
+// ask the PC for the lighter copy of this video; while it is the one playing, look again until it is there, then switch
+async function liteAsk(v, q, watch) {
+  clearTimeout(watch ? liteTimer : 0);
+  if (!v.url || videosOffline || q === 'orig') return;
+  let d; try { const r = await fetch(`${TUNNEL_URL}${liteUrl(v, q)}&info=1&make=1`); if (!r.ok) return; d = await r.json(); } catch { return; } // an older PC, or asleep
+  if (!watch) return;
+  if (!playing || playing.path !== v.path || qNow() !== q) return;
+  if (d.state === 'ready') { v.lite = { ...(v.lite || {}), [q]: d.size }; if (playing.q !== q) { switchSrc(v); showToast(`Now playing in ${Q_NAMES[q]}.`, 'success'); } return; }
+  if (d.state === 'same') { v.liteSame = { ...(v.liteSame || {}), [q]: 1 }; if (!liteTold.has(v.path)) { liteTold.add(v.path); if (qWanted() !== 'auto') showToast('This video is already about that light, so it plays as it is.'); } return; }
+  if (d.state === 'making' || d.state === 'waiting') {
+    if (!liteTold.has(v.path)) { liteTold.add(v.path); showToast(`Playing the original for now. Your PC is making the ${Q_NAMES[q]} copy and it switches by itself when ready.`); }
+    liteTimer = setTimeout(() => liteAsk(v, q, true), 20000);
+  }
+}
+// the same video from another file (a new quality), at the same moment
+function switchSrc(v) {
+  const el = $('video-el'); if (!playing || playing.path !== v.path || kept.get(v.path)?.done) return;
+  const s = srcFor(v); if (s.q === playing.q) return;
+  const t = el.currentTime; const was = !el.paused;
+  playing.q = s.q; el.dataset.resume = t > 5 ? t : ''; el.src = TUNNEL_URL + s.src; if (was) el.play().catch(() => {});
+  qPaint();
+}
+const qPaint = () => { const label = qWanted() === 'auto' ? `Auto${playing?.q && playing.q !== 'orig' ? ` · ${Q_NAMES[playing.q]}` : ''}` : Q_NAMES[qWanted()]; $('video-q').querySelector('span').textContent = label; pl?.quality?.(label); };
+function qualitySheet() {
+  const v = playing && videos?.find((x) => x.path === playing.path); const w = qWanted();
+  const here = v && kept.get(v.path)?.done;
+  const note = (q) => (!v || here ? '' : v.lite?.[q] ? ` · ready, ${fmtBytes(v.lite[q])}` : v.liteSame?.[q] ? ' · this one is already that light' : ' · your PC makes it first');
+  const pick = (q) => () => {
+    store.set(Q_KEY, q); liteTold.delete(v?.path); qPaint();
+    if (!v || here) return;
+    const s = srcFor(v); if (s.q !== playing.q) switchSrc(v); else if (qNow() !== 'orig' && s.q === 'orig') liteAsk(v, qNow(), true);
+  };
+  actionSheet(here ? 'Quality (this one is downloaded, so it plays from the device)' : 'Quality', [
+    { label: `Auto · ${/iPhone|iPad|iPod/.test(navigator.userAgent) ? 'the original (an iPhone cannot tell a page it is on mobile data)' : 'lighter on mobile data'}`, icon: w === 'auto' ? 'check' : 'film', run: pick('auto') },
+    { label: `Original${v?.size ? ` · ${fmtBytes(playSize(v))}` : ''}`, icon: w === 'orig' ? 'check' : 'film', run: pick('orig') },
+    { label: `720p · about 0.6 GB an hour${note('720')}`, icon: w === '720' ? 'check' : 'film', run: pick('720') },
+    { label: `480p · about 0.3 GB an hour${note('480')}`, icon: w === '480' ? 'check' : 'film', run: pick('480') },
+  ]);
+}
 const playSize = (v) => (v.play ? v.playSize || v.size : v.size);
 const playsHere = (v) => NATIVE_OK.test(v.name || v.path || '') || !!v.play;
 let videos = null; let videoQuery = ''; let playing = null; let lastSave = 0; let videosOffline = false;
@@ -2406,7 +2455,7 @@ function openStandby() {
 // ================= What's new (js/news.js, 16 Dec 2026, his ask) =================
 // A small popup a moment after The Lair opens, with what that person hasn't seen yet on this device. Search › What's new
 // lists it all. The news itself is written in js/news.js.
-const NEWS_JS = './news.js?v=11';
+const NEWS_JS = './news.js?v=12';
 const newsDeps = () => ({ store, may, isPerson, who: whoKey, openSheet, closeSheet, openView, openStandby });
 function checkNews() {
   if (document.body.classList.contains('standby-on') || current === 'reader' || document.visibilityState !== 'visible') return;
@@ -2458,6 +2507,7 @@ function initVideos() {
   const pipOk = !!document.pictureInPictureEnabled && !/iPhone|iPod/.test(navigator.userAgent);
   $('video-pip').hidden = !pipOk;
   $('video-pip').addEventListener('click', () => togglePip());
+  $('video-q').addEventListener('click', qualitySheet);
   if (pipOk) {
     try { el.autoPictureInPicture = true; } catch { /* not this browser */ }
     try { navigator.mediaSession?.setActionHandler?.('enterpictureinpicture', () => { if (playing && !el.paused) el.requestPictureInPicture().catch(() => {}); }); } catch { /* not this browser */ }
@@ -3028,7 +3078,7 @@ async function loadSubs(v) {
 }
 // Called straight from a tap, so the phone lets it start playing (and go full screen on iPhone)
 // The cinema player (js/player.js): Horizon only, and not on iPhone, which always uses its own full-screen player
-const PLAYER_JS = './player.js?v=4';
+const PLAYER_JS = './player.js?v=5';
 let plMod = null; let pl = null;
 const cinemaFits = () => document.documentElement.hasAttribute('data-glass') && !/iPhone|iPod/.test(navigator.userAgent);
 async function cinemaOpen(v) {
@@ -3036,10 +3086,10 @@ async function cinemaOpen(v) {
   document.body.classList.add('theatre'); // at once, so the page does not jump under the film
   try { plMod ||= await import(PLAYER_JS); } catch { document.body.classList.remove('theatre'); return; }
   if (!playing || playing.path !== v.path) { if (!playing) document.body.classList.remove('theatre'); return; }
-  pl ||= plMod.attach({ card: $('video-card'), video: $('video-el'), onClose: closeVideo, onNext: (n) => playVideo(n.v), onLounge: sitInLounge, esc });
+  pl ||= plMod.attach({ card: $('video-card'), video: $('video-el'), onClose: closeVideo, onNext: (n) => playVideo(n.v), onLounge: sitInLounge, onQuality: qualitySheet, esc });
   const nice = niceOf(v); const n = nextEpisode(v.path);
   pl.open({ title: nice.title, sub: nice.sub !== nice.title ? nice.sub : '', next: n ? { v: n, label: `${niceOf(n).title} · ${niceOf(n).sub}` } : null });
-  loungeBtn(); loadStrip(v);
+  loungeBtn(); loadStrip(v); qPaint();
 }
 // Preview pictures on the player's line (19 Dec 2026, his pick): the PC makes one sheet of small pictures per film the
 // first time it is played (lair-server strips.js, about half a minute), so the page asks again a few times, then stops.
@@ -3077,18 +3127,23 @@ function playVideo(v, autoplay = true) {
   const k = kept.get(v.path);
   if (k?.done && navigator.serviceWorker?.controller) el.src = `/_video/${k.id}/play`; // straight away, so the tap still counts
   else if (k?.done) { keptSrc(k).then((src) => { el.src = src; if (autoplay) el.play().catch(() => {}); }); autoplay = false; }
-  else if (v.url) el.src = TUNNEL_URL + playSrc(v);
+  else if (v.url) {
+    const s = srcFor(v); el.src = TUNNEL_URL + s.src; playing.q = s.q;
+    const want = qNow();
+    if (want !== 'orig') { if (s.q === 'orig') liteAsk(v, want, true); const n = nextEpisode(v.path); if (n && !n.lite?.[want]) liteAsk(n, want, false); } // the next episode is made ready ahead
+  }
   else { showToast('That video needs your PC, and it is asleep.', 'error'); return; }
   if (autoplay) el.play().catch(() => {});
   loadSubs(v);
   cinemaOpen(v);
+  qPaint();
   loungeBtn(); loungeShare(v);
   renderVideos();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 function closeVideo() {
   const el = $('video-el');
-  tgLeave(); el.pause(); savePlaying(); pl?.close(); document.body.classList.remove('theatre');
+  clearTimeout(liteTimer); tgLeave(); el.pause(); savePlaying(); pl?.close(); document.body.classList.remove('theatre');
   playing = null; clearSubs(); if (el.src.startsWith('blob:')) URL.revokeObjectURL(el.src); el.removeAttribute('src'); el.load();
   $('video-card').hidden = true;
   renderVideos(); showContinue();

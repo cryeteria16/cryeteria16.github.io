@@ -2294,3 +2294,9 @@ body.standby-on .gl-world { display: none; }
 .pl-tip-pic { display: block; border-radius: 5px; background-color: #000; background-repeat: no-repeat; }
 .pl-tip-pic[hidden] { display: none; }
 .pl-tip-t { font-weight: 500; }
+
+/* quality button beside the video's title (19 Dec 2026) */
+.video-q { flex: none; gap: 6px; }
+.video-q .ic { width: 16px; height: 16px; }
+.pl-q { min-width: 0; padding-inline: 10px; white-space: nowrap; }
+@media (max-width: 480px) { .video-q { padding-inline: 9px; font-size: 12.5px; } }
