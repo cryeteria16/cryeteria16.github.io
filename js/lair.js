@@ -2455,7 +2455,7 @@ function openStandby() {
 // ================= What's new (js/news.js, 16 Dec 2026, his ask) =================
 // A small popup a moment after The Lair opens, with what that person hasn't seen yet on this device. Search › What's new
 // lists it all. The news itself is written in js/news.js.
-const NEWS_JS = './news.js?v=12';
+const NEWS_JS = './news.js?v=13';
 const newsDeps = () => ({ store, may, isPerson, who: whoKey, openSheet, closeSheet, openView, openStandby });
 function checkNews() {
   if (document.body.classList.contains('standby-on') || current === 'reader' || document.visibilityState !== 'visible') return;
@@ -2611,7 +2611,25 @@ let videosFrom = ''; // the page Watchables was opened from
 let shelfIntro = true; // the tiles come in one after another when he arrives, not on every repaint
 // a row's tiles come in when the row is first seen; its page marks need the row to be laid out
 const shelfSeen = 'IntersectionObserver' in window ? new IntersectionObserver((list) => list.forEach((e) => { if (!e.isIntersecting) return; shelfSeen.unobserve(e.target); e.target.classList.add('in'); e.target._mark?.(); }), { rootMargin: '0px 0px -4% 0px' }) : null;
-let videoCat = ''; // Watchables' buttons: '' (everything, in rows) | shows | films | links | mine
+let videoCat = ''; // Watchables' buttons: '' (everything, in rows) | shows | films | links | mine | explore
+// Explore and the watchlist (19 Dec 2026, his ask): js/explore.js, loaded the first time it is opened. What is out there
+// (the PC asks the film list), and one watchlist everyone adds to so he knows what to get.
+const EXPLORE_JS = './explore.js?v=1'; let exMod = null; let exN = 0; let exAsked = false;
+const exNorm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '');
+function exHave(title, kind) { // is it in the Lair already? by name
+  const t = exNorm(title); if (!t || !videos) return false;
+  if (kind === 'tv') return videos.some((v) => { const s = showOf(v); return s && s !== SHELF_LINKS && (exNorm(s) === t || exNorm(vmeta.shows[s]?.title) === t); });
+  return videos.some((v) => !showOf(v) && exNorm(videoTitle(v.name).replace(/\s*\(\d{4}\)\s*$/, '')) === t) || Object.values(vmeta.films || {}).some((f) => exNorm(f?.title) === t);
+}
+function exCount(n) { if (n === exN) return; exN = n; const b = document.querySelector('#videos-cats [data-cat="explore"]'); if (b) b.innerHTML = `Explore${n ? `<b class="dl-n">${n}</b>` : ''}`; }
+async function openExplore(el) {
+  try { exMod ||= await import(EXPLORE_JS); } catch { showToast('Explore could not load. Check the connection.', 'error'); return; }
+  if (videoCat !== 'explore') return;
+  exMod.render(el, { api, post: postJSON, esc, toast: showToast, sheet: openSheet, closeSheet, have: exHave, owner: !isPerson(), count: exCount,
+    find: (title) => { videoCat = ''; videoQuery = title.toLowerCase(); $('videos-search').value = title; renderVideos(); } });
+}
+// how many wait on the watchlist, for the owner's button: asked once per visit
+async function exPeek() { if (exAsked || isPerson() || videosOffline) return; exAsked = true; try { const d = await api('/api/explore/list'); exCount((d.items || []).filter((x) => !x.got).length); } catch { /* an older PC */ } }
 const videoSeason = {}; // show -> the season picked on its page
 
 function videoRow(v, { progress = false } = {}) {
@@ -2765,15 +2783,20 @@ function renderVideos() {
     for (const r of list.querySelectorAll('.vs-row')) { const x = rowAt.get(r.dataset.t); if (x) { const t = r.querySelector('.vs-track'); t.style.scrollBehavior = 'auto'; t.scrollLeft = x; t.style.scrollBehavior = ''; r.classList.add('in'); r._mark?.(); } }
   });
   const head = (text) => { const h = document.createElement('h2'); h.className = 'section-title tight v-head'; h.textContent = text; return h; };
-  list.innerHTML = ''; list.classList.remove('shelf');
+  const exOn = videoCat === 'explore' && !videoQuery && !videoShow && !videosOffline;
+  if (!exOn || !list.querySelector('.ex-head')) list.innerHTML = '';
+  list.classList.remove('shelf'); list.classList.toggle('ex', exOn);
   const frag = document.createDocumentFragment();
   const cats = $('videos-cats'); cats.hidden = !!videoQuery || !!videoShow || !videos.length;
   if (!cats.hidden) {
-    const has = { shows: videos.some(v => showOf(v) && showOf(v) !== SHELF_LINKS), films: videos.some(v => !showOf(v)), links: videos.some(v => showOf(v) === SHELF_LINKS), mine: !videosOffline && canKeep };
+    const has = { shows: videos.some(v => showOf(v) && showOf(v) !== SHELF_LINKS), films: videos.some(v => !showOf(v)), links: videos.some(v => showOf(v) === SHELF_LINKS), mine: !videosOffline && canKeep, explore: !videosOffline && may('movies') };
     if (videoCat && !has[videoCat]) videoCat = '';
-    cats.innerHTML = [['', 'All'], ['shows', 'Shows'], ['films', 'Films'], ['links', 'From links'], ['mine', 'Downloads']].filter(([k]) => !k || has[k]).map(([k, label]) => `<button class="pill-btn${k === videoCat ? ' on' : ''}${k === 'mine' ? ' dl-cat' : ''}" data-cat="${k}">${k === 'mine' ? icon('down') : ''}${label}${k === 'mine' && [...kept.values()].some(m => m.done) ? `<b class="dl-n">${[...kept.values()].filter(m => m.done).length}</b>` : ''}</button>`).join('') + `<button class="pill-btn vs-lucky" data-cat="?">${icon('shuffle')}Surprise me</button>`;
+    cats.innerHTML = [['', 'All'], ['shows', 'Shows'], ['films', 'Films'], ['links', 'From links'], ['mine', 'Downloads'], ['explore', 'Explore']].filter(([k]) => !k || has[k]).map(([k, label]) => `<button class="pill-btn${k === videoCat ? ' on' : ''}${k === 'mine' ? ' dl-cat' : ''}" data-cat="${k}">${k === 'mine' ? icon('down') : ''}${label}${k === 'mine' && [...kept.values()].some(m => m.done) ? `<b class="dl-n">${[...kept.values()].filter(m => m.done).length}</b>` : ''}${k === 'explore' && exN ? `<b class="dl-n">${exN}</b>` : ''}</button>`).join('') + `<button class="pill-btn vs-lucky" data-cat="?">${icon('shuffle')}Surprise me</button>`;
     const on = cats.querySelector('.on'); if (on && cats.scrollWidth > cats.clientWidth) cats.scrollLeft = Math.max(0, on.offsetLeft - cats.offsetLeft - 24); // phones: the chosen kind in sight
   }
+
+  if (exOn) { list.classList.remove('fresh'); shelfIntro = false; openExplore(list); return; }
+  exPeek();
 
   if (videoQuery) { // a search looks through everything, shows included
     const hits = videos.filter(v => `${videoTitle(v.name)} ${v.name} ${v.folder}`.toLowerCase().includes(videoQuery));
