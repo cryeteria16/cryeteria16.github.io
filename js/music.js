@@ -158,7 +158,7 @@ function load(fresh = false) {
     try {
       const data = await L.api(`/api/music/library${fresh ? '?fresh=1' : ''}`);
       apply(data); S.pcOn = true; S.problem = '';
-      remember(data); keepUp(); sendPlays();
+      remember(data); keepUp(); sendPlays(); setTimeout(autoCovers, 4000);
       clearTimeout(pollTimer);
       if (data.scanning && visible()) pollTimer = setTimeout(() => load(), 3000);
     } catch (e) {
@@ -243,6 +243,46 @@ const canEditLists = () => !L.lookOnly && S.pcOn !== false;
 const addSongsBtn = () => (S.detail && S.detail.type === 'list' && canEditLists() ? `<button class="btn" data-act="add-songs">${L.icon('plus')}Add songs</button>` : '');
 const empty = (iconName, tone, title, text, button = '') => `<div class="ph-empty"><span class="tile-icon ${tone}">${L.icon(iconName)}</span><strong>${title}</strong>${text}${button ? `<br>${button}` : ''}</div>`;
 
+// Explore and the Wanted list (19 Dec 2026, his ask): js/music-explore.js, loaded when first opened. Needs the PC on.
+const MX_JS = './music-explore.js?v=1'; let mxMod = null;
+const mxNorm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/\s*[\[(][^\])]*[\])]/g, '').replace(/\s+-\s+(single|ep)$/i, '').replace(/[^a-z0-9]+/g, '');
+const mxWho = (a, b) => { a = mxNorm(a); b = mxNorm(b); return !a || !b || a.includes(b) || b.includes(a); };
+function mxHave(x) { // is it in his music already? by name and artist
+  const t = mxNorm(x.title); if (!t) return false;
+  return x.kind === 'album' ? S.tracks.some((s) => mxNorm(s.album) === t && mxWho(s.aa || s.artist, x.artist)) : S.tracks.some((s) => mxNorm(s.title) === t && mxWho(s.artist, x.artist));
+}
+async function showExplore(body, sub) {
+  sub.textContent = '';
+  let el = body.querySelector('.ex-music');
+  if (!el) { body.innerHTML = '<div class="ex ex-music"><p class="ph-empty">Loading…</p></div>'; el = body.firstChild; }
+  try { mxMod ||= await import(MX_JS); } catch { el.innerHTML = '<p class="ph-empty">Explore could not load. Check the connection.</p>'; return; }
+  if (S.seg !== 'explore' || !el.isConnected) return;
+  mxMod.render(el, { api: L.api, post: L.postJSON, esc: L.esc, toast: L.showToast, sheet: L.openSheet, closeSheet: L.closeSheet, owner: !L.lookOnly, have: mxHave,
+    find: (x) => { S.seg = 'songs'; S.query = String(x.kind === 'album' ? x.title : x.title).toLowerCase(); L.$('music-search').value = x.title; render(); } });
+}
+// Missing covers (19 Dec 2026): an album of his with no picture gets one from the same free lists by itself, a few per
+// visit, each album tried again after 30 days; only when album and artist match. Owner only, PC on.
+let coversRan = false;
+async function autoCovers() {
+  if (coversRan || L.lookOnly || !S.pcOn) return; coversRan = true;
+  let tried = {}; try { tried = JSON.parse(localStorage.getItem('lair.music.cv') || '{}'); } catch { /* starts again */ }
+  const now = Date.now(); const seen = new Set(); const todo = [];
+  for (const t of S.tracks) { const k = albumKey(t); if (t.art || !t.album || seen.has(k)) { seen.add(k); continue; } seen.add(k); if (S.tracks.some((o) => o.art && albumKey(o) === k)) continue; if (now - (tried[k] || 0) > 30 * 86400e3) todo.push(t); }
+  if (!todo.length) return;
+  try { mxMod ||= await import(MX_JS); } catch { return; }
+  let got = 0;
+  for (const t of todo.slice(0, 4)) {
+    tried[albumKey(t)] = now;
+    try {
+      const url = await mxMod.findCover(L.api, t.aa || t.artist, t.album, mxNorm); if (!url) continue;
+      const c = await L.api('/api/music/tracks/' + t.id + '/cover?album=1&from=' + encodeURIComponent(url), { method: 'POST' });
+      for (const n of c.tracks || []) { const i = S.tracks.findIndex((o) => o.id === n.id); if (i >= 0) S.tracks[i] = { ...S.tracks[i], ...n }; }
+      got++;
+    } catch { break; } // an older PC, or it went to sleep: next visit
+  }
+  try { localStorage.setItem('lair.music.cv', JSON.stringify(tried)); } catch { /* full */ }
+  if (got) { render(); paintNow(); }
+}
 function render() {
   if (!L || !visible()) return;
   const $ = L.$; const d = S.detail;
@@ -257,6 +297,8 @@ function render() {
   document.querySelectorAll('#music-seg .seg').forEach((b) => { const on = b.dataset.seg === S.seg; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); });
   const body = $('music-body'); const sub = $('music-sub');
 
+  $('music-add').hidden = $('music-add').hidden || S.seg === 'explore';
+  if (!d && S.seg === 'explore') return showExplore(body, sub);
   if (!S.loaded) { sub.textContent = ''; body.innerHTML = '<p class="ph-empty">Loading…</p>'; return; }
   const asleep = S.pcOn === false;
   const note = asleep ? `<div class="card notice m-note"><span class="tile-icon violet">${L.icon('moon')}</span><div class="notice-text"><strong>Your PC is asleep</strong><span>${S.saved.size ? 'Songs saved on this phone still play.' : 'Songs come back when it is on.'}</span></div><button class="btn" data-act="retry">Try again</button></div>` : '';
@@ -534,8 +576,9 @@ function paintNow() {
   const playing = !audio.paused || (wantPlay && audio.readyState < 3);
   const url = coverUrl(t);
   const pic = url ? `<img class="m-art" src="${L.esc(url)}" alt="">` : '';
-  if ($('pb-art').dataset.id !== t.id) { $('pb-art').dataset.id = t.id; $('pb-art').innerHTML = pic + L.icon('music'); $('np-art').innerHTML = pic + L.icon('music'); $('np-art').closest('.np').style.setProperty('--np-pic', url ? `url("${url.replace(/["\\]/g, '')}")` : 'none'); }
+  if ($('pb-art').dataset.id !== t.id) { $('pb-art').dataset.id = t.id; $('pb-art').innerHTML = pic + L.icon('music'); $('np-art').innerHTML = pic + L.icon('music') + (t.mo && S.pcOn ? '<video class="np-mo" muted loop playsinline preload="none" src="' + L.esc(L.PC + '/api/music/motion?k=' + t.mo + '&t=' + encodeURIComponent(S.pass)) + '"></video>' : ''); $('np-art').closest('.np').style.setProperty('--np-pic', url ? `url("${url.replace(/["\\]/g, '')}")` : 'none'); }
   $('np-art').closest('.np').classList.toggle('playing', playing); // Horizon: the cover sinks a little when paused
+  moPaint(playing);
   $('pb-title').textContent = $('np-title').textContent = t.title;
   $('pb-artist').textContent = $('np-artist').textContent = artistOf(t);
   const times = playsOf(t.id).n;
@@ -569,8 +612,15 @@ function markPlaying() {
   const i = S.shown.indexOf(id);
   if (i >= 0) document.querySelector(`#music-body [data-play="${i}"]`)?.closest('.item')?.classList.add('playing');
 }
-function openNow() { const el = L.$('now-playing'); el.classList.add('active'); el.setAttribute('aria-hidden', 'false'); paintTime(); }
-function closeNow() { const el = L.$('now-playing'); el.classList.remove('active'); el.setAttribute('aria-hidden', 'true'); }
+// A moving cover (19 Dec 2026, his ask): his own short clip beside an album's songs (cover.mp4) plays over the picture,
+// silent and looping, only while Now Playing is open and the song is playing; it is not loaded before that.
+function moPaint(playing) {
+  const v = L.$('np-art').querySelector('.np-mo'); if (!v) return;
+  const open = L.$('now-playing').classList.contains('active') && !document.hidden;
+  if (open && playing) { v.classList.add('on'); v.play().catch(() => v.classList.remove('on')); } else v.pause();
+}
+function openNow() { const el = L.$('now-playing'); el.classList.add('active'); el.setAttribute('aria-hidden', 'false'); paintTime(); moPaint(!audio.paused); }
+function closeNow() { const el = L.$('now-playing'); el.classList.remove('active'); el.setAttribute('aria-hidden', 'true'); moPaint(false); }
 
 // ---------- saving on this phone ----------
 function saveTracks(ids) {

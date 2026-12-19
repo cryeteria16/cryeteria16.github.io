@@ -2522,3 +2522,14 @@ body.standby-on .gl-world { display: none; }
 @media (max-width: 335px) { :root[data-glass] .tabbar :is(.tab, .start, .tray button, .gl-dot) { width: 32px; height: 32px; } :root[data-glass] .tabbar .ic, :root[data-glass] .tabbar svg { width: 18px; height: 18px; } }
 @media (max-width: 370px) { :root:not([data-glass]) .tabbar .start { font-size: 0; padding: 0 8px; min-width: 0; } :root:not([data-glass]) .tabbar .start svg { margin: 0; } }
 @media (max-width: 335px) { :root:not([data-glass]) .tabbar .start { padding: 0 4px; } :root:not([data-glass]) .tray button { width: 34px; } }
+
+/* Music Explore (19 Dec 2026): the same pieces as Watchables' Explore, with square covers */
+.ex-music .ex-art { aspect-ratio: 1; }
+.ex-music .ex-m { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.ex-music .ex-li-art { aspect-ratio: 1; }
+.ex-kinds { display: inline-flex; gap: 6px; margin-left: auto; }
+.ex-sheet-pic.sq { width: min(100%, 260px); aspect-ratio: 1; object-fit: cover; display: block; margin: 0 auto 10px; }
+#music-seg { overflow-x: auto; scrollbar-width: none; }
+/* a moving cover: his own clip over the picture, shown once it plays */
+.np-art .np-mo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .5s ease; pointer-events: none; }
+.np-art .np-mo.on { opacity: 1; }
