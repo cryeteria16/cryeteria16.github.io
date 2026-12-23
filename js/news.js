@@ -7,6 +7,7 @@
 // who: 'owner' for the owner's things only; area: one of photos/movies/music/documents/chat/files (or a list: any of them);
 // mouse: true for things only a computer has (not told to phones).
 const NEWS = [
+  { id: 'uploads-wait', date: '2026-12-23', title: 'Uploads wait for a lost connection', text: 'If the connection or the PC goes away while files are uploading, they wait and carry on by themselves. If it takes too long, one press on Try again sends the rest: no need to choose the files again.', go: 'vault' },
   { id: 'hand-offline', date: '2026-12-23', who: 'owner', title: 'Handwriting with no signal', text: 'Handwriting now opens and writes with no connection, even on a device where you never opened it before.', go: 'hand' },
   { id: 'bad-line', date: '2026-12-23', title: 'Better on a bad connection', text: 'On weak Wi-Fi or signal, pages try again by themselves and say what is wrong instead of loading for ever.', go: 'home' },
   { id: 'carries-on', date: '2026-12-23', area: ['movies', 'music', 'photos'], title: 'Films and songs carry on by themselves', text: 'If the connection drops for a moment, or your phone moves from Wi-Fi to mobile data, what you are playing waits and then goes on from the same second.', go: 'home' },

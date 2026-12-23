@@ -1680,7 +1680,7 @@ function renderQueue() {
   const total = uploads.length, done = uploads.filter(u => u.state === 'done').length, dup = uploads.filter(u => u.state === 'done' && u.duplicate).length;
   let size = 0, sent = 0;
   for (const u of uploads) { if (u.state === 'error') continue; size += u.file.size; sent += u.state === 'done' ? u.file.size : Math.min(u.sent, u.file.size); }
-  const pct = size ? Math.floor((sent / size) * 100) : 100;
+  const pct = size ? Math.floor((sent / size) * 100) : failed.length ? 0 : 100; // nothing sent and all failed: an empty bar, not a full one
   const now = uploads.find(u => u.state === 'sending' || u.state === 'retry');
   const title = busy ? `Uploading ${Math.min(total, done + failed.length + 1).toLocaleString()} of ${total.toLocaleString()}`
     : failed.length ? `${done.toLocaleString()} of ${total.toLocaleString()} uploaded` : total === 1 ? 'Uploaded' : `All ${total.toLocaleString()} uploaded`;
@@ -1688,23 +1688,37 @@ function renderQueue() {
     : failed.length ? `${failed.length} could not be uploaded` : dup ? `${dup.toLocaleString()} ${dup === 1 ? 'was' : 'were'} already there` : '';
   const errs = failed.slice(0, 3).map(u => `<li><b>${esc(u.file.name)}</b> ${esc(u.error || 'Upload failed')}</li>`).join('')
     + (failed.length > 3 ? `<li>and ${failed.length - 3} more</li>` : '');
+  const again = !busy && failed.some(u => !u.fatal); // the files are still in hand: one press sends them again
   box.innerHTML = `<div class="up-row ${busy ? 'sending' : failed.length ? 'error' : 'done'}">
     <div class="up-text"><span class="up-name">${title}</span><span>${busy ? `${pct}%${upPace(sent, size, busy)}` : ''}${!busy && failed.length ? '<button class="up-close" type="button" aria-label="Close">×</button>' : ''}</span></div>
     ${sub ? `<div class="up-cur">${esc(sub)}</div>` : ''}
     <div class="bar"><div class="bar-fill" style="width:${pct}%"></div></div>
-    ${errs ? `<ul class="up-errs">${errs}</ul>` : ''}</div>`;
+    ${errs ? `<ul class="up-errs">${errs}</ul>` : ''}${again ? '<button class="pill-btn up-again" type="button">Try again</button>' : ''}</div>`;
+  box.querySelector('.up-again')?.addEventListener('click', () => { for (const u of uploads) if (u.state === 'error' && !u.fatal) { u.state = 'waiting'; u.sent = 0; u.error = ''; } renderQueue(); runUploads(); });
   box.querySelector('.up-close')?.addEventListener('click', () => { for (let i = uploads.length - 1; i >= 0; i--) if (uploads[i].state === 'error' || uploads[i].state === 'done') uploads.splice(i, 1); renderQueue(); });
 }
+// Uploads cut off half-way (23 Dec 2026, found while checking). The PC restarting itself for an update answered "not now" for
+// a minute or two, and every file left in the queue failed at once; now the queue waits (about twenty minutes at most) and
+// carries on by itself. When it does give up, the files not sent keep their place and "Try again" sends them, instead of
+// each having to be chosen again. A piece that hangs on a dead line is given up after ten minutes, and the screen stays on
+// while files are going, so a phone does not doze off in the middle.
+let upLock = null;
+const upAwake = async (on) => {
+  try { if (on && !upLock && document.visibilityState === 'visible') { upLock = await navigator.wakeLock?.request('screen'); upLock?.addEventListener('release', () => { upLock = null; }); } else if (!on && upLock) { const l = upLock; upLock = null; await l.release(); } } catch { /* not on this browser */ }
+};
+document.addEventListener('visibilitychange', () => { if (uploading) upAwake(true); });
+addEventListener('beforeunload', (e) => { if (uploading) { e.preventDefault(); e.returnValue = ''; } });
 async function runUploads() {
-  if (uploading) return; uploading = true;
+  if (uploading) return; uploading = true; upAwake(true);
   let next;
   while ((next = uploads.find(u => u.state === 'waiting'))) {
     await uploadOne(next);
+    if (next.state === 'error' && !next.fatal) for (const u of uploads) if (u.state === 'waiting') { u.state = 'error'; u.error = next.error; u.fatal = false; } // the line or the PC is gone: the rest wait for "Try again"
     renderQueue();
     if (next.state === 'done' && next.dir === drivePath) loadDrive();
     if (next.state === 'done' && next.dir === 'Movies' && videos) loadVideos();
   }
-  uploading = false;
+  uploading = false; upAwake(false);
   if (uploads.some(u => u.folder && u.state === 'done') && current === 'vault') loadDrive(drivePath); // a folder went up: show it
   backupFinished();
   setTimeout(renderQueue, 4200);
@@ -1715,31 +1729,36 @@ async function uploadOne(u) {
   const id = saved?.id || newId();
   const name = safeName(u.file.name);
   store.set(key, { id, dir: u.dir, name, size: u.file.size });
-  u.state = 'sending'; renderQueue();
+  u.state = 'sending'; u.error = ''; u.fatal = false; renderQueue();
   try {
-    if (saved) u.sent = (await api(`/api/drive/upload-status?id=${id}`)).received || 0;
-    let tries = 0;
+    let tries = 0; let said = 0; let ask = !!saved; // ask the PC how much of this file it has before sending (again)
     while (true) {
-      const end = Math.min(u.sent + CHUNK, u.file.size);
-      const qs = `id=${id}&dir=${encodeURIComponent(u.dir)}&name=${encodeURIComponent(name)}&size=${u.file.size}&offset=${u.sent}${u.dir === BACKUP ? `&backup=1&taken=${u.file.lastModified || ''}` : ''}`;
       try {
-        const res = await fetchWithAuth(`${upBase}/api/drive/upload?${qs}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: u.file.slice(u.sent, end) });
+        if (ask) { const st = await api(`/api/drive/upload-status?id=${id}`); ask = false; u.sent = st.received || 0; if (st.done) break; } // it all arrived; only the answer was lost
+        const end = Math.min(u.sent + CHUNK, u.file.size);
+        const qs = `id=${id}&dir=${encodeURIComponent(u.dir)}&name=${encodeURIComponent(name)}&size=${u.file.size}&offset=${u.sent}${u.dir === BACKUP ? `&backup=1&taken=${u.file.lastModified || ''}` : ''}`;
+        const res = await fetchWithAuth(`${upBase}/api/drive/upload?${qs}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: u.file.slice(u.sent, end), signal: AbortSignal.timeout(600_000) });
         const data = await res.json().catch(() => ({}));
         if (res.status === 409 && typeof data.received === 'number') { u.sent = data.received; continue; }
+        // the PC itself saying "not now" (busy, or a file Windows is holding): tried a few more times, then left for "Try again"
+        if (res.status >= 500 || res.status === 408 || res.status === 429) { if (++said > 4) throw Object.assign(new Error(data.error || plainStatus(res.status, true)), { said: true }); throw new TypeError('not now'); }
         if (!res.ok) throw Object.assign(new Error(data.error || plainStatus(res.status, true)), { fatal: true });
         u.sent = data.received; tries = 0; u.state = 'sending'; renderQueue();
         if (data.done) { u.duplicate = !!data.duplicate; break; }
       } catch (e) {
-        if (e.fatal || ++tries > 6) throw e;
+        if (e.fatal || e.said || ++tries > 40) throw e;
         if (upBase !== TUNNEL_URL) { upBase = TUNNEL_URL; tries = 0; } // the fast lane dropped (left home): carry on over the internet
         u.state = 'retry'; renderQueue();
-        await new Promise(r => setTimeout(r, Math.min(30000, 1500 * 2 ** tries)));
-        try { u.sent = (await api(`/api/drive/upload-status?id=${id}`)).received || 0; } catch {}
+        const pause = Math.min(30000, 1500 * 2 ** Math.min(tries, 5));
+        if (navigator.onLine === false) await new Promise((r) => { const go = () => { removeEventListener('online', go); clearTimeout(t); r(); }; const t = setTimeout(go, 120_000); addEventListener('online', go); });
+        else await new Promise(r => setTimeout(r, pause));
+        ask = true;
       }
     }
     u.state = 'done'; u.doneAt = Date.now(); store.del(key);
   } catch (e) {
-    u.state = 'error'; u.error = e instanceof TypeError ? (noNet() ? 'No internet connection. Choose the file again to carry on.' : 'Your PC stopped answering. Choose the file again to carry on.') : (e.message || 'Not sent. Choose the file again.');
+    u.state = 'error'; u.fatal = !!e.fatal;
+    u.error = e.fatal || e.said ? (e.message || 'Not sent.') : noNet() ? 'No internet connection.' : 'Your PC stopped answering.';
     if (e.fatal) store.del(key);
   }
 }
@@ -3207,7 +3226,7 @@ function openStandby() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=56';
+const NEWS_JS = './news.js?v=57';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond

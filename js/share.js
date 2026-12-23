@@ -140,7 +140,9 @@
           const url = `${base}/upload?${q(`u=${u}&name=${encodeURIComponent(name)}&size=${f.size}&offset=${offset}`)}`;
           let r;
           try { r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f.slice(offset, offset + CHUNK) }); }
-          catch { if (++tries > 6) throw new Error('Lost the connection. Try this file again.'); await new Promise((ok) => setTimeout(ok, 1500 * tries)); continue; }
+          catch { r = null; }
+          // no answer, or the computer saying "not now" (it may be restarting): wait and send that piece again, for about four minutes
+          if (!r || r.status >= 500 || r.status === 408 || r.status === 429) { if (++tries > 20) throw new Error(r ? 'Not sent: the computer could not take it just now. Choose this file again in a minute.' : 'Lost the connection. Try this file again.'); note.textContent = `${size(f.size)} · reconnecting…`; await new Promise((ok) => setTimeout(ok, Math.min(15000, 1500 * tries))); continue; }
           const d = await r.json().catch(() => ({}));
           if (r.status === 409 && Number.isFinite(d.received)) { offset = d.received; continue; }
           if (!r.ok) throw new Error(d.error || (r.status === 413 || r.status === 507 ? 'No room left for this file.' : r.status === 404 ? 'This link has run out. Ask for a new one.' : 'Not sent: the computer could not take it just now. Choose this file again in a minute.'));

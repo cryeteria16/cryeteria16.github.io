@@ -264,7 +264,7 @@ async function sendOne(j) {
   const qsBase = `id=${id}&name=${encodeURIComponent(f.name)}&size=${f.size}&modified=${f.lastModified || 0}&phone=${encodeURIComponent(phone)}&folder=${encodeURIComponent(j.folder)}`;
   let fails = 0; let damaged = 0;
   try {
-    if (saved) j.sent = (await pc(`/api/backup/status?id=${id}`)).received || 0;
+    if (saved) { try { j.sent = (await pc(`/api/backup/status?id=${id}`)).received || 0; } catch { j.sent = 0; } } // the PC not answering this once is no reason to give the file up: the loop below waits for it
     while (true) {
       if (stopped) { j.state = 'waiting'; return; }
       if (!navigator.onLine) { j.state = 'retry'; render(); await waitOnline(); j.state = 'sending'; }
