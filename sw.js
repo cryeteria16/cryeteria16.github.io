@@ -64,7 +64,16 @@ self.addEventListener('message', (event) => {
   if (!Array.isArray(keep)) return;
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL);
-    for (const item of new Set(keep)) {
+    // A script names the scripts it loads later ('./hand.js?v=2'): those are kept too, so a page that was never opened
+    // on this device still opens with no signal (23 Dec 2026: Handwriting and the Control room did not).
+    const todo = [...new Set(keep)]; const seen = new Set(todo);
+    const follow = async (res, url) => {
+      if (!/^\/js\/[\w-]+\.js$/.test(url.pathname)) return;
+      const text = await res.text().catch(() => '');
+      for (const m of text.matchAll(/['"`](\.\/[\w-]+\.js\?v=\d+)['"`]/g)) { const next = new URL(m[1], url).href; if (!seen.has(next) && seen.size < 200) { seen.add(next); todo.push(next); } }
+    };
+    for (let i = 0; i < todo.length; i++) {
+      const item = todo[i];
       try {
         const url = new URL(item, self.location.origin);
         if (url.origin !== self.location.origin || !SHELL_PATHS.test(url.pathname)) continue;
@@ -72,9 +81,9 @@ self.addEventListener('message', (event) => {
         const kept = await cache.match(key);
         // pages have no ?v=, so a kept one is asked for again after half a day; everything else is kept until its ?v= changes
         const old = kept && PAGES.test(url.pathname) && Date.now() - (Date.parse(kept.headers.get('date') || '') || 0) > 432e5;
-        if (kept && !old) { if (/^\/pdf/.test(url.pathname)) keepLibs(kept); continue; }
+        if (kept && !old) { if (/^\/pdf/.test(url.pathname)) keepLibs(kept); else await follow(kept, url); continue; }
         const res = await fetch(url.href, { cache: 'no-cache' });
-        if (res.ok && !res.redirected) { if (/^\/pdf/.test(url.pathname)) keepLibs(res.clone()); await cache.put(key, res); await keepOne(cache, key); }
+        if (res.ok && !res.redirected) { if (/^\/pdf/.test(url.pathname)) keepLibs(res.clone()); else await follow(res.clone(), url); await cache.put(key, res); await keepOne(cache, key); }
       } catch { /* try again on the next visit */ }
     }
   })());
