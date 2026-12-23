@@ -217,6 +217,23 @@ else {
   wake();
 }
 
+// Light on the glass (23 Dec 2026): with a mouse, the panel under it catches a soft light (css/glass.css paints it from
+// --mx and --my). One panel at a time and only those two numbers change, at most once a frame. Never on touch screens.
+if (mouse.matches && !calm) {
+  let lit = null, mx = 0, my = 0, due = false;
+  const dark = () => { if (lit) { lit.style.removeProperty('--mx'); lit.style.removeProperty('--my'); lit = null; } };
+  const light = () => { due = false; if (!lit) return; const r = lit.getBoundingClientRect(); lit.style.setProperty('--mx', `${Math.round(mx - r.left)}px`); lit.style.setProperty('--my', `${Math.round(my - r.top)}px`); };
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || !root.hasAttribute('data-velvet')) return;
+    const p = e.target instanceof Element ? e.target.closest('.card, .group, .pc-jobs') : null;
+    if (p !== lit) { dark(); lit = p; }
+    if (!lit) return;
+    mx = e.clientX; my = e.clientY;
+    if (!due) { due = true; requestAnimationFrame(light); }
+  }, { passive: true });
+  root.addEventListener('pointerleave', dark);
+}
+
 /* ---------------- 4. ticks ---------------- */
 let tickAt = 0, sw = null;
 function tick() {

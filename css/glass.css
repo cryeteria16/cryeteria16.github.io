@@ -311,3 +311,52 @@
 .pl-pick canvas { display: block; width: 100%; aspect-ratio: 8 / 5; border-radius: 13px; }
 .pl-pick button.on { border-color: var(--vv-soft, #a98bff); box-shadow: 0 0 0 1px var(--vv-soft, #a98bff); }
 @media (min-width: 900px) { .set-body .pl-pick { grid-template-columns: repeat(4, 1fr); } }
+
+/* ---------- finish: light, depth and material (23 Dec 2026: the owner asked for more ambience and a more premium feel) ----------
+   Everything here is still: nothing animates on its own and nothing is blurred, so it costs a phone nothing.
+   1. The room has air: its corners fall away into shade and a haze lies on the horizon, so the lines read as distance.
+   2. Glass is lit from above: a bright top edge, a darker bottom edge, a close shadow and a far one.
+   3. With a mouse, the panel under it catches a soft light (js/glass.js moves it: one panel at a time, two numbers).
+   4. At night the glass has a fine grain (one small picture, tiled), so large dark panels are not flat.
+   5. The dock settles in when it appears, and what lies behind an open sheet falls into deeper shade.
+   Velvet only: The Lair, Settings and Phone backup. */
+@property --mx { syntax: '<length>'; inherits: false; initial-value: -900px; }
+@property --my { syntax: '<length>'; inherits: false; initial-value: -900px; }
+:root[data-glass][data-velvet] {
+  --glass-shadow: 0 1px 1px rgba(0, 0, 0, .42), 0 10px 22px rgba(0, 0, 0, .3), 0 30px 64px -20px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .09), inset 0 -1px 0 rgba(0, 0, 0, .34);
+  --glass-shine: linear-gradient(180deg, rgba(255, 255, 255, .075), rgba(255, 255, 255, .012) 34%, rgba(255, 255, 255, 0) 60%);
+  --glint: rgba(196, 184, 255, .075);
+  --grain: url(data:image/png;base64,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);
+}
+:root[data-glass][data-velvet][data-light="day"] {
+  --glass-shadow: 0 1px 1px rgba(17, 17, 20, .05), 0 8px 20px rgba(17, 17, 20, .07), 0 28px 60px -22px rgba(17, 17, 20, .24), inset 0 1px 0 #fff, inset 0 -1px 0 rgba(17, 17, 20, .04);
+  --glass-shine: linear-gradient(180deg, rgba(255, 255, 255, .7), rgba(255, 255, 255, 0) 42%);
+  --glint: rgba(124, 77, 255, .05);
+  --grain: none;
+}
+@media (max-width: 640px) {                                         /* phones: fewer shadow layers to draw while scrolling */
+  :root[data-glass][data-velvet] { --glass-shadow: 0 1px 1px rgba(0, 0, 0, .4), 0 12px 28px rgba(0, 0, 0, .36), inset 0 1px 0 rgba(255, 255, 255, .09); }
+  :root[data-glass][data-velvet][data-light="day"] { --glass-shadow: 0 1px 1px rgba(17, 17, 20, .05), 0 12px 28px rgba(17, 17, 20, .11), inset 0 1px 0 #fff; }
+}
+:root[data-glass]:where([data-velvet]) :is(.card, .group, .signin-card, .upload-queue, .pc-jobs) {
+  background-image: radial-gradient(520px circle at var(--mx, -900px) var(--my, -900px), var(--glint), rgba(255, 255, 255, 0) 64%), var(--grain), var(--glass-shine);
+  background-size: auto, 64px 64px, auto;
+}
+:root[data-glass][data-velvet]:not([data-light="day"]) body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+:root[data-glass][data-velvet] .clock { font-variant-numeric: tabular-nums; }
+/* the room */
+:root[data-glass][data-velvet] .gl-world::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(115% 85% at 50% 40%, rgba(0, 0, 0, 0) 34%, rgba(0, 0, 0, .62) 100%); }
+:root[data-glass][data-velvet][data-light="day"] .gl-world::after { background: radial-gradient(115% 85% at 50% 40%, rgba(243, 241, 234, 0) 45%, rgba(84, 74, 58, .13) 100%); }
+:root[data-glass][data-velvet] .gl-glow::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 380px; margin-top: -190px; pointer-events: none;
+  background: linear-gradient(180deg, rgba(150, 140, 190, 0), rgba(150, 140, 190, .1) 34%, rgba(170, 160, 210, .3) 50%, rgba(150, 140, 190, .1) 66%, rgba(150, 140, 190, 0));
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 24%, #000 76%, transparent); mask-image: linear-gradient(90deg, transparent, #000 24%, #000 76%, transparent); }
+:root[data-glass][data-velvet][data-light="day"] .gl-glow::after { background: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .35) 38%, rgba(255, 255, 255, .75) 50%, rgba(255, 255, 255, .35) 62%, rgba(255, 255, 255, 0)); }
+/* behind an open sheet */
+:root[data-glass][data-velvet] .overlay { background: radial-gradient(120% 120% at 50% 50%, rgba(0, 0, 0, .42), rgba(0, 0, 0, .7)); }
+:root[data-glass][data-velvet][data-light="day"] .overlay { background: radial-gradient(120% 120% at 50% 50%, rgba(17, 17, 20, .2), rgba(17, 17, 20, .4)); }
+/* the dock */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-glass][data-velvet] .tabbar { animation: gl-dock-in .65s var(--spring) .1s backwards; }
+}
+@keyframes gl-dock-in { from { opacity: 0; translate: 0 26px; } }

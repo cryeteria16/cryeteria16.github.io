@@ -374,7 +374,18 @@ async function loadPeople() {
     meta.append(name, what);
     const ed = document.createElement('button'); ed.className = 'edit'; ed.textContent = 'Change';
     ed.addEventListener('click', () => openPersonForm(p));
-    row.append(meta, ed); box.appendChild(row);
+    // See as (23 Dec 2026): The Lair as this person gets it, in a tab of its own (js/lookas.js takes it from there)
+    const see = document.createElement('button'); see.className = 'edit'; see.textContent = 'See as';
+    see.title = `Open The Lair as ${p.name} sees it`;
+    see.style.cssText = 'margin-left:auto;flex:none;white-space:nowrap'; ed.style.cssText = 'flex:none;white-space:nowrap'; // the two sit together at the end of the row
+    see.addEventListener('click', () => {
+      try { localStorage.setItem('lair.look', JSON.stringify({ id: p.id, who: p, at: Date.now() })); } catch { return toast('This browser would not allow that.'); }
+      const url = `/lair?as=${encodeURIComponent(p.id)}`;
+      const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; // installed on a phone: no tabs there
+      const w = app ? null : window.open(url, '_blank');
+      if (!w) (window.top || window).location.href = url;
+    });
+    row.append(meta, see, ed); box.appendChild(row);
   });
 }
 // Hidden in Watchables (19 Dec 2026): shows and films one person never sees. Kept by

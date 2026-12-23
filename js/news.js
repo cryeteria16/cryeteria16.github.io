@@ -7,6 +7,8 @@
 // who: 'owner' for the owner's things only; area: one of photos/movies/music/documents/chat/files (or a list: any of them);
 // mouse: true for things only a computer has (not told to phones).
 const NEWS = [
+  { id: 'see-as', date: '2026-12-23', who: 'owner', title: 'See The Lair as one of your people', text: 'Settings › People now has “See as” beside each person. It opens The Lair exactly as they get it: their pages, their folders, and none of the titles you hid from them. Nothing can be changed from that view.', href: '/admin#people' },
+  { id: 'finish-light', date: '2026-12-23', title: 'More depth and light in Horizon', text: 'The room has haze on its horizon and falls away into shade at the edges. The glass is lit from above, has a fine grain at night, and with a mouse the panel under it catches a soft light.', go: 'home' },
   { id: 'uploads-wait', date: '2026-12-23', title: 'Uploads wait for a lost connection', text: 'If the connection or the PC goes away while files are uploading, they wait and carry on by themselves. If it takes too long, one press on Try again sends the rest: no need to choose the files again.', go: 'vault' },
   { id: 'hand-offline', date: '2026-12-23', who: 'owner', title: 'Handwriting with no signal', text: 'Handwriting now opens and writes with no connection, even on a device where you never opened it before.', go: 'hand' },
   { id: 'bad-line', date: '2026-12-23', title: 'Better on a bad connection', text: 'On weak Wi-Fi or signal, pages try again by themselves and say what is wrong instead of loading for ever.', go: 'home' },
@@ -164,5 +166,6 @@ function markSeen(items) {
 function openItem(n) {
   if (!n) return;
   if (n.run === 'standby') L.openStandby();
+  else if (n.href) location.href = n.href;
   else if (n.go) L.openView(n.go);
 }
