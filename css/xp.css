@@ -1,0 +1,40 @@
+/* The other two Windows XP colours, olive green and silver (22 Dec 2026). Classic by day only: the night look is
+   black whichever is chosen. The names are the ones css/desktop.css, lair.css and admin.css already use, so one file does
+   for every page; js/xp.js loads it and sets data-xp on <html>. White words must stay readable on every bar here. */
+:root[data-xp="olive"]:not([data-light="night"]) {
+  --winedge: #7d8d4e; --titletext: #fff; --titleshadow: #48551f;
+  --title: linear-gradient(180deg, #a9b87c 0%, #b9c78f 7%, #82924f 18%, #6f7f41 55%, #647338 90%, #586730 100%);
+  --btnedge: #4a5c1c; --field: #a4b06f; --ring: #b8c58c;
+  --tbtn: linear-gradient(180deg, #a5b571, #6d7d3f);
+  --sel: #69793a; --seltext: #fff; --hover: #eff2e0; --link: #4f6015; --headink: #4f6015;
+  --bar: linear-gradient(180deg, #8c9d5e 0%, #b0bf85 5%, #788948 12%, #6c7c40 85%, #54622c 100%);
+  --start: linear-gradient(180deg, #f0a878 0%, #dc7a42 9%, #cb632b 50%, #b4531f 86%, #7d3712 100%); --startedge: #7d3712;
+  --tray: linear-gradient(180deg, #a3b271 0%, #bccb92 6%, #82924f 14%, #728248 85%, #5f6d33 100%); --trayedge: #56642d;
+  --task: linear-gradient(180deg, #96a766, #728245); --taskon: linear-gradient(180deg, #55632b, #66753a);
+}
+:root[data-xp="silver"]:not([data-light="night"]) {
+  --winedge: #7e809b; --titletext: #fff; --titleshadow: #41425a;
+  --title: linear-gradient(180deg, #b3b5ca 0%, #c9cada 7%, #878aa4 18%, #71738e 55%, #666883 90%, #55566e 100%);
+  --face: #e3e2ea; --line: #bfbecb; --soft: #62616d;
+  --btn: linear-gradient(180deg, #fff 0%, #f0eff5 80%, #cfcedb 100%); --btnedge: #5d5e78; --field: #a2a3b8; --ring: #bfc0d3;
+  --tabface: linear-gradient(180deg, #fff, #efeef4);
+  --tbtn: linear-gradient(180deg, #a7a9c0, #6b6d88); --tbedge: #fff;
+  --sel: #62647f; --seltext: #fff; --hover: #eeeef5; --link: #40427a; --headink: #41435f;
+  --bar: linear-gradient(180deg, #9a9cb4 0%, #c0c1d2 5%, #8587a0 12%, #75778f 85%, #54566c 100%);
+  --tray: linear-gradient(180deg, #abadc3 0%, #c8c9d9 6%, #888aa2 14%, #747690 85%, #5e6077 100%); --trayedge: #565870;
+  --task: linear-gradient(180deg, #a0a2ba, #777993); --taskon: linear-gradient(180deg, #55576e, #666880);
+}
+:root[data-xp="olive"]:not([data-light="night"]) .tb.tb-blue { background: linear-gradient(180deg, #c3cf9e, #8b9b58 45%, #6d7d3f); }
+:root[data-xp="silver"]:not([data-light="night"]) .tb.tb-blue { background: linear-gradient(180deg, #cfd0de, #8f91aa 45%, #6f718b); }
+
+/* picking one: a small window in each colour (Settings, Search › Window colours, and the homepage's Properties) */
+.xpc { display: flex; flex-wrap: wrap; gap: 8px; }
+.xpc-b { flex: 1 1 88px; max-width: 150px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 6px; border: 1px solid transparent; border-radius: 2px; background: none; color: inherit; font: 13px/1.2 var(--ui); cursor: pointer; }
+.xpc-b:hover { border-color: var(--line); }
+.xpc-b[aria-pressed="true"] { border-color: var(--sel); box-shadow: inset 0 0 0 1px var(--sel); font-weight: 700; }
+.xpc-w { display: block; width: 72px; height: 46px; border: 2px solid; border-top: 0; border-radius: 5px 5px 0 0; background: #f4f2e8; position: relative; overflow: hidden; }
+.xpc-w i { display: block; height: 13px; margin: 0 -2px; }
+.xpc-w b { position: absolute; left: 6px; right: 22px; top: 21px; height: 4px; background: #c9c5b0; box-shadow: 0 8px 0 #c9c5b0; }
+.xpc-blue { border-color: #0b4fd0; } .xpc-blue i { background: linear-gradient(180deg, #4b97f7, #0f55d0 55%, #083c9e); }
+.xpc-olive { border-color: #7d8d4e; } .xpc-olive i { background: linear-gradient(180deg, #b9c78f, #7a8a4a 55%, #586730); }
+.xpc-silver { border-color: #7e809b; background: #eeedf3; } .xpc-silver i { background: linear-gradient(180deg, #c9cada, #767893 55%, #55566e); }

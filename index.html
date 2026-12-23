@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en" data-light="day">
+<head>
+<script>/* always the secure address: sign-in only works on https */if(location.protocol==='http:'&&!/^(localhost|127\.|\[::1\])/.test(location.hostname))location.replace('https:'+location.href.slice(5));</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#245bcb">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script src="/js/icon.js?v=2"></script>
+<link rel="manifest" href="/manifest-home.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="IbadOS">
+<meta name="description" content="Ibad Hasan — visuals and archive. Exploring depth and digital spaces.">
+<link rel="canonical" href="https://ibadhasan.com/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ibadhasan.com/">
+<meta property="og:title" content="Ibad Hasan — IbadOS">
+<meta property="og:description" content="Exploring depth and digital spaces.">
+<meta property="og:site_name" content="IbadOS">
+<meta property="og:locale" content="en_GB">
+<meta property="og:image" content="https://ibadhasan.com/img/preview.jpg">
+<meta property="og:image:secure_url" content="https://ibadhasan.com/img/preview.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Ibad's website: an early-2000s computer desktop with a film photo of a canal in Kleve as wallpaper and a Welcome.txt window open.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Ibad Hasan — IbadOS">
+<meta name="twitter:description" content="Exploring depth and digital spaces.">
+<meta name="twitter:image" content="https://ibadhasan.com/img/preview.jpg">
+<meta name="twitter:image:alt" content="Ibad's website: an early-2000s computer desktop with a film photo of a canal in Kleve as wallpaper.">
+<title>Ibad Hasan — IbadOS</title>
+<script>
+// Two looks: Classic (this page, the default) and Horizon (horizon.html). A visitor who switched to Horizon gets it again here;
+// ?look=horizon opens it once, ?look=classic comes back for good.
+(function () {
+  try {
+    var look = new URLSearchParams(location.search).get('look');
+    var mine = localStorage.getItem('os.look');            // this visitor's own pick, if they switched
+    var site = localStorage.getItem('os.look.default');    // the default from Settings, as last seen here
+    if (look === 'classic') localStorage.setItem('os.look', 'classic');
+    else if (look === 'horizon' || mine === 'horizon' || (!mine && site === 'horizon')) {
+      if (look !== 'horizon' && mine !== 'horizon') sessionStorage.setItem('os.look.auto', '1'); // sent by the default: Horizon checks it is still the default
+      location.replace('/horizon' + location.search);
+    }
+  } catch (e) {}
+})();
+</script>
+<link rel="preconnect" href="https://api.ibadhasan.com" crossorigin>
+<link rel="stylesheet" href="css/desktop.css?v=26">
+<script src="/js/xp.js?v=1"></script>
+</head>
+<body>
+<noscript><div class="nojs"><p><b>Ibad Hasan</b><br>This site is built like a little desktop computer and needs JavaScript switched on to start.</p></div></noscript>
+
+<!-- Switching on -->
+<div class="boot" id="boot" role="button" tabindex="0" aria-label="Start IbadOS">
+  <div>
+    <div class="logo"><span id="boot-icon"></span><h1>Ibad<span>OS</span></h1></div>
+    <p class="edition">Home Edition</p>
+    <p class="go" id="boot-go">Click anywhere to start</p>
+    <div class="load" id="boot-load" hidden><i></i></div>
+  </div>
+</div>
+
+<!-- The desktop: a film photo as wallpaper, icons, windows -->
+<main class="desktop" id="desktop" aria-label="Ibad Hasan's desktop">
+  <div class="wall" aria-hidden="true"></div>
+  <div class="night" aria-hidden="true"><div class="stars" id="stars"></div></div>
+
+  <button class="bulb" id="bulb" type="button" aria-label="Switch between day and night" aria-pressed="false">
+    <span class="cord"></span>
+    <svg viewBox="0 0 60 92" aria-hidden="true">
+      <rect x="22" y="0" width="16" height="19" rx="3" fill="#3b2a1c"/>
+      <path class="bulb-glass" d="M30 19c-18 2-26 22-16 38 6 9 8 13 8 19h16c0-6 2-10 8-19 10-16 2-36-16-38z"/>
+      <path class="filament" d="M24 62c0-12 3-16 6-22 3 6 6 10 6 22" fill="none" stroke-width="1.6"/>
+    </svg>
+    <span class="bulb-halo"></span>
+  </button>
+
+  <div class="icons" id="icons"></div>
+  <div id="windows"></div>
+</main>
+
+<nav class="startmenu" id="startmenu" hidden aria-label="Start menu">
+  <header><span id="start-face"></span><div><b>Guest</b><small>visiting IbadOS</small></div></header>
+  <div id="startlist"></div>
+  <footer><button class="restart" id="lineup" type="button"><i>▦</i>Line up icons</button><button class="restart" id="restart" type="button"><i>↻</i>Restart</button></footer>
+</nav>
+
+<footer class="taskbar" aria-label="Taskbar">
+  <button class="start" id="start" type="button" aria-expanded="false"><span id="start-icon"></span>start</button>
+  <div class="tasks" id="tasks"></div>
+  <div class="tray">
+    <button id="lamp" type="button" aria-label="Switch between day and night"></button>
+    <span id="clock">00:00</span>
+  </div>
+</footer>
+
+<div class="crt" aria-hidden="true"></div>
+<script type="module" src="js/desktop.js?v=29"></script>
+</body>
+</html>

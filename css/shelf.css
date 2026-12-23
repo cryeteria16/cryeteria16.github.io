@@ -1,0 +1,55 @@
+/* The record shelf in Music › Albums (js/music-shelf.js, 22 Dec 2026). Horizon only; loaded with it. Only transforms move. */
+.ms { position: relative; margin: 2px 0 18px; } /* no box around it: rounded corners over moving 3D covers cost a phone half its frames */
+.ms:not(.ms-full) { contain: layout style; } .ms-foot { contain: layout; }
+#ms-slot ~ .albums { will-change: transform; } /* a picture of its own, so the moving records above do not make the browser sort it again every frame */
+#ms-slot ~ .albums .album { content-visibility: auto; contain-intrinsic-size: auto 230px; } /* the grid under the shelf: only what is on screen is drawn, or every turn of the shelf waited for all of it */
+.ms-glow { display: none; }
+.ms-stage { position: relative; height: 262px; overflow: hidden; touch-action: pan-y; cursor: grab; outline-offset: -4px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.ms-stage:active { cursor: grabbing; }
+.ms-cam { position: absolute; left: 50%; top: 52%; width: 0; height: 0; transform-style: preserve-3d; }
+.ms-rec { position: absolute; left: calc(var(--w) / -2); top: calc(var(--w) / -2); width: var(--w); height: var(--w); transform-style: preserve-3d; will-change: transform; }
+.ms-cover { position: absolute; inset: 0; border-radius: 3px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: linear-gradient(150deg, hsl(var(--h) 30% 38%), hsl(var(--h) 34% 18%)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
+.ms-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s; pointer-events: none; }
+.ms-rec.ok .ms-cover img { opacity: 1; }
+.ms-cover span { position: absolute; inset: 12% 10%; color: #fff; font: 600 calc(var(--w) * .09)/1.2 var(--ui); overflow: hidden; }
+.ms-rec.ok .ms-cover span { visibility: hidden; }
+/* the spine: a strip of the cover's own edge, darkened, with the name along it. On the left edge of records to the left, the right edge of those to the right */
+.ms-spine { position: absolute; top: 0; left: 0; width: var(--t); height: 100%; transform-origin: 0 50%; transform: translateX(calc(var(--t) * -0)) rotateY(-90deg) translateX(calc(var(--t) * -1)); background: hsl(var(--h) 30% 22%) left center / auto 100% no-repeat; box-shadow: inset 1px 0 0 rgba(255, 255, 255, .16), inset -1px 0 0 rgba(0, 0, 0, .4); display: flex; align-items: center; justify-content: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.ms-rec.r .ms-spine { left: 100%; transform: rotateY(90deg); background-position: right center; }
+.ms-spine span { writing-mode: vertical-rl; max-height: 92%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: rgba(255, 255, 255, .92); font: 600 calc(var(--t) * .56)/1 var(--ui); letter-spacing: .02em; }
+/* the record itself, behind the cover */
+.ms-disc { position: absolute; inset: 3%; border-radius: 50%; transform: translate3d(0, 0, -1px); transition: transform .6s cubic-bezier(.2, .8, .2, 1);
+  background: radial-gradient(circle at 50% 50%, transparent 0 17%, #0b0b0d 17.5% 18.5%, transparent 19%), repeating-radial-gradient(circle at 50% 50%, #101013 0 1.2px, #1b1b20 1.2px 2.6px); box-shadow: 0 0 0 1px rgba(255, 255, 255, .1); }
+.ms-disc::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 20deg, transparent 0 8%, rgba(255, 255, 255, .13) 13%, transparent 19% 58%, rgba(255, 255, 255, .1) 63%, transparent 69%); }
+.ms-disc i { position: absolute; inset: 33%; border-radius: 50%; background: hsl(var(--h) 40% 40%) center / cover; box-shadow: 0 0 0 1px rgba(0, 0, 0, .5); }
+.ms-disc i::after { content: ""; position: absolute; inset: 44%; border-radius: 50%; background: #000; }
+.ms-rec.out .ms-cover { transform: translate3d(-17%, 0, 0); }
+.ms-rec.out .ms-spine { visibility: hidden; }
+.ms-rec.out .ms-disc { transform: translate3d(29%, 0, -1px) rotate(150deg); }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) { .ms.playing .ms-rec.out .ms-disc i { animation: ms-turn 3.6s linear infinite; } } /* the label turns while it plays, on computers only */
+@keyframes ms-turn { to { transform: rotate(360deg); } }
+.ms-foot { position: relative; display: flex; align-items: center; gap: 10px; padding: 4px 14px 14px 18px; }
+.ms-words { flex: 1; min-width: 0; text-align: left; }
+.ms-words :is(b, span) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ms-words b { font: 650 17px/1.3 var(--ui); color: var(--ink); } .ms-words span { color: var(--soft); font-size: 13.5px; }
+.ms-btns { display: flex; align-items: center; gap: 8px; }
+.ms-btns .round.on { background: var(--vv, #6a3fd6); color: #fff; }
+.ms-range, .ms-x { display: none; }
+/* the whole screen */
+body.ms-on, html:has(body.ms-on) { overflow: hidden; }
+body.ms-on .gl-world { display: none; }
+.ms-full { position: fixed; inset: 0; z-index: 55; margin: 0; border: 0; border-radius: 0; display: flex; flex-direction: column; background: #000; padding: env(safe-area-inset-top) env(safe-area-inset-right) max(12px, env(safe-area-inset-bottom)) env(safe-area-inset-left); animation: ms-in .3s ease-out; }
+@keyframes ms-in { from { opacity: 0; } }
+:root[data-light="day"] .ms-full { background: #f3f1ea; }
+.ms-full .ms-glow { display: block; position: absolute; left: 50%; top: 45%; width: 140px; height: 140px; margin: -70px; background: var(--glow, none) center / cover; filter: blur(22px) saturate(1.3); transform: scale(6, 4); opacity: .4; pointer-events: none; }
+:root[data-light="day"] .ms-full .ms-glow { opacity: .5; }
+.ms-full .ms-stage { outline: none !important; box-shadow: none !important; flex: 1; height: auto; min-height: 0; touch-action: none; border-radius: 0; }
+.ms-full .ms-cam { top: 53%; }
+.ms-full .ms-foot { width: min(720px, 100%); margin: 0 auto; padding: 0 22px 6px; }
+.ms-full .ms-words b { font-size: 21px; }
+.ms-full [data-ms="full"] { display: none; }
+.ms-full .ms-x { display: inline-flex; position: absolute; z-index: 2; top: calc(env(safe-area-inset-top) + 14px); right: calc(env(safe-area-inset-right) + 16px); }
+.ms-full .ms-range:not([hidden]) { display: block; position: relative; width: min(676px, calc(100% - 44px)); margin: 4px auto 0; }
+@media (max-height: 520px) { .ms-full .ms-foot { padding-bottom: 0; } .ms-full .ms-words b { font-size: 17px; } .ms-full .ms-range:not([hidden]) { margin-top: 0; } }
+@media (max-width: 420px) { .ms-stage { height: 232px; } .ms:not(.ms-full) .ms-btns { gap: 5px; } }
+@media (prefers-reduced-motion: reduce) { .ms-full { animation: none; } .ms-cover, .ms-disc, .ms-cover img { transition: none; } }

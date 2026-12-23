@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en" data-light="day">
+<head>
+<script>/* always the secure address: sign-in only works on https */if(location.protocol==='http:'&&!/^(localhost|127\.|\[::1\])/.test(location.hostname))location.replace('https:'+location.href.slice(5));</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f55d0">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<script src="/js/icon.js?v=2"></script>
+<meta name="robots" content="noindex, nofollow">
+<title>The Lair</title>
+<script src="/js/light.js?v=29"></script>
+<script src="/js/xp.js?v=1"></script>
+<link rel="stylesheet" href="/css/lair.css?v=118">
+</head>
+<body class="auth-pending signed-out">
+<!-- 15 Dec 2026 (a smooth opening): a remembered sign-in lays The Lair out, still invisible, before its script runs, so the dock does not grow and nothing jumps when it appears -->
+<script>try { if (localStorage.getItem('lair.session')) document.body.classList.remove('signed-out'); } catch (e) { /* private mode */ }</script>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v8a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></symbol>
+    <symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12 18 6"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+    <symbol id="i-pc" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18M3 12h18"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h0M4 12h0M4 18h0"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></symbol>
+    <symbol id="i-newfolder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13h6"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></symbol>
+    <symbol id="i-tv" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+    <symbol id="i-face" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9v1.5M15 9v1.5M12 9v4h-1M9.5 16a3.5 3.5 0 0 0 5 0"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-9-9.2C1.7 7.3 4 4 7.4 4c2 0 3.6 1.2 4.6 2.8C13 5.2 14.6 4 16.6 4 20 4 22.3 7.3 21 10.8 19 15.6 12 20 12 20z"/></symbol>
+    <symbol id="i-album" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="3"/><path d="M6 4h12M8 1.5h8"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+    <symbol id="i-photos" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 12a4 4 0 1 0-8 0 4 4 0 0 0 8 0zM12 12a4 4 0 1 0 8 0 4 4 0 0 0-8 0z"/></symbol>
+    <symbol id="i-cloudup" viewBox="0 0 24 24"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18"/><path d="M12 12v8M9 15l3-3 3 3"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5v14"/><path d="M19 5 9 12l10 7z"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M18 5v14"/><path d="M5 5l10 7-10 7z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-playf" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 7h3c5 0 7 10 12 10h3M18 14l3 3-3 3"/><path d="M3 17h3c1.8 0 3.2-1.3 4.4-3M13.6 10c1.2-1.7 2.6-3 4.4-3h3M18 4l3 3-3 3"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 12V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3"/><path d="M20 12v3a3 3 0 0 1-3 3H4M7 21l-3-3 3-3"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></symbol>
+    <symbol id="i-drive" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 12h.01M11 12h6"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12 20 4l-5 16-3-7z"/><path d="m12 13 8-9"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></symbol>
+    <symbol id="i-micoff" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6M4 3l16 18"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+    <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M19 9v8"/><circle cx="17" cy="17" r="2"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.5h6V4M9 10h6M9 14h6"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13"/><path d="M12 8C9.500 8 7.500 7 7.500 5.300 7.500 3.300 10.800 3.300 12 8zM12 8c2.500 0 4.500-1 4.500-2.700C16.500 3.300 13.200 3.300 12 8z"/></symbol>
+    <symbol id="i-car" viewBox="0 0 24 24"><path d="M4 16.5V12l2-5.200A2 2 0 0 1 7.900 5.500h8.200A2 2 0 0 1 18 6.800L20 12v4.500z"/><path d="M4 12h16"/><path d="M6 16.500V19M18 16.500V19"/><circle cx="7.500" cy="14.200" r=".6"/><circle cx="16.500" cy="14.200" r=".6"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 5 3 10l5 5"/><path d="M3 10h11a6 6 0 0 1 0 12h-3"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="m16 5 5 5-5 5"/><path d="M21 10H10a6 6 0 0 0 0 12h3"/></symbol>
+    <symbol id="i-rub" viewBox="0 0 24 24"><path d="m4 15 9-10 7 6-8 9H7z"/><path d="m9 10 6 6M4 20h16"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 32 32"><g stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M16 4c-6 0-9 6-6 11 2 3 3 4 3 6h6c0-2 1-3 3-6 3-5 0-11-6-11z" fill="#e9a94f"/><rect x="13" y="21.5" width="6" height="5" fill="#6b5a48"/></g></symbol>
+    <symbol id="i-lair" viewBox="0 0 32 32"><g stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="5" width="26" height="18" rx="2" fill="#cfc6b4"/><rect x="6" y="8" width="20" height="12" fill="#2a2542" stroke-width="1"/><circle cx="16" cy="12.5" r="2" fill="#e9a94f" stroke="none"/><rect x="15.3" y="13.5" width="1.4" height="4.5" fill="#e9a94f" stroke="none"/><path d="M12 23h8v3h-8zM8 26h16v3H8z" fill="#cfc6b4"/></g></symbol>
+  </defs>
+</svg>
+
+<div class="wallpaper" aria-hidden="true"></div>
+<div id="toast-container" aria-live="polite"></div>
+
+<!-- Sign in -->
+<div id="signin-screen">
+  <form class="signin-card" id="signin-form" autocomplete="on">
+    <div class="win-title"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg><b>Log On to The Lair</b><a class="tb" href="/" aria-label="Back to the desktop">×</a></div>
+    <div class="signin-head">
+      <div class="signin-mark" aria-hidden="true"><svg width="30" height="30"><use href="#i-lair"/></svg></div>
+      <div><h1>The Lair</h1><p class="signin-sub">Private. Sign in to continue.</p></div>
+    </div>
+    <div class="signin-body">
+    <div id="profile-box" hidden>
+      <p class="pf-ask">Who is signing in?</p>
+      <div class="pf-list" id="pf-list" role="list"></div>
+      <button type="button" class="link-btn" id="pf-other">Someone else</button>
+    </div>
+    <div id="pf-picked" hidden><span class="pf-av" id="pf-av" aria-hidden="true"></span><b id="pf-name"></b><button type="button" class="link-btn" id="pf-back">Switch profile</button></div>
+    <div id="faceid-box" hidden>
+      <button type="button" class="btn btn-primary btn-block btn-faceid" id="btn-faceid"><svg class="ic"><use href="#i-face"/></svg>Sign in with Face ID</button>
+      <button type="button" class="link-btn" id="btn-show-password">Use password instead</button>
+    </div>
+    <div id="password-box">
+      <label class="field" id="signin-user-field">
+        <span>Username</span>
+        <input type="text" id="signin-user" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+      </label>
+      <label class="field">
+        <span>Password</span>
+        <input type="password" id="signin-pass" name="password" autocomplete="current-password" required>
+      </label>
+      <button type="submit" class="btn btn-primary btn-block" id="signin-btn">Sign in</button>
+    </div>
+    <p id="signin-error" role="alert"></p>
+    </div>
+  </form>
+</div>
+
+<!-- Top bar -->
+<header class="topbar app-only">
+  <svg class="ic" aria-hidden="true" style="fill:none;stroke:none"><use href="#i-lair"/></svg>
+  <b class="topbar-title" id="topbar-title">The Lair</b>
+  <button class="pill" id="pc-pill" aria-label="PC status">
+    <span class="dot" id="pc-dot"></span><span id="pc-pill-text">Checking PC…</span>
+  </button>
+  <button class="tb tb-blue" id="btn-split" data-split aria-label="Two pages side by side" title="Two pages side by side"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/></svg></button>
+  <button class="tb tb-blue" id="btn-search" data-go="search" aria-label="Search everything" title="Search everything (Ctrl+K)"><svg class="ic"><use href="#i-search"/></svg></button>
+  <button class="tb" id="btn-signout" aria-label="Lock The Lair"><svg class="ic"><use href="#i-lock"/></svg></button>
+</header>
+
+<main class="app-only" id="main">
+
+  <!-- ================= HOME ================= -->
+  <section id="view-home" class="view active" aria-label="Home">
+    <!-- Dec 2026: on wide screens, widgets either side of Home, iPad style (js/widgets.js) -->
+    <aside class="wcol" id="wcol-left" aria-label="Widgets" hidden></aside>
+    <div class="home-main">
+    <div class="hero">
+      <div class="clock" id="clock-dxb" role="button" tabindex="0" aria-label="Open StandBy, a bedside clock" title="StandBy">--:--</div>
+      <div class="hero-sub"><span id="today-date"></span> · Dubai<button type="button" class="wx-chip" id="wx-chip" hidden></button> <span class="hero-alt">· Pakistan <span id="clock-pkt">--:--</span></span></div>
+    </div>
+
+    <button type="button" class="search card home-search" data-go="search" aria-label="Search everything">
+      <svg class="ic"><use href="#i-search"/></svg><span class="home-search-text">Search everything</span><kbd class="key-hint">Ctrl K</kbd>
+    </button>
+
+    <div id="connect-pc-card" class="card notice" hidden>
+      <div class="notice-text">
+        <strong>Connect your PC</strong>
+        <span>Links your home PC to The Lair. The PC needs to be on.</span>
+      </div>
+      <button class="btn btn-primary" id="btn-connect-pc">Connect</button>
+    </div>
+    <!-- Arriving on the PC (js/transfers.js): only while something is coming in; opens the Control room -->
+    <button class="card tx-home owner-only" id="home-xfer" data-go="control" hidden aria-label="Arriving on your PC. Opens the Control room.">
+      <span class="memories-head"><span class="tile-label" id="home-xfer-title">Arriving on your PC</span><span class="tile-label link">Control room</span></span>
+      <span id="home-xfer-list"></span>
+    </button>
+    <div id="pc-offline-note" class="card notice muted" hidden>
+      <div class="tile-icon violet"><svg class="ic"><use href="#i-moon"/></svg></div>
+      <div class="notice-text"><strong>Your PC is asleep</strong><span id="pc-offline-text">Files and movies come back when it's on. Everything else works.</span></div>
+    </div>
+
+    <div class="card dates-card owner-only" id="home-dates" data-hk="dates" hidden>
+      <div class="memories-head"><span class="tile-label">Important dates</span><button class="tile-label link" data-go="documents">See all</button></div>
+      <div id="home-dates-list"></div>
+    </div>
+
+    <div class="tiles" data-hk="tiles" aria-label="Tiles">
+      <button class="card tile ring-tile" id="tile-vault" data-go="vault" data-hk="vault">
+        <span class="ring" aria-hidden="true"><svg viewBox="0 0 44 44"><circle class="ring-track" cx="22" cy="22" r="18"/><g id="vault-ring"></g></svg><span class="ring-pct" id="vault-ring-pct"></span></span>
+        <span class="tile-body"><span class="tile-big" id="tile-vault-big">--</span><span class="tile-label" id="tile-vault-label">Vault</span></span>
+      </button>
+      <button class="card tile owner-only" id="tile-pc" data-hk="pc">
+        <span class="tile-icon teal"><svg class="ic"><use href="#i-pc"/></svg></span>
+        <span class="tile-body"><span class="tile-big" id="tile-pc-big">--</span><span class="tile-label" id="tile-pc-label">PC</span></span>
+        <span class="tile-bar"><span class="tile-bar-fill" id="tile-pc-fill"></span></span>
+      </button>
+
+      <!-- Continue watching (Dec 2026): plays right here, with play/pause, without leaving Home -->
+      <div class="card wide upnext need-movies" id="tile-videos" data-hk="videos">
+        <div class="poster-sm vid-poster cw-frame" id="cw-frame"><svg class="ic" aria-hidden="true"><use href="#i-film"/></svg><video id="cw-video" preload="none" disablepictureinpicture></video></div>
+        <button class="upnext-text" id="upnext-open">
+          <span class="tile-label" id="upnext-kicker">Watchables</span>
+          <span class="upnext-title" id="upnext-title">Your videos</span>
+          <span class="tile-label soft" id="upnext-sub">Films and clips from your PC</span>
+          <span class="cw-line" id="cw-line" hidden><span id="cw-fill"></span></span>
+        </button>
+        <button class="round cw-small" id="cw-full" aria-label="Full screen" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+        <button class="round cw-small" id="cw-close" aria-label="Stop" hidden><svg class="ic"><use href="#i-x"/></svg></button>
+        <button class="round cw-small carry-swap" id="cw-swap" aria-label="Show music instead" title="Music" hidden><svg class="ic"><use href="#i-music"/></svg></button>
+        <button class="play-btn" id="upnext-play" aria-label="Play"><svg class="ic fill" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></button>
+      </div>
+      <!-- Resume music (Dec 2026): the owner's last song, where it stopped. Others only if the owner switches it on for them. -->
+      <div class="card wide upnext music-card" id="tile-resume" data-hk="resume" hidden>
+        <div class="poster-sm mc-art" id="mc-art"><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg></div>
+        <button class="upnext-text" id="mc-open">
+          <span class="tile-label" id="mc-kicker">Resume music</span>
+          <span class="upnext-title" id="mc-title">Music</span>
+          <span class="tile-label soft" id="mc-sub"></span>
+          <span class="cw-line" id="mc-line"><span id="mc-fill"></span></span>
+        </button>
+        <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <button class="round cw-small" id="mc-next" aria-label="Next song" hidden><svg class="ic"><use href="#i-next"/></svg></button>
+        <button class="round cw-small carry-swap" id="mc-swap" aria-label="Show Watchables instead" title="Watchables" hidden><svg class="ic"><use href="#i-film"/></svg></button>
+        <button class="play-btn" id="mc-play" aria-label="Resume music"><svg class="ic fill" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></button>
+      </div>
+    </div>
+
+    <!-- Dec 2026: the places the owner opens, one even grid of app icons instead of ten rows.
+         15 Dec 2026 (tidy Home): only the 8 the owner opens most show; All apps shows the rest (fitApps in js/lair.js). -->
+    <nav class="card apps" data-hk="apps" aria-label="Apps">
+      <button class="app need-music" data-go="music" id="tile-music" data-hk="music">
+        <span class="tile-icon rose"><svg class="ic"><use href="#i-music"/></svg></span>
+        <span class="app-name">Music</span><span class="app-sub">Songs and playlists</span>
+      </button>
+      <!-- Communication (15 Dec 2026): chat and the Lounge (a voice room) for the owner and the people the owner ticks it for (js/comms.js) -->
+      <button class="app need-chat" data-go="comms" id="tile-comms" data-hk="comms">
+        <span class="tile-icon teal"><svg class="ic"><use href="#i-chat"/></svg><b class="app-badge" id="cm-badge" hidden></b></span>
+        <span class="app-name">Chat</span><span class="app-sub" id="cm-sub">Chat and the Lounge</span>
+      </button>
+      <button class="app owner-only" data-go="books" id="tile-books" data-hk="books">
+        <span class="tile-icon violet"><svg class="ic"><use href="#i-book"/></svg></span>
+        <span class="app-name">Books</span><span class="app-sub" id="books-sub">Your ebooks, with a reader</span>
+      </button>
+      <button class="app need-documents" data-go="documents" id="tile-docs" data-hk="docs">
+        <span class="tile-icon amber"><svg class="ic"><use href="#i-doc"/></svg></span>
+        <span class="app-name">Documents</span><span class="app-sub" id="docs-sub">Scan, search and keep track of dates</span>
+      </button>
+      <button class="app owner-only" id="tile-clip" data-hk="clip">
+        <span class="tile-icon blue"><svg class="ic"><use href="#i-clip"/></svg></span>
+        <span class="app-name">Clipboard</span><span class="app-sub">Phone to PC and back</span>
+      </button>
+      <button class="app owner-only" data-go="calendar" data-hk="calendar">
+        <span class="cal-leaf" aria-hidden="true"><b id="leaf-mon"></b><span id="leaf-day"></span></span>
+        <span class="app-name">Calendar</span><span class="app-sub" id="cal-sub">Dates and reminders</span>
+      </button>
+      <button class="app owner-only" data-go="board" data-hk="board">
+        <span class="tile-icon teal"><svg class="ic"><use href="#i-edit"/></svg></span>
+        <span class="app-name">Whiteboard</span><span class="app-sub">Sketch and save</span>
+      </button>
+      <button class="app owner-only" data-go="wishlist" data-hk="wishlist">
+        <span class="tile-icon rose"><svg class="ic"><use href="#i-gift"/></svg></span>
+        <span class="app-name">Wishlist</span><span class="app-sub" id="wl-sub">Things to buy</span>
+      </button>
+      <button class="app owner-only" data-go="drives" data-hk="drives">
+        <span class="tile-icon blue"><svg class="ic"><use href="#i-car"/></svg></span>
+        <span class="app-name">Drives</span><span class="app-sub" id="dr-sub">Kilometres and routes</span>
+      </button>
+      <button class="app owner-only" data-go="hand" data-hk="hand">
+        <span class="tile-icon violet"><svg class="ic"><use href="#i-edit"/></svg></span>
+        <span class="app-name">Handwriting</span><span class="app-sub">Type in your own hand</span>
+      </button>
+      <a class="app" href="/backup" id="tile-backup" data-hk="backup">
+        <span class="tile-icon teal"><svg class="ic"><use href="#i-cloudup"/></svg></span>
+        <span class="app-name">Backup</span><span class="app-sub tile-label">Send photos, videos and files to the PC</span>
+      </a>
+      <!-- 17 Dec 2026: the Google Hub's own link (the same one js/hub.js offers), owner only, new tab -->
+      <a class="app owner-only" href="https://script.google.com/macros/s/AKfycbzDN2HIu0VYA1UJBJ_1YKBCj8MSAF0sUC-WGwuRYzAQ6vlJIWVU3-307tbiemi9KIMRiQ/exec" target="_blank" rel="noopener" id="tile-ghub" data-hk="ghub">
+        <span class="tile-icon amber"><svg class="ic"><use href="#i-grid"/></svg></span>
+        <span class="app-name">Google Hub</span><span class="app-sub">Opens in a new tab</span>
+      </a>
+      <button class="app owner-only" data-go="radar" id="tile-radar" data-hk="radar">
+        <span class="tile-icon violet"><svg class="ic"><use href="#i-radar"/></svg></span>
+        <span class="app-name">Visitors</span><span class="app-sub" id="radar-today">Loading…</span>
+      </button>
+      <button type="button" class="apps-more" id="apps-more" aria-expanded="false" hidden><span id="apps-more-text">All apps</span><svg class="ic"><use href="#i-chev"/></svg></button>
+    </nav>
+
+    <div class="card memories need-photos" id="home-memories" data-hk="memories" hidden>
+      <div class="memories-head"><span class="tile-label">On this day</span><span class="tile-label soft" id="home-memories-sub"></span></div>
+      <div class="memories-strip" id="home-memories-strip"></div>
+    </div>
+
+    <!-- Dec 2026: move Home's cards and apps, like the widgets (js/home-edit.js) -->
+    <div class="home-end"><button type="button" class="h-edit-btn" id="home-edit">Edit Home</button></div>
+    </div>
+    <aside class="wcol" id="wcol-right" aria-label="More widgets" hidden></aside>
+  </section>
+
+  <!-- ================= SEARCH (js/search.js) ================= -->
+  <section id="view-search" class="view" aria-label="Search">
+    <div class="page-head">
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Search</h1></div>
+    </div>
+    <form class="search card sx-box" id="sx-form" role="search" autocomplete="off">
+      <svg class="ic"><use href="#i-search"/></svg>
+      <input type="search" id="sx-q" placeholder="Search everything" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search everything" role="combobox" aria-controls="sx-results" aria-expanded="true" aria-autocomplete="list">
+      <button type="button" class="sx-clear" id="sx-clear" aria-label="Clear the search" hidden><svg class="ic"><use href="#i-x"/></svg></button>
+    </form>
+    <div class="sx-filters" id="sx-filters" role="group" aria-label="Look in"></div>
+    <div class="sx-chips" id="sx-chips" hidden></div>
+    <p class="sx-status soft" id="sx-status" aria-live="polite"></p>
+    <div id="sx-results"></div>
+    <div id="sx-empty" hidden></div>
+  </section>
+
+  <!-- ================= PHOTOS ================= -->
+  <section id="view-photos" class="view" aria-label="Gallery">
+    <div class="page-head">
+      <div class="page-title-wrap">
+        <h1 class="page-title" id="photos-title">Gallery</h1>
+      </div>
+      <div class="head-actions">
+        <button class="pill-btn" id="photos-jump">Jump to</button>
+        <button class="pill-btn owner-only" id="photos-select">Select</button>
+        <button class="round accent owner-only" id="photos-backup" aria-label="Back up from this phone"><svg class="ic"><use href="#i-cloudup"/></svg></button>
+      </div>
+    </div>
+    <div class="segmented" role="tablist" id="photos-seg">
+      <button role="tab" class="seg active" data-seg="all" aria-selected="true">Library</button>
+      <button role="tab" class="seg owner-only" data-seg="favs" aria-selected="false">Favourites</button>
+      <button role="tab" class="seg" data-seg="folders" aria-selected="false">Folders</button>
+      <button role="tab" class="seg owner-only" data-seg="site" aria-selected="false">Homepage</button>
+    </div>
+    <div id="photos-folders" hidden></div>
+    <div class="ph-filters" id="photos-filters" aria-label="Show"></div>
+    <!-- Year chips (15 Dec 2026; they replaced the year strip down the right): js/gallery.js -->
+    <div class="ph-years" id="ph-years" role="group" aria-label="Years" hidden></div>
+    <p class="soft page-sub" id="photos-sub"></p>
+
+
+    <div id="photos-grid" class="ph-wrap"></div>
+    <div id="ph-levels" class="ph-levels" hidden></div>
+    <div id="site-photos" hidden>
+      <button class="btn btn-primary site-add" id="site-add"><svg class="ic"><use href="#i-plus"/></svg>Add from this phone</button>
+      <div id="site-grid" class="ph-grid site-grid"></div>
+    </div>
+    <p id="photos-foot" class="ph-foot" hidden></p>
+    <div id="photos-more" class="ph-more" aria-hidden="true"></div>
+    <input type="file" id="backup-input" accept="image/*,video/*" multiple hidden>
+    <input type="file" id="site-input" accept="image/*" multiple hidden>
+  </section>
+
+  <!-- ================= VAULT ================= -->
+  <section id="view-vault" class="view" aria-label="Vault">
+    <div class="page-head">
+      <div class="page-title-wrap">
+        <button class="round" id="drive-back" aria-label="Back" hidden><svg class="ic"><use href="#i-back"/></svg></button>
+        <h1 class="page-title" id="drive-title">Vault</h1>
+      </div>
+      <div class="head-actions">
+        <button class="round" id="drive-view-toggle" aria-label="Show as grid"><svg class="ic"><use href="#i-grid"/></svg></button>
+        <button class="round accent" id="drive-add" aria-label="Add"><svg class="ic"><use href="#i-plus"/></svg></button>
+      </div>
+    </div>
+    <p class="crumbs" id="drive-crumbs"></p>
+
+    <label class="search card">
+      <svg class="ic"><use href="#i-search"/></svg>
+      <span class="sr">Search this folder</span>
+      <input type="search" id="drive-search" placeholder="Search this folder" autocomplete="off">
+    </label>
+
+    <div class="toolbar">
+      <div class="usage">
+        <div class="bar"><div class="bar-fill" id="drive-usage-fill"></div></div>
+        <span class="tile-label soft" id="drive-usage-text">--</span>
+      </div>
+      <label class="sort">
+        <span class="sr">Sort</span>
+        <select id="drive-sort">
+          <option value="name">Name</option>
+          <option value="new">Newest</option>
+          <option value="size">Largest</option>
+        </select>
+      </label>
+    </div>
+
+    <input type="file" id="drive-file-input" multiple hidden>
+    <input type="file" id="drive-folder-input" webkitdirectory multiple hidden>
+    <input type="file" id="drive-camera-input" accept="image/*,video/*" capture="environment" hidden>
+
+    <div id="drive-list" class="drive list"></div>
+    <div id="drive-drop-hint" class="drop-hint">Drop files to upload here</div>
+  </section>
+
+  <!-- ================= VIDEOS ================= -->
+  <section id="view-videos" class="view" aria-label="Watchables">
+    <div class="page-head wt-head">
+      <div class="page-title-wrap"><button class="round" id="videos-back" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Watchables</h1></div>
+      <div class="ph-filters v-cats" id="videos-cats" aria-label="Show"></div>
+      <label class="search card wt-search">
+        <svg class="ic"><use href="#i-search"/></svg>
+        <span class="sr">Search Watchables</span>
+        <input type="search" id="videos-search" placeholder="Search shows, films and clips" autocomplete="off">
+      </label>
+      <div class="head-actions"><button class="round wt-split" data-split aria-label="Two pages side by side" title="Two pages side by side"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/></svg></button><button class="round tv-open" id="videos-tv" aria-label="TV" title="TV mode, or connect a TV"><svg class="ic"><use href="#i-tv"/></svg></button><button class="round" id="videos-link" aria-label="Save from link" title="Save from link"><svg class="ic"><use href="#i-link"/></svg></button><button class="round accent owner-only" id="videos-add" aria-label="Add videos"><svg class="ic"><use href="#i-plus"/></svg></button></div>
+    </div>
+    <div class="card player-card" id="video-card" hidden>
+      <video id="video-el" class="video-el" controls preload="metadata"></video>
+      <div class="vchat-list" id="vchat-list" aria-live="polite"></div>
+      <button class="vchat-open" id="vchat-open" aria-label="Message the Lounge" title="Message the Lounge" hidden><svg class="ic"><use href="#i-chat"/></svg></button>
+      <form class="vchat-in" id="vchat-in" hidden><input type="text" maxlength="300" autocomplete="off" placeholder="Say something to the Lounge" aria-label="Message to the Lounge" enterkeyhint="send"><button class="btn" aria-label="Send"><svg class="ic"><use href="#i-send"/></svg></button></form>
+      <div class="video-now">
+        <span class="video-now-title" id="video-title"></span>
+        <button class="btn video-lounge" id="video-lounge" aria-label="Sit in the Lounge" title="Sit in the Lounge" hidden><svg class="ic"><use href="#i-mic"/></svg>Sit in the Lounge</button>
+        <button class="round" id="video-msg" aria-label="Message the Lounge" title="Message the Lounge: shows over the film for everyone there" hidden><svg class="ic"><use href="#i-chat"/></svg></button>
+        <button class="btn video-q" id="video-q" aria-label="Quality" title="Quality: the original, or a lighter copy for mobile data"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="10" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>Auto</span></button>
+        <button class="round" id="video-cc" aria-label="Subtitles" title="Subtitles"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M10.5 10.6a2.2 2.2 0 1 0 0 2.8M17 10.6a2.2 2.2 0 1 0 0 2.8"/></svg></button>
+        <button class="round" id="video-pip" aria-label="Picture in picture" title="Picture in picture: keep watching in a small floating window" hidden><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11.5" width="6.5" height="5" rx="1" fill="currentColor"/></svg></button>
+        <button class="round" id="video-close" aria-label="Close the player"><svg class="ic"><use href="#i-x"/></svg></button>
+      </div>
+    </div>
+    <div class="card notice" id="videos-asleep" hidden><span class="tile-icon violet"><svg class="ic"><use href="#i-moon"/></svg></span><div class="notice-text"><strong>Your PC is asleep</strong><span>Showing what's saved on this device. It all still plays.</span></div></div>
+    <div id="video-list" class="drive list"><p class="empty">Loading…</p></div>
+    <p class="soft videos-note" id="videos-space"></p>
+    <p class="soft videos-note">Videos play in your phone's or computer's own player. MP4 and MOV play everywhere; MKV and AVI may not play on iPhone or iPad. To watch with no signal, tap the arrow beside an episode or Download on a film; everything kept is under Downloads.</p>
+    <input type="file" id="videos-input" accept="video/*,.mkv,.avi" multiple hidden>
+  </section>
+
+  <!-- ================= DOCUMENTS ================= -->
+  <section id="view-documents" class="view" aria-label="Documents">
+    <div class="page-head">
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Documents</h1></div>
+      <div class="head-actions"><button class="round accent owner-only" id="docs-scan" aria-label="Scan a document"><svg class="ic"><use href="#i-camera"/></svg></button></div>
+    </div>
+    <form class="search card" id="docs-search-form" role="search">
+      <svg class="ic"><use href="#i-search"/></svg>
+      <input type="search" id="docs-search" placeholder="Search inside your documents" autocomplete="off" enterkeyhint="search" aria-label="Search documents">
+    </form>
+
+    <div id="docs-dates-block" class="owner-only">
+      <div class="toolbar"><h2 class="section-title tight">Important dates</h2><button class="pill-btn" id="dates-add">Add</button></div>
+      <div class="card group" id="dates-list"></div>
+    </div>
+
+    <div class="toolbar"><h2 class="section-title tight" id="docs-list-title">Documents</h2><span class="tile-label soft" id="docs-status"></span></div>
+    <div class="drive list" id="docs-list"><p class="empty">Loading…</p></div>
+    <input type="file" id="scan-camera" accept="image/*" capture="environment" hidden>
+    <input type="file" id="scan-library" accept="image/*" multiple hidden>
+  </section>
+
+  <!-- ================= RADAR ================= -->
+  <section id="view-radar" class="view" aria-label="Radar">
+    <div class="page-head"><div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Radar</h1></div></div>
+    <p class="soft page-sub">Who visited ibadhasan.com. City and country only.</p>
+    <div class="card group" id="radar-feed"><p class="soft pad">Loading…</p></div>
+  </section>
+
+  <!-- ================= CALENDAR ================= -->
+  <section id="view-calendar" class="view" aria-label="Calendar">
+    <div class="page-head">
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Calendar</h1></div>
+      <div class="head-actions"><button class="pill-btn" id="cal-today">Today</button><button class="round accent" id="cal-add" aria-label="Add to the calendar"><svg class="ic"><use href="#i-plus"/></svg></button></div>
+    </div>
+    <div class="cal-cols">
+      <div class="card cal">
+        <div class="cal-nav"><button class="round" id="cal-prev" aria-label="The month before"><svg class="ic"><use href="#i-back"/></svg></button><b id="cal-month" aria-live="polite"></b><button class="round" id="cal-next" aria-label="The month after"><svg class="ic"><use href="#i-chev"/></svg></button></div>
+        <div class="cal-grid" id="cal-grid"></div>
+      </div>
+      <div class="cal-side">
+        <h2 class="section-title" id="cal-day-title"></h2>
+        <div class="card group" id="cal-day-list"></div>
+        <h2 class="section-title">Coming up</h2>
+        <div class="card group" id="cal-soon"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= BOOKS ================= -->
+  <section id="view-books" class="view" aria-label="Books">
+    <div class="page-head">
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Books</h1></div>
+      <div class="head-actions"><button class="round accent" id="books-add" aria-label="Add books"><svg class="ic"><use href="#i-plus"/></svg></button></div>
+    </div>
+    <input type="file" id="books-input" accept=".epub,.pdf,application/epub+zip,application/pdf" multiple hidden>
+    <p class="empty" id="books-note" hidden></p>
+    <div class="card bk-now" id="books-now" hidden></div>
+    <div class="bk-head" id="books-head" hidden><h2 class="bk-h2">Library</h2><div class="bk-sort" role="group" aria-label="Sort by"></div></div>
+    <div class="bk-grid" id="books-grid"></div>
+  </section>
+
+  <section id="view-reader" class="view rd" aria-label="Reading">
+    <div class="rd-stage" id="rd-stage"><div class="rd-clip" id="rd-clip"></div></div>
+    <div class="rd-foot" aria-hidden="true"><span id="rd-ch"></span><span id="rd-pct"></span></div>
+    <div class="rd-top">
+      <button class="round" id="rd-back" aria-label="Back to Books"><svg class="ic"><use href="#i-back"/></svg></button>
+      <span class="rd-title" id="rd-title"></span>
+      <button class="round" id="rd-aa" aria-label="Text and look"><span class="rd-a" aria-hidden="true">Aa</span></button>
+      <button class="round" id="rd-toc" aria-label="Contents"><svg class="ic"><use href="#i-list"/></svg></button>
+    </div>
+    <div class="rd-bottom">
+      <input type="range" id="rd-scrub" min="0" max="1000" value="0" aria-label="Where in the book">
+      <div class="rd-scrub-label"><span id="rd-where" aria-live="polite"></span><span id="rd-left"></span></div>
+    </div>
+    <div class="rd-sel" id="rd-sel" role="toolbar" aria-label="Highlight the selected words" hidden></div>
+    <div class="rd-panel" id="rd-look" role="dialog" aria-label="Text and look" hidden></div>
+    <div class="rd-panel rd-tocp" id="rd-tocp" role="dialog" aria-label="Contents" hidden></div>
+  </section>
+
+  <!-- ================= WISHLIST ================= -->
+  <section id="view-wishlist" class="view" aria-label="Wishlist">
+    <div class="page-head">
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Wishlist</h1></div>
+      <div class="head-actions"><button class="round accent" id="wl-add" aria-label="Add to the wishlist"><svg class="ic"><use href="#i-plus"/></svg></button></div>
+    </div>
+    <div class="wl-col">
+      <div class="toolbar"><h2 class="section-title tight">Want</h2><span class="soft" id="wl-sum" aria-live="polite"></span></div>
+      <div class="card group" id="wl-want"></div>
+      <h2 class="section-title" id="wl-got-title" hidden>Got it</h2>
+      <div class="card group" id="wl-got" hidden></div>
+    </div>
+  </section>
+
+  <!-- ================= COMMUNICATION (js/comms.js) ================= -->
+  <section id="view-comms" class="view" aria-label="Communication">
+    <div class="page-head">
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Communication</h1></div>
+    </div>
+    <div id="cm-body"></div>
+  </section>
+
+  <!-- ================= HANDWRITING (js/hand.js, owner only) ================= -->
+  <section id="view-hand" class="view" aria-label="Handwriting">
+    <div class="page-head">
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Handwriting</h1></div>
+    </div>
+    <div class="hw-wrap" id="hw-body"></div>
+  </section>
+
+  <!-- ================= DRIVES (js/drives.js) ================= -->
+  <section id="view-drives" class="view" aria-label="Drives">
+    <div class="page-head">
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Drives</h1></div>
+      <div class="head-actions"><button class="round" id="dr-more" aria-label="Cars, start by itself, download"><svg class="ic"><use href="#i-more"/></svg></button></div>
+    </div>
+    <div class="dr-wrap">
+      <div class="dr-side">
+        <div class="card dr-rec" id="dr-rec" aria-live="polite"></div>
+        <div class="dr-filters"><div class="chips dr-span" id="dr-span" role="group" aria-label="Time"></div><select class="dr-carf" id="dr-carf" aria-label="Car" hidden></select></div>
+        <div id="dr-stats"></div>
+      </div>
+      <div class="card dr-mapcard"><div class="dr-map" id="dr-map" role="region" aria-label="Map of your drives"></div></div>
+      <div class="dr-listwrap"><h2 class="section-title">Drives</h2><div class="card group" id="dr-list"></div></div>
+      <input type="file" id="dr-gpxin" accept=".gpx,application/gpx+xml,application/xml,text/xml" multiple hidden>
+    </div>
+  </section>
+
+  <!-- ================= MY COMPUTER, Grab from PC (js/pcfiles.js; the PC side is lair-server pcfiles.js) ================= -->
+  <section id="view-pc" class="view" aria-label="My Computer">
+    <div class="page-head">
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title" id="pc-title">My Computer</h1></div>
+      <div class="head-actions"><button class="round" id="pc-refresh" aria-label="Look again" title="Look again"><svg class="ic"><use href="#i-refresh"/></svg></button></div>
+    </div>
+    <div class="pc-addr" role="group" aria-label="Address">
+      <span class="pc-addr-label">Address</span>
+      <span class="pc-addr-box"><span id="pc-addr-ic"><svg class="ic"><use href="#i-pc"/></svg></span><span class="pc-addr-text"><bdi id="pc-addr-text">My Computer</bdi></span></span>
+      <button class="btn pc-up" id="pc-up" disabled><svg class="ic"><use href="#i-up"/></svg>Up</button>
+    </div>
+    <div class="card notice" id="pc-asleep" hidden><span class="tile-icon violet"><svg class="ic"><use href="#i-moon"/></svg></span><div class="notice-text"><strong>Your PC is asleep</strong><span>Its files can be reached once it is on again.</span></div></div>
+    <div class="pc-jobs" id="pc-jobs" hidden></div>
+    <div class="toolbar pc-tools" id="pc-tools" hidden>
+      <label class="search card"><svg class="ic"><use href="#i-search"/></svg><span class="sr">Search this folder</span><input type="search" id="pc-search" placeholder="Search this folder" autocomplete="off"></label>
+      <label class="sort"><span class="sr">Sort</span><select id="pc-sort"><option value="name">Name</option><option value="new">Newest</option><option value="size">Largest</option></select></label>
+    </div>
+    <div id="pc-list" class="drive list pc-list"></div>
+  </section>
+
+  <!-- ================= CONTROL ROOM (js/control.js; the PC side is lair-server control.js) ================= -->
+  <section id="view-control" class="view" aria-label="Control room">
+    <div class="page-head">
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Control room</h1></div>
+      <div class="head-actions"><button class="round" id="ct-refresh" aria-label="Check again" title="Check again"><svg class="ic"><use href="#i-refresh"/></svg></button></div>
+    </div>
+    <div class="card notice" id="ct-asleep" hidden><span class="tile-icon violet"><svg class="ic"><use href="#i-moon"/></svg></span><div class="notice-text"><strong>Your PC is asleep</strong><span id="ct-asleep-text"></span></div><button class="btn" id="ct-remote-asleep" hidden>Remote PC</button></div>
+    <div id="ct-body">
+      <div id="ct-xfer-wrap" hidden><h2 class="section-title">Arriving on the PC</h2><div class="card ct-list tx-list" id="ct-xfer"></div></div>
+      <div id="ct-in-wrap" hidden><h2 class="section-title">Incoming</h2><div class="card ct-list tx-list" id="ct-in"></div></div>
+      <!-- 15 Dec 2026 (tidy Home): My Computer and Remote PC moved here from Home -->
+      <div class="card ct-list ct-actions ct-quick">
+        <button class="ct-act" data-go="pc"><span class="tile-icon amber"><svg class="ic"><use href="#i-drive"/></svg></span><span class="ct-app-text"><b>My Computer</b><small>Look through the PC and take files</small></span></button>
+        <button class="ct-act" id="ct-remote"><span class="tile-icon violet"><svg class="ic"><use href="#i-pc"/></svg></span><span class="ct-app-text"><b>Remote PC</b><small>Use the PC itself, in Chrome Remote Desktop</small></span></button>
+      </div>
+      <div class="ct-gauges" id="ct-gauges"></div>
+      <div class="ct-cols">
+        <div>
+          <h2 class="section-title">Health</h2>
+          <div class="card ct-list" id="ct-health"></div>
+          <h2 class="section-title">Fix things</h2>
+          <div class="card ct-list ct-actions">
+            <button class="ct-act" id="ct-lair"><span class="tile-icon blue"><svg class="ic"><use href="#i-repeat"/></svg></span><span class="ct-app-text"><b>Restart Lair</b><small>If music, videos or files stop answering</small></span></button>
+            <button class="ct-act" id="ct-tunnel"><span class="tile-icon teal"><svg class="ic"><use href="#i-globe"/></svg></span><span class="ct-app-text"><b>Restart tunnel</b><small id="ct-tunnel-sub">If The Lair is slow or keeps dropping from outside</small></span></button>
+          </div>
+        </div>
+        <div>
+          <h2 class="section-title">Heavy apps</h2>
+          <div class="card ct-list" id="ct-apps"></div>
+          <div id="ct-jobs-wrap" hidden><h2 class="section-title">Jobs</h2><div class="card ct-list" id="ct-jobs"></div></div>
+          <details class="ct-more"><summary>Recent Lair updates</summary><div class="log" id="ct-log"></div></details>
+        </div>
+      </div>
+      <div id="ct-net-wrap" hidden>
+        <div class="pm-head"><h2 class="section-title">Who's on your Wi-Fi</h2><span class="pm-head-btns"><button class="pill-btn" id="ct-net-speed">Test speed</button><button class="pill-btn" id="ct-net-again">Look again</button></span></div>
+        <p class="soft pm-sum" id="ct-net-sum"></p>
+        <div class="card ct-list pm-net" id="ct-net"></div>
+      </div>
+      <p class="soft ct-updated" id="ct-updated"></p>
+    </div>
+  </section>
+
+  <!-- ================= WHITEBOARD ================= -->
+  <section id="view-board" class="view" aria-label="Whiteboard">
+    <div class="page-head">
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Whiteboard</h1></div>
+      <div class="head-actions">
+        <button class="pill-btn" id="wb-new">New</button>
+        <button class="round accent" id="wb-save" aria-label="Save this drawing"><svg class="ic"><use href="#i-save"/></svg></button>
+      </div>
+    </div>
+    <div class="wb-tools" role="toolbar" aria-label="Pens">
+      <div class="wb-set" id="wb-inks"></div>
+      <div class="wb-set" id="wb-nibs"></div>
+      <button class="wb-nib wb-rub" id="wb-rub" aria-label="Eraser" aria-pressed="false"><svg class="ic"><use href="#i-rub"/></svg></button>
+      <div class="wb-set wb-steps">
+        <button class="wb-nib" id="wb-undo" aria-label="Undo"><svg class="ic"><use href="#i-undo"/></svg></button>
+        <button class="wb-nib" id="wb-redo" aria-label="Redo"><svg class="ic"><use href="#i-redo"/></svg></button>
+      </div>
+    </div>
+    <div class="wb-stage" id="wb-stage"><canvas id="wb-canvas" width="1600" height="1200" aria-label="The whiteboard. Draw with a finger, pen or mouse."></canvas></div>
+  </section>
+
+  <!-- ================= MUSIC ================= -->
+  <section id="view-music" class="view" aria-label="Music">
+    <div class="page-head">
+      <div class="page-title-wrap"><button class="round" id="music-back" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title" id="music-title">Music</h1></div>
+      <div class="head-actions">
+        <button class="round" id="music-menu" aria-label="Playlist options" hidden><svg class="ic"><use href="#i-more"/></svg></button>
+        <button class="round accent owner-only" id="music-add" aria-label="Add songs from this device"><svg class="ic"><use href="#i-plus"/></svg></button>
+      </div>
+    </div>
+    <div class="segmented" role="tablist" id="music-seg">
+      <button role="tab" class="seg active" data-seg="songs" aria-selected="true">Songs</button>
+      <button role="tab" class="seg" data-seg="albums" aria-selected="false">Albums</button>
+      <button role="tab" class="seg" data-seg="lists" aria-selected="false">Playlists</button>
+      <button role="tab" class="seg" data-seg="saved" aria-selected="false">Saved</button>
+      <button role="tab" class="seg" data-seg="explore" aria-selected="false">Explore</button>
+    </div>
+    <label class="search card" id="music-search-box" hidden>
+      <svg class="ic"><use href="#i-search"/></svg>
+      <span class="sr">Search songs</span>
+      <input type="search" id="music-search" placeholder="Search songs" autocomplete="off">
+    </label>
+    <p class="soft page-sub" id="music-sub"></p>
+    <div class="card notice m-saving" id="music-status" hidden>
+      <div class="notice-text"><span id="music-status-text"></span><span class="bar"><span class="bar-fill" id="music-status-fill"></span></span></div>
+      <button class="btn" id="music-status-stop">Stop</button>
+    </div>
+    <div id="music-body"></div>
+    <input type="file" id="music-input" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus" multiple hidden>
+  </section>
+</main>
+
+<!-- Taskbar: start goes back to the desktop (the homepage), then the tabs, then the light switch -->
+<nav class="tabbar" aria-label="Main">
+  <a class="start" href="/" aria-label="Back to the desktop"><svg aria-hidden="true"><use href="#i-bulb"/></svg>start</a>
+  <div class="tabs app-only">
+    <button class="tab active" data-target="home" id="tab-home"><svg class="ic"><use href="#i-home"/></svg><span>Home</span></button>
+    <button class="tab need-photos" data-target="photos" id="tab-photos"><svg class="ic"><use href="#i-photos"/></svg><span>Gallery</span></button>
+    <button class="tab need-movies" data-target="videos" id="tab-videos"><svg class="ic"><use href="#i-film"/></svg><span>Watchables</span></button>
+    <button class="tab" data-target="vault" id="tab-vault"><svg class="ic"><use href="#i-folder"/></svg><span>Vault</span></button>
+    <button type="button" class="tab tab-more" id="tab-more" aria-label="More"><svg class="ic"><use href="#i-more"/></svg><span>More</span></button>
+    <a class="tab owner-only" href="/admin" id="tab-settings"><svg class="ic"><use href="#i-settings"/></svg><span>Settings</span></a>
+  </div>
+  <div class="tray"><button type="button" class="look-sw app-only" data-look-switch aria-label="Switch look"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="13" height="10" rx="1.5"/><path d="M8 18h11a2 2 0 0 0 2-2V9"/></svg></button><button type="button" data-lamp aria-label="Switch between day and night"><svg aria-hidden="true"><use href="#i-bulb"/></svg></button></div>
+</nav>
+
+<!-- Music: the small player above the taskbar, and the Now Playing window -->
+<div id="player-bar" class="player-bar app-only" hidden>
+  <button class="pb-main" id="pb-open" aria-label="Open Now Playing">
+    <span class="pb-art" id="pb-art"></span>
+    <span class="pb-text"><span class="pb-title" id="pb-title"></span><span class="pb-artist" id="pb-artist"></span></span>
+  </button>
+  <button class="pb-btn" id="pb-play" aria-label="Play"></button>
+  <button class="pb-btn" id="pb-next" aria-label="Next song"><svg class="ic"><use href="#i-next"/></svg></button>
+  <button class="pb-btn pb-x" id="pb-close" aria-label="Close the music player" title="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+  <span class="pb-line" aria-hidden="true"><span id="pb-fill"></span></span>
+</div>
+<div id="now-playing" class="overlay" aria-hidden="true">
+  <div class="dialog np" role="dialog" aria-modal="true" aria-labelledby="np-head">
+    <h2 id="np-head"><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg><span>Now Playing</span><button class="tb" id="np-close" aria-label="Close">×</button></h2>
+    <div class="np-art" id="np-art"></div>
+    <div class="np-lcd"><span class="np-title" id="np-title"></span><span id="np-artist"></span><span class="np-dim" id="np-album"></span></div>
+    <input type="range" id="np-seek" min="0" max="1000" value="0" aria-label="Position in the song">
+    <div class="np-times"><span id="np-cur">0:00</span><span id="np-count"></span><span id="np-dur">0:00</span></div>
+    <div class="np-keys">
+      <button class="round np-toggle" id="np-shuffle" aria-label="Shuffle" aria-pressed="false"><svg class="ic"><use href="#i-shuffle"/></svg></button>
+      <button class="round" id="np-prev" aria-label="Previous song"><svg class="ic"><use href="#i-prev"/></svg></button>
+      <button class="play-btn np-play" id="np-play" aria-label="Play"></button>
+      <button class="round" id="np-next" aria-label="Next song"><svg class="ic"><use href="#i-next"/></svg></button>
+      <button class="round np-toggle" id="np-repeat" aria-label="Repeat" aria-pressed="false"><svg class="ic"><use href="#i-repeat"/></svg></button>
+    </div>
+    <div class="np-extra">
+      <button class="btn" id="np-queue"><svg class="ic"><use href="#i-queue"/></svg><span id="np-queue-text">Up next</span></button>
+      <button class="btn" id="np-sleep"><svg class="ic"><use href="#i-moon"/></svg><span id="np-sleep-text">Sleep timer</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- Photo selection -->
+<div id="select-bar" class="select-bar app-only" hidden>
+  <span id="select-count">0 selected</span>
+  <div class="select-actions">
+    <button class="round" id="sel-save" aria-label="Save to this device"><svg class="ic"><use href="#i-down"/></svg></button>
+    <button class="round owner-only" id="sel-share" aria-label="Share as a link" title="Share as a link"><svg class="ic"><use href="#i-link"/></svg></button>
+    <button class="round owner-only" id="sel-fav" aria-label="Add to Favourites" title="Add to Favourites"><svg class="ic"><use href="#i-heart"/></svg></button>
+    <button class="round" id="sel-site" aria-label="Show on homepage"><svg class="ic"><use href="#i-star"/></svg></button>
+    <button class="round danger" id="sel-delete" aria-label="Delete"><svg class="ic"><use href="#i-x"/></svg></button>
+  </div>
+</div>
+
+<!-- Upload progress -->
+<div id="upload-queue" class="upload-queue app-only" hidden></div>
+
+<!-- Bottom sheet (actions, PC details, add menu) -->
+<div id="sheet" class="overlay" aria-hidden="true">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="grabber" aria-hidden="true"></div>
+    <h2 id="sheet-title"></h2>
+    <div id="sheet-body"></div>
+    <button class="btn btn-block" id="sheet-cancel">Close</button>
+  </div>
+</div>
+
+<!-- Confirm -->
+<div id="confirm-modal" class="overlay" aria-hidden="true">
+  <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+    <h2 id="confirm-title">Are you sure?</h2>
+    <p id="confirm-msg"></p>
+    <div class="dialog-actions">
+      <button id="btn-confirm-cancel" class="btn">Cancel</button>
+      <button id="btn-confirm-ok" class="btn btn-danger">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<!-- Text prompt (new folder, rename, link a video) -->
+<div id="prompt-modal" class="overlay" aria-hidden="true">
+  <form class="dialog" id="prompt-form" role="dialog" aria-modal="true" aria-labelledby="prompt-title">
+    <h2 id="prompt-title"></h2>
+    <label class="sr" for="prompt-input">Value</label>
+    <input type="text" id="prompt-input" autocomplete="off">
+    <div class="dialog-actions">
+      <button type="button" id="btn-prompt-cancel" class="btn">Cancel</button>
+      <button type="submit" id="btn-prompt-ok" class="btn btn-primary">OK</button>
+    </div>
+  </form>
+</div>
+
+<!-- Photo viewer -->
+<div id="photo-lightbox" class="overlay lightbox" aria-hidden="true">
+  <div class="lb-top">
+    <button class="round" id="lb-close" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+    <span id="lightbox-name" class="lb-name"></span>
+    <span class="round-spacer"></span>
+  </div>
+  <div class="lb-stage">
+    <button class="round lb-nav" id="lb-prev" aria-label="Previous"><svg class="ic"><use href="#i-back"/></svg></button>
+    <img id="lightbox-img" alt="">
+    <video id="lightbox-video" controls playsinline preload="metadata" hidden></video>
+    <button class="round lb-nav" id="lb-next" aria-label="Next"><svg class="ic"><use href="#i-chev"/></svg></button>
+  </div>
+  <div class="lb-zoom" id="lb-zoom" role="group" aria-label="Zoom">
+    <button class="pill-btn lb-zb" id="lb-zout" aria-label="Zoom out" title="Zoom out">−</button>
+    <input class="ph-size lb-zr" id="lb-zr" type="range" min="0" max="100" step="1" value="0" aria-label="Zoom" title="Zoom">
+    <button class="pill-btn lb-zb" id="lb-zin" aria-label="Zoom in" title="Zoom in">+</button>
+    <span class="lb-zpct" id="lb-zpct">100%</span>
+  </div>
+  <div class="lb-actions">
+    <button class="lb-act fav-btn" id="lb-fav" aria-pressed="false" hidden><svg class="ic"><use href="#i-heart"/></svg><span>Favourite</span></button>
+    <button class="lb-act" id="lb-save" aria-label="Save to this device"><svg class="ic"><use href="#i-down"/></svg><span>Save</span></button>
+    <button class="lb-act" id="lb-original"><svg class="ic"><use href="#i-image"/></svg><span>Original</span></button>
+    <button class="lb-act" id="lb-exhibit" hidden><svg class="ic"><use href="#i-star"/></svg><span>Homepage</span></button>
+    <button class="lb-act danger" id="lb-delete"><svg class="ic"><use href="#i-x"/></svg><span>Delete</span></button>
+  </div>
+</div>
+
+<script type="module" src="/js/lair.js?v=135"></script>
+</body>
+</html>

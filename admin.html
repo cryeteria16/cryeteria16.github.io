@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en" data-light="day">
+<head>
+<script>/* always the secure address: sign-in only works on https */if(location.protocol==='http:'&&!/^(localhost|127\.|\[::1\])/.test(location.hostname))location.replace('https:'+location.href.slice(5));</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0f55d0">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<script src="/js/icon.js?v=2"></script>
+<meta name="robots" content="noindex, nofollow">
+<title>Settings · The Lair</title>
+<script src="/js/light.js?v=29"></script>
+<script src="/js/xp.js?v=1"></script>
+<link rel="stylesheet" href="/css/admin.css?v=19">
+</head>
+<body>
+<div class="wallpaper" aria-hidden="true"></div>
+
+<header class="top">
+  <a href="/lair" class="back" aria-label="Back to The Lair">
+    <svg class="ic" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg><span>Lair</span>
+  </a>
+  <b class="top-title">Settings</b>
+  <button type="button" class="lamp" data-lamp aria-label="Switch between day and night"><svg viewBox="0 0 32 32" aria-hidden="true" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M16 4c-6 0-9 6-6 11 2 3 3 4 3 6h6c0-2 1-3 3-6 3-5 0-11-6-11z" fill="#e9a94f"/><rect x="13" y="21.5" width="6" height="5" fill="#6b5a48"/></svg></button>
+</header>
+
+<main>
+  <h1>Settings</h1>
+
+  <div class="set-wrap">
+  <nav class="set-nav" id="set-nav" aria-label="Settings sections"></nav>
+  <div class="set-body">
+  <section class="pane" id="pane-look" data-name="Website">
+  <h2 class="group-title">Desktop wallpaper</h2>
+  <p class="note">What ibadhasan.com shows behind the icons. Tap one to use it; it changes within a minute.</p>
+  <div class="wall-grid" id="wall-grid" role="radiogroup" aria-label="Desktop wallpaper"></div>
+  <input type="file" id="wall-input" accept="image/*" hidden>
+
+  <h2 class="group-title">Website</h2>
+  <p class="note">Which look visitors get first. Someone who switches by themselves keeps their own pick on that device (so do you).</p>
+  <section class="group" id="look-pick" role="radiogroup" aria-label="Default look">
+    <label class="row"><span>Classic <small>the early-2000s desktop</small></span><input type="radio" name="look" class="switch" value="classic"></label>
+    <label class="row"><span>Horizon <small>the modern look</small></span><input type="radio" name="look" class="switch" value="horizon"></label>
+  </section>
+  <p class="note">What shows on the homepage, in both looks. Untick to hide. Changes here save by themselves.</p>
+  <section class="group" id="show-list">
+    <label class="row"><span>Welcome</span><input type="checkbox" class="switch" value="welcome"></label>
+    <label class="row"><span>Film</span><input type="checkbox" class="switch" value="film"></label>
+    <label class="row"><span>Photos</span><input type="checkbox" class="switch" value="photos"></label>
+    <label class="row"><span>Videos</span><input type="checkbox" class="switch" value="videos"></label>
+    <label class="row"><span>Books <small>the books you tick in The Lair › Books</small></span><input type="checkbox" class="switch" value="books"></label>
+    <label class="row"><span>The Lair <small>you can still open ibadhasan.com/lair</small></span><input type="checkbox" class="switch" value="lair"></label>
+    <label class="row"><span>Horizon Hub</span><input type="checkbox" class="switch" value="hub"></label>
+    <label class="row"><span>PDF Tool</span><input type="checkbox" class="switch" value="pdf"></label>
+    <label class="row"><span>Say Hello</span><input type="checkbox" class="switch" value="hello"></label>
+    <label class="row"><span>Switch to modern website <small>the icon in Classic</small></span><input type="checkbox" class="switch" value="horizon"></label>
+  </section>
+  <button class="btn" id="btn-save-site" hidden>Save website</button>
+  <p class="note">The site's icon, in the browser tab and on a phone's home screen. Pick a picture: a square from its middle is used.</p>
+  <section class="group">
+    <div class="row"><span><b id="icon-name">Standard icon</b><br><small id="icon-note">The IH icon</small></span><img class="icon-preview" id="icon-preview" src="/icons/apple-touch-icon.png" alt="" width="52" height="52"></div>
+  </section>
+  <button class="btn" id="btn-icon">Choose a picture for the icon</button>
+  <button class="btn btn-glass" id="btn-icon-reset" hidden>Use the standard icon</button>
+  <input type="file" id="icon-input" accept="image/*" hidden>
+
+  </section>
+  <section class="pane" id="pane-device" data-name="This device">
+  <h2 class="group-title">The Lair on this device</h2>
+  <p class="note">Only changes this phone or computer, nobody else's.</p>
+  <section class="group">
+    <label class="row"><span>Glass look <small>frosted glass over a moving grid, with Horizon</small></span><input type="checkbox" class="switch" id="lair-glass"></label>
+    <div class="row field" id="place-row" hidden><span>The place behind the page <small>with Horizon; it moves gently and rests by itself on a phone</small></span><div id="place-pick"></div></div>
+    <div class="row field" id="xp-row" hidden><span>Window colours <small>the three of Windows XP; the homepage follows. At night everything stays black</small></span><div id="xp-pick"></div></div>
+    <label class="row"><span>Pages in windows <small>on a computer in the Classic look, each page opens in its own window</small></span><input type="checkbox" class="switch" id="lair-winmode"></label>
+  </section>
+
+  <h2 class="group-title">Watchables on this device</h2>
+  <p class="note">These work quietly in the background. Nothing extra shows in Watchables.</p>
+  <section class="group">
+    <label class="row"><span>Smart downloads <small>when a downloaded episode ends, it is removed and the next one downloads</small></span><input type="checkbox" class="switch" id="dl-smart"></label>
+    <label class="row"><span>Faster downloads <small>fetches three pieces of a video at once</small></span><input type="checkbox" class="switch" id="dl-fast"></label>
+    <label class="row"><span>Background play <small>a video keeps sounding with the phone locked or another app open</small></span><input type="checkbox" class="switch" id="video-bg"></label>
+    <div class="row"><span>Watch together <small>in Watchables: ••• on a film or episode, then Watch together. You get a link to send; it works for a day, for that one video.</small></span></div>
+  </section>
+
+  </section>
+  <section class="pane" id="pane-homepage" data-name="Homepage">
+  <h2 class="group-title">Homepage</h2>
+  <section class="group">
+    <label class="row field"><span>About (shown in Welcome.txt)</span><textarea id="edit-bio" rows="4"></textarea></label>
+    <label class="row field"><span>Email</span><input type="email" id="edit-email"></label>
+    <label class="row field"><span>Phone for "Save to contacts" (optional)</span><input type="tel" id="edit-vcard-phone" placeholder="+971…"></label>
+    <label class="row field"><span>Instagram (blank to hide)</span><input type="url" id="edit-social-ig" placeholder="https://instagram.com/…"></label>
+    <label class="row field"><span>X (blank to hide)</span><input type="url" id="edit-social-x" placeholder="https://x.com/…"></label>
+    <label class="row field"><span>GitHub (blank to hide)</span><input type="url" id="edit-social-git" placeholder="https://github.com/…"></label>
+  </section>
+  <button class="btn" id="btn-save-profile">Save homepage</button>
+
+  </section>
+  <section class="pane" id="pane-people" data-name="People">
+  <h2 class="group-title">Sign-in screen</h2>
+  <p class="note">Anyone who opens The Lair sees these as profiles to tap, by name. Switch one off and that person types their username instead. People kept for later never show.</p>
+  <section class="group" id="signin-show"><div class="row"><span class="soft">Loading…</span></div></section>
+  <h2 class="group-title">People</h2>
+  <p class="note">Let other people into The Lair with their own username and a password you choose. Each gets a private folder in the Vault and can back up their phone into it. They see nothing of yours until you give it to them: a whole area (look and play only), or single folders, each at its own level. Settings, Radar, your important dates and the PC stay yours only. Everything counts toward the same 500 GB.</p>
+  <section class="group" id="people-list"><div class="row"><span class="soft">Loading…</span></div></section>
+  <form id="person-form" class="person-form" hidden autocomplete="off">
+    <h3 id="person-form-title">Add a person</h3>
+    <section class="group">
+      <label class="row field"><span>Name</span><input type="text" id="person-name" maxlength="40" placeholder="Sara" required></label>
+      <label class="row field"><span>Username (what they type to sign in)</span><input type="text" id="person-username" maxlength="30" placeholder="sara" autocapitalize="none" spellcheck="false" required></label>
+      <label class="row field"><span id="person-pass-label">Password (8 or more characters)</span><input type="text" id="person-password" maxlength="200" autocapitalize="none" spellcheck="false" autocomplete="new-password"></label>
+    </section>
+    <p class="note">Whole areas they can open (look and play only):</p>
+    <section class="group" id="person-areas">
+      <label class="row"><span>Photos</span><input type="checkbox" class="switch" value="photos"></label>
+      <label class="row"><span>Files</span><input type="checkbox" class="switch" value="files"></label>
+      <label class="row"><span>Videos</span><input type="checkbox" class="switch" value="movies"></label>
+      <label class="row"><span>Documents</span><input type="checkbox" class="switch" value="documents"></label>
+      <label class="row"><span>Music</span><input type="checkbox" class="switch" value="music"></label>
+      <label class="row"><span class="meta"><span>Communication</span><small>Chat with you and the others ticked here, and the Lounge, where you can talk.</small></span><input type="checkbox" class="switch" value="chat"></label>
+    </section>
+    <section class="group" id="person-extras">
+      <label class="row"><span class="meta"><span>Resume music on their Home</span><small>Their last song, where they stopped. Needs Music above.</small></span><input type="checkbox" class="switch" value="music-resume"></label>
+    </section>
+    <section class="group" id="person-legacy">
+      <label class="row"><span class="meta"><span>Keep for later (legacy access)</span><small>Their sign-in stays shut. It opens only if you haven't used The Lair for the time below, and shuts again the day you come back.</small></span><input type="checkbox" class="switch" id="legacy-on"></label>
+      <label class="row" id="legacy-months-row" hidden><span>Opens after you've been away</span><select id="legacy-months"><option value="1">1 month</option><option value="3">3 months</option><option value="6" selected>6 months</option><option value="12">1 year</option><option value="24">2 years</option></select></label>
+      <label class="row field" id="legacy-note-row" hidden><span>A letter for them (shown on their Home, optional)</span><textarea id="legacy-note" rows="5" maxlength="4000" placeholder="What you'd want them to know."></textarea></label>
+    </section>
+    <p class="note" id="legacy-hint" hidden>Give them the username and password now; it simply won't work until then. Files in the Vault need the PC to be on at that time, so the letter is the part that always works. Tick the areas and folders for them above.</p>
+    <p class="note"><b>Hidden in Watchables</b>: shows and films this person never sees, in Watchables, Search or the Vault. Everyone else still does.</p>
+    <section class="group" id="person-hide"></section>
+    <button class="btn btn-glass" type="button" id="person-hide-pick">Choose what to hide</button>
+    <p class="note">Single folders: any folder in your Vault, phone backups too. <b>Look only</b>: open, play and download. <b>Look and add</b>: also put new files and folders in. <b>Full</b>: also rename and delete inside it. A folder inside a shared one can be given a lower level. They find these in their Vault; photos in Photos or Backups also show in their Gallery.</p>
+    <section class="group" id="person-folders"></section>
+    <button class="btn btn-glass" type="button" id="person-add-folder">Share a folder</button>
+    <div class="folder-pick" id="folder-pick" hidden>
+      <p class="note" id="fp-where">Vault</p>
+      <section class="group" id="fp-list"></section>
+      <div class="fp-actions">
+        <button class="btn" type="button" id="fp-share" disabled>Share this folder</button>
+        <button class="btn btn-glass" type="button" id="fp-up">Up a folder</button>
+        <button class="btn btn-glass" type="button" id="fp-cancel">Cancel</button>
+      </div>
+    </div>
+    <p class="person-error" id="person-error" role="alert"></p>
+    <button class="btn" type="submit" id="person-save">Add</button>
+    <div class="person-more" id="person-more" hidden>
+      <button class="btn btn-glass" type="button" id="person-signout">Sign them out everywhere</button>
+      <button class="btn btn-glass danger" type="button" id="person-remove">Remove from The Lair</button>
+    </div>
+    <button class="btn btn-glass" type="button" id="person-cancel">Cancel</button>
+  </form>
+  <button class="btn" id="btn-add-person">Add a person</button>
+
+  </section>
+  <section class="pane" id="pane-signin" data-name="Sign-in">
+  <h2 class="group-title">Horizon Hub sign-in</h2>
+  <p class="note" id="hub-note">Horizon Hub (ibadhasan.com/hub, the website copy of the Hub) has its own sign-in, apart from The Lair's.</p>
+  <section class="group">
+    <label class="row field"><span>Horizon Hub username</span><input type="text" id="hub-username" maxlength="30" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
+    <label class="row field"><span>New Horizon Hub password (8 or more characters)</span><input type="text" id="hub-password" maxlength="200" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
+  </section>
+  <p class="person-error" id="hub-error" role="alert"></p>
+  <button class="btn" id="btn-save-hub">Save Horizon Hub sign-in</button>
+  <button class="btn btn-glass" id="btn-reset-hub" hidden>Use The Lair's username and password again</button>
+
+  <h2 class="group-title">Face ID</h2>
+  <p class="note">Sign in with Face ID, Touch ID or Windows Hello instead of your password. Set it up once on each device.</p>
+  <section class="group" id="passkey-list"><div class="row"><span class="soft">Loading…</span></div></section>
+  <button class="btn" id="btn-add-passkey" hidden>Set up Face ID on this device</button>
+
+  <h2 class="group-title">Security</h2>
+  <section class="group" id="session-list"><div class="row"><span class="soft">Loading…</span></div></section>
+  <button class="btn btn-glass danger" id="btn-logout-others">Sign out all other devices</button>
+  <p class="note">To change your password, update the <b>LAIR_PASSWORD</b> secret in the <b>lair-edge</b> repository on GitHub (Settings › Secrets and variables › Actions), then run <b>Actions › Deploy › Run workflow</b>. It signs out every device.</p>
+
+  </section>
+  <section class="pane" id="pane-links" data-name="Links">
+  <h2 class="group-title">Links</h2>
+  <section class="group">
+    <a class="row link-row" href="https://github.com/cryeteria16" target="_blank" rel="noopener"><span>GitHub <small>the code behind the site and The Lair</small></span><span class="go">Open</span></a>
+    <a class="row link-row" href="https://dash.cloudflare.com/" target="_blank" rel="noopener"><span>Cloudflare <small>the helper, the tunnel and the voice relay</small></span><span class="go">Open</span></a>
+    <a class="row link-row" href="/" target="_blank" rel="noopener"><span>ibadhasan.com <small>the homepage</small></span><span class="go">Open</span></a>
+  </section>
+
+  </section>
+  <section class="pane" id="pane-iphone" data-name="iPhone">
+  <details class="more-group" id="iphone">
+    <summary>iPhone: key, Shortcuts and widget</summary>
+    <p class="note">Everything your iPhone does with The Lair by itself, with one key: drives in the background, the right car, Share to The Lair, photo backup and the Home Screen widget.</p>
+    <div id="iphone-box"></div>
+    <div id="old-keys" hidden>
+      <p class="note">Older photo backup keys. They still work; the Shortcut can use the key above instead.</p>
+      <section class="group" id="key-list"></section>
+    </div>
+  </details>
+  </section>
+  </div>
+  </div>
+</main>
+<div class="a-toasts" id="a-toasts" aria-live="polite"></div>
+
+<script type="module" src="/js/admin.js?v=35"></script>
+</body>
+</html>

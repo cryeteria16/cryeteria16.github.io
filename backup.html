@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en" data-light="day">
+<head>
+<script>/* always the secure address: sign-in only works on https */if(location.protocol==='http:'&&!/^(localhost|127\.|\[::1\])/.test(location.hostname))location.replace('https:'+location.href.slice(5));</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0f55d0">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<script src="/js/icon.js?v=2"></script>
+<meta name="robots" content="noindex, nofollow">
+<title>Phone backup · The Lair</title>
+<script src="/js/light.js?v=29"></script>
+<script src="/js/xp.js?v=1"></script>
+<link rel="stylesheet" href="/css/admin.css?v=19">
+<link rel="stylesheet" href="/css/backup.css?v=4">
+</head>
+<body>
+<div class="wallpaper" aria-hidden="true"></div>
+
+<header class="top">
+  <a href="/lair" class="back" aria-label="Back to The Lair">
+    <svg class="ic" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg><span>Lair</span>
+  </a>
+  <b class="top-title">Phone backup</b>
+  <button type="button" class="lamp" data-lamp aria-label="Switch between day and night"><svg viewBox="0 0 32 32" aria-hidden="true" stroke="#3b2a1c" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M16 4c-6 0-9 6-6 11 2 3 3 4 3 6h6c0-2 1-3 3-6 3-5 0-11-6-11z" fill="#e9a94f"/><rect x="13" y="21.5" width="6" height="5" fill="#6b5a48"/></svg></button>
+</header>
+
+<main>
+  <h1>Phone backup</h1>
+
+  <!-- PC status and space -->
+  <section class="group" id="pc-card">
+    <div class="row">
+      <span class="meta"><span id="pc-state">Checking your PC…</span><small id="pc-sub">&nbsp;</small></span>
+      <span class="dot" id="pc-dot" aria-hidden="true"></span>
+    </div>
+    <div class="row space" id="space-row" hidden>
+      <div class="bar"><div class="bar-fill" id="space-fill"></div></div>
+      <small id="space-text"></small>
+    </div>
+    <div class="row lane" id="lane" hidden>
+      <span class="lane-dot" aria-hidden="true"></span><small id="lane-text"></small>
+    </div>
+  </section>
+  <div id="pc-help" hidden>
+    <p class="note" id="pc-help-text"></p>
+    <button class="btn btn-glass" id="btn-retry">Try again</button>
+  </div>
+  <div id="signin-help" hidden>
+    <p class="note">Sign in to The Lair first, then come back here.</p>
+    <a class="btn" href="/lair">Sign in</a>
+  </div>
+
+  <!-- Progress -->
+  <div id="run" hidden>
+    <h2 class="group-title" id="run-title">Backing up</h2>
+    <section class="group">
+      <div class="row progress">
+        <div class="big"><span id="run-pct">0%</span><small id="run-bytes"></small></div>
+        <div class="bar"><div class="bar-fill" id="run-fill"></div></div>
+        <small id="run-detail">&nbsp;</small>
+      </div>
+      <div class="row counts">
+        <span><b id="n-done">0</b><small>backed up</small></span>
+        <span><b id="n-skip">0</b><small>already there</small></span>
+        <span><b id="n-left">0</b><small>to go</small></span>
+        <span><b id="n-err">0</b><small>problems</small></span>
+      </div>
+    </section>
+    <p class="note" id="run-note">Keep this page open. The screen stays on while it works. If the connection drops it carries on by itself.</p>
+    <div id="safe" hidden>
+      <p class="note safe" id="safe-text"></p>
+    </div>
+    <button class="btn btn-glass" id="btn-retry-failed" hidden>Try the problem files again</button>
+    <button class="btn btn-glass danger" id="btn-stop" hidden>Stop</button>
+    <details class="howto" id="list-box">
+      <summary>Show files</summary>
+      <section class="group" id="file-list"></section>
+    </details>
+  </div>
+
+  <!-- Choosing what to send -->
+  <div id="pick" hidden>
+    <h2 class="group-title" id="pick-title">Send to the PC</h2>
+    <section class="group">
+      <label class="row field"><span>This phone is called</span><input type="text" id="phone-name" maxlength="40" autocomplete="off" placeholder="Samsung"></label>
+    </section>
+    <p class="note">Saved in <b id="dest-path">Backups › Samsung</b> on the PC: photos and videos by month, everything else in Files.</p>
+    <button class="btn" id="btn-media">Choose photos and videos</button>
+    <button class="btn btn-glass" id="btn-files">Choose files</button>
+    <button class="btn btn-glass" id="btn-folder" hidden>Choose a whole folder</button>
+    <p class="note warn" id="pick-warn" role="status" hidden></p>
+    <p class="note" id="ios-tip" hidden>On iPhone, pick about <b>10 videos at a time</b> (photos can be more). The iPhone has to get each video ready first, and with too many at once it can give up without saying so.</p>
+    <input type="file" id="in-media" accept="image/*,video/*" multiple hidden>
+    <input type="file" id="in-files" multiple hidden>
+    <input type="file" id="in-folder" webkitdirectory multiple hidden>
+  </div>
+
+  <details class="howto">
+    <summary>How it works</summary>
+    <ol>
+      <li>Tap <b>Choose photos and videos</b> (or files) and pick everything you want off the phone. You can pick hundreds at once.</li>
+      <li>Files already on the PC are skipped. The rest go one piece at a time, and every piece is checked when it arrives.</li>
+      <li>When a file is complete the PC reads it back from its disk and checks it again. Only then does it count as <b>backed up</b>.</li>
+      <li>When it says <b>Safe to delete</b>, you can delete those files from the phone (in Gallery or My Files).</li>
+      <li>If it stops halfway (signal lost, page closed), choose the same files again: it carries on where it stopped.</li>
+    </ol>
+    <p>Your PC must be on. Plugging the phone in and using Wi-Fi is fastest.</p>
+    <p><b>iPhone:</b> pick about 10 videos at a time. Videos stored in iCloud are downloaded to the iPhone first, which takes a while. The iPhone sends photos as JPEG copies, not its original HEIC files, and Live Photos arrive without their motion. For the untouched originals use the cable: on the iPhone, Settings › Photos › Transfer to Mac or PC › Keep Originals, then plug it into the PC and copy the photos into <b>Backups › Phones › iPhone</b>.</p>
+  </details>
+</main>
+
+<script type="module" src="/js/backup.js?v=8"></script>
+</body>
+</html>

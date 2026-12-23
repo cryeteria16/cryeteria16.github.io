@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.ibadhasan.lair",
+      "sha256_cert_fingerprints": ["6D:77:82:24:A8:44:BA:94:E6:C7:48:6D:74:29:A7:1E:74:7D:F7:00:F3:96:D0:57:8F:07:54:8B:BD:DB:E7:23"]
+    }
+  }
+]

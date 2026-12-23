@@ -1,0 +1,24 @@
+{
+  "name": "The Lair",
+  "short_name": "Lair",
+  "start_url": "/lair",
+  "display": "standalone",
+  "background_color": "#ece9d8",
+  "theme_color": "#0f55d0",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "scope": "/",
+  "id": "/lair"
+}

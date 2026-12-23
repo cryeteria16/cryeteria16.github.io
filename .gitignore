@@ -1,0 +1,26 @@
+# Secrets — never commit these (this repo is public)
+.env
+.env.*
+serviceAccountKey.json
+*serviceAccount*.json
+
+# Dependencies
+node_modules/
+
+# Your files on the PC (the Lair server keeps them in this folder) - never publish
+Movies/
+Photography/
+Invoices/
+Drive/
+.lair-cache/
+.lair-trash/
+.lair-edge.json
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+.lair-edge.json
+.lair-photos.json
+.lair-upload-keys.json

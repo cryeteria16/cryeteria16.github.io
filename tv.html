@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>/* always the secure address: sign-in only works on https */if(location.protocol==='http:'&&!/^(localhost|127\.|\[::1\])/.test(location.hostname))location.replace('https:'+location.href.slice(5));</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Videos</title>
+<link rel="icon" href="/favicon.ico">
+<!-- Videos for a TV (13 Dec 2026, for an old TV's browser).
+     One file, plain old CSS and JavaScript (no modules, no flex gap, no grid, no CSS variables) so a ten-year-old
+     TV browser can run it. No password here: the TV shows a code, the owner types it in The Lair (Videos > Connect a TV),
+     and the PC hands this TV a key that only opens the list of videos (lair-server tv.js). -->
+<style>
+html, body { margin: 0; padding: 0; background: #000; color: #fff; font-family: Arial, Helvetica, sans-serif; }
+body { font-size: 22px; overflow-x: hidden; }
+a { color: inherit; text-decoration: none; }
+#top { padding: 28px 4% 6px; overflow: hidden; }
+#top h1 { float: left; margin: 0; font-size: 40px; }
+#top .hint { float: left; margin: 16px 0 0 30px; color: #8d93a3; font-size: 18px; }
+#top .right { float: right; margin-top: 10px; }
+.btn { display: inline-block; padding: 10px 22px; border: 2px solid #3a3f4d; border-radius: 30px; color: #fff; font-size: 18px; cursor: pointer; background: #000; }
+.btn:focus, .btn:hover { border-color: #fff; outline: none; }
+h2 { margin: 26px 4% 4px; font-size: 24px; font-weight: normal; color: #c9cdd8; }
+.row { padding: 0 3%; overflow: hidden; }
+.card { display: block; float: left; width: 23%; margin: 10px 1%; padding: 0; outline: none; cursor: pointer; }
+.art { display: block; position: relative; width: 100%; height: 0; padding-top: 56.25%; background: #171a22; border: 4px solid #000; margin: -4px; overflow: hidden; }
+.art img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; }
+.card:focus .art, .card.on .art { border-color: #fff; }
+.card:hover .art { border-color: #8d93a3; }
+.card:focus .art { border-color: #fff; }
+.title { display: block; margin-top: 12px; font-size: 22px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meta { display: block; margin-top: 2px; height: 22px; font-size: 17px; color: #8d93a3; white-space: nowrap; overflow: hidden; }
+.prog { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: #444; }
+.prog i { display: block; height: 6px; background: #4da3ff; }
+.count { position: absolute; right: 8px; top: 8px; padding: 2px 10px; background: #000; font-size: 17px; }
+#msg { margin: 16% 8% 0; text-align: center; }
+#msg .big { font-size: 34px; }
+#msg .code { margin: 30px 0; font-size: 110px; font-weight: bold; letter-spacing: 12px; }
+#msg .soft { color: #8d93a3; font-size: 22px; line-height: 1.5; }
+#msg .btn { margin-top: 30px; }
+#stage { display: none; position: fixed; left: 0; top: 0; width: 100%; height: 100%; background: #000; z-index: 5; }
+#stage video { width: 100%; height: 100%; background: #000; }
+#now { position: absolute; left: 4%; top: 4%; font-size: 26px; font-weight: bold; text-shadow: 0 1px 6px #000; }
+#bottom { height: 60px; clear: both; }
+@media (max-width: 900px) { .card { width: 48%; } body { font-size: 18px; } #top .hint { display: none; } #msg .code { font-size: 64px; letter-spacing: 6px; } }
+</style>
+</head>
+<body>
+<div id="top"><h1 id="head">Videos</h1><span class="hint" id="hint"></span><span class="right"><a class="btn" id="leave" href="#" style="display:none">Disconnect this TV</a></span></div>
+<div id="msg"></div>
+<div id="list"></div>
+<div id="bottom"></div>
+<div id="stage"><video id="video" controls></video><div id="now"></div></div>
+<script>
+(function () {
+  'use strict';
+  var local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  var PC = local ? 'http://localhost:3009' : 'https://vault.ibadhasan.com';
+  // An old TV that cannot make today's secure connections opens this page as http://. Only then, and only after the
+  // secure address failed, the plain one is tried (13 Dec 2026, the owner's TV said the PC was not answering).
+  var PLAIN = !local && location.protocol === 'http:' ? 'http://vault.ibadhasan.com' : '';
+  var why = '';
+  var LINKS = 'Downloads';
+  var $ = function (id) { return document.getElementById(id); };
+  var store = {
+    get: function (k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} },
+    del: function (k) { try { window.localStorage.removeItem(k); } catch (e) {} }
+  };
+  var key = store.get('tv.key') || '';
+  var videos = []; var show = ''; var playing = null; var pairTimer = null; var saveTimer = null; var hideTimer = null;
+
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function ask(path, done) { // done(status, data); status 0 = the PC did not answer
+    ask1(path, function (st, d) {
+      if (st !== 0 || !PLAIN || PC === PLAIN) return done(st, d);
+      var was = PC; PC = PLAIN;
+      ask1(path, function (st2, d2) { if (st2 === 0) PC = was; done(st2, d2); });
+    });
+  }
+  function ask1(path, done) {
+    var x = new XMLHttpRequest(); var over = false;
+    function end(st, d) { if (!over) { over = true; if (!st) why = (PC.indexOf('https') === 0 ? 'secure' : 'plain') + ' ' + (x.status || 0) + '/' + x.readyState; done(st, d); } }
+    try {
+      x.open('GET', PC + path, true);
+      x.onreadystatechange = function () {
+        if (x.readyState !== 4) return;
+        var d = null; try { d = JSON.parse(x.responseText); } catch (e) {}
+        end(d ? x.status : 0, d || {});
+      };
+      x.onerror = function () { end(0, {}); };
+      x.send(null);
+    } catch (e) { end(0, {}); }
+    setTimeout(function () { end(0, {}); try { x.abort(); } catch (e) {} }, 25000);
+  }
+  function title(name) {
+    var base = String(name || '').replace(/\.[^.]+$/, '');
+    var y = base.match(/^(.+?)[ ._\-(\[]+((?:19|20)\d{2})(?=[ ._\-)\]]|$)/);
+    var t = (y ? y[1] : base.replace(/[ ._-]+(\d{3,4}p|web|webrip|bluray|brrip|hdrip|x26[45]|h26[45]|hevc|\[).*$/i, '')).replace(/[._]+/g, ' ').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '') || base;
+    return y ? t + ' (' + y[2] + ')' : t;
+  }
+  function showOf(v) { return String(v.folder || '').split('/')[0]; }
+  function natural(a, b) { // "S01E02" before "S01E10"
+    var ax = (a.folder + '/' + a.name).toLowerCase().split(/(\d+)/); var bx = (b.folder + '/' + b.name).toLowerCase().split(/(\d+)/);
+    for (var i = 0; i < Math.min(ax.length, bx.length); i++) {
+      if (ax[i] === bx[i]) continue;
+      var an = parseInt(ax[i], 10); var bn = parseInt(bx[i], 10);
+      if (!isNaN(an) && !isNaN(bn)) return an - bn;
+      return ax[i] < bx[i] ? -1 : 1;
+    }
+    return ax.length - bx.length;
+  }
+  function episodes(s) { var out = []; for (var i = 0; i < videos.length; i++) if (showOf(videos[i]) === s) out.push(videos[i]); return out.sort(natural); }
+  function positions() { try { return JSON.parse(store.get('tv.pos') || '{}') || {}; } catch (e) { return {}; } }
+  function savePos(path, t, d) {
+    var all = positions();
+    if (!d || !isFinite(d) || t < 20 || t > d - 90) delete all[path];
+    else all[path] = { t: Math.floor(t), d: Math.floor(d), at: new Date().getTime() };
+    store.set('tv.pos', JSON.stringify(all));
+  }
+  function left(s) { var m = Math.max(1, Math.round(s / 60)); return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min left' : m + ' min left'; }
+  function mb(b) { return b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB'; }
+
+  // ---------- connecting this TV ----------
+  function message(html) { $('msg').innerHTML = html; $('msg').style.display = 'block'; $('list').innerHTML = ''; $('hint').innerHTML = ''; }
+  function pair() {
+    clearTimeout(pairTimer); $('leave').style.display = 'none';
+    message('<div class="soft">Getting a code…</div>');
+    ask('/api/tv/start', function (st, d) {
+      if (st !== 200) return asleep(st, d, pair);
+      var code = String(d.code); var started = new Date().getTime();
+      message('<div class="big">To watch here, open The Lair on your phone</div><div class="code">' + esc(code.slice(0, 3) + ' ' + code.slice(3)) + '</div><div class="soft">The Lair &rsaquo; Watchables &rsaquo; the TV button &rsaquo; Connect a TV, and type this code.<br>This screen carries on by itself.</div>');
+      (function wait() {
+        pairTimer = setTimeout(function () {
+          if (new Date().getTime() - started > 9.5 * 60000) return pair(); // a new code before this one runs out
+          ask('/api/tv/wait?code=' + code + '&secret=' + d.secret, function (st2, d2) {
+            if (st2 === 200 && d2.key) { key = d2.key; store.set('tv.key', key); return load(); }
+            if (st2 === 404) return pair();
+            wait();
+          });
+        }, 3000);
+      })();
+    });
+  }
+  function asleep(st, d, again) {
+    message('<div class="big">' + (st === 0 ? 'The home PC is not answering' : esc(d.error || 'Something went wrong')) + '</div><div class="soft">' + (st === 0 ? 'The videos live on it, so it has to be on.<br><small style=\"color:#555\">' + esc(location.protocol + ' ' + why) + '</small>' : d.error ? '' : 'The home PC answered, but could not give the videos just now. Try again in a minute.') + '</div><a class="btn" id="again" href="#">Try again</a>');
+    $('again').onclick = function () { again(); return false; };
+    try { $('again').focus(); } catch (e) {}
+  }
+
+  // ---------- the list ----------
+  function load() {
+    clearTimeout(pairTimer);
+    if (!key) return pair();
+    if (!videos.length) message('<div class="soft">Loading…</div>');
+    ask('/api/tv/list?k=' + encodeURIComponent(key), function (st, d) {
+      if (st === 401) { key = ''; store.del('tv.key'); return pair(); }
+      if (st !== 200) return asleep(st, d, load);
+      videos = d.items || [];
+      $('leave').style.display = 'inline-block';
+      draw();
+    });
+  }
+  function card(v, pos) {
+    var p = pos[v.path];
+    return '<a class="card" href="#" data-path="' + esc(v.path) + '"><span class="art">' + (v.thumb ? '<img src="' + esc(PC + v.thumb) + '" alt="">' : '') +
+      (p && p.d ? '<span class="prog"><i style="width:' + Math.min(100, Math.round(p.t / p.d * 100)) + '%"></i></span>' : '') + '</span><span class="title">' + esc(title(v.name)) + '</span><span class="meta">' + esc(p ? left(p.d - p.t) : mb(v.size)) + '</span></a>';
+  }
+  function showCard(name, eps) {
+    var pic = ''; for (var i = 0; i < eps.length; i++) if (eps[i].thumb) { pic = eps[i].thumb; break; }
+    return '<a class="card" href="#" data-show="' + esc(name) + '"><span class="art">' + (pic ? '<img src="' + esc(PC + pic) + '" alt="">' : '') + '<span class="count">' + eps.length + '</span></span><span class="title">' + esc(name) + '</span><span class="meta">' + eps.length + (eps.length === 1 ? ' video' : ' videos') + '</span></a>';
+  }
+  function row(name, cards) { return cards.length ? '<h2>' + esc(name) + '</h2><div class="row">' + cards.join('') + '</div>' : ''; }
+  function draw(focusPath) {
+    $('msg').style.display = 'none';
+    $('hint').innerHTML = 'Arrows to move &middot; OK to play &middot; Back to go back';
+    var pos = positions(); var html = ''; var i;
+    if (show) {
+      var eps = episodes(show); var c = [];
+      for (i = 0; i < eps.length; i++) c.push(card(eps[i], pos));
+      $('head').innerHTML = esc(show);
+      html = row(eps.length + (eps.length === 1 ? ' video' : ' videos'), c);
+    } else {
+      $('head').innerHTML = 'Videos';
+      var going = []; var films = []; var links = []; var shows = {}; var order = [];
+      var newest = videos.slice().sort(function (a, b) { return (b.modified || 0) - (a.modified || 0); });
+      for (i = 0; i < newest.length; i++) {
+        var v = newest[i]; var s = showOf(v);
+        if (pos[v.path]) going.push(v);
+        if (!s) films.push(card(v, pos));
+        else if (s === LINKS) links.push(card(v, pos));
+        else if (!shows[s]) { shows[s] = 1; order.push(s); }
+      }
+      going.sort(function (a, b) { return pos[b.path].at - pos[a.path].at; });
+      var g = []; for (i = 0; i < going.length && i < 8; i++) g.push(card(going[i], pos));
+      var sc = []; for (i = 0; i < order.length; i++) sc.push(showCard(order[i], episodes(order[i])));
+      html = row('Continue watching', g) + row('Shows', sc) + row('Films', films) + row('Youtubed', links);
+      if (!videos.length) return message('<div class="big">No videos yet</div><div class="soft">Put them in the Movies folder on the PC.</div>');
+    }
+    $('list').innerHTML = html;
+    var imgs = $('list').getElementsByTagName('img');
+    for (i = 0; i < imgs.length; i++) imgs[i].onerror = function () { this.style.display = 'none'; };
+    focusOn(focusPath);
+  }
+  function cards() { var a = $('list').getElementsByTagName('a'); var out = []; for (var i = 0; i < a.length; i++) out.push(a[i]); return out; }
+  var onEl = null; // the chosen card: marked with a class too, because old TV browsers do not always paint :focus
+  function sel(el) {
+    if (onEl) onEl.className = 'card';
+    onEl = el; el.className = 'card on';
+    try { el.focus(); } catch (e) {}
+    reveal(el);
+  }
+  function focusOn(path) {
+    var all = cards(); var want = all[0];
+    for (var i = 0; path && i < all.length; i++) if (all[i].getAttribute('data-path') === path || all[i].getAttribute('data-show') === path) { want = all[i]; break; }
+    onEl = null; if (want) sel(want);
+  }
+  function reveal(el) {
+    var r = el.getBoundingClientRect(); var h = window.innerHeight || document.documentElement.clientHeight;
+    if (r.top < 90 || r.bottom > h - 30) window.scrollBy(0, r.top - (h - r.height) / 2);
+  }
+  function move(dx, dy) {
+    var all = cards(); if (!all.length) return;
+    var cur = onEl; if (!cur || !cur.parentNode) return focusOn();
+    var a = cur.getBoundingClientRect(); var ax = a.left + a.width / 2; var ay = a.top + a.height / 2; var best = null; var score = 1e9;
+    for (var i = 0; i < all.length; i++) {
+      if (all[i] === cur) continue;
+      var b = all[i].getBoundingClientRect(); var x = b.left + b.width / 2 - ax; var y = b.top + b.height / 2 - ay;
+      if (dx && ((x > 0 ? 1 : -1) !== dx || Math.abs(y) > a.height / 2)) continue;
+      if (dy && ((y > 0 ? 1 : -1) !== dy || Math.abs(y) < a.height / 2)) continue;
+      var s = dx ? Math.abs(x) : Math.abs(y) * 4 + Math.abs(x);
+      if (s < score) { score = s; best = all[i]; }
+    }
+    if (best) sel(best);
+  }
+  function find(path) { for (var i = 0; i < videos.length; i++) if (videos[i].path === path) return videos[i]; return null; }
+  function pick(el) {
+    while (el && el !== document.body && !(el.className && String(el.className).indexOf('card') >= 0)) el = el.parentNode;
+    if (!el || el === document.body) return false;
+    var s = el.getAttribute('data-show');
+    if (s) { show = s; draw(); window.scrollTo(0, 0); return true; }
+    var v = find(el.getAttribute('data-path')); if (v) play(v);
+    return true;
+  }
+
+  // ---------- playing ----------
+  function play(v) {
+    var vid = $('video');
+    keep();
+    playing = v;
+    $('now').innerHTML = esc(title(v.name)); $('now').style.display = 'block';
+    clearTimeout(hideTimer); hideTimer = setTimeout(function () { $('now').style.display = 'none'; }, 6000);
+    $('stage').style.display = 'block';
+    var p = positions()[v.path]; var resume = p ? p.t : 0; var set = false; var ok = false; var last = 0; var tries = 0; var again = 0;
+    vid.onloadedmetadata = function () { if (!set && resume > 0 && resume < vid.duration - 30) { try { vid.currentTime = resume; } catch (e) {} } set = true; ok = true; };
+    vid.ontimeupdate = function () { if (vid.currentTime > 0) { if (last && vid.currentTime > last && tries && !vid.error) { tries = 0; $('now').style.display = 'none'; } last = vid.currentTime; } };
+    vid.onended = ended;
+    vid.onerror = function () { if (!playing) return;
+      // it was playing: only the line to the PC is gone (its restart, the Wi-Fi). Try again every 5 seconds for 5 minutes, from the same second (23 Dec 2026)
+      if (ok && tries < 60) { tries++; clearTimeout(hideTimer); $('now').innerHTML = 'Connection lost. It carries on by itself.'; $('now').style.display = 'block';
+        clearTimeout(again); again = setTimeout(function () { if (playing !== v) return; resume = last; set = false; vid.src = PC + v.url; try { var q = vid.play(); if (q && q['catch']) q['catch'](function () {}); } catch (e) {} }, 5000); return; }
+      var name = title(playing.name); stop(); message('<div class="big">This TV cannot play “' + esc(name) + '”</div><div class="soft">Its browser does not know this kind of video.</div><a class="btn" id="again" href="#">Back to the videos</a>'); $('again').onclick = function () { draw(); return false; }; try { $('again').focus(); } catch (e) {} };
+    vid.src = PC + v.url;
+    try { var pr = vid.play(); if (pr && pr['catch']) pr['catch'](function () {}); } catch (e) {}
+    try { vid.focus(); } catch (e) {}
+    clearInterval(saveTimer); saveTimer = setInterval(keep, 10000);
+  }
+  function keep() { var vid = $('video'); if (playing && vid.duration) savePos(playing.path, vid.currentTime, vid.duration); }
+  function stop() {
+    var vid = $('video'); keep(); clearInterval(saveTimer);
+    vid.onerror = null; try { vid.pause(); } catch (e) {}
+    vid.removeAttribute('src'); try { vid.load(); } catch (e) {}
+    playing = null; $('stage').style.display = 'none';
+  }
+  function ended() {
+    if (!playing) return;
+    var done = playing; savePos(done.path, 0, 0);
+    var s = showOf(done);
+    if (s && s !== LINKS) { var eps = episodes(s); for (var i = 0; i < eps.length - 1; i++) if (eps[i].path === done.path) return play(eps[i + 1]); }
+    stop(); draw(done.path);
+  }
+  function back() {
+    if (playing) { var p = playing.path; stop(); draw(p); return true; }
+    if (show) { var s = show; show = ''; draw(s); return true; }
+    return false;
+  }
+
+  document.onclick = function (e) {
+    e = e || window.event; var t = e.target || e.srcElement;
+    if (t && t.id === 'leave') {
+      if (window.confirm('Disconnect this TV? It will need a new code to watch again.')) { key = ''; store.del('tv.key'); videos = []; show = ''; pair(); }
+      return false;
+    }
+    if (pick(t)) return false;
+  };
+  document.onkeydown = function (e) {
+    e = e || window.event; var k = e.keyCode; var vid = $('video');
+    var isBack = k === 27 || k === 461 || k === 10009 || k === 166 || (k === 8 && !playing);
+    function eat() { if (e.preventDefault) e.preventDefault(); return false; }
+    if (isBack) { if (back()) return eat(); return; }
+    if (playing) {
+      if (k === 13 || k === 32 || k === 415 || k === 19 || k === 10252 || k === 179) { if (vid.paused) { try { vid.play(); } catch (x) {} } else vid.pause(); return eat(); }
+      if (k === 39 || k === 417) { try { vid.currentTime = Math.min(vid.duration || 0, vid.currentTime + 15); } catch (x) {} return eat(); }
+      if (k === 37 || k === 412) { try { vid.currentTime = Math.max(0, vid.currentTime - 15); } catch (x) {} return eat(); }
+      if (k === 413) { back(); return eat(); }
+      return;
+    }
+    if (k === 37) { move(-1, 0); return eat(); }
+    if (k === 39) { move(1, 0); return eat(); }
+    if (k === 38) { move(0, -1); return eat(); }
+    if (k === 40) { move(0, 1); return eat(); }
+    if (k === 13 && onEl && onEl.parentNode && pick(onEl)) return eat();
+  };
+  load();
+})();
+</script>
+</body>
+</html>

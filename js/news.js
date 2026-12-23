@@ -1,0 +1,166 @@
+// What's new (16 Dec 2026
+// ). A small popup a moment after The Lair opens, only with things that person hasn't seen on this device
+// and may use; tap one to open it. Classic: a yellow Windows XP balloon from the tray above the taskbar. Horizon: a glass
+// banner that slides down from the top. All of it again: Search › What's new.
+// To announce something new: add it at the TOP of NEWS (a new id, plain words, where a tap goes). Public repo: no
+// private details here. New shows and films in Watchables join the popup by themselves (`landed` in js/lair.js).
+// who: 'owner' for the owner's things only; area: one of photos/movies/music/documents/chat/files (or a list: any of them);
+// mouse: true for things only a computer has (not told to phones).
+const NEWS = [
+  { id: 'bad-line', date: '2026-12-23', title: 'Better on a bad connection', text: 'On weak Wi-Fi or signal, pages try again by themselves and say what is wrong instead of loading for ever.', go: 'home' },
+  { id: 'carries-on', date: '2026-12-23', area: ['movies', 'music', 'photos'], title: 'Films and songs carry on by themselves', text: 'If the connection drops for a moment, or your phone moves from Wi-Fi to mobile data, what you are playing waits and then goes on from the same second.', go: 'home' },
+  { id: 'video-len', date: '2026-12-23', area: 'photos', title: 'How long each video is', text: 'Videos in the Gallery now show their length in the corner, like on an iPhone.', go: 'photos' },
+  { id: 'favs-back', date: '2026-12-23', who: 'owner', title: 'Favourites in the Gallery', text: 'A new section beside Library, already holding the favourites from your iCloud library. Tap the heart on an open photo, or press and hold one, to add more.', go: 'photos' },
+  { id: 'page-curl', date: '2026-12-23', who: 'owner', title: 'Pages that curl', text: 'In Books, a page now lifts and folds over like paper, following your finger from the corner or the edge. Aa has Curl, Slide and Scroll.', go: 'books' },
+  { id: 'player-close', date: '2026-12-23', area: 'music', title: 'Close the music player', text: 'The small player has a cross now, or swipe it down on a phone. Left paused for five minutes, it goes away by itself. Your song keeps its place.', go: 'music' },
+  { id: 'right-click', date: '2026-12-22', mouse: true, title: 'Right-click in The Lair', text: 'On a computer, right-click a file, a photo, a song or a film for a small menu: open, save, share, rename, delete. An empty spot in the Vault has one too.', go: 'home' },
+  { id: 'drag-pics', date: '2026-12-22', mouse: true, area: 'chat', title: 'Drag pictures into Chat', text: 'On a computer, drag a photo from another window, or straight from your desktop, onto a chat. It asks before sending.', go: 'comms' },
+  { id: 'drag-pc', date: '2026-12-22', mouse: true, who: 'owner', title: 'Drag from My Computer into the Vault', text: 'With both open, drag a file or a whole folder onto any Vault folder and it is copied there. The original stays where it is.', go: 'pc' },
+  { id: 'xp-colours', date: '2026-12-22', title: 'Olive green and silver', text: 'Classic now comes in the other two Windows XP colours: Search › Window colours, or right-click the desktop on the homepage.', go: 'home' },
+  { id: 'grow', date: '2026-12-22', title: 'Pages open from their icon', text: 'In Horizon, tap anything on Home and its page grows out of it, then shrinks back into it when you leave.', go: 'home' },
+  { id: 'record-shelf', date: '2026-12-22', area: 'music', title: 'A record shelf in Music', text: 'In Horizon, Music › Albums has a shelf of your records: swipe to flip through, tap the middle one to play it. Turn your phone sideways and it fills the screen.', go: 'music' },
+  { id: 'places', date: '2026-12-22', title: 'New places behind Horizon', text: 'Swap the grid for dunes, a sea at night or a sky of stars: Search › Choose the place behind, or More on a phone.', go: 'home' },
+  { id: 'side-by-side', date: '2026-12-22', title: 'Two pages side by side', text: 'On an iPad or a computer, tap the two-pages button at the top: a film next to Chat, or the Vault next to the Gallery. Drag the bar between them.', go: 'home' },
+  { id: 'windows', date: '2026-12-22', mouse: true, title: 'Real windows in Classic', text: 'On a computer in the Classic look, every page opens in its own window. Move them, resize them, or push one to the edge for half the screen.', go: 'home' },
+  { id: 'comfort-3', date: '2026-12-22', title: 'Small comforts', text: 'A half-typed message, Clipboard line or Wishlist thing is still there when you come back. Closing a photo leaves the Gallery on the one you finished on.', go: 'home' },
+  { id: 'keeps-place', date: '2026-12-22', title: 'Pages keep their place', text: 'Go to another page and back, and you are where you left off, not at the top. Music and the Gallery open on the section you used last.', go: 'home' },
+  { id: 'phone-gestures-2', date: '2026-12-22', title: 'More for phones', text: 'Swipe from the left edge to go back. Pull Now Playing down to close it. Press and hold a photo, or a button in the bottom bar, for shortcuts.', go: 'home' },
+  { id: 'phone-gestures', date: '2026-12-22', title: 'Easier on a phone', text: 'Pull down at the top of a page to refresh it. Swipe the small music player sideways for the next or the song before, up for Now Playing. The Lair opens where you left off.', go: 'home' },
+  { id: 'youtubed-search', date: '2026-12-20', area: 'movies', title: 'Search YouTube in Youtubed', text: 'In Watchables, the Youtubed panel now takes words as well as links: type what you are looking for, then Save on any result.', go: 'videos' },
+  { id: 'youtubed', date: '2026-12-20', area: 'movies', title: 'Save from link is now Youtubed', text: 'In Watchables, the videos saved from links and the panel that saves them are both called Youtubed. Nothing else changed.', go: 'videos' },
+  { id: 'yt-search', date: '2026-12-20', area: 'chat', title: 'Search YouTube from the Lounge', text: 'In the Lounge, tap the play button and type what you are looking for. Each result can be played for everyone, added to the queue, or saved to The Lair.', go: 'comms' },
+  { id: 'yt-queue', date: '2026-12-20', area: 'chat', title: 'A queue for YouTube in the Lounge', text: 'While a YouTube video is on in the Lounge, paste another link and tap Add to queue. Anyone there can line videos up; they play one after another for everyone.', go: 'comms' },
+  { id: 'film-series', date: '2026-12-20', area: 'videos', title: 'Film series as one tile', text: 'Films that belong together now sit in Watchables as one tile under Films, and open in the order they came out, one playing after the other.', go: 'videos' },
+  { id: 'hand-wobble', date: '2026-12-20', who: 'owner', title: 'Handwriting that looks written', text: 'Each letter of your handwriting now gets a tiny tilt and size of its own, so no two are quite the same. In Handwriting it can be switched off with the Natural tick.', go: 'hand' },
+  { id: 'hand', date: '2026-12-20', who: 'owner', title: 'Type in your handwriting', text: 'Home › Handwriting: type anything and it is written in your own hand, on plain or lined paper or as a see-through note. Save it as a picture or a PDF. Only you see it.', go: 'hand' },
+  { id: 'list-tile', date: '2026-12-20', area: 'movies', title: 'A saved playlist is one tile', text: 'A playlist saved from a link now sits in Watchables › From links as one tile. Open it for its videos in order; the next one plays by itself.', go: 'videos' },
+  { id: 'link-list', date: '2026-12-20', area: 'movies', title: 'A whole playlist from one link', text: 'Save from link: tick "The whole playlist or album" and every video or song behind the link is saved, into a folder of its own.', go: 'videos' },
+  { id: 'film-chat', date: '2026-12-20', area: 'chat', title: 'Chat over the film', text: 'Watching with others in the Lounge? Tap the speech bubble in the player and your line shows over the picture for everyone.', go: 'videos' },
+  { id: 'link-more', date: '2026-12-20', area: 'movies', title: 'Save from link: several at once', text: 'Paste several links, one on each line, and they are saved one after another. A saved song gets its proper name, artist and cover by itself.', go: 'videos' },
+  { id: 'pics-link', date: '2026-12-20', who: 'owner', title: 'Share photos as a gallery link', text: 'Gallery › Select › the link button: one link that opens your picks as a photo page. A shared video now plays in the page too.', go: 'photos' },
+  { id: 'bg-play', date: '2026-12-20', area: 'movies', title: 'Background play, and more from a link', text: 'A video keeps sounding when you lock your phone. Save from link is open to everyone with Watchables, and can keep a video as MP4 or just its sound as MP3.', go: 'videos' },
+  { id: 'wt-tidy', date: '2026-12-20', area: 'movies', title: 'A calmer Watchables', text: 'Fewer rows, and nothing suggested twice. On a phone, press and hold a tile for its menu.', go: 'videos' },
+  { id: 'yt-together', date: '2026-12-19', area: 'chat', title: 'YouTube together in the Lounge', text: 'In the Lounge, tap the play button and paste a YouTube link: it plays for everyone there, in step. Also new: a volume slider for each person, and Cut background noise.', go: 'comms' },
+  { id: 'dl-size', date: '2026-12-19', area: 'movies', title: 'Smaller downloads', text: 'Watchables › Downloads › Size: pick 720p or 480p and downloads take far less room on your phone.', go: 'videos' },
+  { id: 'subs-ready', date: '2026-12-19', area: 'movies', title: 'Subtitles, ready and in time', text: 'New films and episodes get their Auto subtitles written before you press play. Early or late? Subtitles › earlier / later.', go: 'videos' },
+  { id: 'subs-english', date: '2026-12-19', area: 'movies', title: 'English subtitles for foreign films', text: 'Playing something in another language? Subtitles › English, and the PC translates it in a few minutes.', go: 'videos' },
+  { id: 'screen-share', date: '2026-12-19', area: 'chat', title: 'Share your screen', text: 'In the Lounge on a computer, tap the screen button to show your screen to everyone there. Phones can watch.', go: 'comms' },
+  { id: 'hide-titles', date: '2026-12-19', who: 'owner', title: 'Hide titles from one person', text: 'Settings › People › a person › Hidden in Watchables: pick shows and films only they will not see.', go: 'home' },
+  { id: 'landed-news', date: '2026-12-19', area: 'movies', title: 'New arrivals, here', text: 'This popup now also tells you when new shows, episodes and films land in Watchables.', go: 'videos' },
+  { id: 'settings-sections', date: '2026-12-19', who: 'owner', title: 'Settings in sections', text: 'Settings is split into sections you pick from a list, switches save by themselves, and you choose who shows on the sign-in screen (People).', go: 'home' },
+  { id: 'profiles', date: '2026-12-19', title: 'Pick your profile', text: 'After a Lock, the sign-in screen shows everyone’s profile: tap yours and type only your password.', go: 'home' },
+  { id: 'music-explore', date: '2026-12-19', area: 'music', title: 'Explore music', text: 'Music has an Explore section: look up any song or album and put it on the Wanted list. The player has a new look in Horizon too.', go: 'music' },
+  { id: 'wt-own', date: '2026-12-19', area: 'movies', title: 'Watchables has its own button', text: 'It sits in the bar at the bottom now, beside the Gallery, with new “Because you watched” rows.', go: 'videos' },
+  { id: 'velvet', date: '2026-12-19', title: 'A calmer Horizon', text: 'The blue is gone: Horizon in The Lair is now neutral with a hint of deep purple, and every menu has the new look.', go: 'home' },
+  { id: 'hover-peek', date: '2026-12-19', area: 'movies', title: 'Hover previews in Watchables', text: 'On a computer in Horizon, rest the pointer on a title to see what it is about, with Play and Download.', go: 'videos' },
+  { id: 'cinema', date: '2026-12-19', area: 'movies', title: 'Watchables goes cinematic', text: 'In Horizon at night the big picture now fills the screen edge to edge and fades into the rows.', go: 'videos' },
+  { id: 'look-switch', date: '2026-12-19', title: 'Switch look from the taskbar', text: 'The new button beside the light switch flips The Lair between Classic and Horizon. It works with no connection too.', go: 'home' },
+  { id: 'smooth', date: '2026-12-19', area: 'movies', title: 'Smoother Watchables', text: 'Pages open faster and fade into each other, going back is instant, and adding to the watchlist answers at once with a little spring.', go: 'videos' },
+  { id: 'offline', date: '2026-12-19', title: 'More works with no connection', text: 'The homepage and PDF Tool now open offline once visited. Calendar, Wishlist and Clipboard changes made offline send themselves later. Downloads keep automatic subtitles.', who: 'owner' },
+  { id: 'autosubs', date: '2026-12-19', area: 'movies', title: 'Subtitles for everything', text: 'No subtitles on a film? Tap the Subtitles button in the player and pick Auto: the PC writes them in a few minutes. Off switches them off again.', go: 'videos' },
+  { id: 'explore', date: '2026-12-19', area: 'movies', title: 'Explore, and a watchlist', text: 'Watchables has an Explore button: browse films and shows by genre and tap + on what you’d like to watch. It goes on a watchlist for Ibad to get.', go: 'videos' },
+  { id: 'quality', date: '2026-12-19', area: 'movies', title: 'Pick the quality', text: 'The player has a Quality button: Auto, Original, 720p or 480p. Lighter copies save mobile data; the PC makes one the first time, in a few minutes.', go: 'videos' },
+  { id: 'scrub-pics', date: '2026-12-19', area: 'movies', title: 'See where you’ll land in a film', text: 'In the Horizon player, move along the line and a small picture shows that moment. A film gets its pictures the first time it’s played.', go: 'videos' },
+  { id: 'watched-ticks', date: '2026-12-19', area: 'movies', title: 'Watched ticks, genres and Surprise me', text: 'Watchables now ticks what you finish, has rows like Top rated and Comedy, and a Surprise me button for something you haven’t seen. The player also has a picture-in-picture button.', go: 'videos' },
+  { id: 'walkie', date: '2026-12-17', area: 'chat', title: 'Walkie-talkie in the Lounge', text: 'Tick Walkie-talkie in Chat’s Lounge box, then hold Talk to speak and let go to stop. Handy on a phone.', go: 'comms' },
+  { id: 'google-hub', date: '2026-12-17', who: 'owner', title: 'Google Hub on Home', text: 'Home has a Google Hub app now: it opens the Hub’s Google link in a new tab. It’s also in Search.', go: 'home' },
+  { id: 'photo-zoom', date: '2026-12-16', area: 'photos', title: 'Zoom into your photos', text: 'Open a photo and pinch, double-tap or use the slider under it to look closer (up to 6×). The Gallery also has a slider for picture size.', go: 'photos' },
+  { id: 'downloads-tiles', date: '2026-12-16', area: 'movies', title: 'Downloads, tidier and quicker', text: 'Watchables › Downloads now shows your films and shows as tiles (a show once, with how many episodes are here), and Watchables opens faster when lots is downloaded.', go: 'videos' },
+  { id: 'gallery-fast', date: '2026-12-16', area: 'photos', title: 'A quicker Gallery', text: 'Pictures you’ve seen stay on this device and show at once. At home they come straight from the PC over Wi-Fi.', go: 'photos' },
+  { id: 'book-covers', date: '2026-12-16', who: 'owner', title: 'Covers for every book', text: 'Books with no cover now get one by themselves. To pick a different one: ⋯ on a book › Choose a cover.', go: 'books' },
+  { id: 'standby', date: '2026-12-16', title: 'StandBy', text: 'Tap the big clock on Home: a bedside clock with the weather, what’s next and your photos. Red at night.', run: 'standby' },
+  { id: 'book-highlights', date: '2026-12-16', who: 'owner', title: 'Highlights and notes in Books', text: 'Select words while reading to highlight them in a colour or add a note. They’re listed under Contents.', go: 'books' },
+  { id: 'book-scroll', date: '2026-12-16', who: 'owner', title: 'Scroll or turn pages', text: 'In a book, Aa now lets you scroll through a chapter instead of turning pages.', go: 'books' },
+  { id: 'book-website', date: '2026-12-16', who: 'owner', title: 'Your books on the homepage', text: 'Books › Website: tick the books visitors can see, with a note for each.', go: 'books' },
+  { id: 'books-v2', date: '2026-12-15', who: 'owner', title: 'A new Books', text: 'A Continue reading card, a sorted Library, and full-screen pages that turn like a real book.', go: 'books' },
+  { id: 'lounge', date: '2026-12-16', area: 'chat', title: 'The Lounge', text: 'The voice room is now the Lounge. Sit in it from any video, and join what the others are watching.', go: 'comms' },
+  { id: 'comms', date: '2026-12-15', area: 'chat', title: 'Chat and a voice room', text: 'Home › Chat: message everyone or one person, or join the Lounge to talk.', go: 'comms' },
+  { id: 'year-chips', date: '2026-12-15', area: 'photos', title: 'Jump to a year in the Gallery', text: 'A row of years under the filters takes you straight to any year.', go: 'photos' },
+  { id: 'tidy-home', date: '2026-12-15', title: 'A tidier Home', text: 'Your most-used apps first, with All apps under them for the rest.', go: 'home' },
+];
+const KEEP_DAYS = 14; // older news never pops up (still in the list)
+const MAX_LIST = 20;
+let L = null;
+let pop = null; let hideTimer = 0;
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const seenKey = () => `lair.news.seen:${L.who()}`;
+const forMe = (n) => (n.who !== 'owner' || !L.isPerson()) && (!n.area || [].concat(n.area).some((a) => L.may(a))) && (!n.mouse || (innerWidth >= 760 && matchMedia('(hover: hover) and (pointer: fine)').matches));
+// Someone signing in for the first time on a device: a welcome with what they can open, instead of "and 51 more new things"
+// (23 Dec 2026). On a new device of the owner's own: the newest two, without the pile.
+function welcome() {
+  const has = [['photos', 'the Gallery'], ['movies', 'films and shows in Watchables'], ['music', 'Music'], ['documents', 'Documents'], ['files', 'Files in the Vault'], ['chat', 'Chat']].filter(([a]) => L.may(a)).map(([, t]) => t);
+  const list = has.length > 1 ? `${has.slice(0, -1).join(', ')} and ${has[has.length - 1]}` : has[0] || '';
+  return { id: 'welcome', title: `Welcome${L.name?.() ? `, ${L.name()}` : ''}`, text: `${list ? `You can open ${list}. ` : ''}My folder in the Vault is your own space for files, and Backup copies the photos on your phone into it.`, go: 'home' };
+}
+const glass = () => document.documentElement.dataset.look === 'horizon';
+const dayLabel = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+// Called by lair.js a moment after The Lair opens
+export async function check(deps) {
+  L = deps;
+  const before = L.store.get(seenKey()); const first = !Array.isArray(before);
+  const seen = new Set(before || []);
+  const cutoff = Date.now() - KEEP_DAYS * 864e5;
+  let fresh = NEWS.filter((n) => forMe(n) && !seen.has(n.id) && Date.parse(`${n.date}T23:59:59+04:00`) > cutoff);
+  // what has landed in Watchables since this device last said so (worked out by lair.js), first in the same popup
+  let land = ''; try { land = (await L.landed?.()) || ''; } catch { /* the PC is asleep */ }
+  if (land) fresh.unshift({ id: 'landed', landed: true, title: 'New in Watchables', text: land, go: 'videos' });
+  if (!fresh.length && !(first && L.isPerson())) return;
+  if (L.busy?.()) return;
+  if (first) { markSeen(NEWS.filter((n) => !fresh.slice(0, 2).includes(n))); fresh = L.isPerson() ? [welcome()] : fresh.slice(0, 2); if (L.isPerson()) markSeen(NEWS); }
+  show(fresh, first && L.isPerson());
+}
+// Search › What's new: everything, newest first
+export function list(deps) {
+  L = deps;
+  const all = NEWS.filter(forMe).slice(0, MAX_LIST);
+  const body = L.openSheet('What’s new in The Lair', `<div class="nw-list">${all.map((n, i) => `<button type="button" class="nw-row" data-i="${i}"><small>${esc(dayLabel(n.date))}</small><b>${esc(n.title)}</b><span>${esc(n.text)}</span></button>`).join('') || '<p class="sheet-note">Nothing new yet.</p>'}</div>`);
+  body.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => { L.closeSheet(); openItem(all[Number(b.dataset.i)]); }));
+  markSeen(all);
+}
+
+function show(fresh, hello) {
+  pop?.remove();
+  const top = fresh.slice(0, 2); const more = fresh.length - top.length;
+  pop = document.createElement('div');
+  pop.className = `nw ${glass() ? 'nw-glass' : 'nw-xp'}`;
+  pop.setAttribute('role', 'status'); pop.setAttribute('aria-live', 'polite');
+  pop.innerHTML = `
+    <div class="nw-head"><span class="nw-ic" aria-hidden="true">i</span><b>${hello ? 'The Lair' : 'New in The Lair'}</b><button type="button" class="nw-x" aria-label="Close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3L3 9"/></svg></button></div>
+    ${top.map((n, i) => `<button type="button" class="nw-item" data-i="${i}"><b>${esc(n.title)}</b><span>${esc(n.text)}</span></button>`).join('')}
+    ${more > 0 ? `<button type="button" class="nw-more">and ${more} more new ${more === 1 ? 'thing' : 'things'} ›</button>` : ''}`;
+  document.body.appendChild(pop);
+  requestAnimationFrame(() => requestAnimationFrame(() => pop?.classList.add('in')));
+  const done = () => { markSeen(fresh); hide(); };
+  pop.querySelector('.nw-x').addEventListener('click', done);
+  pop.querySelectorAll('.nw-item').forEach((b) => b.addEventListener('click', () => { done(); openItem(top[Number(b.dataset.i)]); }));
+  pop.querySelector('.nw-more')?.addEventListener('click', () => { done(); list(L); });
+  // Stays 12 s, longer while a finger or the mouse is on it; flick it away (up in Horizon, sideways in Classic)
+  const wait = (ms) => { clearTimeout(hideTimer); hideTimer = setTimeout(done, ms); };
+  wait(12000);
+  pop.addEventListener('pointerenter', () => clearTimeout(hideTimer));
+  pop.addEventListener('pointerleave', () => wait(5000));
+  let y0 = null; let x0 = 0;
+  pop.addEventListener('pointerdown', (e) => { y0 = e.clientY; x0 = e.clientX; clearTimeout(hideTimer); });
+  pop.addEventListener('pointerup', (e) => {
+    if (y0 === null) return;
+    const dy = e.clientY - y0; const dx = e.clientX - x0; y0 = null;
+    if ((glass() && dy < -30) || (!glass() && Math.abs(dx) > 60)) done(); else wait(5000);
+  });
+}
+function hide() {
+  clearTimeout(hideTimer);
+  const p = pop; pop = null; if (!p) return;
+  p.classList.remove('in'); p.classList.add('out');
+  setTimeout(() => p.remove(), 450);
+}
+function markSeen(items) {
+  const seen = new Set(L.store.get(seenKey()) || []);
+  for (const n of items) { if (n.landed) L.landedSeen?.(); else seen.add(n.id); }
+  L.store.set(seenKey(), [...seen].slice(-200));
+}
+function openItem(n) {
+  if (!n) return;
+  if (n.run === 'standby') L.openStandby();
+  else if (n.go) L.openView(n.go);
+}

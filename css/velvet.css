@@ -1,0 +1,149 @@
+/* Velvet (19 Dec 2026): neutral grey, no colour theme, one sparing deep purple.
+   Horizon in The Lair, Settings and Phone backup only (js/light.js sets <html data-velvet> and loads this last, after
+   horizon-skin.css and glass.css). The Horizon homepage and Horizon Hub keep their blue grid; Classic is untouched.
+   What it does: every surface, edge and line is a neutral grey; the one colour left is a deep purple, used sparingly:
+   the highlight in menus, focus rings, links, progress lines, the chosen thing. Menus (sheets and dialogs) lose their
+   inner panel and dividers: quiet rows with rounded highlights, a faint purple glow at the top. No blur, no new motion. */
+html:root[data-velvet] {
+  --vv: #6a3fd6; --vv-soft: #a98bff; --vv-wash: rgba(124, 77, 255, .16);
+  --hz-accent: #9273f0; --hz-blue: #a98bff; --hz-edge: rgba(255, 255, 255, .13);
+  --winedge: #2a2a2e; --titletext: #f4f4f5; --title: linear-gradient(#050506, #050506);
+  --face: #08080a; --paper: #111113; --ink: #f4f4f5; --soft: #9a9aa3; --line: #26262b; --field: #3a3a42;
+  --btn: linear-gradient(#151518, #151518); --btnedge: #3a3a42; --ring: #a98bff;
+  --tabface: linear-gradient(#151518, #151518); --tbtn: linear-gradient(#151518, #151518); --tbedge: #3a3a42;
+  --sel: #6a3fd6; --seltext: #fff; --hover: #1a1a1f; --link: #b9a4ff; --headink: #f4f4f5; --orange: #9273f0;
+  --bar: linear-gradient(#050506, #050506); --start: linear-gradient(#6a3fd6, #6a3fd6); --startedge: #6a3fd6;
+  --tray: linear-gradient(#050506, #050506); --trayedge: #26262b; --taskon: linear-gradient(#1d1d22, #1d1d22);
+  --tip: #151518; --tipink: #f4f4f5; --tipedge: #3a3a42;
+  --well: rgba(255, 255, 255, .07); --rule: rgba(255, 255, 255, .1);
+  --accent: #6a3fd6; --accent-ink: #fff;
+  --blue: #c9c9d2; --blue-bg: rgba(255, 255, 255, .08);
+}
+html:root[data-velvet][data-light="day"] {
+  --vv: #5b34c2; --vv-soft: #5b34c2; --vv-wash: rgba(91, 52, 194, .1);
+  --hz-accent: #5b34c2; --hz-blue: #5b34c2; --hz-edge: rgba(17, 17, 20, .16);
+  --winedge: #c9c9cf; --titletext: #111114; --title: linear-gradient(#f3f1ea, #f3f1ea);
+  --face: #f3f1ea; --paper: #fff; --ink: #111114; --soft: #63636c; --line: #dcdce0; --field: #b4b4bd;
+  --btn: linear-gradient(#fff, #fff); --btnedge: #b4b4bd; --ring: #5b34c2;
+  --tabface: linear-gradient(#fff, #fff); --tbtn: linear-gradient(#fff, #fff); --tbedge: #b4b4bd;
+  --sel: #5b34c2; --hover: #ececef; --link: #5b34c2; --headink: #111114; --orange: #5b34c2;
+  --bar: linear-gradient(#f3f1ea, #f3f1ea); --start: linear-gradient(#5b34c2, #5b34c2); --startedge: #5b34c2;
+  --tray: linear-gradient(#f3f1ea, #f3f1ea); --trayedge: #dcdce0; --taskon: linear-gradient(#e4e4e8, #e4e4e8);
+  --tip: #fff; --tipink: #111114; --tipedge: #b4b4bd;
+  --well: rgba(17, 17, 20, .06); --rule: rgba(17, 17, 20, .1);
+  --accent: #5b34c2;
+  --blue: #4a4a55; --blue-bg: rgba(17, 17, 20, .06);
+}
+/* the glass pieces: the same greys, without the blue-black */
+html:root[data-velvet][data-glass] {
+  --glass: rgba(18, 18, 21, .88); --glass-sheet: rgba(16, 16, 18, .985); --glass-bar: rgba(22, 22, 26, .78);
+  --solid-on: #f4f4f5; --solid-ink: #0a0a0b; --sel: #6a3fd6;
+}
+html:root[data-velvet][data-glass][data-light="day"] {
+  --glass: rgba(255, 255, 255, .88); --glass-sheet: rgba(251, 251, 250, .985); --glass-bar: rgba(255, 255, 255, .8);
+  --solid-on: #111114; --solid-ink: #fff; --sel: #5b34c2;
+}
+html:root[data-velvet][data-glass] .vs-hero-prog .bar-fill, html:root[data-velvet][data-glass] .vc-bar .bar-fill { background: var(--vv); }
+html:root[data-velvet][data-glass] .dl-n { background: var(--vv); color: #fff; }
+html:root[data-velvet] .nw-glass .nw-ic { background: linear-gradient(140deg, #a98bff, #5b34c2); }
+html:root[data-velvet] .nw-glass .nw-more { color: var(--link); }
+
+/* ---------- menus: every sheet and dialog ---------- */
+html:root[data-velvet] .sheet, html:root[data-velvet] .dialog {
+  background: linear-gradient(to bottom, #17131f 0, #101012 190px); border: 1px solid rgba(255, 255, 255, .08);
+  box-shadow: 0 -20px 60px rgba(0, 0, 0, .6), 0 -1px 0 rgba(169, 139, 255, .22);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html:root[data-velvet] .sheet { border-bottom: 0; border-radius: 20px 20px 0 0; }
+html:root[data-velvet] .dialog { border-radius: 20px; box-shadow: 0 26px 64px rgba(0, 0, 0, .7), 0 -1px 0 rgba(169, 139, 255, .22); }
+html:root[data-velvet][data-light="day"] .sheet, html:root[data-velvet][data-light="day"] .dialog {
+  background: linear-gradient(to bottom, #f4f0ff 0, #fbfbfa 190px); border-color: rgba(17, 17, 20, .1);
+  box-shadow: 0 -18px 50px rgba(17, 17, 20, .18), 0 -1px 0 rgba(91, 52, 194, .2);
+}
+html:root[data-velvet] .sheet h2 { font-weight: 600; font-size: 15px; }
+html:root[data-velvet] :is(.sheet-group, .kv-group) { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+html:root[data-velvet] .sheet-btn { border-radius: 10px; min-height: 48px; color: var(--ink); transition: background-color .15s ease; }
+html:root[data-velvet] .sheet-btn + .sheet-btn { margin-top: 1px; }
+html:root[data-velvet] .sheet-btn::before, html:root[data-velvet] .sheet-btn + .sheet-btn::before { content: none; }
+html:root[data-velvet] .sheet-btn .ic { color: inherit; opacity: .92; }
+html:root[data-velvet] .sheet-btn.danger, html:root[data-velvet] .sheet-btn.danger .ic { color: var(--err); }
+html:root[data-velvet] .sheet-btn:active { background: var(--vv-wash); color: var(--ink); }
+html:root[data-velvet] .sheet-btn.danger:active { color: var(--err); }
+@media (hover: hover) {
+  html:root[data-velvet] .sheet-btn:hover { background: var(--vv-wash); color: var(--ink); }
+  html:root[data-velvet] .sheet-btn.danger:hover { color: var(--err); }
+  html:root[data-velvet] .sheet-btn:hover .ic, html:root[data-velvet] .sheet-btn:hover .soft { color: inherit; }
+  html:root[data-velvet] .sheet-btn:hover::before, html:root[data-velvet] .sheet-btn + .sheet-btn:hover::before { content: ""; position: absolute; left: 0; right: auto; top: 10px; bottom: 10px; width: 3px; height: auto; border-radius: 2px; background: var(--vv-soft); }
+}
+html:root[data-velvet] .sheet-btn:focus-visible { outline: 0; background: var(--vv-wash); box-shadow: inset 0 0 0 1px var(--vv-soft); }
+
+/* ---------- Now Playing, cinematic (19 Dec 2026) ----------
+   The album cover large, its colours glowing behind it (a 160px copy blurred once and stretched by the graphics chip:
+   nothing moves under it, so it is drawn once), white controls with no boxes. The cover sinks a little when paused. */
+html:root[data-velvet] #now-playing .dialog.np { position: relative; isolation: isolate; overflow: hidden; width: 100%; max-width: 420px; padding: 12px 26px 26px; border: 1px solid rgba(255, 255, 255, .08); border-radius: 26px; background: #0c0c0e; color: #fff; box-shadow: 0 30px 80px rgba(0, 0, 0, .75); }
+html:root[data-velvet] .np::before { content: ""; position: absolute; z-index: -2; left: 50%; top: 24%; width: 160px; height: 160px; margin: -80px 0 0 -80px; background: var(--np-pic, none) center / cover no-repeat; filter: blur(20px) saturate(1.35); transform: scale(5.5); opacity: .55; }
+html:root[data-velvet] .np::after { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(to bottom, rgba(12, 12, 14, .2) 0, rgba(12, 12, 14, .8) 60%, #0c0c0e 100%); }
+html:root[data-velvet] .np h2 { min-height: 40px; padding: 0; margin: 0 0 6px; background: none; border: 0; }
+html:root[data-velvet] .np h2 > .ic, html:root[data-velvet] .np h2 > span { visibility: hidden; }
+html:root[data-velvet] #np-close { width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .12); color: #fff; font-size: 20px; line-height: 1; }
+html:root[data-velvet] .np-art { width: min(100%, 44vh); margin: 0 auto 22px; border: 0; border-radius: 14px; background: #1a1a1e; color: rgba(255, 255, 255, .35); box-shadow: 0 24px 60px rgba(0, 0, 0, .6); transform: scale(.9); transition: transform .55s var(--spring, cubic-bezier(.25, 1.15, .45, 1)); }
+html:root[data-velvet] .np.playing .np-art { transform: none; }
+html:root[data-velvet] .np-art :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+html:root[data-velvet] .np-lcd { min-height: 0; margin-bottom: 14px; padding: 0; border: 0; border-radius: 0; background: none; color: #fff; font: 15px/1.35 var(--ui); gap: 2px; box-shadow: none; }
+html:root[data-velvet] .np-title { font: 700 21px/1.25 var(--ui); letter-spacing: -.01em; }
+html:root[data-velvet] #np-artist { opacity: .82; }
+html:root[data-velvet] .np-dim { font-size: 12.5px; color: rgba(255, 255, 255, .55); }
+html:root[data-velvet] #np-seek::-webkit-slider-runnable-track { height: 4px; border: 0; border-radius: 2px; background: rgba(255, 255, 255, .26); box-shadow: none; }
+html:root[data-velvet] #np-seek::-moz-range-track { height: 4px; border: 0; border-radius: 2px; background: rgba(255, 255, 255, .26); }
+html:root[data-velvet] #np-seek::-webkit-slider-thumb { width: 14px; height: 14px; margin-top: -5px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+html:root[data-velvet] #np-seek::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+html:root[data-velvet] .np-times { color: rgba(255, 255, 255, .6); margin-bottom: 8px; }
+html:root[data-velvet] .np-keys .round { border: 0; background: none; color: #fff; box-shadow: none; }
+html:root[data-velvet] .np-keys .round .ic { width: 24px; height: 24px; }
+html:root[data-velvet] .np-keys .np-play { width: 68px; height: 68px; border: 0; border-radius: 50%; background: #fff; color: #000; box-shadow: 0 8px 24px rgba(0, 0, 0, .4); }
+html:root[data-velvet] .np-keys .np-toggle { opacity: .6; }
+html:root[data-velvet] .np-keys .np-toggle.on { opacity: 1; background: none; color: #a98bff; box-shadow: none; }
+html:root[data-velvet] .np-extra { margin-top: 18px; }
+html:root[data-velvet] .np-extra .btn { border: 0; border-radius: 999px; background: rgba(255, 255, 255, .1); color: #fff; box-shadow: none; }
+html:root[data-velvet] .np-extra .btn.on { background: rgba(124, 77, 255, .3); color: #fff; box-shadow: none; }
+@media (max-width: 560px) {
+  html:root[data-velvet] #now-playing { padding: 0; align-items: stretch; }
+  html:root[data-velvet] #now-playing .dialog.np { max-width: none; min-height: 100dvh; margin: 0; border: 0; border-radius: 0; padding: calc(var(--safe-t, 0px) + 12px) 26px calc(var(--safe-b, 0px) + 26px); display: flex; flex-direction: column; justify-content: center; }
+  html:root[data-velvet] .np-art { width: min(100%, 46vh); }
+}
+@media (prefers-reduced-motion: reduce) { html:root[data-velvet] .np-art { transition: none; transform: none; } }
+
+/* ---------- the photo viewer, quiet (19 Dec 2026) ----------
+   Pure black, the photo edge to edge, controls as soft floating pills that fade away when the mouse rests (computers),
+   and the photo grows out of the picture that was tapped (lbGrow in js/lair.js). Opacity and transform only. */
+html:root[data-velvet] .overlay.lightbox { background: #000; padding-left: 0; padding-right: 0; }
+html:root[data-velvet] .lb-top { padding: 0 12px; }
+html:root[data-velvet] .lb-name { color: rgba(255, 255, 255, .72); font-size: 13px; }
+html:root[data-velvet] .lb-stage { margin: 6px 0; }
+html:root[data-velvet] .lightbox .round { border: 0; background: rgba(34, 34, 38, .78); color: #fff; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html:root[data-velvet] .lb-actions, html:root[data-velvet] .lb-zoom { border: 0; border-radius: 999px; background: rgba(28, 28, 32, .88); padding: 4px 10px; box-shadow: none; }
+html:root[data-velvet] .lb-act { color: #fff; background: none; border-radius: 16px; }
+html:root[data-velvet] .lb-act:active { background: rgba(124, 77, 255, .22); color: #fff; }
+html:root[data-velvet] .lb-act.danger { color: #ff8a80; }
+html:root[data-velvet] .lb-act.on.fav-btn { color: #ff9bab; }
+html:root[data-velvet] .lb-zpct { color: #fff; }
+html:root[data-velvet] .lb-zoom .lb-zb { border: 0; background: none; color: #fff; box-shadow: none; }
+html:root[data-velvet] .lb-top, html:root[data-velvet] .lb-actions, html:root[data-velvet] .lb-zoom, html:root[data-velvet] .lb-nav { transition: opacity .35s ease; }
+html:root[data-velvet] .lightbox.quiet :is(.lb-top, .lb-actions, .lb-zoom, .lb-nav) { opacity: 0; pointer-events: none; }
+html:root[data-velvet] .lightbox.quiet { cursor: none; }
+
+/* Phones held sideways (21 Dec 2026): Now Playing with the cover beside the buttons, and never taller than the screen. */
+@media (max-height: 520px) and (orientation: landscape) {
+  html:root[data-velvet] #now-playing .dialog.np { max-width: 640px; min-height: 0; max-height: calc(100dvh - 12px); overflow-y: auto; padding: 6px 22px 16px; border-radius: 22px; }
+  html:root[data-velvet] .np > .np-art { width: 100%; margin: 0; }
+  html:root[data-velvet] .np::before { display: none; }
+  html:root[data-velvet] .np-lcd { margin-bottom: 8px; }
+  html:root[data-velvet] .np-keys .np-play { width: 56px; height: 56px; }
+  html:root[data-velvet] .np-extra { margin-top: 10px; }
+}
+
+/* Keyboard only (21 Dec 2026): a few fields showed nothing at all when the Tab key landed on them (the Vault's
+   Sort list, the big text boxes in Chat and Handwriting, sliders and tick boxes). Fields get the thin purple edge, the
+   small controls the same ring as buttons. Only while the keyboard is in use. */
+html:root[data-velvet] :is(select, textarea, input:not([type="range"]):not([type="checkbox"]):not([type="radio"])):focus-visible { border-color: var(--vv-soft, #a98bff); }
+html:root[data-velvet] input:is([type="range"], [type="checkbox"], [type="radio"]):focus-visible { outline: 2px solid var(--vv-soft, #a98bff); outline-offset: 3px; }
