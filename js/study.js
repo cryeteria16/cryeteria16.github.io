@@ -11,6 +11,8 @@ const KEPT = 'lair-study-v1';
 const KEY = 'lair.study';        // { t, a, x, m, l } below, also in the helper
 const DATES = 'lair.study.dates'; // [{ date, title }] for the Calendar and Home
 const AT = 'lair.study.at';       // where the owner is in Study, for a reload (this tab only)
+const RUN = 'lair.study.run';     // a check or paper being answered: a phone may drop the page while it is worked on paper
+const USED = 'lair.study.used';   // { course: [question keys] } the last papers drew, so the next one asks others
 const KATEX = '/js/vendor/katex/';
 const PASS = 0.7;                 // a check is passed at 70%
 const DAY = 86400000;
@@ -20,7 +22,7 @@ let P = { t: {}, a: {}, x: {}, m: {}, l: {} }; // topics, assignments, exam date
 let index = null; let indexErr = null; const courses = new Map(); const courseErr = new Map(); // id -> course file, or why it could not be read
 let route = { p: 'home', tab: 'today' };
 let dirty = false; let pushTimer = 0; let run = null; // run: a check, review or paper being answered
-let built = false; let tick = 0;
+let built = false; let tick = 0; let runTimer = 0; let wake = null;
 
 const $ = (id) => D.$(id);
 const esc = (v) => D.esc(v);
@@ -244,6 +246,8 @@ function nextTopic(id) {
   const c = courses.get(id); if (!c) return null;
   return topicsOf(c).find((t) => written(t) && !tGet(id, t.id).done) || null;
 }
+// the units a paper draws from: the ones chosen on the Exam tab, else the whole course
+const coverOf = (id, c) => { const all = (c?.units || []).map((u) => u.id); const pick = (P.x[id]?.units || []).filter((u) => all.includes(u)); return pick.length ? pick : all; };
 const weakOf = (id) => { const c = courses.get(id); if (!c) return []; return topicsOf(c).filter((t) => (tGet(id, t.id).weak || 0) > 0).sort((a, b) => tGet(id, b.id).weak - tGet(id, a.id).weak); };
 function dueReviews() {
   const now = Date.now(); const out = [];
@@ -260,19 +264,22 @@ export function init(deps) {
   D = deps;
   const k = D.store.get(KEY); if (k && typeof k === 'object') for (const b of ['t', 'a', 'x', 'm', 'l']) if (k[b] && typeof k[b] === 'object') P[b] = k[b];
   try { const at = JSON.parse(sessionStorage.getItem(AT) || 'null'); if (at && at.p) route = at; } catch { /* start at Today */ }
-  if (!document.querySelector('link[data-study]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/study.css?v=1'; l.dataset.study = '1'; document.head.append(l); }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') push(true); });
+  backRun();
+  if (!document.querySelector('link[data-study]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/study.css?v=2'; l.dataset.study = '1'; document.head.append(l); }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { push(true); saveRun(); } else if (run && !run.marked && active()) screenOn(true); });
   window.addEventListener('online', () => { if (dirty) push(true); });
 }
 const active = () => D.current() === 'study';
+export function leave() { saveRun(); screenOn(false); } // another page of The Lair is opened: the screen may sleep again
 export async function show() {
   if (!built) { built = true; wire(); }
-  paint();
+  paint(); if (run && !run.marked) screenOn(true);
   sync(true).then(() => { if (active() && !run) paint(); if (dirty) push(true); }).catch(() => {});
   await Promise.all([loadIndex(), needKatex().catch(() => {})]);
   if (!active()) return;
   if (route.c) { courseErr.delete(route.c); await loadCourse(route.c).catch(() => {}); }
   else warm();
+  if (run?.c && run.c !== route.c) await loadCourse(run.c).catch(() => {});
   if (active()) paint();
 }
 // the courses the owner has begun are read ahead, so Today can name the next topic
@@ -281,7 +288,7 @@ function warm() {
   for (const c of index?.courses || []) if (c.file && begun.has(c.id) && !courses.has(c.id)) loadCourse(c.id).then(() => { if (active() && route.p === 'home' && !run) paint(); }).catch(() => {});
 }
 function go(r) {
-  if (run && !r.keepRun) { run = null; clearInterval(tick); }
+  if (run && !r.keepRun) endRun();
   route = r; try { sessionStorage.setItem(AT, JSON.stringify(r)); } catch { /* private mode */ }
   paint(); window.scrollTo(0, 0);
   if (r.c && !courses.has(r.c) && courseMeta(r.c)?.file) { courseErr.delete(r.c); loadCourse(r.c).catch(() => {}).then(() => { if (active() && route === r) paint(); }); }
@@ -295,7 +302,7 @@ function back() {
   D.openView('home');
 }
 async function leaveRun() {
-  if (run.marked || !Object.keys(run.ans).length || (await D.showConfirm('Leave this?', 'Your answers so far are not kept.', 'Leave'))) { const r = run; run = null; clearInterval(tick); go(r.back); }
+  if (run.marked || !Object.keys(run.ans).length || (await D.showConfirm('Leave this?', 'Your answers so far are not kept.', 'Leave'))) { const r = run; endRun(); go(r.back); }
 }
 function wire() {
   $('st-back').addEventListener('click', back);
@@ -435,11 +442,15 @@ function examHtml(meta, c) {
   const x = P.x[meta.id]; const p = progress(meta.id); const weak = weakOf(meta.id);
   const papers = Object.values(P.m).filter((m) => m.course === meta.id).sort((a, b) => b.at - a.at);
   const pool = c ? paperPool(meta.id, c).length : 0;
+  const units = c?.units || []; const cover = new Set(coverOf(meta.id, c)); const whole = cover.size === units.length;
+  const inCover = c ? topicsOf(c).filter((t) => cover.has(t.unit.id)) : [];
   return `<div class="card pad st-exam">
       <label class="field st-date"><span>Exam date</span><input type="date" data-ch="exam-date" value="${esc(x?.date || '')}"></label>
       <p class="soft">${x && isDay(x.date) ? `${esc(niceDay(x.date))}, ${inDays(daysTo(x.date))}.` : 'Set the date and it shows on Today and in your Calendar.'}${c ? ` ${p.done} of ${p.of} topics passed.` : ''}</p>
     </div>
-    ${c ? `<h2 class="section-title">Sit a paper</h2><div class="card pad"><p class="soft">Questions drawn from the topics written so far, in the style of the exam: derive, explain and solve. Sit it on paper with the clock running, then mark it against the full solutions.</p>
+    ${c ? `<h2 class="section-title">Sit a paper</h2><div class="card pad"><p class="soft">Questions in the style of the exam: derive, explain and solve. Sit it on paper with the clock running, then mark it against the full solutions.</p>
+      ${units.length > 1 ? `<p class="st-covers">What it covers</p><div class="st-actions st-cover">${units.map((u, i) => `<button class="pill-btn${cover.has(u.id) ? ' on' : ''}" data-act="cover" data-u="${esc(u.id)}" aria-pressed="${cover.has(u.id)}" title="${esc(u.name)}">Unit ${i + 1}</button>`).join('')}${whole ? '' : '<button class="pill-btn" data-act="cover" data-u="">All</button>'}</div>
+      <p class="soft st-hint">${whole ? 'The whole course' : esc(units.filter((u) => cover.has(u.id)).map((u) => u.name).join(', '))} · ${inCover.filter((t) => tGet(meta.id, t.id).done).length} of ${inCover.length} topics passed · ${pool} questions to draw from. Tap a unit to leave it out or put it back.</p>` : ''}
       <div class="st-actions">${[[5, 'Short · 5 questions'], [8, 'Full · 8 questions']].map(([n, label]) => `<button class="btn" data-act="paper" data-n="${n}" ${pool >= n ? '' : 'disabled'}>${label}</button>`).join('')}<button class="btn" data-act="paper" data-n="5" data-weak="1" ${weak.length ? '' : 'disabled'}>Weak spots only</button></div>
       ${pool < 5 ? '<p class="soft">There are not enough questions written yet for a paper.</p>' : ''}</div>` : ''}
     ${weak.length ? `<h2 class="section-title">Weak spots</h2><div class="card st-list">${weak.slice(0, 8).map((t) => row('topic', `data-c="${esc(meta.id)}" data-t="${esc(t.id)}"`, ['rose', 'refresh'], esc(t.name), `${esc(t.unit.name)} · missed ${tGet(meta.id, t.id).weak} ${tGet(meta.id, t.id).weak === 1 ? 'time' : 'times'}`)).join('')}</div>` : ''}
@@ -521,14 +532,35 @@ function shuffle(a, seed) { const r = [...a]; let s = seed >>> 0; for (let i = r
 // questions a paper may draw: the checks' sums and written answers, and the harder practice problems
 function paperPool(id, c, weakOnly) {
   const weak = new Set(weakOf(id).map((t) => t.id)); const out = [];
+  const cover = new Set(coverOf(id, c));
   for (const t of topicsOf(c)) {
-    if (!written(t) || (weakOnly && !weak.has(t.id))) continue;
-    for (const q of t.check || []) if (q.type !== 'mc') out.push({ q, topic: t.id });
-    for (const q of t.practice || []) if ((q.level || 2) >= 3) out.push({ q: q.ans ? { type: 'num', q: q.q, v: q.ans.v, unit: q.ans.unit, tol: q.ans.tol, sol: q.sol, marks: 4 } : { type: 'write', q: q.q, model: q.sol, marks: 4 }, topic: t.id });
+    if (!written(t) || (weakOnly ? !weak.has(t.id) : !cover.has(t.unit.id))) continue;
+    (t.check || []).forEach((q, i) => { if (q.type !== 'mc') out.push({ q, topic: t.id, unit: t.unit.id, key: `${t.id}/c${i}` }); });
+    for (const q of t.practice || []) if ((q.level || 2) >= 3) out.push({ key: `${t.id}/${q.id}`, unit: t.unit.id, q: q.ans ? { type: 'num', q: q.q, v: q.ans.v, unit: q.ans.unit, tol: q.ans.tol, sol: q.sol, marks: 4 } : { type: 'write', q: q.q, model: q.sol, marks: 4 }, topic: t.id });
   }
   return out;
 }
-function startRun(r) { run = { ans: {}, self: {}, marked: false, started: Date.now(), ...r }; clearInterval(tick); if (r.mins) tick = setInterval(clock, 1000); paint(); window.scrollTo(0, 0); }
+function startRun(r) { run = { ans: {}, self: {}, marked: false, started: Date.now(), ...r }; clearInterval(tick); if (r.mins) tick = setInterval(clock, 1000); saveRun(); screenOn(true); paint(); window.scrollTo(0, 0); }
+// A run is kept on the device while it is open, and the screen stays on until it is marked.
+function saveRun(soon) {
+  clearTimeout(runTimer);
+  const write = () => { if (run && !run.result) D.store.set(RUN, run); else D.store.del(RUN); };
+  if (soon) runTimer = setTimeout(write, 500); else write();
+}
+function endRun() { run = null; clearInterval(tick); clearTimeout(runTimer); D.store.del(RUN); screenOn(false); }
+function backRun() {
+  const r = D.store.get(RUN); if (!r) return;
+  const age = Date.now() - (r.started || 0); const limit = r.mins ? (r.mins + 90) * 60000 : 12 * 3600000;
+  if (!Array.isArray(r.qs) || !r.qs.length || r.result || !(age >= 0 && age < limit)) { D.store.del(RUN); return; }
+  run = { ...r, ans: r.ans || {}, self: r.self || {} };
+  if (run.mins && !run.marked) tick = setInterval(clock, 1000);
+}
+async function screenOn(on) {
+  try {
+    if (!on) { const w = wake; wake = null; await w?.release(); return; }
+    if (!wake && document.visibilityState === 'visible' && navigator.wakeLock) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); }
+  } catch { wake = null; }
+}
 function clock() {
   const el = document.getElementById('st-clock'); if (!el || !run || run.marked) { if (!run || run.marked) clearInterval(tick); return; }
   const left = run.mins * 60 - Math.floor((Date.now() - run.started) / 1000);
@@ -588,7 +620,7 @@ function finishRun() {
     r.missed = names; const id = D.newId().slice(0, 10);
     P.m[id] = { course: r.c, at: now, score, of, mins: Math.max(1, Math.round((now - r.started) / 60000)), wrong: [...missed.keys()] }; changed();
   }
-  r.result = { score, of, pass }; push(true); paint(); window.scrollTo(0, 0);
+  r.result = { score, of, pass }; saveRun(); screenOn(false); push(true); paint(); window.scrollTo(0, 0);
 }
 
 // ---------------- assignments ----------------
@@ -719,7 +751,7 @@ const ACTS = {
   'pr-hint': (b) => reroute({ open: { ...(route.open || {}), [b.dataset.q]: { ...((route.open || {})[b.dataset.q] || {}), hint: 1 } } }),
   'pr-sol': (b) => { const id = b.dataset.q; const val = b.closest('.st-q').querySelector('input')?.value || ''; const t = topicNow(); const q = t.practice.find((x) => x.id === id); if (q.ans && tGet(route.c, route.t).p?.[id] !== 1) setPr(id, 0); reroute({ open: { ...(route.open || {}), [id]: { ...((route.open || {})[id] || {}), val, sol: 1 } } }); },
   'pr-self': (b) => { setPr(b.dataset.q, Number(b.dataset.v)); paint(); },
-  'check-go': () => { const t = topicNow() || topicsOf(courses.get(run?.c)).find((x) => x.id === run?.t); const c = route.c; startRun({ kind: 'check', c, t: t.id, name: t.name, qs: shuffle(t.check, Date.now()).map((q) => ({ q, topic: t.id })), back: { p: 'topic', c, t: t.id, step: 'check' } }); },
+  'check-go': () => { const t = (run ? topicsOf(courses.get(run.c)).find((x) => x.id === run.t) : null) || topicNow(); if (!t) return D.showToast('That course could not be opened. Your PC may be asleep.', 'error'); const c = run?.c || route.c; startRun({ kind: 'check', c, t: t.id, name: t.name, qs: shuffle(t.check, Date.now()).map((q) => ({ q, topic: t.id })), back: { p: 'topic', c, t: t.id, step: 'check' } }); },
   review: async (b) => {
     const c = await loadCourse(b.dataset.c).catch(() => null); const t = c && topicsOf(c).find((x) => x.id === b.dataset.t);
     if (!t) return D.showToast('That course could not be opened. Your PC may be asleep.', 'error');
@@ -727,22 +759,38 @@ const ACTS = {
     startRun({ kind: 'review', c: b.dataset.c, t: t.id, name: t.name, qs: shuffle(pool, Date.now()).slice(0, 3).map((q) => ({ q, topic: t.id })), back: { p: 'home', tab: 'today' } });
   },
   paper: (b) => {
-    const c = courses.get(route.c); const n = Number(b.dataset.n); const pool = shuffle(paperPool(route.c, c, !!b.dataset.weak), Date.now());
-    const seen = new Map(); const qs = []; // spread over the topics first
-    for (const x of pool) { if (qs.length >= n) break; if ((seen.get(x.topic) || 0) < 1) { qs.push(x); seen.set(x.topic, 1); } }
-    for (const x of pool) { if (qs.length >= n) break; if (!qs.includes(x)) qs.push(x); }
+    const c = courses.get(route.c); const n = Number(b.dataset.n); const mixed = shuffle(paperPool(route.c, c, !!b.dataset.weak), Date.now());
+    const used = D.store.get(USED) || {}; const before = new Set(used[route.c] || []);
+    const pool = [...mixed.filter((x) => !before.has(x.key)), ...mixed.filter((x) => before.has(x.key))]; // what the last papers did not ask comes first
+    const lanes = new Map(); for (const x of pool) { if (!lanes.has(x.unit)) lanes.set(x.unit, []); lanes.get(x.unit).push(x); }
+    const seen = new Set(); const qs = []; // a question from each unit in turn, from a topic not asked yet where there is one
+    for (let more = true; more && qs.length < n;) {
+      more = false;
+      for (const lane of lanes.values()) {
+        if (qs.length >= n || !lane.length) continue;
+        const i = Math.max(0, lane.findIndex((x) => !seen.has(x.topic))); const x = lane.splice(i, 1)[0]; qs.push(x); seen.add(x.topic); more = true;
+      }
+    }
+    const keys = qs.map((x) => x.key); used[route.c] = [...keys, ...(used[route.c] || []).filter((k) => !keys.includes(k))].slice(0, Math.min(80, Math.floor(mixed.length / 2))); D.store.set(USED, used);
     const marks = qs.reduce((s, x) => s + qMarks(x.q), 0);
     startRun({ kind: 'paper', c: route.c, name: nameOf(route.c), qs, mins: Math.max(10, Math.round(marks * 1.8)), back: { p: 'course', c: route.c, tab: 'exam' } });
   },
   mark: async () => {
     const blank = run.qs.filter(({ q }, i) => q.type !== 'write' && (run.ans[i] == null || run.ans[i] === '')).length;
     if (blank && !(await D.showConfirm('Mark it now?', `${blank} ${blank === 1 ? 'question has' : 'questions have'} no answer yet.`, 'Mark it'))) return;
-    run.marked = true; clearInterval(tick); paint(); window.scrollTo(0, 0);
+    run.marked = true; clearInterval(tick); saveRun(); screenOn(false); paint(); window.scrollTo(0, 0);
   },
-  self: (b) => { run.self[b.dataset.i] = Number(b.dataset.v); const y = scrollY; paint(); window.scrollTo(0, y); },
+  self: (b) => { run.self[b.dataset.i] = Number(b.dataset.v); saveRun(); const y = scrollY; paint(); window.scrollTo(0, y); },
   finish: () => finishRun(),
-  'run-done': () => { const r = run; run = null; go(r.kind === 'check' && r.result.pass ? { p: 'course', c: r.c, tab: 'path' } : r.back); },
+  'run-done': () => { const r = run; endRun(); go(r.kind === 'check' && r.result.pass ? { p: 'course', c: r.c, tab: 'path' } : r.back); },
   'sheet-mode': (b) => reroute({ all: !!b.dataset.k }),
+  cover: (b) => {
+    const c = courses.get(route.c); const all = (c?.units || []).map((u) => u.id); const on = new Set(b.dataset.u ? coverOf(route.c, c) : all);
+    if (b.dataset.u) { if (on.has(b.dataset.u)) on.delete(b.dataset.u); else on.add(b.dataset.u); }
+    if (!on.size) return D.showToast('A paper needs at least one unit.', 'error');
+    const x = { ...(P.x[route.c] || {}), at: Date.now() }; if (on.size === all.length) delete x.units; else x.units = all.filter((u) => on.has(u));
+    P.x[route.c] = x; changed(); const y = scrollY; paint(); window.scrollTo(0, y);
+  },
   print: () => { document.body.classList.add('st-printing'); const done = () => { document.body.classList.remove('st-printing'); window.removeEventListener('afterprint', done); }; window.addEventListener('afterprint', done); setTimeout(() => window.print(), 50); setTimeout(done, 60000); },
   vault: (b) => D.openFolder(b.dataset.path),
   asg: (b) => { const a = P.a[b.dataset.a]; if (a) go({ p: 'asg', a: a.id, c: a.course, from: route.p === 'course' ? 'course' : 'home' }); },
@@ -754,9 +802,9 @@ const ACTS = {
 };
 function setPr(id, v) { const p = tGet(route.c, route.t); tSet(route.c, route.t, { p: { ...(p.p || {}), [id]: v } }); }
 const INS = {
-  mc: (f) => { run.ans[f.dataset.i] = Number(f.value); },
-  num: (f) => { run.ans[f.dataset.i] = f.value; },
-  'exam-date': (f) => { if (f.value && !isDay(f.value)) return; P.x[route.c] = { date: f.value, at: Date.now() }; changed(); paint(); },
+  mc: (f) => { run.ans[f.dataset.i] = Number(f.value); saveRun(true); },
+  num: (f) => { run.ans[f.dataset.i] = f.value; saveRun(true); },
+  'exam-date': (f) => { if (f.value && !isDay(f.value)) return; P.x[route.c] = { ...(P.x[route.c] || {}), date: f.value, at: Date.now() }; changed(); paint(); },
   'asg-got': (f) => { P.a[route.a] = { ...P.a[route.a], got: f.value.trim(), at: Date.now() }; changed(); },
   'asg-notes': (f) => { P.a[route.a] = { ...P.a[route.a], notes: f.value, at: Date.now() }; changed(); },
   'lab-cell': (f) => { const x = labNow(); if (!x) return; const l = P.l[tKey(route.c, route.t)] || {}; const rows = Array.from({ length: x.table.rows }, (_, r) => x.table.cols.map((col, k) => (col.calc ? '' : typed(x, l, r, k)))); rows[f.dataset.r][f.dataset.k] = f.value; labSet({ rows }); labRepaint(route.c, x); },
