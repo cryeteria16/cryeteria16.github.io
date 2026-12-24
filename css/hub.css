@@ -1,10 +1,11 @@
 /* The Hub at ibadhasan.com/hub: always in the Horizon look (Dec 2026). A black room with the blue grid
    (js/horizon-fx.js), thin lines, Imperial Script for the big words. Day mode is the pale room. No blur. */
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url(../fonts/inter.woff2?v=1) format("woff2"); } /* Inter, SIL Open Font License: fonts/Inter-OFL.txt; trimmed to Latin */
 @font-face { font-family: "Imperial Script"; font-style: normal; font-weight: 400; font-display: swap; src: url(../fonts/imperial-script.woff2) format("woff2"); }
 :root {
   color-scheme: dark;
   --script: "Imperial Script", "Snell Roundhand", "Apple Chancery", "Segoe Script", cursive;
-  --ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ui: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, monospace;
   --bg: #000; --ink: #f2f7fb; --soft: #8ea3b6; --panel: #05080e; --field: #0a111b; --line: #1a3145; --edge: rgba(84, 190, 255, .38);
   --accent: #ff5a3c; --blue: #5cc4ff; --err: #ff8a80; --shade: 0 18px 50px rgba(0, 0, 0, .6);

@@ -3,12 +3,13 @@
    js/horizon-fx.js (the grid behind the page, the bubble around buttons). Classic is untouched without it.
    It is a skin: the pages' own colour names get new values, then a few shapes are flattened and rounded.
    Every rule starts with html[data-look="horizon"] so it wins over lair.css / admin.css wherever it is loaded. */
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url(../fonts/inter.woff2?v=1) format("woff2"); } /* Inter, SIL Open Font License: fonts/Inter-OFL.txt; trimmed to Latin */
 @font-face { font-family: "Imperial Script"; font-style: normal; font-weight: 400; font-display: swap; src: url(../fonts/imperial-script.woff2) format("woff2"); }
 
 html[data-look="horizon"] {
   color-scheme: dark;
   --script: "Imperial Script", "Snell Roundhand", "Apple Chancery", "Segoe Script", cursive;
-  --ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ui: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --head: var(--ui);
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, monospace;
   --hz-accent: #ff5a3c; --hz-blue: #5cc4ff; --hz-bg: #000; --hz-edge: rgba(84, 190, 255, .38);

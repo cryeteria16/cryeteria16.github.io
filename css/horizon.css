@@ -7,10 +7,11 @@
 /* The owner's own handwriting (Dec 2026): "Ibad Hand", a font made from the owner's scanned alphabet (fonts/ibad-hand.woff2).
    Imperial Script stays behind it for any character the owner's font does not have. */
 @font-face { font-family: "Ibad Hand"; font-style: normal; font-weight: 400; font-display: swap; src: url(../fonts/ibad-hand.woff2?v=2) format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url(../fonts/inter.woff2?v=1) format("woff2"); } /* Inter, SIL Open Font License: fonts/Inter-OFL.txt; trimmed to Latin */
 @font-face { font-family: "Imperial Script"; font-style: normal; font-weight: 400; font-display: swap; src: url(../fonts/imperial-script.woff2) format("woff2"); }
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
-  --ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ui: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --script: "Ibad Hand", "Imperial Script", "Snell Roundhand", "Apple Chancery", "Segoe Script", cursive;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, monospace;
   /* night: the black room with the blue grid */
