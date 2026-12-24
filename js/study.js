@@ -141,7 +141,9 @@ function tex(src, block) {
 }
 // a line of words: $maths$, **bold**, *slanted*
 function line(s) {
-  return String(s ?? '').split('$').map((part, i) => (i % 2 ? tex(part) : esc(part).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>'))).join('');
+  const maths = []; // set aside first, so bold or slanted words may have maths inside them
+  const words = String(s ?? '').split('$').map((part, i) => (i % 2 ? `\u0001${maths.push(part) - 1}\u0002` : part)).join('');
+  return esc(words).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>').replace(/\u0001(\d+)\u0002/g, (_, n) => tex(maths[n]));
 }
 // a drawing from the course file: only plain shapes are let through
 const SVG_OK = new Set(['svg', 'g', 'path', 'line', 'rect', 'circle', 'ellipse', 'polyline', 'polygon', 'text', 'tspan', 'defs', 'marker', 'title']);
