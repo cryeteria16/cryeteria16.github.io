@@ -126,7 +126,8 @@ function stateHtml(b, m) {
 }
 function paintShelf() {
   const box = D.$('books-grid'); const note = D.$('books-note'); const now = D.$('books-now'); const head = D.$('books-head');
-  if (!books) { box.innerHTML = ''; now.hidden = true; head.hidden = true; note.textContent = 'Opening the shelf…'; note.hidden = false; return; }
+  note.classList.toggle('gsk-word', !books);
+  if (!books) { box.innerHTML = D.shape('books', ''); now.hidden = true; head.hidden = true; note.textContent = 'Opening the shelf…'; note.hidden = false; return; }
   note.hidden = !pcOff && books.length > 0;
   note.textContent = pcOff ? (books.length ? 'Your PC is asleep. These are the books kept on this device.' : 'Your PC is asleep, and no book has been opened on this device yet.') : 'No books yet. Press + to add EPUB or PDF files you own.';
   const sort = SORTS[D.store.get(SORT)] ? D.store.get(SORT) : 'recent';
@@ -162,6 +163,7 @@ function paintShelf() {
         <button class="bk-more" data-more aria-label="More for ${D.esc(title)}">${D.icon('more')}</button></div>
     </div>`;
   }).join('');
+  D.arriveIn(D.$('view-books'), 'shelf', '#books-now:not([hidden]), #books-grid > .bk', 16);
   D.$('view-books').querySelectorAll('.bk-cover img').forEach((img) => img.addEventListener('error', () => { const el = img.closest('[data-name]'); const m = marks[el.dataset.name] || {}; img.outerHTML = `<span class="bk-drawn"><b>${D.esc(m.title || tidy(el.dataset.name))}</b></span>`; }));
 }
 function bookMenu(b) {

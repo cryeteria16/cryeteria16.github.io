@@ -3095,3 +3095,85 @@ button.m-hero-pic:active { filter: brightness(.92); }
   :root[data-glass] #music-body .m-art { transition: none; }
   :root[data-glass] #music-body .m-in { animation: none; }
 }
+
+/* Music (24 Dec 2026): the front page with rows that scroll sideways, the colours of a cover behind the top of its page,
+   the big cover swiped to the next song, and a playlist's songs carried into order */
+.m-front { display: flex; flex-direction: column; gap: 20px; }
+.m-front > .m-hero, .m-front > .m-actions { margin-bottom: 0; }
+.m-hero-kicker { font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--soft); }
+.m-fronthero .m-actions { margin: 8px 0 0; flex-wrap: wrap; }
+.m-row { min-width: 0; }
+.m-row-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.m-row-name { display: inline-flex; align-items: center; gap: 4px; padding: 0; font: inherit; font-size: 15px; font-weight: 700; color: var(--ink); }
+button.m-row-name { cursor: pointer; }
+.m-row-name .ic { width: 14px; height: 14px; }
+.m-row-arrows { display: none; gap: 4px; }
+@media (hover: hover) and (pointer: fine) { .m-row-arrows { display: flex; } }
+.m-row.m-fits .m-row-arrows { display: none; }
+.m-row-arrows button { width: 26px; height: 22px; display: grid; place-items: center; border: 1px solid var(--btnedge); border-radius: 3px; background: var(--btn); color: var(--ink); }
+.m-row-arrows .ic { width: 13px; height: 13px; }
+.m-strip { display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding: 2px 1px 8px; }
+.m-strip > .album { flex: 0 0 122px; min-width: 0; scroll-snap-align: start; }
+.m-strip .album-count { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.album.m-song.playing .album-name { color: var(--link); }
+.album.m-song.off { opacity: .5; }
+@media (min-width: 760px) { .m-strip > .album { flex-basis: 150px; } }
+.np { position: relative; }
+#np-art { touch-action: pan-y; }
+.np-peek { z-index: 1; pointer-events: none; }
+.m-sortable > .item { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.m-sorting > .item { transition: transform .18s ease; }
+.m-sorting > .item:nth-child(n+41) { content-visibility: visible; }
+.m-sorting > .item.m-drag { transition: none; position: relative; z-index: 3; background: var(--paper); outline: 1px dotted var(--ink); box-shadow: 2px 3px 8px rgba(0, 0, 0, .3); }
+.m-sorting > .item.m-drag.m-drop { transition: transform .16s ease; }
+/* Horizon */
+:root[data-glass] .m-front { gap: 28px; }
+:root[data-glass] .m-hero-kicker { color: var(--vv-soft, #a98bff); font-weight: 600; }
+:root[data-glass] .m-row-h { border: 0; padding: 0; margin-bottom: 12px; }
+:root[data-glass] .m-row-name { font-size: 19px; font-weight: 650; letter-spacing: -.01em; }
+:root[data-glass] .m-row-name .ic { width: 15px; height: 15px; opacity: .55; }
+:root[data-glass] .m-row-arrows button { width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(140, 140, 150, .16); }
+:root[data-glass] .m-strip { gap: 14px; scrollbar-width: none; padding-bottom: 2px; }
+:root[data-glass] .m-strip::-webkit-scrollbar { display: none; }
+:root[data-glass] .m-strip > .album { flex-basis: 144px; }
+@media (min-width: 760px) { :root[data-glass] .m-strip > .album { flex-basis: 178px; } :root[data-glass] .m-strip { gap: 18px; } }
+/* the cover's own colours behind the top of its page: one small picture blurred once, fading into the page */
+:root[data-glass] .m-hero { position: relative; isolation: isolate; }
+:root[data-glass] .m-hero[style]::before { content: ''; position: absolute; z-index: -1; left: -90px; right: -90px; top: -150px; bottom: -80px; pointer-events: none;
+  background: var(--m-pic) center / cover no-repeat; filter: blur(48px) saturate(1.6); opacity: .55;
+  -webkit-mask-image: radial-gradient(50% 50% at 50% 50%, #000 22%, transparent); mask-image: radial-gradient(50% 50% at 50% 50%, #000 22%, transparent); animation: m-glow .8s ease both; }
+@media (min-width: 760px) { :root[data-glass] .m-hero[style]::before { left: -260px; right: 18%; } }   /* on a wide page the cloud sits behind the cover, not the whole row */
+:root[data-glass][data-light="day"] .m-hero[style]::before { opacity: .46; filter: blur(48px) saturate(1.25); }
+@keyframes m-glow { from { opacity: 0; } }
+:root[data-glass] .m-sorting > .item.m-drag { outline: 0; border-radius: 14px; background: var(--glass-sheet, rgba(24, 24, 30, .96)); box-shadow: 0 18px 40px rgba(0, 0, 0, .5); scale: 1.02; }
+@media (prefers-reduced-motion: reduce) { .m-sorting > .item, .m-sorting > .item.m-drag.m-drop { transition: none; } :root[data-glass] .m-hero[style]::before { animation: none; } }
+:root[data-glass] #view-music > .page-head, :root[data-glass] #view-music > .segmented, :root[data-glass] #view-music > .page-sub, :root[data-glass] #view-music > .search { position: relative; z-index: 1; } /* the page's own top stays above the colour cloud */
+/* six sections: on a narrow phone Classic's tabs stay on one line and slide sideways */
+@media (max-width: 480px) {
+  :root:not([data-glass]) #music-seg { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; border-bottom: 0; background: linear-gradient(var(--line), var(--line)) bottom / 100% 1px no-repeat; }
+  :root:not([data-glass]) #music-seg::-webkit-scrollbar { display: none; }
+  :root:not([data-glass]) #music-seg .seg { flex: none; margin-bottom: 0; padding: 0 10px; }
+}
+
+/* How a page arrives in Horizon (24 Dec 2026): Gallery, Vault, Books and Chat show their outline while the list is on
+   its way (Classic says the word), then the first things come in one after another; Gallery pictures fade in. */
+.gsk { display: none; }
+:root[data-glass] .gsk-word { display: none; }
+:root[data-glass] .gsk { display: grid; gap: 8px; grid-column: 1 / -1; }
+:root[data-glass] .gsk > i { display: flex; align-items: center; gap: 12px; height: 58px; padding: 0 10px; border-radius: 14px; background: rgba(140, 140, 150, .13); animation: vsk 1.4s ease-in-out infinite alternate; }
+:root[data-glass] .gsk > i:nth-child(2n) { animation-delay: .2s; }
+:root[data-glass] .gsk > i > b { flex: none; width: 40px; height: 40px; border-radius: 10px; background: rgba(140, 140, 150, .16); }
+:root[data-glass] .gsk > i > u { height: 9px; width: 46%; border-radius: 5px; background: rgba(140, 140, 150, .16); }
+:root[data-glass] .gsk > i:nth-child(3n) > u { width: 30%; }
+:root[data-glass] .gsk-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+:root[data-glass] .gsk-grid > i { height: auto; aspect-ratio: 1; padding: 0; border-radius: 8px; }
+@media (min-width: 700px) { :root[data-glass] .gsk-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }
+:root[data-glass] .gsk-books { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 20px 16px; }
+:root[data-glass] .gsk-books > i { height: auto; aspect-ratio: 2 / 3; padding: 0; border-radius: 10px; }
+:root[data-glass] .gsk-chat { gap: 10px; padding: 14px; }
+:root[data-glass] .gsk-chat > i { height: 38px; width: 58%; padding: 0; border-radius: 18px; }
+:root[data-glass] .gsk-chat > i:nth-child(2n) { justify-self: end; width: 42%; }
+:root[data-glass] .g-in { animation: m-in .46s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(var(--i, 0) * 28ms + var(--g-t0, 0ms)); }
+:root[data-glass] #photos-grid .ph > img { opacity: 0; transition: opacity .32s ease; }
+:root[data-glass] #photos-grid .ph > img.ld { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .gsk > i { animation: none !important; } :root[data-glass] .g-in { animation: none; } :root[data-glass] #photos-grid .ph > img { transition: none; } }

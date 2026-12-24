@@ -433,6 +433,24 @@ if (FRAMED) window.__lair = {
 };
 document.addEventListener('play', (e) => { const v = e.target; if (v.tagName !== 'VIDEO' || v.muted || v.closest('.vr-screen, .vr-yt')) return; if (FRAMED) SHELL?.playing(window); else wm?.playing(); }, true);
 document.body.dataset.view = 'home'; // css/lair.css widens Home for the widget columns
+// ---------- how a page arrives in Horizon (24 Dec 2026): Gallery, Vault, Books and Chat, as Music and Watchables do ----------
+// shape(kind) is the page's outline while its list is on the way (Classic shows the word instead). arriveIn() lets the
+// first things on a page come in one after another: once for each opening of the page, folder, section or chat, never
+// on a repaint of the same thing. Only opacity and a small rise; nothing when the device asks for less motion.
+const SHAPES = { rows: '<i><b></b><u></u></i>'.repeat(8), grid: '<i></i>'.repeat(20), books: '<i></i>'.repeat(8), chat: '<i></i>'.repeat(6) };
+const shape = (kind, word = 'Loading…', cls = 'empty') => `<div class="gsk gsk-${kind}" aria-hidden="true">${SHAPES[kind]}</div>${word ? `<p class="${cls} gsk-word">${word}</p>` : ''}`;
+let viewGen = 0; const arrivedAs = new WeakMap();
+function arriveIn(box, key, sel, max = 18, fromEnd = false) {
+  if (!box) return;
+  key = `${viewGen}|${key}`; const was = arrivedAs.get(box); const now = performance.now();
+  const since = was?.key === key ? now - was.at : 0;                       // a repaint while it is still arriving carries on from the same moment
+  if (was?.key === key && since > 900) return;
+  let els = [...box.querySelectorAll(sel)]; if (!els.length) return;       // nothing yet: the next fill still counts as the first
+  if (was?.key !== key) arrivedAs.set(box, { key, at: now });
+  if (!document.documentElement.hasAttribute('data-glass') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  els = fromEnd ? els.slice(-max) : els.slice(0, max);
+  els.forEach((el, i) => { el.classList.add('g-in'); el.style.setProperty('--i', i); if (since) el.style.setProperty('--g-t0', `${-Math.round(since)}ms`); });
+}
 function openView(target, opt = {}) {
   if (FRAMED === 'win' && target === 'home') { SHELL?.close(window); return; } // Back from a window's page: the window goes
   if (!FRAMED && !opt.plain) {
@@ -450,7 +468,7 @@ function openView(target, opt = {}) {
   if (current === 'study' && target !== 'study') studyReady?.then((m) => m.leave()).catch(() => {}); // a paper under way stops keeping the screen on
   if (current === 'comms' && target !== 'comms') { commsMod?.hidden(); commsAsked = 0; } // stops asking for new messages (the voice room carries on)
   if (target === 'videos' && current !== 'videos') { videosFrom = current; shelfIntro = true; } // Watchables' Back goes where the owner came from
-  const from = current; if (from !== target) placeY[from] = { y: scrollY, at: Date.now() };
+  const from = current; if (from !== target) { placeY[from] = { y: scrollY, at: Date.now() }; viewGen++; }
   const grown = grow.before(from, target);
   current = target;
   document.body.dataset.view = target;
@@ -1104,7 +1122,7 @@ async function newFolder() {
 async function loadDrive(path = drivePath) {
   const list = $('drive-list');
   if (path !== drivePath) { driveQuery = ''; $('drive-search').value = ''; }
-  if (!driveItems.length) list.innerHTML = '<p class="empty">Loading…</p>';
+  if (!driveItems.length) list.innerHTML = shape(driveLayout === 'grid' ? 'grid' : 'rows');
   try {
     const data = await api(`/api/drive/list?path=${encodeURIComponent(path)}`);
     drivePath = data.path; store.set('lair.drivePath', drivePath);
@@ -1175,6 +1193,7 @@ function renderDrive() {
     frag.appendChild(el);
   }
   list.appendChild(frag);
+  arriveIn(list, `drive|${drivePath}|${driveLayout}`, '.item', 18);
 }
 
 function openItem(item) {
@@ -1857,9 +1876,9 @@ async function loadPhotos(more) {
     if (plain) { try { kept = JSON.parse(localStorage.getItem(galFirstKey()) || 'null'); } catch {} }
     if (kept && Array.isArray(kept.items) && kept.items.length && Date.now() - kept.at < 7 * 864e5) {
       grid.innerHTML = ''; phTotal = kept.total || 0; phCounts = kept.counts || null;
-      appendPhotos(kept.items); phItems = kept.items.slice();
+      appendPhotos(kept.items); phItems = kept.items.slice(); arriveIn(grid, phKey(), '.ph-month, .ph', 28);
       $('photos-sub').textContent = phTotal ? countText() : '';
-    } else { kept = null; grid.innerHTML = '<p class="ph-empty">Loading…</p>'; }
+    } else { kept = null; grid.innerHTML = shape('grid', 'Loading…', 'ph-empty'); }
   }
   const me = more ? phToken : ++phToken;
   phLoading = true;
@@ -1884,6 +1903,7 @@ async function loadPhotos(more) {
       grid.appendChild(up);
     }
     appendPhotos(data.items);
+    if (!more) arriveIn(grid, phKey(), '.ph-month, .ph', 28);
     phItems.push(...data.items);
     if (phSeg !== 'site') $('photos-sub').textContent = phTotal ? countText() + (data.scanning ? ' · still reading dates…' : '') : '';
     if (!phItems.length) grid.innerHTML = ph.kind || ph.dir || ph.hidden ? '<p class="ph-empty">Nothing here.</p>' : phFrom && phSeg === 'favs' ? '<p class="ph-empty">Nothing older than this.</p>' : emptyPhotos();
@@ -1915,6 +1935,8 @@ function emptyPhotos() {
   if (isPerson()) return `<div class="ph-empty"><span class="tile-icon teal">${icon('photos')}</span><strong>No photos yet</strong></div>`;
   return `<div class="ph-empty"><span class="tile-icon teal">${icon('photos')}</span><strong>No photos yet</strong>Back up photos from this phone, or put them in Photos on your PC.<br><button class="btn btn-primary" onclick="document.getElementById('backup-input').click()">Back up from this phone</button></div>`;
 }
+const phKey = () => `ph|${phSeg}|${phQuery()}|${phFrom || ''}`; // what the Gallery is showing: a change of it arrives afresh
+$('photos-grid').addEventListener('load', (e) => { if (e.target.tagName === 'IMG') e.target.classList.add('ld'); }, true); // Horizon: a picture fades in when it has come
 function appendPhotos(items) {
   const grid = $('photos-grid');
   let monthGrid = grid.lastElementChild?.classList.contains('ph-grid') ? grid.lastElementChild : null;
@@ -2074,7 +2096,7 @@ async function deleteSelected() {
 const sitePhotoUrl = (it) => `${EDGE}/public/photo/${encodeURIComponent(it.id)}?v=${it.added}`;
 async function loadSitePhotos() {
   const grid = $('site-grid');
-  grid.innerHTML = '<p class="ph-empty">Loading…</p>';
+  grid.innerHTML = shape('grid', 'Loading…', 'ph-empty');
   let items;
   try { items = (await edge('/exhibition')).items || []; }
   catch (e) { grid.innerHTML = `<p class="ph-empty">${esc(e.message)}</p>`; return; }
@@ -3237,7 +3259,7 @@ function openStandby() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=65';
+const NEWS_JS = './news.js?v=66';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -4345,14 +4367,14 @@ async function tvList() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=26';
+const MUSIC_JS = './music.js?v=27';
 let music = null; let musicReady = null;
 function initMusic() {
   if (musicReady) return musicReady; // already started from Home's Resume music
   delete onOpen.music;
   musicReady = import(MUSIC_JS).then(async (m) => {
     music = m;
-    await m.init({ carryOn, $, esc, icon, fmtBytes, api, postJSON, fetchWithAuth, PC: TUNNEL_URL, showToast, showConfirm, askText, openSheet, closeSheet, actionSheet, openView, queueUploads, lookOnly: isPerson(), who: whoKey(), getSong: () => grabSheet({ song: true }) });
+    await m.init({ carryOn, $, esc, icon, fmtBytes, api, postJSON, fetchWithAuth, PC: TUNNEL_URL, showToast, showConfirm, askText, openSheet, closeSheet, actionSheet, openView, queueUploads, lookOnly: isPerson(), who: whoKey(), haptic, getSong: () => grabSheet({ song: true }) });
     return m;
   });
   musicReady.catch(() => { onOpen.music = initMusic; musicReady = null; showToast('Could not open Music. Check your connection.', 'error'); });
@@ -4378,11 +4400,11 @@ function loadDesk() {
 }
 
 // ================= Books (their own file, js/books.js, loaded the first time Books is opened) =================
-const BOOKS_JS = './books.js?v=9';
+const BOOKS_JS = './books.js?v=10';
 let booksReady = null; let booksMod = null;
 function loadBooks() {
   booksReady ||= import(BOOKS_JS).then((m) => {
-    m.init({ $, esc, icon, store, api, postJSON, fetchWithAuth, PC: TUNNEL_URL, edge, edgeJSON, sendFile, showToast, showConfirm, openSheet, closeSheet, actionSheet, openView });
+    m.init({ $, esc, icon, store, api, postJSON, fetchWithAuth, PC: TUNNEL_URL, edge, edgeJSON, sendFile, showToast, showConfirm, openSheet, closeSheet, actionSheet, openView, shape, arriveIn });
     booksMod = m; return m;
   });
   booksReady.catch(() => { booksReady = null; });
@@ -4434,11 +4456,11 @@ if (!TOUCHY && matchMedia('(any-hover: hover) and (any-pointer: fine)').matches)
 }).catch(() => {}), FRAMED ? 200 : 900);
 
 // Communication (15 Dec 2026): chat and the voice room, js/comms.js, loaded the first time it is opened
-const COMMS_JS = './comms.js?v=17';
+const COMMS_JS = './comms.js?v=18';
 let commsReady = null; let commsMod = null;
 function loadComms() {
   commsReady ||= import(COMMS_JS).then((m) => {
-    m.init({ failHtml, $, esc, icon, store, newId, edge, edgeJSON, authFetch: fetchWithAuth, EDGE, showToast, actionSheet, openView, onUnread: paintCommsTile, onVoice: loungeVoice, onLine: (m) => vchatShow(m.name, m.text), watchJoin: loungeJoin, canWatch: () => may('movies'), pc: api, saveLink: (url, as) => postJSON('/api/grab', { url, as }) });
+    m.init({ shape, arriveIn, failHtml, $, esc, icon, store, newId, edge, edgeJSON, authFetch: fetchWithAuth, EDGE, showToast, actionSheet, openView, onUnread: paintCommsTile, onVoice: loungeVoice, onLine: (m) => vchatShow(m.name, m.text), watchJoin: loungeJoin, canWatch: () => may('movies'), pc: api, saveLink: (url, as) => postJSON('/api/grab', { url, as }) });
     commsMod = m; return m;
   });
   commsReady.catch(() => { commsReady = null; });

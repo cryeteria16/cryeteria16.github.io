@@ -112,7 +112,7 @@ function paint() {
   paintList();
 }
 function paintList() {
-  if (!S.me) return;
+  if (!S.me) { D.$('cm-list').innerHTML = D.shape('rows'); return; }
   paintVoice();
   const rows = [{ room: 'all', name: 'Everyone', group: true }, ...S.people.filter(p => !p.me).map(p => ({ room: dm(p.id), name: p.name, on: p.on }))];
   D.$('cm-list').innerHTML = rows.map(r => {
@@ -121,6 +121,7 @@ function paintList() {
     return `<button class="cm-row${r.room === S.cur ? ' on' : ''}" data-room="${esc(r.room)}" role="listitem"><span class="cm-av${r.group ? ' cm-av-all' : ''}">${r.group ? D.icon('chat') : esc(initials(r.name))}${r.on ? '<i class="cm-on" title="Here now"></i>' : ''}</span>
       <span class="cm-row-text"><span class="cm-row-name">${esc(r.name)}</span><span class="cm-row-last">${esc(what)}</span></span>${l ? `<span class="cm-row-time">${esc(clock(l.at))}</span>` : ''}${n ? `<b class="cm-n">${n > 99 ? '99+' : n}</b>` : ''}</button>`;
   }).join('') + (S.people.length < 2 ? '<p class="empty cm-alone">Nobody else is in Communication yet.' + (S.me.owner ? ' Tick Communication for someone in Settings › People.' : '') + '</p>' : '');
+  D.arriveIn(D.$('cm-list'), 'chats', '.cm-row', 14);
   D.$('cm-note').textContent = `Messages are kept ${S.days} days. There are no notifications: new messages show when The Lair is open.`;
   badge();
 }
@@ -137,12 +138,12 @@ async function openRoom(r, focus = true) {
   D.$('cm-chat').hidden = false; paintHead(); paintList();
   const box = D.$('cm-msgs'); const st = room(r);
   if (!st.loaded) {
-    box.innerHTML = '<p class="empty">Loading…</p>';
+    box.innerHTML = D.shape('chat');
     try { const a = await D.edge(`/chat/room/${encodeURIComponent(r)}`); st.msgs = a.msgs; st.more = a.more; st.loaded = true; }
     catch (e) { if (S.cur === r) box.innerHTML = `<p class="empty">${esc(e.offline ? 'No internet connection.' : e.message)}</p>`; return; }
     if (S.cur !== r) return;
   }
-  drawMsgs();
+  drawMsgs(); D.arriveIn(box, `room|${r}`, '.cm-msg', 12, true);
   const top = st.msgs.filter(m => m.id).pop(); if (top && (S.unread[r] || 0) > 0) seen(r, top.id); else if (top) { delete S.unread[r]; badge(); }
   paintList();
   if (focus && window.matchMedia('(hover: hover)').matches) D.$('cm-text').focus();

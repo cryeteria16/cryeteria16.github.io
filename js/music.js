@@ -17,7 +17,7 @@ const S = {
   tracks: [], byId: new Map(), lists: [], pass: '', passAt: 0,
   pcOn: null, problem: '', scanning: null, loaded: false,
   saved: new Set(),
-  seg: (() => { try { const s = localStorage.getItem('lair.music.seg'); return ['songs', 'albums', 'lists', 'saved'].includes(s) ? s : 'songs'; } catch { return 'songs'; } })(), detail: null, query: '', limit: PAGE, shown: [],
+  seg: (() => { try { const s = localStorage.getItem('lair.music.seg'); if (!localStorage.getItem('lair.music.front')) { localStorage.setItem('lair.music.front', '1'); return 'front'; } return ['front', 'songs', 'albums', 'lists', 'saved'].includes(s) ? s : 'front'; } catch { return 'front'; } })(), detail: null, query: '', limit: PAGE, shown: [],
   source: [], queue: [], pos: -1, shuffle: false, repeat: false,
   pick: null, // songs ticked in Select mode (a Set), or null
   plays: {},  // song id -> { n: times played, last: when }
@@ -214,7 +214,7 @@ async function showShelf(albums) {
     shelfReady ||= import(SHELF_JS); const m = await shelfReady;
     if (!shelf) {
       shelf = m.create({ icon: L.icon, esc: L.esc, toast: L.showToast,
-        play: (a) => { if (albumOn() === a.key) toggle(); else { const ids = albumIds(a.key); playList(ids, S.pcOn === false ? ids.find((id) => S.saved.has(id)) : ids[0]); } },
+        play: (a) => { if (albumOn() === a.key) toggle(); else { noteJump({ type: 'album', key: a.key }); const ids = albumIds(a.key); playList(ids, S.pcOn === false ? ids.find((id) => S.saved.has(id)) : ids[0]); } },
         open: (a) => { S.detail = { type: 'album', key: a.key, title: a.title, artist: a.artist }; S.limit = PAGE; render(); window.scrollTo(0, 0); },
         playing: (key) => !audio.paused && albumOn() === key });
       for (const ev of ['play', 'pause']) audio.addEventListener(ev, () => shelf.tune());
@@ -228,24 +228,29 @@ async function showShelf(albums) {
 function turnShelf() { shelf?.turned(visible() && S.seg === 'albums' && !S.detail && !S.pick && !document.querySelector('.overlay.active')); }
 // A playlist's picture: the one the owner chose; without one, the covers of its first songs (four as a square of
 // squares, fewer as one picture), else the list icon.
+function listPics(l) {
+  const own = l.art ? coverUrl(l) : '';
+  if (own) return [own];
+  const seen = new Set(); const pics = [];
+  for (const id of l.tracks) { const t = S.byId.get(id); if (!t || !t.art || seen.has(t.art)) continue; const u = coverUrl(t); if (!u) continue; seen.add(t.art); pics.push(u); if (pics.length === 4) break; }
+  return pics.length < 4 ? pics.slice(0, 1) : pics;
+}
 function listArt(l, cls) {
   const img = (u) => `<img class="m-art" src="${L.esc(u)}" alt="" loading="lazy" decoding="async">`;
-  let pics = []; const own = l.art ? coverUrl(l) : '';
-  if (own) pics = [own];
-  else {
-    const seen = new Set();
-    for (const id of l.tracks) { const t = S.byId.get(id); if (!t || !t.art || seen.has(t.art)) continue; const u = coverUrl(t); if (!u) continue; seen.add(t.art); pics.push(u); if (pics.length === 4) break; }
-    if (pics.length < 4) pics = pics.slice(0, 1);
-  }
+  const pics = listPics(l);
   return `<span class="${cls}">${pics.length === 4 ? `<span class="m-four">${pics.map(img).join('')}</span>` : pics.length ? img(pics[0]) : ''}${L.icon('list')}</span>`;
 }
+// The colours behind the top of an album or a playlist come from its own cover (Horizon): the same picture again,
+// blurred into a soft cloud by the styles. Nothing is worked out here; a page without a cover stays grey.
+const tintOf = (url) => (url ? ` style="--m-pic:url(&quot;${L.esc(url)}&quot;)"` : '');
 // The top of an album or a playlist: its picture, its name, how much is in it. The owner taps a playlist's picture to change it.
 function hero(d, list, items) {
   const mins = Math.round(items.reduce((n, t) => n + (t.dur || 0), 0) / 60);
   const long = mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : mins ? `${mins} min` : '';
   const pic = list ? listArt(list, 'album-cover') : d.type === 'album' ? art(items.find((t) => t.art) || items[0], 'album-cover') : `<span class="album-cover m-autocover">${L.icon(d.key === 'top' ? 'star' : 'repeat')}</span>`;
   const can = list && canEditLists();
-  return `<div class="m-hero">${can ? `<button class="m-hero-pic" data-act="cover" aria-label="${list.art ? 'Change' : 'Choose'} the cover picture" title="${list.art ? 'Change' : 'Choose'} the cover picture">${pic}<span class="m-hero-edit">${L.icon('image')}</span></button>` : `<span class="m-hero-pic">${pic}</span>`}<div class="m-hero-text"><strong class="m-hero-name">${L.esc(list ? list.name : d.title)}</strong><span class="m-hero-meta">${L.esc([d.type === 'album' ? d.artist : '', plural(items.length, 'song'), long].filter(Boolean).join(' · '))}</span></div></div>`;
+  const tint = tintOf(list ? listPics(list)[0] : d.type === 'album' ? coverUrl(items.find((t) => t.art)) : '');
+  return `<div class="m-hero"${tint}>${can ? `<button class="m-hero-pic" data-act="cover" aria-label="${list.art ? 'Change' : 'Choose'} the cover picture" title="${list.art ? 'Change' : 'Choose'} the cover picture">${pic}<span class="m-hero-edit">${L.icon('image')}</span></button>` : `<span class="m-hero-pic">${pic}</span>`}<div class="m-hero-text"><strong class="m-hero-name">${L.esc(list ? list.name : d.title)}</strong><span class="m-hero-meta">${L.esc([d.type === 'album' ? d.artist : '', plural(items.length, 'song'), long].filter(Boolean).join(' · '))}</span></div></div>`;
 }
 // The page's shape while the list is on its way (Horizon; Classic says Loading)
 const skeleton = () => { const grid = S.seg === 'albums' || S.seg === 'lists'; return `<div class="m-sk${grid ? ' m-sk-grid' : ''}" aria-hidden="true">${(grid ? '<i></i>' : '<i><b></b><u></u></i>').repeat(grid ? 6 : 9)}</div><p class="ph-empty m-sk-word">Loading…</p>`; };
@@ -287,7 +292,7 @@ function rows(items) {
   // A list that has just been opened draws its first rows now and the rest a moment later (300 rows in one go held a
   // phone up for half a second); a repaint of a list already on screen draws all of it, so the page keeps its place.
   later = quick && part.length > FIRST ? part.slice(FIRST).map((t, i) => row(t, i + FIRST)) : null;
-  return `<div class="drive list m-list">${(later ? part.slice(0, FIRST) : part).map(row).join('')}</div>${items.length > part.length ? `<button class="btn btn-block m-more" data-act="more">Show ${Math.min(PAGE, items.length - part.length)} more</button>` : ''}`;
+  return `<div class="drive list m-list${canSort() ? ' m-sortable' : ''}">${(later ? part.slice(0, FIRST) : part).map(row).join('')}</div>${items.length > part.length ? `<button class="btn btn-block m-more" data-act="more">Show ${Math.min(PAGE, items.length - part.length)} more</button>` : ''}`;
 }
 function actions(items, extra = '') {
   if (!items.length) return extra ? `<div class="m-actions">${extra}</div>` : '';
@@ -305,6 +310,108 @@ function actions(items, extra = '') {
 const canEditLists = () => !L.lookOnly && S.pcOn !== false;
 const addSongsBtn = () => (S.detail && S.detail.type === 'list' && canEditLists() ? `<button class="btn" data-act="add-songs">${L.icon('plus')}Add songs</button>` : '');
 const empty = (iconName, tone, title, text, button = '') => `<div class="ph-empty"><span class="tile-icon ${tone}">${L.icon(iconName)}</span><strong>${title}</strong>${text}${button ? `<br>${button}` : ''}</div>`;
+
+// ---------- the front page (24 Dec 2026): what was played last on top, then rows that scroll sideways ----------
+// Jump back in is the albums and playlists last played from their own page on this device, then the albums whose songs
+// were heard most recently (the owner's plays are the same on every device).
+const jumpKey = () => `lair.music.lastOpened:${(L && L.who) || 'owner'}`;
+function noteJump(d) {
+  if (!d || (d.type !== 'album' && d.type !== 'list')) return;
+  const me = { t: d.type, k: d.type === 'album' ? d.key : d.id };
+  const old = readStore(jumpKey(), []);
+  writeStore(jumpKey(), [{ ...me, at: Date.now() }, ...(Array.isArray(old) ? old : []).filter((x) => x && !(x.t === me.t && x.k === me.k))].slice(0, 12));
+}
+function albumsAll() {
+  const groups = new Map();
+  for (const t of S.tracks) { const k = albumKey(t); if (!groups.has(k)) groups.set(k, { key: k, title: t.album || 'Other songs', artist: t.aa || t.artist || 'Various', cover: t, n: 0, added: 0, year: 0 }); const g = groups.get(k); g.n++; g.added = Math.max(g.added, addedAt(t)); g.year = Math.max(g.year, t.year || 0); if (!g.cover.art && t.art) g.cover = t; }
+  return [...groups.values()];
+}
+function jumpItems(albums) {
+  const byKey = new Map(albums.map((a) => [a.key, a])); const out = []; const seen = new Set();
+  const push = (kind, k, x) => { const id = `${kind}:${k}`; if (!seen.has(id)) { seen.add(id); out.push({ kind, x }); } };
+  const noted = readStore(jumpKey(), []);
+  for (const j of Array.isArray(noted) ? noted : []) {
+    if (j && j.t === 'album' && byKey.has(j.k)) push('album', j.k, byKey.get(j.k));
+    else if (j && j.t === 'list') { const l = S.lists.find((x) => x.id === j.k); if (l) push('list', l.id, l); }
+  }
+  const last = new Map();
+  for (const t of S.tracks) { const p = playsOf(t.id); if (p.n) { const k = albumKey(t); if ((last.get(k) || 0) < p.last) last.set(k, p.last); } }
+  for (const [k] of [...last].sort((a, b) => b[1] - a[1])) { if (out.length >= 11) break; push('album', k, byKey.get(k)); }
+  return out.slice(0, 11);
+}
+const albumTile = (a, note) => `<button class="album" data-album="${L.esc(a.key)}" data-title="${L.esc(a.title)}" data-artist="${L.esc(a.artist)}">${art(a.cover, 'album-cover')}<span class="album-name">${L.esc(a.title)}</span><span class="album-count">${L.esc(note || a.artist)}</span></button>`;
+const listTile = (l) => `<button class="album m-pl" data-list="${L.esc(l.id)}">${listArt(l, 'album-cover')}<span class="album-name">${L.esc(l.name)}</span><span class="album-count"><span>${plural(l.tracks.filter((id) => S.byId.has(id)).length, 'song')}</span></span></button>`;
+const strip = (key, name, go, tiles) => (tiles.length ? `<section class="m-row" data-row="${key}"><div class="m-row-h">${go ? `<button class="m-row-name" data-act="go" data-go="${go}">${name}${L.icon('chev')}</button>` : `<span class="m-row-name">${name}</span>`}<span class="m-row-arrows"><button data-act="row" data-dir="-1" aria-label="Scroll ${name} back">${L.icon('back')}</button><button data-act="row" data-dir="1" aria-label="Scroll ${name} on">${L.icon('chev')}</button></span></div><div class="m-strip">${tiles.join('')}</div></section>` : '');
+let frontIds = []; let frontOf = null; const stripAt = new Map(); // the top item's songs; where each row was scrolled to
+function front() {
+  const albums = albumsAll(); const jump = jumpItems(albums); const top = jump[0];
+  const most = autoList('top').slice(0, 14);
+  S.shown = most.map((t) => t.id);
+  let head = '';
+  if (top) {
+    const isList = top.kind === 'list'; const x = top.x;
+    frontIds = isList ? x.tracks.filter((id) => S.byId.has(id)) : albumIds(x.key);
+    frontOf = isList ? { type: 'list', id: x.id } : { type: 'album', key: x.key, title: x.title, artist: x.artist };
+    const open = isList ? `data-list="${L.esc(x.id)}"` : `data-album="${L.esc(x.key)}" data-title="${L.esc(x.title)}" data-artist="${L.esc(x.artist)}"`;
+    const name = isList ? x.name : x.title;
+    head = `<div class="m-hero m-fronthero"${tintOf(isList ? listPics(x)[0] : coverUrl(x.cover))}><button class="m-hero-pic" ${open} aria-label="Open ${L.esc(name)}">${isList ? listArt(x, 'album-cover') : art(x.cover, 'album-cover')}</button><div class="m-hero-text"><span class="m-hero-kicker">Last played</span><strong class="m-hero-name">${L.esc(name)}</strong><span class="m-hero-meta">${L.esc([isList ? 'Playlist' : x.artist, plural(frontIds.length, 'song')].join(' · '))}</span><div class="m-actions"><button class="btn btn-primary" data-act="front-play">${L.icon('playf', 'fill')}Play</button><button class="btn" data-act="front-shuffle">${L.icon('shuffle')}Shuffle</button></div></div></div>`;
+  } else { frontIds = []; frontOf = null; head = `<div class="m-actions"><button class="btn btn-primary" data-act="shuffle-library">${L.icon('shuffle')}Shuffle all songs</button></div>`; }
+  const fresh = [...albums].sort((a, b) => b.added - a.added || byText(a.title, b.title)).slice(0, 14);
+  const lists = [...S.lists].sort((a, b) => (b.updated || 0) - (a.updated || 0) || byText(a.name, b.name)).slice(0, 14);
+  const playing = current() ? current().id : '';
+  return `<div class="m-front">${head}${strip('jump', 'Jump back in', '', jump.slice(1).map((j) => (j.kind === 'list' ? listTile(j.x) : albumTile(j.x))))}${strip('new', 'Recently added', 'albums', fresh.map((a) => albumTile(a)))}${strip('lists', 'Playlists', 'lists', lists.map(listTile))}${strip('top', 'Most played', 'top', most.map((t, i) => `<button class="album m-song${t.id === playing ? ' playing' : ''}${S.pcOn === false && !S.saved.has(t.id) ? ' off' : ''}" data-play="${i}">${art(t, 'album-cover')}<span class="album-name">${L.esc(t.title)}</span><span class="album-count">${L.esc(artistOf(t))}</span></button>`))}</div>`;
+}
+// a row keeps its sideways place through a repaint, and through a visit to an album and back
+function stripsKeep() { for (const el of L.$('music-body').querySelectorAll('.m-row')) stripAt.set(el.dataset.row, el.querySelector('.m-strip').scrollLeft); }
+function stripsBack() { for (const el of L.$('music-body').querySelectorAll('.m-row')) { const st = el.querySelector('.m-strip'); el.classList.toggle('m-fits', st.scrollWidth <= st.clientWidth + 2); const x = stripAt.get(el.dataset.row); if (x) st.scrollLeft = x; } }
+// the chosen section's button is brought into sight when the row of them is wider than the screen
+function segSeen() { const box = L.$('music-seg'); const on = box.querySelector('.seg.active'); if (!on || box.hidden || box.scrollWidth <= box.clientWidth + 1) return; const b = box.getBoundingClientRect(); const r = on.getBoundingClientRect(); if (r.left < b.left + 10) box.scrollLeft -= b.left + 14 - r.left; else if (r.right > b.right - 10) box.scrollLeft += r.right - b.right + 14; }
+
+// ---------- a playlist's songs dragged into order (24 Dec 2026): press and hold a song, or drag it with a mouse ----------
+// The other rows step aside while one is carried; the page scrolls when it is held near the top or the bottom. Letting
+// go shows the new order at once and tells the PC, which is asked for its newest copy of the list first.
+const canSort = () => { const d = S.detail; return !!d && d.type === 'list' && canEditLists() && !S.pick; };
+let sorting = null;
+function sortStart(el, y) {
+  const list = el.parentElement; const rows = [...list.children].filter((r) => r.classList.contains('item'));
+  const from = rows.indexOf(el); if (from < 0) return;
+  const h = rows.length > 1 ? Math.abs(rows[1].getBoundingClientRect().top - rows[0].getBoundingClientRect().top) : el.getBoundingClientRect().height;
+  sorting = { el, list, rows, from, to: from, h: h || 57, y0: y, y, sy: window.scrollY, raf: 0 };
+  list.classList.add('m-sorting'); el.classList.add('m-drag'); L.haptic?.('hold');
+  const edge = () => { // carried near an edge: the page moves under it
+    const s = sorting; if (!s) return;
+    const push = s.y < 96 ? -Math.ceil((96 - s.y) / 7) : s.y > innerHeight - 150 ? Math.ceil((s.y - (innerHeight - 150)) / 7) : 0;
+    if (push) { window.scrollBy(0, push); sortMove(s.y); }
+    s.raf = requestAnimationFrame(edge);
+  };
+  sorting.raf = requestAnimationFrame(edge);
+}
+function sortMove(y) {
+  const s = sorting; if (!s) return; s.y = y;
+  const dy = Math.max(-s.from * s.h - 12, Math.min((s.rows.length - 1 - s.from) * s.h + 12, y - s.y0 + (window.scrollY - s.sy)));
+  s.el.style.transform = `translate3d(0, ${dy.toFixed(1)}px, 0)`;
+  const to = Math.max(0, Math.min(s.rows.length - 1, s.from + Math.round(dy / s.h)));
+  if (to === s.to) return;
+  s.to = to; L.haptic?.('pick');
+  for (let i = 0; i < s.rows.length; i++) { const r = s.rows[i]; if (r !== s.el) r.style.transform = i > s.from && i <= to ? `translate3d(0, ${-s.h}px, 0)` : i < s.from && i >= to ? `translate3d(0, ${s.h}px, 0)` : ''; }
+}
+function sortEnd(drop) {
+  const s = sorting; if (!s) return; sorting = null; cancelAnimationFrame(s.raf);
+  const tidy = () => { s.list.classList.remove('m-sorting'); s.el.classList.remove('m-drag', 'm-drop'); for (const r of s.rows) r.style.transform = ''; };
+  const d = S.detail; const list = d && d.type === 'list' ? S.lists.find((x) => x.id === d.id) : null;
+  const id = S.shown[s.from];
+  if (!drop || s.to === s.from || !list || !id) { s.el.classList.add('m-drop'); s.el.style.transform = ''; setTimeout(tidy, 200); return; }
+  const rest = S.shown.filter((x) => x !== id); const before = rest[s.to] || null;
+  s.el.classList.add('m-drop'); s.el.style.transform = `translate3d(0, ${(s.to - s.from) * s.h}px, 0)`; // settles into its new place
+  setTimeout(() => { tidy(); moveInList(list, id, before); }, 170);
+}
+async function moveInList(list, id, before) {
+  const put = (tracks) => { const a = tracks.filter((x) => x !== id); const i = before ? a.indexOf(before) : -1; if (i < 0) a.push(id); else a.splice(i, 0, id); return a; };
+  const was = [...list.tracks];
+  list.tracks = put(was); render();
+  try { const now = (await freshList(list.id)) || list; await listCall('PUT', `/api/music/lists/${list.id}`, { tracks: put(now === list ? was : [...now.tracks]) }); render(); }
+  catch (e) { const l = S.lists.find((x) => x.id === list.id); if (l) l.tracks = was; render(); pcNeeded(e); }
+}
 
 // Explore and the Wanted list (19 Dec 2026): js/music-explore.js, loaded when first opened. Needs the PC on.
 const MX_JS = './music-explore.js?v=1'; let mxMod = null;
@@ -374,7 +481,7 @@ function arrive() {
   if (S.loaded && gone < 700 && !calm()) {
     body.style.setProperty('--m-t0', `${-Math.round(gone)}ms`);
     let i = 0;
-    for (const el of body.querySelectorAll('.m-hero, .m-actions, .m-list > .item, .albums > *')) { if (i >= 16) break; el.classList.add('m-in'); el.style.setProperty('--i', i++); }
+    for (const el of body.querySelectorAll('.m-front > *, :not(.m-front) > .m-hero, :not(.m-hero-text) > .m-actions, .m-list > .item, .albums > *')) { if (i >= 16) break; el.classList.add('m-in'); el.style.setProperty('--i', i++); }
   }
   for (const img of body.querySelectorAll('img.m-art')) if (img.complete && img.naturalWidth) img.classList.add('ld');
 }
@@ -382,7 +489,8 @@ function render() {
   if (!L || !visible()) return;
   quick = isFresh() && !S.pick && window.scrollY < 300; later = null; laterRun++;
   if (S.loaded && !savedKnown) drewBlind = true; // drawn before it was known which songs are on this phone
-  draw(); arrive(); paintWait(); fillLater();
+  if (sorting) sortEnd(false);
+  stripsKeep(); draw(); stripsBack(); segSeen(); arrive(); paintWait(); fillLater();
 }
 function draw() {
   const $ = L.$; const d = S.detail;
@@ -422,6 +530,11 @@ function draw() {
     body.innerHTML = note + hero(d, list, items) + (items.length ? actions(items) + rows(items) : empty('list', 'blue', 'Nothing here yet', d.type === 'list' && canEditLists() ? 'Pick songs from your library to put in it.' : 'Open Songs, tap ⋯ next to a song and choose Add to playlist.', d.type === 'list' && canEditLists() ? `<button class="btn btn-primary" data-act="add-songs">${L.icon('plus')}Add songs</button>` : ''));
     return;
   }
+  if (S.seg === 'front') {
+    sub.textContent = `${plural(S.tracks.length, 'song')}${reading}`;
+    body.innerHTML = note + front();
+    return;
+  }
   if (S.seg === 'songs' || S.seg === 'saved') {
     const items = listFor();
     if (S.seg === 'saved') {
@@ -437,10 +550,8 @@ function draw() {
     return;
   }
   if (S.seg === 'albums') {
-    const groups = new Map();
-    for (const t of S.tracks) { const k = albumKey(t); if (!groups.has(k)) groups.set(k, { key: k, title: t.album || 'Other songs', artist: t.aa || t.artist || 'Various', cover: t, n: 0, added: 0, year: 0 }); const g = groups.get(k); g.n++; g.added = Math.max(g.added, addedAt(t)); g.year = Math.max(g.year, t.year || 0); if (!g.cover.art && t.art) g.cover = t; }
     const how = albumSort(); const byName = (a, b) => byText(a.title, b.title);
-    const albums = [...groups.values()].sort(how === 'added' ? (a, b) => b.added - a.added || byName(a, b) : how === 'artist' ? (a, b) => byText(a.artist, b.artist) || byName(a, b) : how === 'year' ? (a, b) => b.year - a.year || byName(a, b) : byName);
+    const albums = albumsAll().sort(how === 'added' ? (a, b) => b.added - a.added || byName(a, b) : how === 'artist' ? (a, b) => byText(a.artist, b.artist) || byName(a, b) : how === 'year' ? (a, b) => b.year - a.year || byName(a, b) : byName);
     sub.textContent = plural(albums.length, 'album');
     S.shown = [];
     const shelved = document.documentElement.hasAttribute('data-glass') && albums.length > 1; // Horizon: the record shelf above the grid
@@ -1130,7 +1241,7 @@ function bind() {
       const on = S.pick.has(id); el.closest('.item').classList.toggle('picked', on); el.setAttribute('aria-checked', String(on));
       return paintPick();
     }
-    if (el.dataset.play !== undefined) return playList(S.shown, S.shown[Number(el.dataset.play)]);
+    if (el.dataset.play !== undefined) { noteJump(S.detail); return playList(S.shown, S.shown[Number(el.dataset.play)]); }
     if (el.dataset.more) { const t = S.byId.get(el.dataset.more); if (t) trackMenu(t); return; }
     if (el.dataset.album !== undefined) { S.detail = { type: 'album', key: el.dataset.album, title: el.dataset.title, artist: el.dataset.artist }; S.limit = PAGE; render(); window.scrollTo(0, 0); return; }
     if (el.dataset.list) { S.detail = { type: 'list', id: el.dataset.list }; S.limit = PAGE; render(); window.scrollTo(0, 0); return; }
@@ -1138,8 +1249,12 @@ function bind() {
     if (act === 'more') { S.limit += PAGE; render(); }
     else if (act === 'retry') load();
     else if (act === 'add') $('music-input').click();
-    else if (act === 'play-all') playList(S.shown, S.shown[0]);
-    else if (act === 'shuffle-all') playList(S.shown, null, true);
+    else if (act === 'play-all') { noteJump(S.detail); playList(S.shown, S.shown[0]); }
+    else if (act === 'shuffle-all') { noteJump(S.detail); playList(S.shown, null, true); }
+    else if (act === 'front-play' || act === 'front-shuffle') { noteJump(frontOf); if (act === 'front-play') playList(frontIds, S.pcOn === false ? frontIds.find((id) => S.saved.has(id)) : frontIds[0]); else playList(frontIds, null, true); }
+    else if (act === 'shuffle-library') playList(S.tracks.map((t) => t.id), null, true);
+    else if (act === 'go') { if (el.dataset.go === 'top') S.detail = { type: 'auto', key: 'top', title: AUTO.top }; else { S.seg = el.dataset.go; try { localStorage.setItem('lair.music.seg', S.seg); } catch {} } S.limit = PAGE; render(); window.scrollTo(0, 0); }
+    else if (act === 'row') { const st = el.closest('.m-row').querySelector('.m-strip'); st.scrollBy({ left: Number(el.dataset.dir) * st.clientWidth * 0.8, behavior: calm() ? 'auto' : 'smooth' }); }
     else if (act === 'save-all') saveTracks(S.shown);
     else if (act === 'keep') {
       const keep = keptLists(); const id = S.detail && S.detail.id; if (!id) return;
@@ -1190,6 +1305,76 @@ function bind() {
       else { box.style.transform = ''; box.style.opacity = ''; setTimeout(() => { box.style.transition = ''; }, 260); }
     };
     ov.addEventListener('touchend', end, { passive: true }); ov.addEventListener('touchcancel', end, { passive: true });
+  }
+  // Phones (24 Dec 2026): swipe the big cover sideways for the next song or the one before. The cover follows the finger
+  // and the neighbour's cover comes in beside it; let go past a quarter of the way, or flick, and it takes its place.
+  { const pic = $('np-art'); const box = pic.closest('.np'); let x0 = 0; let y0 = 0; let on = false; let side = false; let dx = 0; let t0 = 0; let w = 0; let ghost = null; let ghostDir = 0; let busy = false;
+    const beside = (d) => S.byId.get(d > 0 ? (S.pos + 1 < S.queue.length ? S.queue[S.pos + 1] : S.queue.length > 1 ? S.queue[0] : '') : S.pos > 0 ? S.queue[S.pos - 1] : '') || null;
+    const peek = (d) => { // the neighbour's cover, a copy of the cover's own box laid over the same spot
+      if (ghostDir === d) return; ghost?.remove(); ghost = null; ghostDir = d;
+      const t = beside(d); if (!t) return;
+      const url = coverUrl(t);
+      ghost = document.createElement('div'); ghost.className = 'np-art np-peek'; ghost.setAttribute('aria-hidden', 'true');
+      ghost.innerHTML = (url ? `<img class="m-art" src="${L.esc(url)}" alt="">` : '') + L.icon('music');
+      ghost.style.cssText = `position:absolute;margin:0;left:${pic.offsetLeft}px;top:${pic.offsetTop}px;width:${pic.offsetWidth}px;height:${pic.offsetHeight}px`;
+      box.appendChild(ghost);
+    };
+    const place = (x, glide) => {
+      const tr = glide ? 'translate .24s cubic-bezier(.2, .8, .2, 1)' : 'none';
+      pic.style.transition = tr; pic.style.translate = x ? `${x.toFixed(1)}px 0` : '';
+      if (ghost) { ghost.style.transition = tr; ghost.style.translate = `${(x + ghostDir * (w + 28)).toFixed(1)}px 0`; }
+    };
+    const rest = () => { pic.style.transition = ''; pic.style.translate = ''; ghost?.remove(); ghost = null; ghostDir = 0; busy = false; };
+    pic.addEventListener('touchstart', (e) => { on = !busy && e.touches.length === 1 && !!current(); side = false; dx = 0; if (on) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = performance.now(); w = pic.offsetWidth; } }, { passive: true });
+    pic.addEventListener('touchmove', (e) => {
+      if (!on) return;
+      dx = e.touches[0].clientX - x0; const dy = e.touches[0].clientY - y0;
+      if (!side) { if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) { side = true; x0 += dx > 0 ? 10 : -10; dx = e.touches[0].clientX - x0; } else { if (Math.abs(dy) > 12) on = false; return; } }
+      e.stopPropagation();                                              // not also a pull down to close
+      const d = dx < 0 ? 1 : -1; peek(d);
+      place(ghost ? dx : dx * 0.28, false);                             // nothing that way: it gives a little and no more
+    }, { passive: true });
+    const end = () => {
+      if (!on || !side) { on = false; return; }
+      on = false;
+      const go = !!ghost && (Math.abs(dx) > w * 0.25 || (Math.abs(dx) > 28 && performance.now() - t0 < 260));
+      if (!go) { const g = ghost; place(0, true); if (g) g.style.translate = `${(ghostDir * (w + 28)).toFixed(1)}px 0`; busy = true; setTimeout(rest, 260); return; }
+      const d = ghostDir; busy = true; L.haptic?.('pick');
+      pic.style.transition = ghost.style.transition = 'translate .24s cubic-bezier(.2, .8, .2, 1)';
+      pic.style.translate = `${(-d * (w + 28)).toFixed(1)}px 0`; ghost.style.translate = '0px 0';
+      setTimeout(() => {
+        if (d > 0) next(); else prevSong();
+        pic.style.transition = 'none'; pic.style.translate = '';        // the new cover is in the box now, under the copy
+        const g = ghost; ghost = null; ghostDir = 0;
+        const off = () => { g?.remove(); pic.style.transition = ''; busy = false; };
+        const img = pic.querySelector('img.m-art');
+        if (img && !img.complete) { img.addEventListener('load', off, { once: true }); img.addEventListener('error', off, { once: true }); setTimeout(off, 700); } else requestAnimationFrame(off);
+      }, 250);
+    };
+    pic.addEventListener('touchend', end, { passive: true }); pic.addEventListener('touchcancel', () => { if (on && side) { on = false; place(0, true); busy = true; setTimeout(rest, 260); } on = false; }, { passive: true });
+  }
+  // A playlist's songs carried into a new order: press and hold on a touch screen, plain dragging with a mouse
+  { const body = $('music-body'); let timer = 0; let hx = 0; let hy = 0;
+    const rowAt = (e) => (canSort() && !e.target.closest('.item-more') ? e.target.closest('.m-sortable > .item') : null);
+    body.addEventListener('touchstart', (e) => { clearTimeout(timer); timer = 0; const r = e.touches.length === 1 ? rowAt(e) : null; if (!r) return; hx = e.touches[0].clientX; hy = e.touches[0].clientY; timer = setTimeout(() => { timer = 0; sortStart(r, hy); }, 380); }, { passive: true });
+    body.addEventListener('touchmove', (e) => {
+      if (sorting) { if (e.cancelable) e.preventDefault(); e.stopPropagation(); sortMove(e.touches[0].clientY); return; }
+      if (timer && (Math.abs(e.touches[0].clientX - hx) > 8 || Math.abs(e.touches[0].clientY - hy) > 8)) { clearTimeout(timer); timer = 0; }
+    }, { passive: false });
+    body.addEventListener('touchend', (e) => { clearTimeout(timer); timer = 0; if (sorting) { if (e.cancelable) e.preventDefault(); sortEnd(true); } });
+    body.addEventListener('touchcancel', () => { clearTimeout(timer); timer = 0; sortEnd(false); });
+    body.addEventListener('contextmenu', (e) => { if (sorting || (e.pointerType === 'touch' && rowAt(e))) e.preventDefault(); });
+    body.addEventListener('dragstart', (e) => { if (rowAt(e)) e.preventDefault(); });
+    body.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return; const r = rowAt(e); if (!r) return;
+      const y1 = e.clientY; let moved = false;
+      const move = (m) => { if (!moved && Math.abs(m.clientY - y1) > 6) { moved = true; sortStart(r, y1); } if (moved) { m.preventDefault(); sortMove(m.clientY); } };
+      const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+        if (!moved) return;
+        const eat = (c) => { c.stopPropagation(); c.preventDefault(); }; body.addEventListener('click', eat, { capture: true, once: true }); setTimeout(() => body.removeEventListener('click', eat, { capture: true }), 300); // the click a drag ends in
+        sortEnd(true); };
+      addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    });
   }
   // Phones (22 Dec 2026): swipe the small player sideways for the next or the song before, up for Now Playing
   { const bar = $('player-bar'); const main = $('pb-open'); let x0 = 0; let y0 = 0; let on = false; let dx = 0; let dy = 0; let side = false;
