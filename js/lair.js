@@ -3237,7 +3237,7 @@ function openStandby() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=64';
+const NEWS_JS = './news.js?v=65';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -4345,7 +4345,7 @@ async function tvList() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=25';
+const MUSIC_JS = './music.js?v=26';
 let music = null; let musicReady = null;
 function initMusic() {
   if (musicReady) return musicReady; // already started from Home's Resume music

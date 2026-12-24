@@ -456,3 +456,15 @@
 }
 @keyframes gl-pop { from { opacity: 0; transform: scale(.78); } }
 @keyframes gl-sheen { 0% { opacity: 0; transform: translate3d(-130%, 0, 0) skewX(-14deg); } 25% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; transform: translate3d(340%, 0, 0) skewX(-14deg); } }
+
+/* the phone's movement (js/tilt.js, 24 Dec 2026): a soft light on each Home tile and card slides as the phone tilts. One
+   see-through piece per tile, moved by transform only; not there until the phone has really been read. */
+@media (prefers-reduced-motion: no-preference) {
+  :root.gl-tilt[data-glass][data-velvet] #view-home :is(.tile, .card) { position: relative; overflow: hidden; isolation: isolate; }
+  :root.gl-tilt[data-glass][data-velvet] #view-home :is(.tile, .card)::before { content: ''; position: absolute; z-index: -1; inset: -35% -45%; pointer-events: none; /* on the glass, under the words */
+    background: radial-gradient(closest-side, rgba(255, 255, 255, .24), rgba(255, 255, 255, .08) 44%, rgba(255, 255, 255, 0) 72%);
+    will-change: transform; animation: gl-tilt-in .5s ease both; } /* js/glass.js slides it */
+  :root.gl-tilt[data-glass][data-velvet][data-light="day"] #view-home :is(.tile, .card)::before {
+    background: radial-gradient(closest-side, rgba(255, 255, 255, .9), rgba(255, 255, 255, .4) 46%, rgba(255, 255, 255, 0) 74%); }
+}
+@keyframes gl-tilt-in { from { opacity: 0; } }

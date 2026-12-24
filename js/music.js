@@ -773,8 +773,20 @@ function closePlayer() {
   bar.style.transition = 'translate .2s ease-in, opacity .2s'; bar.style.translate = '0 70px'; bar.style.opacity = '0';
   closing = setTimeout(end, 210);
 }
-function openNow() { const el = L.$('now-playing'); el.classList.add('active'); el.setAttribute('aria-hidden', 'false'); paintTime(); moPaint(!audio.paused); }
-function closeNow() { const el = L.$('now-playing'); el.classList.remove('active'); el.setAttribute('aria-hidden', 'true'); moPaint(false); }
+function openNow() { const el = L.$('now-playing'); el.classList.add('active'); el.setAttribute('aria-hidden', 'false'); paintTime(); moPaint(!audio.paused); lean(true); }
+function closeNow() { const el = L.$('now-playing'); el.classList.remove('active'); el.setAttribute('aria-hidden', 'true'); moPaint(false); lean(false); }
+// The cover in the hand (24 Dec 2026, Horizon): in Now Playing it leans a little and a band of light crosses it as the
+// phone tilts (js/tilt.js); with a mouse it follows the pointer. Only while that window is open.
+const TILT_JS = './tilt.js?v=1'; let leanStop = null; let leanMod = null;
+const leaning = () => document.documentElement.hasAttribute('data-velvet') && !calm();
+function leanSet(x, y) { const a = L.$('np-art'); a.style.setProperty('--lx', x.toFixed(3)); a.style.setProperty('--ly', y.toFixed(3)); a.classList.add('lean'); }
+async function lean(on) {
+  if (!on) { if (leanStop) { leanStop(); leanStop = null; } const a = L.$('np-art'); a.classList.remove('lean'); a.style.removeProperty('--lx'); a.style.removeProperty('--ly'); return; }
+  if (leanStop || !leaning()) return;
+  try { leanMod ||= await import(TILT_JS); } catch { return; }
+  if (leanStop || !L.$('now-playing').classList.contains('active') || !leanMod.wanted()) return;
+  leanStop = leanMod.watch(leanSet);
+}
 
 // ---------- saving on this phone ----------
 function saveTracks(ids) {
@@ -1154,6 +1166,11 @@ function bind() {
   document.addEventListener('error', (e) => { if (e.target && e.target.classList && e.target.classList.contains('m-art')) e.target.remove(); }, true);
 
   $('pb-open').addEventListener('click', openNow);
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) { // a mouse: the cover leans toward the pointer
+    const ov = $('now-playing'); let raf = 0; const lim = (v) => Math.max(-1, Math.min(1, v));
+    ov.addEventListener('pointermove', (e) => { if (raf || !leaning()) return; raf = requestAnimationFrame(() => { raf = 0; const box = ov.querySelector('.np') || ov; const r = box.getBoundingClientRect(); leanSet(lim((e.clientX - r.left - r.width / 2) / (r.width / 2)), lim((e.clientY - r.top - r.height * 0.3) / (r.height / 2))); }); });
+    ov.addEventListener('pointerleave', () => { if (leaning()) leanSet(0, 0); });
+  }
   // Phones (22 Dec 2026): pull Now Playing down to close it (not from inside a list that is scrolled, or a slider)
   { const ov = $('now-playing'); const box = ov.querySelector('.np') || ov; let y0 = null; let x0 = 0; let dy = 0; let drag = false; let t0 = 0;
     const inner = (t) => { for (let n = t; n && n !== ov; n = n.parentElement) if (n.scrollTop > 0) return true; return false; };

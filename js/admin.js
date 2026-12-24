@@ -81,6 +81,17 @@ for (const [id, key] of [['dl-smart', 'lair.dl.smart'], ['dl-fast', 'lair.dl.fas
   try { box.checked = localStorage.getItem(key) !== '0'; } catch { box.checked = true; }
   box.addEventListener('change', () => { try { if (box.checked) localStorage.removeItem(key); else localStorage.setItem(key, '0'); } catch {} });
 }
+// Move with the phone (24 Dec 2026): Home's tiles and the Now Playing cover follow the phone's tilt (js/tilt.js). Shown on
+// touch devices that can tell. Switching it on is the tap an iPhone needs for its own question.
+import('./tilt.js?v=1').then((t) => {
+  if (!t.can) return;
+  const box = $('lair-tilt'); $('tilt-row').hidden = false; box.checked = t.wanted();
+  box.addEventListener('change', async () => {
+    if (!box.checked) return t.set(false);
+    if (await t.ask()) return;
+    box.checked = false; toast('This phone did not allow it. If it never asks again, close The Lair fully and open it once more.');
+  });
+}).catch(() => {});
 // The Lair's glass look (Dec 2026): on by itself with Horizon, kept per device, read by js/light.js when The Lair opens
 {
   const box = $('lair-glass');
