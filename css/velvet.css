@@ -278,3 +278,24 @@ html:root[data-velvet][data-glass][data-light="day"] :is(.card, .group, .signin-
 html:root:root[data-velvet][data-glass] .app.live .tile-icon:not(.ring) { box-shadow: none; color: #2fd16b; }
 /* list icons (a folder, a song without a cover) stand alone as well */
 html:root[data-velvet][data-glass] .thumb:not(:has(img)):not(.m-made) { border-color: transparent; background: none; box-shadow: none; }
+
+/* ---------- flat (24 Dec 2026) ----------
+   Panels have no edge, no shadow and no shine: on the pages a list sits on a faint flat patch; on Home there are no
+   tiles at all, everything sits straight on the room. Only what lies in the page is flattened (main ...): things that
+   float over the page (sheets, dialogs, the player, the upload strip) keep their solid glass. */
+html:root:root[data-velvet][data-glass] { --flat: rgba(255, 255, 255, .04); }
+html:root:root[data-velvet][data-glass][data-light="day"] { --flat: rgba(255, 255, 255, .5); }
+html:root:root[data-velvet][data-glass] main :is(.card, .group, .drive.list) { background: var(--flat); border-color: transparent; box-shadow: none; }
+html:root:root[data-velvet][data-glass] main .card .card { background: var(--q-wash); }
+html:root:root[data-velvet][data-glass] main :is(.clip, .grab-ready) { border-color: transparent; }
+html:root:root[data-velvet][data-glass] main .search.card { background: var(--q-wash); }
+html:root:root[data-velvet][data-glass] #view-home .card:not(.search) { background: none; }
+html:root:root[data-velvet][data-glass] #view-home :is(.card, .tile)::before { content: none; }
+html:root:root[data-velvet][data-glass]:not([data-light="day"]) #view-home { text-shadow: 0 1px 12px rgba(0, 0, 0, .85); }
+html:root:root[data-velvet][data-glass][data-light="day"] #view-home { text-shadow: 0 0 5px #f3f1ea, 0 0 12px #f3f1ea; }
+html:root:root[data-velvet][data-glass] #view-home .poster-sm { border-color: transparent; }
+/* the last small boxes */
+html:root:root[data-velvet][data-glass] main :is(.dr-tile, .hw-pages) { border-color: transparent; background: none; box-shadow: none; }
+html:root:root[data-velvet][data-glass] main .pc-addr { border-color: transparent; background: var(--q-wash); }
+html:root:root[data-velvet][data-glass] #view-home .widget button:not([class]) { border-color: transparent; }
+@media (min-width: 900px) { html:root:root[data-velvet][data-glass] .set-nav { border-color: transparent; background: var(--flat); } }

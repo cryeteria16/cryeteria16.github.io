@@ -1,5 +1,5 @@
 // The phone's own movement, read in one place for everything that leans or catches the light with it (24 Dec 2026):
-// the shine on Home's tiles (js/glass.js) and the Now Playing cover (js/music.js). Phones and tablets only.
+// the Now Playing cover (js/music.js). Phones and tablets only.
 //
 // watch(fn) hands fn two numbers from -1 to 1 (left-right, front-back) about ten times a second, and only when they
 // change; the pages glide between them with a CSS transition, so the sensor never drives a frame. However the phone is

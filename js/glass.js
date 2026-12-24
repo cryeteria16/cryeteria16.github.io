@@ -397,33 +397,6 @@ if (sheet && cancel) {
   sheet.addEventListener('touchcancel', end);
 }
 
-/* ---------------- 6. the phone's movement: the shine on Home's tiles and cards ---------------- */
-// A soft light sits on every Home tile and card and slides across it as the phone tilts (js/tilt.js reads the phone, about ten
-// times a second). Only while Home is the open page, in the Velvet look, on a
-// touch screen. The light is not drawn at all until the phone has actually been read.
-if (touch.matches && !calm && root.hasAttribute('data-velvet') && document.getElementById('view-home')) {
-  import('./tilt.js?v=1').then((t) => {
-    if (!t.can) return;
-    const home = document.getElementById('view-home'); let stop = null; let tiles = []; let runs = [];
-    // Each light is slid by an animation of its own on the graphics chip, from where it is now to the new spot. Nothing
-    // in the page's styles changes, so nothing is worked out again for the words and pictures inside a card.
-    const GLIDE = 300; let from = [0, 0], to = [0, 0], t0 = 0;
-    const paint = (x, y) => {
-      root.classList.add('gl-tilt');
-      const now = performance.now(); const k = Math.min(1, (now - t0) / GLIDE);
-      from = [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k]; to = [x * 30, y * 24]; t0 = now;
-      const frames = [{ transform: `translate3d(${from[0].toFixed(2)}%, ${from[1].toFixed(2)}%, 0)` }, { transform: `translate3d(${to[0].toFixed(2)}%, ${to[1].toFixed(2)}%, 0)` }];
-      const old = runs; runs = [];
-      for (const el of tiles) { if (el.offsetParent) try { runs.push(el.animate(frames, { pseudoElement: '::before', duration: GLIDE, easing: 'linear', fill: 'forwards' })); } catch { /* an older browser: the light stays in the middle */ } }
-      for (const a of old) a.cancel();
-    };
-    const sync = () => {
-      const on = home.classList.contains('active') && !document.body.classList.contains('signed-out') && t.wanted();
-      if (on && !stop) { tiles = [...home.querySelectorAll('.tile, .card')]; stop = t.watch(paint); }
-      else if (!on && stop) { stop(); stop = null; root.classList.remove('gl-tilt'); for (const a of runs) a.cancel(); runs = []; tiles = []; from = [0, 0]; to = [0, 0]; }
-    };
-    const look = new MutationObserver(sync); // Home opening or closing, signing in or out
-    look.observe(home, { attributes: true, attributeFilter: ['class'] }); look.observe(document.body, { attributes: true, attributeFilter: ['class'] });
-    sync();
-  }).catch(() => {});
-}
+/* ---------------- 6. the phone's movement ---------------- */
+// Home has no tiles or panels any more (the flat look), so nothing here follows the phone: the Now Playing cover and the
+// record shelf read it themselves through js/tilt.js.
