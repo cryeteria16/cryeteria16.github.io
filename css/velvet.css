@@ -154,3 +154,91 @@ html:root[data-velvet] .lightbox.quiet { cursor: none; }
    small controls the same ring as buttons. Only while the keyboard is in use. */
 html:root[data-velvet] :is(select, textarea, input:not([type="range"]):not([type="checkbox"]):not([type="radio"])):focus-visible { border-color: var(--vv-soft, #a98bff); }
 html:root[data-velvet] input:is([type="range"], [type="checkbox"], [type="radio"]):focus-visible { outline: 2px solid var(--vv-soft, #a98bff); outline-offset: 3px; }
+
+/* ---------- quiet buttons (24 Dec 2026) ----------
+   One filled button for the main thing on a page; everything else is bare words or a bare icon, with a soft wash
+   under the pointer or the finger. No outlines, no pills around every choice. Sections are plain words with a short
+   purple line under the chosen one. Classic is untouched: every rule here starts with the Velvet mark. */
+html:root[data-velvet][data-glass] { --q-wash: rgba(255, 255, 255, .08); --q-wash2: rgba(255, 255, 255, .15); --q-ink: rgba(244, 244, 245, .74); }
+html:root[data-velvet][data-glass][data-light="day"] { --q-wash: rgba(17, 17, 20, .06); --q-wash2: rgba(17, 17, 20, .12); --q-ink: rgba(17, 17, 20, .7); }
+
+/* words and icons */
+html:root[data-velvet][data-glass] .btn:not(.btn-primary) { border-color: transparent; background: transparent; box-shadow: none; }
+html:root[data-velvet][data-glass] .btn-danger, html:root[data-velvet][data-glass] .btn.danger-text { color: var(--err); }
+html:root[data-velvet][data-glass] .round:not(.accent) { border-color: transparent; background: transparent; box-shadow: none; }
+html:root[data-velvet][data-glass] :is(.pill-btn, .chip) { border-color: transparent; background: transparent; box-shadow: none; color: var(--q-ink); }
+html:root[data-velvet][data-glass] :is(.pill-btn.on, .chip.on, .chip.active) { background: var(--q-wash2); border-color: transparent; color: var(--ink); font-weight: 600; }
+html:root[data-velvet][data-glass] select { border-color: transparent; background-color: transparent; }
+html:root[data-velvet][data-glass] :is(.btn:not(.btn-primary), .round:not(.accent), .pill-btn, .chip, select):active { background-color: var(--q-wash2); }
+@media (hover: hover) {
+  html:root[data-velvet][data-glass] :is(.btn:not(.btn-primary), .round:not(.accent), .pill-btn:not(.on), .chip:not(.on, .active), select):hover:not(:disabled) { background-color: var(--q-wash); color: var(--ink); box-shadow: none; }
+  html:root[data-velvet][data-glass] :is(.btn-danger, .btn.danger-text):hover:not(:disabled) { color: var(--err); }
+}
+
+/* sections: plain words, the chosen one bright with a short line under it */
+html:root[data-velvet][data-glass] .segmented { gap: 22px; }
+html:root[data-velvet][data-glass] #music-seg { gap: 22px; padding: 2px 14px; }
+html:root[data-velvet][data-glass] .seg { position: relative; min-height: 40px; padding: 0 1px; border: 0; border-radius: 0; background: none; color: var(--q-ink); font-size: 15px; font-weight: 500; }
+html:root[data-velvet][data-glass] .seg.active { min-height: 40px; border: 0; background: none; color: var(--ink); font-weight: 650; }
+html:root[data-velvet][data-glass] .seg::after { content: ""; position: absolute; left: 1px; bottom: 3px; width: 18px; height: 2px; border-radius: 1px; background: var(--vv-soft); opacity: 0; transform: scaleX(.2); transform-origin: left; transition: opacity .2s, transform .35s var(--spring, ease); }
+html:root[data-velvet][data-glass] .seg.active::after { opacity: 1; transform: none; }
+@media (hover: hover) { html:root[data-velvet][data-glass] .seg:hover { color: var(--ink); box-shadow: none; } }
+
+/* the top of the page and the dock: bare icons, no glass circles */
+html:root[data-velvet][data-glass] .topbar .pill, html:root[data-velvet][data-glass] .tb { border-color: transparent; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html:root[data-velvet][data-glass] :is(.start, .tray button) { border-color: transparent; background: transparent; }
+@media (hover: hover) { html:root[data-velvet][data-glass] :is(.topbar .pill, .tb, .start, .tray button):hover { background: var(--q-wash); } }
+html:root[data-velvet][data-glass] :is(.topbar .pill, .tb, .start, .tray button):active { background: var(--q-wash2); }
+
+/* fields: a soft fill, an edge only while typing */
+html:root[data-velvet][data-glass] :is(input[type=text], input[type=password], input[type=search], input[type=url], input[type=email], input[type=tel], input[type=date], input[type=time], textarea) { border-color: transparent; background-color: var(--q-wash); }
+html:root[data-velvet][data-glass] :is(input[type=text], input[type=password], input[type=search], input[type=url], input[type=email], input[type=tel], input[type=date], input[type=time], textarea):focus { border-color: var(--vv-soft); }
+html:root[data-velvet][data-glass] .search input, html:root[data-velvet][data-glass] .search input:focus { background: transparent; border-color: transparent; }
+html:root[data-velvet][data-glass] .search { border-color: transparent; }
+
+/* page by page: what the rules above do not reach */
+html:root[data-velvet][data-glass] #btn-signout { border-color: transparent; }
+/* Music and Watchables already have a filled Play: their + is a bare icon */
+html:root[data-velvet][data-glass] :is(#view-music, #view-videos) .round.accent { background: transparent; border-color: transparent; color: var(--ink); box-shadow: none; }
+@media (hover: hover) { html:root[data-velvet][data-glass] :is(#view-music, #view-videos) .round.accent:hover { background: var(--q-wash); filter: none; } }
+html:root[data-velvet][data-glass] :is(#view-music, #view-videos) .round.accent:active { background: var(--q-wash2); }
+/* Watchables' big picture: one white Play, the rest white words on the picture */
+html:root[data-velvet][data-glass] body[data-view="videos"] .vs-hero-btns .btn:not(.btn-primary), html:root[data-velvet][data-glass] body[data-view="videos"] .vs-hero-btns .round { background: transparent; text-shadow: 0 1px 10px rgba(0, 0, 0, .6); }
+html:root[data-velvet][data-glass] body[data-view="videos"] .vs-hero-btns .btn:not(.btn-primary) { padding-inline: 16px; }
+html:root[data-velvet][data-glass] body[data-view="videos"] .vs-hero-btns :is(.btn:not(.btn-primary), .round):active { background: rgba(255, 255, 255, .2); }
+@media (hover: hover) { html:root[data-velvet][data-glass] body[data-view="videos"] .vs-hero-btns :is(.btn:not(.btn-primary), .round):hover { background: rgba(255, 255, 255, .14); } }
+/* Calendar: bare numbers; the chosen day sits on a soft square */
+html:root[data-velvet][data-glass] .cal-day { border-color: transparent; background: transparent; }
+html:root[data-velvet][data-glass] .cal-day.sel { background: var(--q-wash2); border-color: transparent; box-shadow: none; }
+@media (hover: hover) { html:root[data-velvet][data-glass] .cal-day:hover { background: var(--q-wash); } }
+/* Drives: cars as plain names with their colour dot */
+html:root[data-velvet][data-glass] .dr-car { border-color: transparent; background: transparent; box-shadow: none; color: var(--q-ink); }
+html:root[data-velvet][data-glass] .dr-car.on { background: var(--q-wash2); border-color: transparent; box-shadow: none; color: var(--ink); }
+html:root[data-velvet][data-glass] .dr-car.add { border-style: solid; }
+html:root[data-velvet][data-glass] .leaflet-bar { border: 0; box-shadow: none; }
+html:root[data-velvet][data-glass] .leaflet-bar a { background: rgba(16, 16, 18, .78); color: #f4f4f5; border-color: rgba(255, 255, 255, .1); }
+html:root[data-velvet][data-glass][data-light="day"] .leaflet-bar a { background: rgba(255, 255, 255, .9); color: #111114; border-color: rgba(17, 17, 20, .1); }
+/* Whiteboard and Handwriting tools: no boxes, the chosen one on a soft square */
+html:root[data-velvet][data-glass] :is(.wb-ink, .wb-nib, .hw-ink) { border-color: transparent; background: transparent; box-shadow: none; border-radius: 12px; }
+html:root[data-velvet][data-glass] :is(.wb-ink.on, .wb-nib.on, .hw-ink.on) { background: var(--q-wash2); border-color: transparent; box-shadow: none; }
+/* Home: small things */
+html:root[data-velvet][data-glass] .w-edit { border-color: transparent; background: transparent; box-shadow: none; }
+/* small action words inside a panel: the link colour, lined up with the words above them */
+html:root[data-velvet][data-glass] :is(.w-row, .tx-acts, .pm-head-btns, .ct-app) > :is(.pill-btn, .btn:not(.btn-primary)) { color: var(--link); font-weight: 600; }
+html:root[data-velvet][data-glass] :is(.w-row, .tx-acts) > .pill-btn:first-child { margin-left: -14px; }
+html:root[data-velvet][data-glass] .tx-acts > .btn:first-child { margin-left: -16px; }
+html:root[data-velvet][data-glass] .ct-app > .btn.btn-danger, html:root[data-velvet][data-glass] .ct-app > .pill-btn.danger { color: var(--err); }
+html:root[data-velvet][data-glass] .tx-x { background: transparent; }
+/* Settings and Phone backup: the way back and the lamp are bare too */
+html:root[data-velvet][data-glass] :is(.top .back, .top .lamp) { border-color: transparent; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+@media (hover: hover) { html:root[data-velvet][data-glass] :is(.top .back, .top .lamp):hover { background: var(--q-wash); } }
+html:root[data-velvet][data-glass] :is(.top .back, .top .lamp):active { background: var(--q-wash2); }
+/* a choice list inside a form is a field like the others */
+html:root[data-velvet][data-glass] :is(.sheet, .dialog, .card, form) select { background-color: var(--q-wash); }
+/* Settings on a phone: its sections are plain words like the other pages' sections */
+@media (max-width: 899.98px) {
+  html:root[data-velvet][data-glass] .set-nav { gap: 22px; }
+  html:root[data-velvet][data-glass] .set-nav button { position: relative; min-height: 40px; padding: 0 1px; border: 0; border-radius: 0; background: none; color: var(--q-ink); font-size: 15px; font-weight: 500; }
+  html:root[data-velvet][data-glass] .set-nav button.on { background: none; color: var(--ink); font-weight: 650; }
+  html:root[data-velvet][data-glass] .set-nav button.on::after { content: ""; position: absolute; left: 1px; bottom: 3px; width: 18px; height: 2px; border-radius: 1px; background: var(--vv-soft); }
+}
