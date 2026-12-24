@@ -1810,7 +1810,7 @@ let phItems = [];            // what's shown, in order
 let phNext = null; let phLoading = false; let phTotal = 0;
 let phCounts = null;         // { photos, videos } from the PC (older PCs send only the total)
 const ph = { kind: '', dir: '', hidden: false, zoom: 'all', cards: false }; // filter button, open folder, Hidden (js/gallery.js)
-const GALLERY_JS = './gallery.js?v=6'; let gal = null; let galReady = null;
+const GALLERY_JS = './gallery.js?v=7'; let gal = null; let galReady = null;
 const phQuery = () => { const q = new URLSearchParams({ view: ph.hidden ? 'hidden' : phSeg === 'favs' ? 'favs' : 'all' }); if (ph.dir) q.set('dir', ph.dir); if (ph.kind) q.set('kind', ph.kind); return q; };
 let phFrom = '';             // "2023-07" after Jump to: the Library starts at that month
 let selecting = false; const selected = new Set();
@@ -1835,7 +1835,7 @@ function initPhotos() {
   // Load more as you scroll near the bottom
   new IntersectionObserver((es) => { if (es[0].isIntersecting && phNext && !phLoading && !ph.cards && current === 'photos' && phSeg !== 'site') loadPhotos(true); }, { rootMargin: '600px' }).observe($('photos-more'));
   galReady = import(GALLERY_JS).then((m) => {
-    m.init({ $, api, edge, esc, icon, PC: TUNNEL_URL, pic: picUrl, openSheet, showToast, isPerson, ph, cancelSelect: () => { if (selecting) setSelecting(false); }, query: phQuery, from: () => phFrom, setFrom: (v) => { phFrom = v; },
+    m.init({ $, api, edge, esc, icon, haptic, PC: TUNNEL_URL, pic: picUrl, openSheet, showToast, isPerson, ph, cancelSelect: () => { if (selecting) setSelecting(false); }, query: phQuery, from: () => phFrom, setFrom: (v) => { phFrom = v; },
       reload: () => loadPhotos(false), clear: () => { phToken++; phItems = []; phNext = null; $('photos-grid').innerHTML = ''; $('photos-sub').textContent = ''; paintPhotoFoot(); } });
     gal = m; if (phLib() && phItems.length) m.scrub(true);
   }).catch(() => {});
@@ -3259,7 +3259,7 @@ function openStandby() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=66';
+const NEWS_JS = './news.js?v=67';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -4367,7 +4367,7 @@ async function tvList() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=27';
+const MUSIC_JS = './music.js?v=28';
 let music = null; let musicReady = null;
 function initMusic() {
   if (musicReady) return musicReady; // already started from Home's Resume music

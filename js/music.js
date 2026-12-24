@@ -235,10 +235,73 @@ function listPics(l) {
   for (const id of l.tracks) { const t = S.byId.get(id); if (!t || !t.art || seen.has(t.art)) continue; const u = coverUrl(t); if (!u) continue; seen.add(t.art); pics.push(u); if (pics.length === 4) break; }
   return pics.length < 4 ? pics.slice(0, 1) : pics;
 }
-function listArt(l, cls) {
-  const img = (u) => `<img class="m-art" src="${L.esc(u)}" alt="" loading="lazy" decoding="async">`;
-  const pics = listPics(l);
-  return `<span class="${cls}">${pics.length === 4 ? `<span class="m-four">${pics.map(img).join('')}</span>` : pics.length ? img(pics[0]) : ''}${L.icon('list')}</span>`;
+function listArt(l, cls, extra = '') {
+  const own = l.art ? coverUrl(l) : '';
+  if (own) return `<span class="${cls}"><img class="m-art" src="${L.esc(own)}" alt="" loading="lazy" decoding="async">${L.icon('list')}${extra}</span>`;
+  return madeCover(l.name, madeArts(l), cls, extra);
+}
+// ---------- a made cover (24 Dec 2026): a playlist with no picture of its own ----------
+// Its name in large type on two colours taken from its first songs' covers (it used to be four small squares). A cover's
+// colour is read once on this device from a tiny copy of the picture and remembered (lair.music.hues, by the picture's
+// own name); until it is known, and for a playlist whose songs have no covers, the page's own purple-grey stands in.
+const HUES = 'lair.music.hues'; let hues = null; const hueBusy = new Set();
+const hueOf = (k) => { hues ||= readStore(HUES, {}); const v = hues[k]; return Array.isArray(v) && v.length === 3 ? v : null; };
+function madeArts(l) {
+  const out = [];
+  for (const id of l.tracks) { const t = S.byId.get(id); if (t && t.art && !out.includes(t.art)) { out.push(t.art); if (out.length === 2) break; } }
+  return out;
+}
+// two colours for the page from one or two read ones: deep enough for white words, the second a step darker
+function madeStyle(a, b) {
+  if (!a) return '';
+  const lim = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const one = `hsl(${a[0]} ${lim(a[1], 22, 62)}% ${lim(a[2], 30, 46)}%)`;
+  const two = b ? `hsl(${b[0]} ${lim(b[1], 20, 58)}% ${lim(b[2] - 8, 16, 30)}%)` : `hsl(${(a[0] + 24) % 360} ${lim(a[1], 20, 55)}% ${lim(a[2] - 22, 14, 24)}%)`;
+  return `--c1:${one};--c2:${two}`;
+}
+function madeCover(name, arts, cls, extra = '', mark = '') {
+  const a = arts[0] ? hueOf(arts[0]) : null; const b = arts[1] ? hueOf(arts[1]) : null;
+  const need = arts.filter((k) => !hueOf(k));
+  const st = madeStyle(a, b);
+  return `<span class="${cls} m-made"${st ? ` style="${st}"` : ''}${need.length ? ` data-hue="${L.esc(arts.join(' '))}"` : ''}><span class="m-made-in">${mark}<b>${L.esc(name)}</b></span>${extra}</span>`;
+}
+// the main colour of a cover: the strongest of twelve colour families in a 24px copy, weighing vivid pixels more
+async function hueRead(k) {
+  const url = kept.get(k) || (S.pcOn !== false && S.pass ? `${L.PC}/api/music/cover?k=${k}&t=${encodeURIComponent(S.pass)}` : '');
+  if (!url) return null;
+  const blob = await (await fetch(url)).blob();
+  const bmp = await createImageBitmap(blob);
+  const c = document.createElement('canvas'); c.width = c.height = 24;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0, 24, 24); bmp.close?.();
+  const px = g.getImageData(0, 0, 24, 24).data;
+  const fam = Array.from({ length: 12 }, () => [0, 0, 0, 0, 0]); let grey = 0; let light = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    const r = px[i] / 255; const gr = px[i + 1] / 255; const bl = px[i + 2] / 255;
+    const mx = Math.max(r, gr, bl); const mn = Math.min(r, gr, bl); const d = mx - mn; const l = (mx + mn) / 2;
+    light += l;
+    if (d < 0.08 || l < 0.08 || l > 0.94) { grey++; continue; }
+    const sat = d / (1 - Math.abs(2 * l - 1));
+    let h = mx === r ? ((gr - bl) / d) % 6 : mx === gr ? (bl - r) / d + 2 : (r - gr) / d + 4; h = (h * 60 + 360) % 360;
+    const w = sat * sat * (1 - Math.abs(l - 0.5)); const b = fam[Math.floor(h / 30) % 12];
+    b[0] += w; b[1] += Math.cos((h * Math.PI) / 180) * w; b[2] += Math.sin((h * Math.PI) / 180) * w; b[3] += sat * w; b[4] += l * w;
+  }
+  const top = fam.reduce((x, y) => (y[0] > x[0] ? y : x));
+  if (!top[0] || grey > 24 * 24 * 0.97) return [262, 6, Math.round((light / (24 * 24)) * 60 + 14)]; // a black-and-white cover: grey, a breath of the page's purple
+  return [Math.round((Math.atan2(top[2], top[1]) * 180) / Math.PI + 360) % 360, Math.round((top[3] / top[0]) * 100), Math.round((top[4] / top[0]) * 100)];
+}
+// after a draw: read the colours still unknown (a few at a time) and paint the made covers that were waiting for them
+function hueFill() {
+  const els = [...L.$('music-body').querySelectorAll('.m-made[data-hue]')]; if (!els.length) return;
+  const want = [...new Set(els.flatMap((el) => el.dataset.hue.split(' ')))].filter((k) => k && !hueOf(k) && !hueBusy.has(k)).slice(0, 8);
+  const paint = () => { for (const el of document.querySelectorAll('#music-body .m-made[data-hue]')) { const [x, y] = el.dataset.hue.split(' '); const st = madeStyle(x ? hueOf(x) : null, y ? hueOf(y) : null); if (st) el.style.cssText = st; if ((!x || hueOf(x)) && (!y || hueOf(y))) el.removeAttribute('data-hue'); } };
+  if (!want.length) return paint();
+  for (const k of want) hueBusy.add(k);
+  Promise.all(want.map((k) => hueRead(k).then((v) => { if (v) hues[k] = v; }).catch(() => {}))).then(() => {
+    for (const k of want) hueBusy.delete(k);
+    const keys = Object.keys(hues); if (keys.length > 600) for (const k of keys.slice(0, keys.length - 600)) delete hues[k];
+    writeStore(HUES, hues); paint();
+    if (want.some((k) => hueOf(k))) hueFill();                           // the next few
+  });
 }
 // The colours behind the top of an album or a playlist come from its own cover (Horizon): the same picture again,
 // blurred into a soft cloud by the styles. Nothing is worked out here; a page without a cover stays grey.
@@ -247,16 +310,91 @@ const tintOf = (url) => (url ? ` style="--m-pic:url(&quot;${L.esc(url)}&quot;)"`
 function hero(d, list, items) {
   const mins = Math.round(items.reduce((n, t) => n + (t.dur || 0), 0) / 60);
   const long = mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : mins ? `${mins} min` : '';
-  const pic = list ? listArt(list, 'album-cover') : d.type === 'album' ? art(items.find((t) => t.art) || items[0], 'album-cover') : `<span class="album-cover m-autocover">${L.icon(d.key === 'top' ? 'star' : 'repeat')}</span>`;
+  const pic = list ? listArt(list, 'album-cover') : d.type === 'album' ? art(items.find((t) => t.art) || items[0], 'album-cover') : autoArt(d.key, 'album-cover');
   const can = list && canEditLists();
   const tint = tintOf(list ? listPics(list)[0] : d.type === 'album' ? coverUrl(items.find((t) => t.art)) : '');
   return `<div class="m-hero"${tint}>${can ? `<button class="m-hero-pic" data-act="cover" aria-label="${list.art ? 'Change' : 'Choose'} the cover picture" title="${list.art ? 'Change' : 'Choose'} the cover picture">${pic}<span class="m-hero-edit">${L.icon('image')}</span></button>` : `<span class="m-hero-pic">${pic}</span>`}<div class="m-hero-text"><strong class="m-hero-name">${L.esc(list ? list.name : d.title)}</strong><span class="m-hero-meta">${L.esc([d.type === 'album' ? d.artist : '', plural(items.length, 'song'), long].filter(Boolean).join(' · '))}</span></div></div>`;
 }
+const autoArt = (k, cls, extra = '') => madeCover(AUTO[k], [], `${cls} m-autocover`, extra, L.icon(k === 'top' ? 'star' : 'repeat'));
+// ---------- the pinned bar (24 Dec 2026): once an album's or a playlist's top has scrolled away ----------
+// A slim bar floats under the top of the window: the small cover, the name (a tap goes back up), Shuffle and Play. One
+// piece kept on the page itself (not inside the list: in Classic on a computer nothing can stick there), filled when an
+// album or a playlist is drawn and shown only while its big cover is out of sight. In Horizon the big cover also folds
+// away as it leaves, where the browser can tie that to the scrolling (the styles do it, nothing here).
+let pinEl = null; let pinSig = ''; let pinIO = null; let pinNeed = false;
+function pinPlace() {
+  const tb = document.querySelector('.topbar'); const r = tb && tb.offsetParent !== null ? tb.getBoundingClientRect() : null;
+  const b = L.$('music-body').getBoundingClientRect();
+  pinEl.style.top = `${r && r.top <= 1 && r.bottom > 0 ? Math.round(r.bottom) : 0}px`;   // under the window's own bar while that is in sight
+  pinEl.style.left = `${Math.round(b.left)}px`; pinEl.style.width = `${Math.round(b.width)}px`;
+}
+function pinShow(on) {
+  if (!pinEl || pinEl.classList.contains('on') === on) return;
+  if (on) pinPlace();
+  pinEl.classList.toggle('on', on); pinEl.inert = !on;
+}
+function pinMake() {
+  pinEl = document.createElement('div'); pinEl.className = 'm-pin'; pinEl.id = 'm-pin'; pinEl.inert = true; pinEl.hidden = true;
+  document.body.appendChild(pinEl);
+  pinEl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tplay],[data-act]'); if (!b) return;
+    if (b.dataset.tplay) tilePlay(b);
+    else if (b.dataset.act === 'top') window.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' });
+    else if (b.dataset.act === 'shuffle-all') { mark(S.detail); playList(S.shown, null, true); }
+  });
+  new MutationObserver(() => { if (!visible()) pinShow(false); }).observe(L.$('view-music'), { attributes: true, attributeFilter: ['class'] });
+  let rz = 0; window.addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { if (pinEl.classList.contains('on')) pinPlace(); }); });
+}
+function pinFill(d, list, items) {
+  if (!pinEl || S.pick || !items.length) return;
+  const name = list ? list.name : d.title; const id = fromOf(d).split(':');
+  const pic = list ? listArt(list, 'thumb') : d.type === 'album' ? art(items.find((t) => t.art) || items[0]) : autoArt(d.key, 'thumb');
+  const html = `<div class="m-pin-in"><button class="m-pin-main" data-act="top" aria-label="Back to the top of ${L.esc(name)}">${pic}<span class="m-pin-name">${L.esc(name)}</span></button><button class="m-pin-btn" data-act="shuffle-all" aria-label="Shuffle" title="Shuffle">${L.icon('shuffle')}</button><button class="m-tplay m-pin-play" data-tplay="${id[0]}" data-key="${L.esc(id.slice(1).join(':'))}" aria-label="Play ${L.esc(name)}" title="Play">${L.icon('playf', 'fill')}</button></div>`;
+  if (html !== pinSig) { pinSig = html; pinEl.innerHTML = html; }
+  pinEl.hidden = false; pinNeed = true;
+}
+function pinWatch() {
+  pinIO?.disconnect(); pinIO = null;
+  if (!pinEl) return;
+  if (!pinNeed) { pinEl.hidden = true; pinShow(false); return; }                // this draw was not an album's or a playlist's page
+  const hero = L.$('music-body').querySelector(':scope > .m-hero');
+  if (!hero || !('IntersectionObserver' in window)) return pinShow(false);
+  // nothing is measured here: a repaint further down the list leaves the bar as it is, and the watcher's first word
+  // (a frame later, after the page has been put at its top for a newly opened album) settles the rest
+  pinIO = new IntersectionObserver(([e]) => pinShow(e.boundingClientRect.height > 0 && !e.isIntersecting && e.boundingClientRect.bottom < 120), { rootMargin: '-60px 0px 0px 0px' });
+  pinIO.observe(hero);
+}
 // The page's shape while the list is on its way (Horizon; Classic says Loading)
 const skeleton = () => { const grid = S.seg === 'albums' || S.seg === 'lists'; return `<div class="m-sk${grid ? ' m-sk-grid' : ''}" aria-hidden="true">${(grid ? '<i></i>' : '<i><b></b><u></u></i>').repeat(grid ? 6 : 9)}</div><p class="ph-empty m-sk-word">Loading…</p>`; };
-function art(t, cls = 'thumb') {
+function art(t, cls = 'thumb', extra = '') {
   const url = coverUrl(t);
-  return `<span class="${cls}">${url ? `<img class="m-art" src="${L.esc(url)}" alt="" loading="lazy" decoding="async">` : ''}${L.icon('music')}</span>`;
+  return `<span class="${cls}">${url ? `<img class="m-art" src="${L.esc(url)}" alt="" loading="lazy" decoding="async">` : ''}${L.icon('music')}${extra}</span>`;
+}
+// ---------- play from the tile (24 Dec 2026): a small button on an album's or a playlist's picture ----------
+// It starts the album or playlist without its page being opened; on the one that is playing it pauses and carries on.
+// A tile is a button itself, so this is a span that acts as one. S.from says what the songs lined up came from.
+const fromOf = (d) => (!d ? '' : d.type === 'album' ? `album:${d.key}` : d.type === 'list' ? `list:${d.id}` : d.type === 'auto' ? `auto:${d.key}` : '');
+const tplay = (kind, key, name) => `<span class="m-tplay" role="button" data-tplay="${kind}" data-key="${L.esc(key)}" aria-label="Play ${L.esc(name)}" title="Play">${L.icon('playf', 'fill')}</span>`;
+let fromNext = '';
+const mark = (d) => { noteJump(d); fromNext = fromOf(d); };            // the songs about to be lined up come from this album or playlist
+function tilePlay(el) {
+  const kind = el.dataset.tplay; const key = el.dataset.key; const id = `${kind}:${key}`;
+  if (S.from === id && current()) return toggle();
+  const tile = el.closest('[data-album]');
+  const d = kind === 'album' ? { type: 'album', key, title: tile ? tile.dataset.title : '', artist: tile ? tile.dataset.artist : '' } : kind === 'list' ? { type: 'list', id: key } : { type: 'auto', key };
+  const ids = kind === 'album' ? albumIds(key) : kind === 'list' ? ((S.lists.find((x) => x.id === key) || {}).tracks || []).filter((x) => S.byId.has(x)) : autoList(key).map((t) => t.id);
+  if (!ids.length) return L.showToast('Nothing in it yet');
+  mark(d); L.haptic?.('pick');
+  playList(ids, S.pcOn === false ? ids.find((x) => S.saved.has(x)) : ids[0]);
+}
+// the tile (or the pinned bar) of what is playing shows a pause mark
+function markTiles() {
+  const playing = !!current() && (!audio.paused || (wantPlay && audio.readyState < 3));
+  for (const el of document.querySelectorAll('#music-body .m-tplay, #m-pin .m-tplay')) {
+    const on = playing && S.from === `${el.dataset.tplay}:${el.dataset.key}`;
+    if (el.classList.contains('on') === on) continue;
+    el.classList.toggle('on', on); el.innerHTML = on ? L.icon('pause') : L.icon('playf', 'fill'); el.title = on ? 'Pause' : 'Play';
+  }
 }
 // on Songs and Saved, show what the list is sorted by when the row does not already say it
 function sortNote(t) {
@@ -339,8 +477,8 @@ function jumpItems(albums) {
   for (const [k] of [...last].sort((a, b) => b[1] - a[1])) { if (out.length >= 11) break; push('album', k, byKey.get(k)); }
   return out.slice(0, 11);
 }
-const albumTile = (a, note) => `<button class="album" data-album="${L.esc(a.key)}" data-title="${L.esc(a.title)}" data-artist="${L.esc(a.artist)}">${art(a.cover, 'album-cover')}<span class="album-name">${L.esc(a.title)}</span><span class="album-count">${L.esc(note || a.artist)}</span></button>`;
-const listTile = (l) => `<button class="album m-pl" data-list="${L.esc(l.id)}">${listArt(l, 'album-cover')}<span class="album-name">${L.esc(l.name)}</span><span class="album-count"><span>${plural(l.tracks.filter((id) => S.byId.has(id)).length, 'song')}</span></span></button>`;
+const albumTile = (a, note) => `<button class="album" data-album="${L.esc(a.key)}" data-title="${L.esc(a.title)}" data-artist="${L.esc(a.artist)}">${art(a.cover, 'album-cover', tplay('album', a.key, a.title))}<span class="album-name">${L.esc(a.title)}</span><span class="album-count">${L.esc(note || a.artist)}</span></button>`;
+const listTile = (l) => `<button class="album m-pl" data-list="${L.esc(l.id)}">${listArt(l, 'album-cover', tplay('list', l.id, l.name))}<span class="album-name">${L.esc(l.name)}</span><span class="album-count"><span>${plural(l.tracks.filter((id) => S.byId.has(id)).length, 'song')}</span></span></button>`;
 const strip = (key, name, go, tiles) => (tiles.length ? `<section class="m-row" data-row="${key}"><div class="m-row-h">${go ? `<button class="m-row-name" data-act="go" data-go="${go}">${name}${L.icon('chev')}</button>` : `<span class="m-row-name">${name}</span>`}<span class="m-row-arrows"><button data-act="row" data-dir="-1" aria-label="Scroll ${name} back">${L.icon('back')}</button><button data-act="row" data-dir="1" aria-label="Scroll ${name} on">${L.icon('chev')}</button></span></div><div class="m-strip">${tiles.join('')}</div></section>` : '');
 let frontIds = []; let frontOf = null; const stripAt = new Map(); // the top item's songs; where each row was scrolled to
 function front() {
@@ -372,23 +510,28 @@ function segSeen() { const box = L.$('music-seg'); const on = box.querySelector(
 // go shows the new order at once and tells the PC, which is asked for its newest copy of the list first.
 const canSort = () => { const d = S.detail; return !!d && d.type === 'list' && canEditLists() && !S.pick; };
 let sorting = null;
-function sortStart(el, y) {
-  const list = el.parentElement; const rows = [...list.children].filter((r) => r.classList.contains('item'));
+// opt (Up next uses it): rows = which children can be carried, box = the list's own scrolling box instead of the page,
+// done(from, to) = what to do with the new place instead of telling the PC about a playlist.
+const sortTop = (s) => (s.box ? s.box.scrollTop : window.scrollY);
+function sortStart(el, y, opt = {}) {
+  const list = el.parentElement; const rows = [...list.children].filter((r) => r.matches(opt.rows || '.item'));
   const from = rows.indexOf(el); if (from < 0) return;
   const h = rows.length > 1 ? Math.abs(rows[1].getBoundingClientRect().top - rows[0].getBoundingClientRect().top) : el.getBoundingClientRect().height;
-  sorting = { el, list, rows, from, to: from, h: h || 57, y0: y, y, sy: window.scrollY, raf: 0 };
+  sorting = { el, list, rows, from, to: from, h: h || 57, y0: y, y, raf: 0, box: opt.box || null, done: opt.done || null };
+  sorting.sy = sortTop(sorting);
   list.classList.add('m-sorting'); el.classList.add('m-drag'); L.haptic?.('hold');
-  const edge = () => { // carried near an edge: the page moves under it
+  const edge = () => { // carried near an edge: the page (or the box) moves under it
     const s = sorting; if (!s) return;
-    const push = s.y < 96 ? -Math.ceil((96 - s.y) / 7) : s.y > innerHeight - 150 ? Math.ceil((s.y - (innerHeight - 150)) / 7) : 0;
-    if (push) { window.scrollBy(0, push); sortMove(s.y); }
+    const b = s.box ? s.box.getBoundingClientRect() : null; const hi = b ? b.top + 46 : 96; const lo = b ? b.bottom - 46 : innerHeight - 150;
+    const push = s.y < hi ? -Math.ceil((hi - s.y) / 7) : s.y > lo ? Math.ceil((s.y - lo) / 7) : 0;
+    if (push) { (s.box || window).scrollBy(0, push); sortMove(s.y); }
     s.raf = requestAnimationFrame(edge);
   };
   sorting.raf = requestAnimationFrame(edge);
 }
 function sortMove(y) {
   const s = sorting; if (!s) return; s.y = y;
-  const dy = Math.max(-s.from * s.h - 12, Math.min((s.rows.length - 1 - s.from) * s.h + 12, y - s.y0 + (window.scrollY - s.sy)));
+  const dy = Math.max(-s.from * s.h - 12, Math.min((s.rows.length - 1 - s.from) * s.h + 12, y - s.y0 + (sortTop(s) - s.sy)));
   s.el.style.transform = `translate3d(0, ${dy.toFixed(1)}px, 0)`;
   const to = Math.max(0, Math.min(s.rows.length - 1, s.from + Math.round(dy / s.h)));
   if (to === s.to) return;
@@ -398,12 +541,12 @@ function sortMove(y) {
 function sortEnd(drop) {
   const s = sorting; if (!s) return; sorting = null; cancelAnimationFrame(s.raf);
   const tidy = () => { s.list.classList.remove('m-sorting'); s.el.classList.remove('m-drag', 'm-drop'); for (const r of s.rows) r.style.transform = ''; };
-  const d = S.detail; const list = d && d.type === 'list' ? S.lists.find((x) => x.id === d.id) : null;
+  const d = S.detail; const list = !s.done && d && d.type === 'list' ? S.lists.find((x) => x.id === d.id) : null;
   const id = S.shown[s.from];
-  if (!drop || s.to === s.from || !list || !id) { s.el.classList.add('m-drop'); s.el.style.transform = ''; setTimeout(tidy, 200); return; }
+  if (!drop || s.to === s.from || (!s.done && (!list || !id))) { s.el.classList.add('m-drop'); s.el.style.transform = ''; setTimeout(() => { tidy(); if (s.done) s.done(-1, -1); }, 200); return; }
   const rest = S.shown.filter((x) => x !== id); const before = rest[s.to] || null;
   s.el.classList.add('m-drop'); s.el.style.transform = `translate3d(0, ${(s.to - s.from) * s.h}px, 0)`; // settles into its new place
-  setTimeout(() => { tidy(); moveInList(list, id, before); }, 170);
+  setTimeout(() => { tidy(); if (s.done) s.done(s.from, s.to); else moveInList(list, id, before); }, 170);
 }
 async function moveInList(list, id, before) {
   const put = (tracks) => { const a = tracks.filter((x) => x !== id); const i = before ? a.indexOf(before) : -1; if (i < 0) a.push(id); else a.splice(i, 0, id); return a; };
@@ -489,8 +632,8 @@ function render() {
   if (!L || !visible()) return;
   quick = isFresh() && !S.pick && window.scrollY < 300; later = null; laterRun++;
   if (S.loaded && !savedKnown) drewBlind = true; // drawn before it was known which songs are on this phone
-  if (sorting) sortEnd(false);
-  stripsKeep(); draw(); stripsBack(); segSeen(); arrive(); paintWait(); fillLater();
+  if (sorting && !sorting.done) sortEnd(false);
+  pinNeed = false; stripsKeep(); draw(); stripsBack(); segSeen(); arrive(); paintWait(); fillLater(); pinWatch(); markTiles(); hueFill();
 }
 function draw() {
   const $ = L.$; const d = S.detail;
@@ -527,6 +670,7 @@ function draw() {
     const items = listFor();
     sub.textContent = '';
     if (d.type === 'auto' && !items.length) { body.innerHTML = note + empty('music', 'rose', 'Nothing here yet', 'Songs show up here once you have played them.'); return; }
+    pinFill(d, list, items);
     body.innerHTML = note + hero(d, list, items) + (items.length ? actions(items) + rows(items) : empty('list', 'blue', 'Nothing here yet', d.type === 'list' && canEditLists() ? 'Pick songs from your library to put in it.' : 'Open Songs, tap ⋯ next to a song and choose Add to playlist.', d.type === 'list' && canEditLists() ? `<button class="btn btn-primary" data-act="add-songs">${L.icon('plus')}Add songs</button>` : ''));
     return;
   }
@@ -555,7 +699,7 @@ function draw() {
     sub.textContent = plural(albums.length, 'album');
     S.shown = [];
     const shelved = document.documentElement.hasAttribute('data-glass') && albums.length > 1; // Horizon: the record shelf above the grid
-    body.innerHTML = note + (shelved ? '<div id="ms-slot"></div>' : '') + `<div class="m-actions">${sortBtn(true)}</div><div class="albums">${albums.map((a) => `<button class="album" data-album="${L.esc(a.key)}" data-title="${L.esc(a.title)}" data-artist="${L.esc(a.artist)}">${art(a.cover, 'album-cover')}<span class="album-name">${L.esc(a.title)}</span><span class="album-count">${L.esc(a.artist)} · ${how === 'year' && a.year ? a.year : a.n}</span></button>`).join('')}</div>`;
+    body.innerHTML = note + (shelved ? '<div id="ms-slot"></div>' : '') + `<div class="m-actions">${sortBtn(true)}</div><div class="albums">${albums.map((a) => `<button class="album" data-album="${L.esc(a.key)}" data-title="${L.esc(a.title)}" data-artist="${L.esc(a.artist)}">${art(a.cover, 'album-cover', tplay('album', a.key, a.title))}<span class="album-name">${L.esc(a.title)}</span><span class="album-count">${L.esc(a.artist)} · ${how === 'year' && a.year ? a.year : a.n}</span></button>`).join('')}</div>`;
     if (shelved) showShelf(albums);
     return;
   }
@@ -566,10 +710,10 @@ function draw() {
   const lists = [...S.lists].sort((a, b) => byText(a.name, b.name)); const keep = keptLists();
   const played = pending.length > 0 || S.tracks.some((t) => S.plays[t.id]);
   body.innerHTML = note + (L.lookOnly ? '' : `<div class="m-actions"><button class="btn btn-primary" data-act="new-list"${asleep ? ' disabled' : ''}>${L.icon('plus')}New playlist</button><button class="btn" data-act="import"${asleep ? ' disabled' : ''}>${L.icon('upload')}Import</button></div>`)
-    + (played || lists.length ? `<div class="albums m-lists">${played ? ['recent', 'top'].map((k) => `<button class="album m-pl" data-auto="${k}"><span class="album-cover m-autocover">${L.icon(k === 'top' ? 'star' : 'repeat')}</span><span class="album-name">${AUTO[k]}</span><span class="album-count">${k === 'top' ? 'The songs you play the most' : 'What you listened to last'}</span></button>`).join('') : ''}${lists.map((l) => {
+    + (played || lists.length ? `<div class="albums m-lists">${played ? ['recent', 'top'].map((k) => `<button class="album m-pl" data-auto="${k}">${autoArt(k, 'album-cover', tplay('auto', k, AUTO[k]))}<span class="album-name">${AUTO[k]}</span><span class="album-count">${k === 'top' ? 'The songs you play the most' : 'What you listened to last'}</span></button>`).join('') : ''}${lists.map((l) => {
       const have = l.tracks.filter((id) => S.byId.has(id)); const saved = have.filter((id) => S.saved.has(id)).length;
       const isKept = keep.has(l.id);
-      return `<button class="album m-pl" data-list="${L.esc(l.id)}">${listArt(l, 'album-cover')}<span class="album-name">${L.esc(l.name)}</span><span class="album-count">${isKept ? `<span class="m-saved" title="Kept on this phone">${L.icon('check')}</span>` : ''}<span>${plural(have.length, 'song')}${isKept ? ' · kept on this phone' : saved ? ` · ${saved} on this phone` : ''}</span></span></button>`;
+      return `<button class="album m-pl" data-list="${L.esc(l.id)}">${listArt(l, 'album-cover', tplay('list', l.id, l.name))}<span class="album-name">${L.esc(l.name)}</span><span class="album-count">${isKept ? `<span class="m-saved" title="Kept on this phone">${L.icon('check')}</span>` : ''}<span>${plural(have.length, 'song')}${isKept ? ' · kept on this phone' : saved ? ` · ${saved} on this phone` : ''}</span></span></button>`;
     }).join('')}</div>` : empty('list', 'blue', 'No playlists yet', 'Make one, then add songs to it from Songs.'));
 }
 
@@ -632,7 +776,7 @@ function playList(ids, startId, shuffle = false) {
     if (!have.length) return L.showToast(asleepWords(), 'error');
   }
   if (!have.length) return;
-  S.source = have; S.shuffle = shuffle;
+  S.source = have; S.shuffle = shuffle; S.from = fromNext; fromNext = '';
   if (shuffle) { S.queue = mix(have); if (startId) { S.queue = [startId, ...S.queue.filter((id) => id !== startId)]; } playAt(0); }
   else { S.queue = [...have]; playAt(Math.max(0, have.indexOf(startId))); }
 }
@@ -673,37 +817,118 @@ function playLater(ids) { // to the end of what is lined up
 }
 
 // ---------- Up next: what plays after this song, to reorder or clear ----------
-let queuePaint = null;
-function openQueue() {
-  const body = L.openSheet('Up next', '<div class="q-box" id="q-box"></div>');
-  const box = body.querySelector('#q-box');
+// Since 24 Dec 2026 it is a panel inside Now Playing, pulled up from the bottom (or the Up next button): tap a song to
+// jump to it, the cross takes it out, and a song is carried to a new place by its grip, by press and hold, or with a mouse.
+let queuePaint = null; let upLate = false;
+const upIsOpen = () => L.$('np-up').classList.contains('on');
+function upPaint() {
+  if (sorting && sorting.done) { upLate = true; return; }               // a song is being carried: after it lands
+  const cur = current(); if (!cur) return upClose();
+  const box = L.$('np-up-list'); const rest = S.queue.slice(S.pos + 1); const SHOW = 150;
+  const left = rest.reduce((n, id) => n + ((S.byId.get(id) || {}).dur || 0), 0);
   const line = (t, i, now) => `<div class="q-row${now ? ' q-now' : ''}">
       <button class="q-main" data-q="jump" data-i="${i}"${now ? ' disabled' : ''}>${art(t)}<span class="item-text"><span class="item-name">${L.esc(t.title)}</span><span class="item-meta">${L.esc(artistOf(t))}</span></span></button>
-      ${now ? '' : `<button class="q-btn" data-q="up" data-i="${i}" aria-label="Move ${L.esc(t.title)} up"${i === S.pos + 1 ? ' disabled' : ''}>${L.icon('up')}</button><button class="q-btn" data-q="down" data-i="${i}" aria-label="Move ${L.esc(t.title)} down"${i === S.queue.length - 1 ? ' disabled' : ''}>${L.icon('down')}</button><button class="q-btn" data-q="drop" data-i="${i}" aria-label="Take ${L.esc(t.title)} out">${L.icon('x')}</button>`}
+      ${now ? '' : `<button class="q-btn" data-q="drop" data-i="${i}" aria-label="Take ${L.esc(t.title)} out">${L.icon('x')}</button><span class="q-grip" aria-hidden="true"><i></i></span>`}
     </div>`;
-  const paint = () => {
-    const cur = current(); if (!cur) return L.closeSheet();
-    const rest = S.queue.slice(S.pos + 1); const SHOW = 150;
-    const left = rest.reduce((n, id) => n + ((S.byId.get(id) || {}).dur || 0), 0);
-    box.innerHTML = `<p class="q-head">Playing now</p>${line(cur, S.pos, true)}
-      <p class="q-head">${rest.length ? `Next: ${plural(rest.length, 'song')}${left ? ` · ${fmtDur(left)}` : ''}` : 'Nothing after this song'}${rest.length ? '<button class="link-btn" data-q="clear">Clear</button>' : ''}</p>
+  const at = box.scrollTop;
+  L.$('np-up-note').textContent = rest.length ? `${plural(rest.length, 'song')}${left ? ` · ${fmtDur(left)}` : ''}` : '';
+  L.$('np-up-clear').hidden = !rest.length;
+  box.innerHTML = `<p class="q-head">Playing now</p>${line(cur, S.pos, true)}
+      <p class="q-head">${rest.length ? 'Next' : 'Nothing after this song'}</p>
       ${rest.slice(0, SHOW).map((id, k) => (S.byId.get(id) ? line(S.byId.get(id), S.pos + 1 + k, false) : '')).join('')}
       ${rest.length > SHOW ? `<p class="pk-more soft">and ${rest.length - SHOW} more</p>` : ''}
       ${rest.length ? '' : `<p class="pk-more soft">${S.repeat ? 'Repeat is on, so it starts again from the top.' : 'Tap ⋯ on a song and choose Play next or Add to Up next.'}</p>`}`;
-  };
+  box.scrollTop = at;
+}
+function upOpen() {
+  if (!current()) return;
+  const p = L.$('np-up'); upPaint(); L.$('np-up-list').scrollTop = 0;
+  p.style.transition = ''; p.style.transform = ''; p.classList.add('on'); p.inert = false; p.setAttribute('aria-hidden', 'false');
+  queuePaint = upPaint;
+}
+function upClose() {
+  const p = L.$('np-up'); if (sorting && sorting.done) sortEnd(false);
+  p.style.transition = ''; p.style.transform = ''; p.classList.remove('on'); p.inert = true; p.setAttribute('aria-hidden', 'true');
+  queuePaint = null;
+}
+// a carried song lands: its place among the songs after this one
+function upMoved(from, to) {
+  if (from >= 0 && to >= 0 && from !== to) {
+    const a = S.pos + 1 + from; const b = S.pos + 1 + to;
+    if (a < S.queue.length && b < S.queue.length) { const [x] = S.queue.splice(a, 1); S.queue.splice(b, 0, x); rememberPlace(true); }
+  }
+  upLate = false; upPaint(); paintNow();
+}
+function upBind() {
+  const $ = L.$; const panel = $('np-up'); const box = $('np-up-list'); const np = panel.closest('.np');
+  const opt = { rows: '.q-row:not(.q-now)', box, done: upMoved };
+  $('np-up-close').addEventListener('click', upClose);
+  $('np-up-clear').addEventListener('click', () => { S.queue = S.queue.slice(0, S.pos + 1); upPaint(); paintNow(); rememberPlace(true); });
   box.addEventListener('click', (e) => {
     const b = e.target.closest('[data-q]'); if (!b) return;
-    const i = Number(b.dataset.i); const what = b.dataset.q;
-    if (what === 'clear') S.queue = S.queue.slice(0, S.pos + 1);
-    else if (!(i > S.pos && i < S.queue.length)) return;
-    else if (what === 'jump') { playAt(i); return; }
-    else if (what === 'drop') S.queue.splice(i, 1);
-    else if (what === 'up' && i > S.pos + 1) [S.queue[i - 1], S.queue[i]] = [S.queue[i], S.queue[i - 1]];
-    else if (what === 'down' && i < S.queue.length - 1) [S.queue[i + 1], S.queue[i]] = [S.queue[i], S.queue[i + 1]];
-    paint(); paintNow();
+    const i = Number(b.dataset.i);
+    if (!(i > S.pos && i < S.queue.length)) return;
+    if (b.dataset.q === 'jump') { playAt(i); box.scrollTop = 0; return; }
+    S.queue.splice(i, 1); L.haptic?.('pick'); upPaint(); paintNow(); rememberPlace(true);
   });
-  queuePaint = () => { if (box.isConnected && L.$('sheet').classList.contains('active')) paint(); else queuePaint = null; };
-  paint();
+  // carrying a song: at once by the grip, after a press and hold anywhere else on the row, or with a mouse
+  { let timer = 0; let hx = 0; let hy = 0;
+    const rowAt = (e) => (e.target.closest('.q-btn') ? null : e.target.closest('.q-row:not(.q-now)'));
+    box.addEventListener('touchstart', (e) => {
+      clearTimeout(timer); timer = 0; const r = e.touches.length === 1 ? rowAt(e) : null; if (!r) return;
+      hx = e.touches[0].clientX; hy = e.touches[0].clientY;
+      if (e.target.closest('.q-grip')) { if (e.cancelable) e.preventDefault(); sortStart(r, hy, opt); return; }
+      timer = setTimeout(() => { timer = 0; sortStart(r, hy, opt); }, 380);
+    }, { passive: false });
+    box.addEventListener('touchmove', (e) => {
+      if (sorting && sorting.done) { if (e.cancelable) e.preventDefault(); e.stopPropagation(); sortMove(e.touches[0].clientY); return; }
+      if (timer && (Math.abs(e.touches[0].clientX - hx) > 8 || Math.abs(e.touches[0].clientY - hy) > 8)) { clearTimeout(timer); timer = 0; }
+    }, { passive: false });
+    box.addEventListener('touchend', (e) => { clearTimeout(timer); timer = 0; if (sorting && sorting.done) { if (e.cancelable) e.preventDefault(); sortEnd(true); } });
+    box.addEventListener('touchcancel', () => { clearTimeout(timer); timer = 0; if (sorting && sorting.done) sortEnd(false); });
+    box.addEventListener('contextmenu', (e) => { if ((sorting && sorting.done) || (e.pointerType === 'touch' && rowAt(e))) e.preventDefault(); });
+    box.addEventListener('dragstart', (e) => { if (rowAt(e)) e.preventDefault(); });
+    box.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return; const r = rowAt(e); if (!r) return;
+      const y1 = e.clientY; let moved = false;
+      const move = (m) => { if (!moved && Math.abs(m.clientY - y1) > 6) { moved = true; sortStart(r, y1, opt); } if (moved) { m.preventDefault(); sortMove(m.clientY); } };
+      const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+        if (!moved) return;
+        const eat = (c) => { c.stopPropagation(); c.preventDefault(); }; box.addEventListener('click', eat, { capture: true, once: true }); setTimeout(() => box.removeEventListener('click', eat, { capture: true }), 300); // the click a drag ends in
+        sortEnd(true); };
+      addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    });
+  }
+  // pulled up from the lower half of Now Playing, pulled down again by its top (or its list, at the list's top)
+  { let y0 = null; let x0 = 0; let dy = 0; let drag = false; let t0 = 0; let h = 0; let open = false;
+    np.addEventListener('touchstart', (e) => {
+      y0 = null; drag = false; dy = 0; open = upIsOpen();
+      if (e.touches.length !== 1 || !current() || (sorting && sorting.done) || e.target.closest('input, .q-grip')) return;
+      const inPanel = !!e.target.closest('.np-up');
+      if (open ? !inPanel || (box.contains(e.target) && box.scrollTop > 0) : inPanel || e.touches[0].clientY < np.getBoundingClientRect().top + np.offsetHeight * 0.45) return;
+      y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; t0 = performance.now(); h = panel.offsetHeight;
+    }, { passive: true });
+    np.addEventListener('touchmove', (e) => {
+      if (y0 === null || (sorting && sorting.done)) return;
+      const d = e.touches[0].clientY - y0; const s = Math.abs(e.touches[0].clientX - x0);
+      if (!drag) {
+        if ((open ? d > 10 : d < -10) && Math.abs(d) > s) { drag = true; panel.classList.add('pull'); h = panel.offsetHeight; panel.style.transition = 'none'; y0 += open ? 10 : -10; if (!open) upPaint(); }
+        else { if ((open ? d < -8 : d > 8) || s > 14) y0 = null; return; }
+      }
+      dy = e.touches[0].clientY - y0;
+      panel.style.transform = `translate3d(0, ${Math.max(0, open ? dy : h + dy)}px, 0)`;
+      if (e.cancelable) e.preventDefault(); e.stopPropagation();
+    }, { passive: false });
+    const end = () => {
+      if (y0 === null || !drag) { y0 = null; return; }
+      y0 = null; drag = false; panel.classList.remove('pull');
+      const quick = performance.now() - t0 < 280;
+      const go = open ? !(dy > 110 || (dy > 36 && quick)) : -dy > 90 || (-dy > 30 && quick);
+      panel.style.transition = ''; panel.style.transform = '';         // the styles carry it the rest of the way
+      if (go !== open) { L.haptic?.('pick'); if (go) upOpen(); else upClose(); }
+    };
+    np.addEventListener('touchend', end, { passive: true }); np.addEventListener('touchcancel', end, { passive: true });
+  }
 }
 
 // ---------- sleep timer: stop the music after a while, or when this song ends ----------
@@ -805,7 +1030,7 @@ function paintNow() {
   $('np-album').textContent = [t.album, S.saved.has(t.id) ? 'on this phone' : '', times ? `played ${times === 1 ? 'once' : `${times} times`}` : ''].filter(Boolean).join(' · ');
   const after = S.queue.length - S.pos - 1;
   $('np-queue-text').textContent = after > 0 ? `Up next (${after})` : 'Up next';
-  paintSleep(); if (queuePaint) queuePaint();
+  paintSleep(); if (queuePaint) queuePaint(); markTiles();
   for (const id of ['pb-play', 'np-play']) { $(id).innerHTML = playing ? L.icon('pause') : L.icon('playf', 'fill'); $(id).setAttribute('aria-label', playing ? 'Pause' : 'Play'); }
   $('np-shuffle').classList.toggle('on', S.shuffle); $('np-shuffle').setAttribute('aria-pressed', String(S.shuffle));
   $('np-repeat').classList.toggle('on', S.repeat); $('np-repeat').setAttribute('aria-pressed', String(S.repeat));
@@ -885,7 +1110,7 @@ function closePlayer() {
   closing = setTimeout(end, 210);
 }
 function openNow() { const el = L.$('now-playing'); el.classList.add('active'); el.setAttribute('aria-hidden', 'false'); paintTime(); moPaint(!audio.paused); lean(true); }
-function closeNow() { const el = L.$('now-playing'); el.classList.remove('active'); el.setAttribute('aria-hidden', 'true'); moPaint(false); lean(false); }
+function closeNow() { const el = L.$('now-playing'); upClose(); el.classList.remove('active'); el.setAttribute('aria-hidden', 'true'); moPaint(false); lean(false); }
 // The cover in the hand (24 Dec 2026, Horizon): in Now Playing it leans a little and a band of light crosses it as the
 // phone tilts (js/tilt.js); with a mouse it follows the pointer. Only while that window is open.
 const TILT_JS = './tilt.js?v=1'; let leanStop = null; let leanMod = null;
@@ -1218,7 +1443,7 @@ function editTrack(t) {
 // ---------- wiring ----------
 function bind() {
   const $ = L.$;
-  pickBar();
+  pickBar(); pinMake();
   $('music-back').addEventListener('click', () => { if (S.pick) return endPick(); if (S.detail) { S.detail = null; S.limit = PAGE; render(); window.scrollTo(0, 0); } else L.openView('home'); });
   $('music-menu').addEventListener('click', () => { const l = S.detail && S.lists.find((x) => x.id === S.detail.id); if (l) listMenu(l); });
   $('music-add').addEventListener('click', () => $('music-input').click());
@@ -1233,7 +1458,8 @@ function bind() {
   $('music-status-stop').addEventListener('click', () => { dl.stop = true; });
 
   $('music-body').addEventListener('click', (e) => {
-    const el = e.target.closest('[data-play],[data-more],[data-album],[data-list],[data-auto],[data-act]'); if (!el) return;
+    const el = e.target.closest('[data-tplay],[data-play],[data-more],[data-album],[data-list],[data-auto],[data-act]'); if (!el) return;
+    if (el.dataset.tplay) return tilePlay(el);
     if (el.dataset.auto) { S.detail = { type: 'auto', key: el.dataset.auto, title: AUTO[el.dataset.auto] }; S.limit = PAGE; render(); window.scrollTo(0, 0); return; }
     if (el.dataset.play !== undefined && S.pick) { // Select: tap toggles the tick
       const id = S.shown[Number(el.dataset.play)]; if (!id) return;
@@ -1241,7 +1467,7 @@ function bind() {
       const on = S.pick.has(id); el.closest('.item').classList.toggle('picked', on); el.setAttribute('aria-checked', String(on));
       return paintPick();
     }
-    if (el.dataset.play !== undefined) { noteJump(S.detail); return playList(S.shown, S.shown[Number(el.dataset.play)]); }
+    if (el.dataset.play !== undefined) { mark(S.detail); return playList(S.shown, S.shown[Number(el.dataset.play)]); }
     if (el.dataset.more) { const t = S.byId.get(el.dataset.more); if (t) trackMenu(t); return; }
     if (el.dataset.album !== undefined) { S.detail = { type: 'album', key: el.dataset.album, title: el.dataset.title, artist: el.dataset.artist }; S.limit = PAGE; render(); window.scrollTo(0, 0); return; }
     if (el.dataset.list) { S.detail = { type: 'list', id: el.dataset.list }; S.limit = PAGE; render(); window.scrollTo(0, 0); return; }
@@ -1249,9 +1475,9 @@ function bind() {
     if (act === 'more') { S.limit += PAGE; render(); }
     else if (act === 'retry') load();
     else if (act === 'add') $('music-input').click();
-    else if (act === 'play-all') { noteJump(S.detail); playList(S.shown, S.shown[0]); }
-    else if (act === 'shuffle-all') { noteJump(S.detail); playList(S.shown, null, true); }
-    else if (act === 'front-play' || act === 'front-shuffle') { noteJump(frontOf); if (act === 'front-play') playList(frontIds, S.pcOn === false ? frontIds.find((id) => S.saved.has(id)) : frontIds[0]); else playList(frontIds, null, true); }
+    else if (act === 'play-all') { mark(S.detail); playList(S.shown, S.shown[0]); }
+    else if (act === 'shuffle-all') { mark(S.detail); playList(S.shown, null, true); }
+    else if (act === 'front-play' || act === 'front-shuffle') { mark(frontOf); if (act === 'front-play') playList(frontIds, S.pcOn === false ? frontIds.find((id) => S.saved.has(id)) : frontIds[0]); else playList(frontIds, null, true); }
     else if (act === 'shuffle-library') playList(S.tracks.map((t) => t.id), null, true);
     else if (act === 'go') { if (el.dataset.go === 'top') S.detail = { type: 'auto', key: 'top', title: AUTO.top }; else { S.seg = el.dataset.go; try { localStorage.setItem('lair.music.seg', S.seg); } catch {} } S.limit = PAGE; render(); window.scrollTo(0, 0); }
     else if (act === 'row') { const st = el.closest('.m-row').querySelector('.m-strip'); st.scrollBy({ left: Number(el.dataset.dir) * st.clientWidth * 0.8, behavior: calm() ? 'auto' : 'smooth' }); }
@@ -1289,7 +1515,7 @@ function bind() {
   // Phones (22 Dec 2026): pull Now Playing down to close it (not from inside a list that is scrolled, or a slider)
   { const ov = $('now-playing'); const box = ov.querySelector('.np') || ov; let y0 = null; let x0 = 0; let dy = 0; let drag = false; let t0 = 0;
     const inner = (t) => { for (let n = t; n && n !== ov; n = n.parentElement) if (n.scrollTop > 0) return true; return false; };
-    ov.addEventListener('touchstart', (e) => { drag = false; dy = 0; t0 = performance.now(); y0 = e.touches.length > 1 || e.target.closest('input, select, textarea') || inner(e.target) ? null : e.touches[0].clientY; if (y0 !== null) x0 = e.touches[0].clientX; }, { passive: true });
+    ov.addEventListener('touchstart', (e) => { drag = false; dy = 0; t0 = performance.now(); y0 = e.touches.length > 1 || e.target.closest('input, select, textarea, .np-up') || inner(e.target) ? null : e.touches[0].clientY; if (y0 !== null) x0 = e.touches[0].clientX; }, { passive: true });
     ov.addEventListener('touchmove', (e) => {
       if (y0 === null) return;
       const d = e.touches[0].clientY - y0; const s = Math.abs(e.touches[0].clientX - x0);
@@ -1401,10 +1627,10 @@ function bind() {
   $('np-shuffle').addEventListener('click', () => setShuffle(!S.shuffle));
   $('np-repeat').addEventListener('click', () => { S.repeat = !S.repeat; paintNow(); });
   $('np-close').addEventListener('click', closeNow);
-  $('np-queue').addEventListener('click', openQueue);
+  $('np-queue').addEventListener('click', upOpen); upBind();
   $('np-sleep').addEventListener('click', sleepMenu);
   $('now-playing').addEventListener('click', (e) => { if (e.target.id === 'now-playing') closeNow(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('now-playing').classList.contains('active') && !document.querySelector('#sheet.active, #confirm-modal.active, #prompt-modal.active')) closeNow(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('now-playing').classList.contains('active') && !document.querySelector('#sheet.active, #confirm-modal.active, #prompt-modal.active')) { if (upIsOpen()) upClose(); else closeNow(); } });
   const seek = $('np-seek');
   seek.addEventListener('input', () => { seeking = true; paintTime(); });
   seek.addEventListener('change', () => { const dur = Number.isFinite(audio.duration) ? audio.duration : 0; if (dur) audio.currentTime = (dur * seek.value) / 1000; seeking = false; });

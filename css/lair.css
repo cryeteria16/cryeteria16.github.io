@@ -3177,3 +3177,116 @@ button.m-row-name { cursor: pointer; }
 :root[data-glass] #photos-grid .ph > img { opacity: 0; transition: opacity .32s ease; }
 :root[data-glass] #photos-grid .ph > img.ld { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .gsk > i { animation: none !important; } :root[data-glass] .g-in { animation: none; } :root[data-glass] #photos-grid .ph > img { transition: none; } }
+
+/* ---------- Music, 24 Dec 2026 (second round): play from a tile, a pinned bar once the top has scrolled away, a made
+   cover for a playlist without a picture, Up next pulled up inside Now Playing ---------- */
+/* play from the tile: a small button on the picture (a mouse sees it on the tile under the pointer) */
+.m-tplay { position: absolute; right: 8px; bottom: 8px; z-index: 2; width: 28px; height: 24px; padding: 0; display: grid; place-items: center; border: 1px solid var(--btnedge); border-radius: 3px; background: var(--btn); box-shadow: inset -1px -1px 0 rgba(0, 0, 0, .12), 1px 1px 2px rgba(0, 0, 0, .25); cursor: pointer; }
+#view-music .m-tplay { color: var(--ink); }
+#view-music .m-tplay .ic { width: 12px; height: 12px; }
+.m-tplay:active { filter: brightness(.9); }
+@media (hover: hover) and (pointer: fine) { .album .m-tplay { opacity: 0; transition: opacity .15s; } .album:hover .m-tplay, .album:focus-visible .m-tplay, .album .m-tplay.on { opacity: 1; } }
+:root[data-glass] .m-tplay { width: 34px; height: 34px; border: 0; border-radius: 50%; background: rgba(10, 10, 12, .66); box-shadow: 0 4px 14px rgba(0, 0, 0, .35); transition: transform .42s var(--spring, ease), opacity .18s, background-color .18s; }
+:root[data-glass] #view-music .m-tplay { color: #fff; }
+:root[data-glass] #view-music .m-tplay .ic { width: 13px; height: 13px; }
+:root[data-glass] .m-tplay:active { filter: none; transform: scale(.88); transition-duration: .08s; }
+:root[data-glass] .m-tplay.on { background: #fff; }
+:root[data-glass] #view-music .m-tplay.on { color: #000; }
+@media (min-width: 760px) { :root[data-glass] .m-tplay { right: 10px; bottom: 10px; width: 40px; height: 40px; } :root[data-glass] #view-music .m-tplay .ic { width: 15px; height: 15px; } }
+
+/* the pinned bar: one floating piece on the page (js fills it and sets where it sits), shown only while the big cover
+   of the album or playlist is out of sight */
+.m-pin { position: fixed; z-index: 34; top: 0; left: 0; height: 0; pointer-events: none; }
+.m-pin[hidden] { display: none; }
+.m-pin-in { position: absolute; left: 0; right: 0; top: 4px; display: flex; align-items: center; gap: 6px; padding: 4px 6px; border: 1px solid var(--btnedge); border-radius: 3px; background: var(--face); box-shadow: 1px 2px 5px rgba(0, 0, 0, .28); opacity: 0; transform: translate3d(0, -8px, 0); pointer-events: none; transition: opacity .16s, transform .16s; }
+.m-pin.on .m-pin-in { opacity: 1; transform: none; pointer-events: auto; }
+.m-pin .m-tplay { color: var(--ink); }
+.m-pin .m-tplay .ic { width: 12px; height: 12px; }
+.m-pin .m-made { color: #fff; }
+.m-pin .thumb.m-made .m-made-in > .ic { width: 16px; height: 16px; margin: 0; }
+.m-pin-main { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.m-pin-main .thumb { width: 30px; height: 30px; }
+.m-pin-name { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-pin-btn, .m-pin .m-pin-play { position: static; flex: 0 0 auto; width: 34px; height: 28px; padding: 0; display: grid; place-items: center; border: 1px solid var(--btnedge); border-radius: 3px; background: var(--btn); color: var(--ink); opacity: 1; box-shadow: inset -1px -1px 0 rgba(0, 0, 0, .1); cursor: pointer; }
+.m-pin-btn .ic { width: 15px; height: 15px; }
+:root[data-glass] .m-pin-in { top: 6px; gap: 8px; padding: 6px 6px 6px 8px; border: 1px solid var(--glass-edge, rgba(255, 255, 255, .1)); border-radius: 999px; background: var(--glass-sheet, rgba(14, 18, 24, .96)); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); transform: translate3d(0, -10px, 0) scale(.97); transition: opacity .2s, transform .42s var(--spring, ease); }
+:root[data-glass] .m-pin.on .m-pin-in { transform: none; }
+:root[data-glass] .m-pin-main .thumb { width: 34px; height: 34px; border-radius: 9px; }
+:root[data-glass] .m-pin-main .thumb .m-art { border-radius: 0; }
+:root[data-glass] .m-pin-name { font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+:root[data-glass] .m-pin-btn { width: 38px; height: 38px; border: 0; border-radius: 50%; background: none; box-shadow: none; opacity: .8; }
+:root[data-glass] .m-pin .m-pin-play { width: 38px; height: 38px; border: 0; border-radius: 50%; background: var(--solid-on, #fff); box-shadow: none; }
+:root[data-glass] .m-pin .m-pin-play { color: var(--solid-ink, #000); }
+:root[data-glass] .m-pin .m-pin-play .ic { width: 14px; height: 14px; }
+:root[data-glass] .m-pin .m-pin-play.on { background: var(--solid-on, #fff); }
+/* the big cover folds away as it leaves, where the browser can tie that to the scrolling itself (nothing runs in the page) */
+@keyframes m-fold { to { transform: scale(.52); opacity: 0; } }
+@keyframes m-fold-t { to { transform: translate3d(0, -10px, 0); opacity: 0; } }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-glass] #music-body > .m-hero > .m-hero-pic { transform-origin: 0 0; animation: m-fold linear both; animation-timeline: view(block 60px 0px); animation-range: exit 0% exit 100%; }
+    :root[data-glass] #music-body > .m-hero > .m-hero-text { animation: m-fold-t linear both; animation-timeline: view(block 60px 0px); animation-range: exit 10% exit 90%; }
+  }
+}
+
+/* a made cover: the playlist's name on two colours from its songs' covers (js sets --c1 and --c2) */
+.m-made { container-type: inline-size; }
+.m-made-in { position: absolute; inset: 4px; display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; padding: 8cqw; overflow: hidden; text-align: left;
+  background: radial-gradient(120% 90% at 100% 0, rgba(255, 255, 255, .2), rgba(255, 255, 255, 0) 58%), linear-gradient(155deg, var(--c1, #5d4a8c), var(--c2, #262233)); }
+#view-music .m-made, #view-music .album-cover.m-made, #now-playing .m-made { color: #fff; }
+.m-made-in > b { max-width: 100%; font-size: clamp(11px, 13.5cqw, 34px); font-weight: 700; line-height: 1.08; letter-spacing: -.02em; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; text-shadow: 0 1px 2px rgba(0, 0, 0, .28); }
+#view-music .m-made-in > .ic { order: 2; width: 20cqw; height: 20cqw; margin-top: auto; opacity: .92; }
+.thumb.m-made .m-made-in { inset: 0; padding: 0; justify-content: center; align-items: center; }
+.thumb.m-made .m-made-in > b { display: none; }
+#view-music .thumb.m-made .m-made-in > .ic { width: 16px; height: 16px; margin: 0; }
+:root[data-glass] .m-made-in { border-radius: 14px; padding: 9cqw; }
+:root[data-glass] .m-made-in > b { font-weight: 650; letter-spacing: -.03em; }
+:root[data-glass] .thumb.m-made .m-made-in { inset: 0; border-radius: 0; padding: 0; }
+
+/* Up next, pulled up inside Now Playing: a panel over the player, its songs carried into order */
+.np-up { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; top: 28px; display: flex; flex-direction: column; background: var(--face); border-top: 1px solid var(--winedge); transform: translate3d(0, 104%, 0); visibility: hidden; transition: transform .24s ease-out, visibility 0s .24s; }
+.np-up.on, .np-up.pull { visibility: visible; transition: transform .24s ease-out; }
+.np-up.on { transform: none; }
+#np-up { grid-column: auto; grid-row: auto; }
+.np-up-head { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 8px 10px 6px; }
+.np-up-head strong { font-size: 14px; color: var(--headink); }
+.np-up-note { flex: 1 1 auto; min-width: 0; font-size: 12.5px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-up-head .link-btn { margin: 0; min-height: 28px; padding: 0 4px; }
+.np-up-close { order: 9; flex: 0 0 auto; min-height: 26px; padding: 0 10px; border: 1px solid var(--btnedge); border-radius: 3px; background: var(--btn); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.np-up-close > i { display: none; }
+.np-up-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 10px 12px; }
+.np-up-list .q-head { font-size: 12.5px; margin: 10px 2px 5px; }
+.np-up-list .q-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.q-grip { flex: 0 0 auto; width: 34px; height: 44px; display: grid; place-items: center; color: var(--soft); cursor: grab; touch-action: none; }
+.q-grip > i { width: 15px; height: 10px; background: linear-gradient(to bottom, currentColor 2px, transparent 2px) 0 0 / 100% 4px; }
+.m-sorting > .q-row { transition: transform .18s ease; }
+.m-sorting > .q-row.m-drag { transition: none; position: relative; z-index: 3; border-bottom: 1px solid var(--rule); outline: 1px dotted var(--ink); box-shadow: 2px 3px 8px rgba(0, 0, 0, .3); }
+.m-sorting > .q-row.m-drag.m-drop { transition: transform .16s ease; }
+.m-sorting .q-grip { cursor: grabbing; }
+@media (prefers-reduced-motion: reduce) { .np-up, .np-up.on, .np-up.pull { transition: none; } .m-sorting > .q-row, .m-sorting > .q-row.m-drag.m-drop { transition: none; } .m-pin-in, :root[data-glass] .m-pin-in { transition: none; } }
+/* Horizon: a dark sheet with a grabber, rows without boxes (Now Playing is dark by day too) */
+html:root[data-velvet] .np-up { top: 58px; border: 0; border-radius: 24px 24px 0 0; background: #131316; color: #fff; box-shadow: 0 -20px 50px rgba(0, 0, 0, .55); transition: transform .5s var(--spring, cubic-bezier(.2, .8, .2, 1)), visibility 0s .5s; }
+html:root[data-velvet] .np-up.on, html:root[data-velvet] .np-up.pull { transition: transform .5s var(--spring, cubic-bezier(.2, .8, .2, 1)); }
+html:root[data-velvet] .np-up-head { flex-wrap: wrap; gap: 0 8px; padding: 0 20px 6px; }
+html:root[data-velvet] .np-up-close { order: -1; flex: 0 0 100%; min-height: 26px; padding: 0; border: 0; background: none; display: grid; place-items: center; }
+html:root[data-velvet] .np-up-close > i { display: block; width: 38px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .3); }
+html:root[data-velvet] .np-up-close > span { display: none; }
+html:root[data-velvet] .np-up-head strong { font-size: 19px; font-weight: 650; letter-spacing: -.01em; color: #fff; }
+html:root[data-velvet] .np-up-note { padding-top: 3px; color: rgba(255, 255, 255, .55); }
+html:root[data-velvet] .np-up-head .link-btn { color: #a98bff; text-decoration: none; font-weight: 600; }
+html:root[data-velvet] .np-up-list { padding: 0 12px calc(var(--safe-b, 0px) + 16px); }
+html:root[data-velvet] .np-up-list .q-head { margin: 12px 8px 4px; font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: rgba(255, 255, 255, .5); }
+html:root[data-velvet] .np-up-list .q-row, html:root[data-velvet] .np-up-list .q-row:last-of-type, html:root[data-velvet] .np-up-list .q-row.q-now { border: 0; border-radius: 14px; background: none; color: #fff; }
+html:root[data-velvet] .np-up-list .q-row.q-now { background: rgba(255, 255, 255, .07); }
+html:root[data-velvet] .np-up-list .q-main { color: #fff; }
+html:root[data-velvet] .np-up-list .item-meta { color: rgba(255, 255, 255, .58); }
+html:root[data-velvet] .np-up-list .q-now .item-name { color: #c7b4ff; }
+html:root[data-velvet] .np-up-list .thumb { border-radius: 8px; background: #222228; color: rgba(255, 255, 255, .4); }
+html:root[data-velvet] .np-up-list .thumb .m-art { border-radius: 0; }
+html:root[data-velvet] .np-up-list .q-btn, html:root[data-velvet] .q-grip { color: rgba(255, 255, 255, .5); }
+html:root[data-velvet] .np-up-list .pk-more { color: rgba(255, 255, 255, .5); }
+html:root[data-velvet] .m-sorting > .q-row.m-drag { outline: 0; background: #24242b; box-shadow: 0 18px 40px rgba(0, 0, 0, .6); scale: 1.02; }
+@media (max-width: 560px) { html:root[data-velvet] .np-up { top: calc(var(--safe-t, 0px) + 64px); } }
+@media (max-height: 520px) and (orientation: landscape) { html:root[data-velvet] .np-up { top: 8px; } html:root[data-velvet] .np-up:not(.on):not(.pull) { display: none; } }
+/* photos follow a pinch: − and + are for a mouse */
+@media (hover: none) and (pointer: coarse) { .ph-zoom .ph-zb { display: none; } }

@@ -194,18 +194,50 @@ function initZoom(box) {
     if (b.dataset.year) setLevel('months', '', b.dataset.year);
     else setLevel('days', b.dataset.ym === months[0]?.ym ? '' : b.dataset.ym);
   });
-  // a pinch (two fingers) or Ctrl + the wheel (a trackpad pinch on a computer) zooms the Gallery, not the page
-  let d0 = 0; let last = 0;
+  // A pinch (two fingers) or Ctrl + the wheel (a trackpad pinch on a computer) zooms the Gallery, not the page.
+  // Since 24 Dec 2026 the photos follow the fingers: while they move the grid is only stretched (no new layout), from
+  // the spot between the fingers; each time it has grown or shrunk by about a quarter the tiles are laid out again at
+  // that size with the photo under the fingers kept under them, and once more when the fingers lift. Pinching in past
+  // the smallest size goes on to Months. On the Years and Months cards a pinch still moves a whole step.
+  let d0 = 0; let last = 0; let pz = null;
   const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
-  for (const el of [D.$('photos-grid'), D.$('ph-levels')]) {
-    el.addEventListener('touchstart', (e) => { if (e.touches.length === 2) d0 = dist(e.touches); }, { passive: true });
+  const grid = D.$('photos-grid');
+  const span = () => { const phone = window.innerWidth < 760; const w = grid.querySelector('.ph-grid')?.clientWidth || window.innerWidth; const gap = phone ? 2 : 4; return Math.log(phone ? ((w - gap) / 2 - 0.5) / ((w - 9 * gap) / 10 - 0.5) : 340 / 48); };
+  // the tiles at a new size, with the photo that was under (x, y) still under it
+  const settle = (v, x, y) => {
+    const el = document.elementFromPoint(x, y)?.closest?.('#photos-grid .ph'); const r = el?.getBoundingClientRect(); const part = r ? (y - r.top) / (r.height || 1) : 0;
+    grid.style.transform = ''; grid.style.transformOrigin = '';
+    size = Math.max(0, Math.min(100, v)); paintZoom();
+    if (el) { const n = el.getBoundingClientRect(); window.scrollBy(0, n.top + part * n.height - y); }
+  };
+  const pinchEnd = () => { if (!pz) return; const p = pz; pz = null; grid.style.transition = ''; settle(p.v, p.x, p.y); keep(); };
+  for (const el of [grid, D.$('ph-levels')]) {
+    el.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 2) return;
+      d0 = dist(e.touches);
+      if (el === grid && !D.ph.cards) pz = { base: size, v: size, k: span(), x: (e.touches[0].clientX + e.touches[1].clientX) / 2, y: (e.touches[0].clientY + e.touches[1].clientY) / 2 };
+    }, { passive: true });
     el.addEventListener('touchmove', (e) => {
       if (e.touches.length !== 2 || !d0) return;
       e.preventDefault();
-      const r = dist(e.touches) / d0; if (Date.now() - last < 320) return;
+      const r = dist(e.touches) / d0;
+      if (pz && el === grid) {
+        const want = pz.base + (100 * Math.log(r)) / pz.k;
+        if (want < -22 && Date.now() - last > 320) { last = Date.now(); pz = null; d0 = 0; grid.style.transform = ''; grid.style.transformOrigin = ''; D.haptic?.('pick'); size = 0; keep(); step(-1); return; }   // past the smallest: Months
+        pz.v = Math.max(0, Math.min(100, want));
+        const over = want - pz.v;                                        // pulled past an end: it gives a little
+        const s = Math.exp(((pz.v - size + over * 0.25) / 100) * pz.k);
+        const g = grid.getBoundingClientRect();
+        grid.style.transformOrigin = `${(pz.x - g.left).toFixed(0)}px ${(pz.y - g.top).toFixed(0)}px`;
+        grid.style.transform = Math.abs(s - 1) < 0.004 ? '' : `scale(${s.toFixed(4)})`;
+        if ((s > 1.26 || s < 0.8) && !over) { settle(pz.v, pz.x, pz.y); D.haptic?.('pick'); }
+        return;
+      }
+      if (Date.now() - last < 320) return;
       if (r > 1.3) { last = Date.now(); d0 = dist(e.touches); step(1); } else if (r < 0.77) { last = Date.now(); d0 = dist(e.touches); step(-1); }
     }, { passive: false });
-    el.addEventListener('touchend', () => { d0 = 0; }, { passive: true });
+    el.addEventListener('touchend', () => { d0 = 0; pinchEnd(); }, { passive: true });
+    el.addEventListener('touchcancel', () => { d0 = 0; pinchEnd(); }, { passive: true });
     el.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); if (Date.now() - last < 260) return; last = Date.now(); step(e.deltaY < 0 ? 1 : -1); }, { passive: false });
   }
   paintZoom();

@@ -62,7 +62,7 @@
 <title>The Lair</title>
 <script src="/js/light.js?v=32"></script>
 <script src="/js/xp.js?v=1"></script>
-<link rel="stylesheet" href="/css/lair.css?v=122">
+<link rel="stylesheet" href="/css/lair.css?v=123">
 </head>
 <body class="auth-pending signed-out">
 <!-- 15 Dec 2026 (a smooth opening): a remembered sign-in lays The Lair out, still invisible, before its script runs, so the dock does not grow and nothing jumps when it appears -->
@@ -769,6 +769,10 @@
       <button class="btn" id="np-queue"><svg class="ic"><use href="#i-queue"/></svg><span id="np-queue-text">Up next</span></button>
       <button class="btn" id="np-sleep"><svg class="ic"><use href="#i-moon"/></svg><span id="np-sleep-text">Sleep timer</span></button>
     </div>
+    <div class="np-up" id="np-up" role="region" aria-label="Up next" aria-hidden="true" inert>
+      <div class="np-up-head"><button class="np-up-close" id="np-up-close" aria-label="Back to the player"><i></i><span>Back</span></button><strong>Up next</strong><span class="np-up-note" id="np-up-note"></span><button class="link-btn" id="np-up-clear" hidden>Clear</button></div>
+      <div class="np-up-list" id="np-up-list"></div>
+    </div>
   </div>
 </div>
 
@@ -850,6 +854,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=146"></script>
+<script type="module" src="/js/lair.js?v=147"></script>
 </body>
 </html>
