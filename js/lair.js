@@ -348,7 +348,7 @@ const may = (area) => !isPerson() || (who.areas || []).includes(area) || (area =
 const VIEW_AREA = { photos: 'photos', videos: 'movies', documents: 'documents', music: 'music', comms: 'chat' };
 const DESK_VIEWS = ['calendar', 'board', 'wishlist']; // the owner's own desk things (js/desk.js), owner only
 const BOOK_VIEWS = ['books', 'reader']; // the owner's ebooks (js/books.js), owner only
-const viewAllowed = (v) => (v === 'radar' || v === 'hand' || v === 'drives' || v === 'control' || v === 'pc' || DESK_VIEWS.includes(v) || BOOK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
+const viewAllowed = (v) => (v === 'radar' || v === 'hand' || v === 'study' || v === 'drives' || v === 'control' || v === 'pc' || DESK_VIEWS.includes(v) || BOOK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
 function applyWho() {
   document.body.classList.toggle('person', isPerson()); pcWordsOn(isPerson());
   for (const a of ['photos', 'files', 'movies', 'documents', 'music', 'chat']) document.body.classList.toggle(`no-${a}`, !may(a));
@@ -390,13 +390,13 @@ async function checkWho() {
 }
 
 // ================= navigation =================
-const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', 'search', 'drives', 'hand', 'control', 'pc', 'comms', ...DESK_VIEWS, ...BOOK_VIEWS];
+const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', 'search', 'drives', 'hand', 'study', 'control', 'pc', 'comms', ...DESK_VIEWS, ...BOOK_VIEWS];
 const onOpen = {}; // view -> run once when first shown
 let current = 'home';
 // ---- pages in windows, and two pages side by side (js/windows.js, 22 Dec 2026) ----
 // Windows: Classic on a computer, unless switched off in Settings (this device). Home stays; every other page opens in a
 // window of its own. If the file cannot be loaded the page simply opens as before.
-const WINDOWS_JS = './windows.js?v=2';
+const WINDOWS_JS = './windows.js?v=3';
 let wm = null; let wmReady = null;
 const bigMouse = matchMedia('(hover: hover) and (pointer: fine) and (min-width: 1000px) and (min-height: 560px)');
 const winMode = () => !FRAMED && document.documentElement.dataset.look !== 'horizon' && bigMouse.matches && localStorage.getItem('lair.winmode') !== '0';
@@ -456,7 +456,7 @@ function openView(target, opt = {}) {
   document.querySelectorAll('.tab[data-target]').forEach(t => { const on = t.dataset.target === target || (t.dataset.also || '').split(' ').includes(target); t.classList.toggle('active', on); if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === `view-${target}`));
   if (onOpen[target]) { const fn = onOpen[target]; delete onOpen[target]; fn(); }
-  if (target === 'home') { pollStatus(); paintBooksTile(); paintDrivesTile(); showResume(); widgetsMod?.shown(); }
+  if (target === 'home') { pollStatus(); paintBooksTile(); paintStudyTile(); paintDrivesTile(); showResume(); widgetsMod?.shown(); }
   if (target === 'radar') loadRadar();
   if (target === 'documents' && docsReady) { renderDates(); loadDocs(); if (datesErr) loadDates(); }
   if (target === 'music' && music) music.shown();
@@ -465,6 +465,7 @@ function openView(target, opt = {}) {
   if (target === 'pc') loadPc().then((m) => { if (current === 'pc') m.show(); }).catch(() => showToast('Could not open My Computer. Check your connection.', 'error'));
   if (target === 'comms') loadComms().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Communication. Check your connection.', 'error'));
   if (target === 'hand') loadHand().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Handwriting. Check your connection.', 'error'));
+  if (target === 'study') loadStudy().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Study. Check your connection.', 'error'));
   if (target === 'drives') loadDrives().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Drives. Check your connection.', 'error'));
   if (BOOK_VIEWS.includes(target)) loadBooks().then((m) => { if (current === target) m.show(target); }).catch(() => showToast('Could not open Books. Check your connection.', 'error'));
   if (target === 'search') { const q = searchWant; searchWant = undefined; loadSearch().then((m) => { if (current === 'search') m.show(q); }).catch(() => showToast('Could not open Search. Check your connection.', 'error')); }
@@ -729,7 +730,7 @@ function draftSet(k, t) { const all = store.get(DRAFT) || {}; const key = `${who
 window.lairDraft = { get: draftGet, set: draftSet };
 function forgetDevice() {
   try { navigator.serviceWorker?.controller?.postMessage({ forget: 'pics' }); caches.delete('lair-pics-v1'); } catch {} // the kept small pictures (sw.js)
-  for (const k of ['lair.clip', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars', 'lair.comms', 'lair.docdates', 'lair.hand', WHERE_KEY, DRAFT]) store.del(k);
+  for (const k of ['lair.clip', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars', 'lair.comms', 'lair.docdates', 'lair.hand', 'lair.study', 'lair.study.dates', WHERE_KEY, DRAFT]) store.del(k);
   try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('lair.music.last') || k.startsWith('lair.videoList') || k.startsWith('lair.gal.first'))) localStorage.removeItem(k); } } catch {}
 }
 function signedOut(message = '') {
@@ -3226,7 +3227,7 @@ function openStandby() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=58';
+const NEWS_JS = './news.js?v=59';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -4348,7 +4349,7 @@ function initMusic() {
 }
 
 // ================= Calendar, Whiteboard, Wishlist (their own file, js/desk.js) =================
-const DESK_JS = './desk.js?v=10';
+const DESK_JS = './desk.js?v=11';
 let deskReady = null;
 // one picture or file straight to a folder on the PC, without the upload list
 async function sendFile(file, dir) {
@@ -4457,6 +4458,22 @@ function loadHand() {
   handReady.catch(() => { handReady = null; });
   return handReady;
 }
+// Study (24 Dec 2026): a path through each course, assignments, labs and exams, owner only; js/study.js, loaded the first time it is opened
+const STUDY_JS = './study.js?v=1';
+let studyReady = null;
+function loadStudy() {
+  studyReady ||= import(STUDY_JS).then((m) => { m.init({ failHtml, $, esc, icon, fmtBytes, store, newId, dayKey, api, edge, edgeJSON, fetchWithAuth, PC: TUNNEL_URL, showToast, showConfirm, openSheet, closeSheet, openView, openFolder, current: () => current }); return m; });
+  studyReady.catch(() => { studyReady = null; });
+  return studyReady;
+}
+// Home's Study button names what is due within a week, from the dates kept on this device
+function paintStudyTile() {
+  const sub = $('st-sub'); if (!sub || isPerson()) return;
+  const t = dayKey(Date.now()); const next = (store.get('lair.study.dates') || []).filter((d) => d.date >= t).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const n = next ? Math.round((Date.parse(`${next.date}T00:00:00+04:00`) - Date.parse(`${t}T00:00:00+04:00`)) / 86400000) : 99;
+  sub.textContent = n <= 7 ? `${next.title} · ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`}` : 'Courses, assignments and exams';
+  sub.classList.toggle('live', n <= 7);
+}
 const DRIVES_JS = './drives.js?v=6';
 let drivesReady = null; let drivesMod = null;
 function loadDrives() {
@@ -4493,7 +4510,7 @@ function driveFromHash() {
 window.addEventListener('hashchange', () => { if (booted) driveFromHash(); });
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=18';
+const SEARCH_JS = './search.js?v=19';
 let searchReady = null; let searchWant;
 function loadSearch() {
   searchReady ||= import(SEARCH_JS).then((m) => {
@@ -4551,14 +4568,16 @@ function paintBooksTile() {
   const last = Object.values(marks).filter((m) => m && m.title && m.pct > 0 && m.pct < 0.995).sort((a, b) => (b.at || 0) - (a.at || 0))[0];
   $('books-sub').textContent = last ? `Carry on: ${last.title} · ${Math.max(1, Math.round(last.pct * 100))}%` : 'Your ebooks, with a reader';
 }
-paintBooksTile();
+paintBooksTile(); paintStudyTile();
+// Study's own files, kept for no signal on the owner's devices only (nobody else can open it)
+const STUDY_KEEP = [new URL(STUDY_JS, import.meta.url).href, '/css/study.css?v=1', '/js/vendor/katex/katex.min.js?v=1', '/js/vendor/katex/katex.min.css?v=1', ...['Main-Regular', 'Main-Bold', 'Main-Italic', 'Math-Italic', 'Size1-Regular', 'Size2-Regular', 'Size3-Regular', 'Size4-Regular', 'AMS-Regular'].map((f) => `/js/vendor/katex/fonts/KaTeX_${f}.woff2`)];
 
 // Keeps The Lair's own page, styles and scripts on this device, so it still opens with no signal
 // (for songs saved on the phone). Nothing private is kept by it: only the files anyone can load.
 if ('serviceWorker' in navigator && !FRAMED) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=1', import.meta.url).href, '/css/shelf.css?v=1', '/fonts/ibad-hand.woff2?v=2', ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=1', import.meta.url).href, '/css/shelf.css?v=1', ...(isPerson() ? [] : STUDY_KEEP), '/fonts/ibad-hand.woff2?v=2', ...mine] });
   }).catch(() => {});
 }
 

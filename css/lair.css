@@ -3031,3 +3031,6 @@ body.person #tile-vault { grid-column: 1 / -1; }
 :root[data-velvet]:not([data-light="night"]) .nw-glass { background: rgba(255, 255, 255, .96); color: #18181b; box-shadow: 0 18px 40px rgba(0, 0, 0, .18); }
 :root[data-velvet]:not([data-light="night"]) .nw-glass .nw-item span { color: #5f5f68; }
 .load-failed { padding-bottom: 12px; } .load-failed .pill-btn { margin-left: 14px; }
+
+/* Study dates in the Calendar */
+.r-flag.teal { background: var(--teal-bg); color: var(--teal); }

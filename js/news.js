@@ -7,6 +7,7 @@
 // who: 'owner' for the owner's things only; area: one of photos/movies/music/documents/chat/files (or a list: any of them);
 // mouse: true for things only a computer has (not told to phones).
 const NEWS = [
+  { id: 'study', date: '2026-12-24', who: 'owner', title: 'Study', text: 'A new page on Home. Each course is a path of topics: learn it, follow worked examples, practise, then sit a short check. It keeps your assignments and exam dates, works out lab readings, sets timed papers and prints a formula sheet.', go: 'study' },
   { id: 'see-as', date: '2026-12-23', who: 'owner', title: 'See The Lair as one of your people', text: 'Settings › People now has “See as” beside each person. It opens The Lair exactly as they get it: their pages, their folders, and none of the titles you hid from them. Nothing can be changed from that view.', href: '/admin#people' },
   { id: 'finish-light', date: '2026-12-23', title: 'More depth and light in Horizon', text: 'The room has haze on its horizon and falls away into shade at the edges. The glass is lit from above, has a fine grain at night, and with a mouse the panel under it catches a soft light.', go: 'home' },
   { id: 'uploads-wait', date: '2026-12-23', title: 'Uploads wait for a lost connection', text: 'If the connection or the PC goes away while files are uploading, they wait and carry on by themselves. If it takes too long, one press on Try again sends the rest: no need to choose the files again.', go: 'vault' },

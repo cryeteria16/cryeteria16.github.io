@@ -70,11 +70,14 @@ function onDay(day) {
   const mine = events.filter((ev) => happens(ev, day)).sort((a, b) => (a.time || '').localeCompare(b.time || '') || a.title.localeCompare(b.title))
     .map((ev) => ({ kind: ev.bday ? 'bday' : 'ev', ev, title: ev.title, day }));
   const docs = (D.dates() || []).filter((it) => it.date === day).map((it) => ({ kind: 'doc', title: `${it.label} expires`, day }));
-  return [...mine, ...docs];
+  // due dates and exams from Study (kept on the device by js/study.js)
+  const study = (D.store.get('lair.study.dates') || []).filter((it) => it && it.date === day).map((it) => ({ kind: 'study', title: String(it.title || ''), day }));
+  return [...mine, ...docs, ...study];
 }
 const clock = (t) => { if (!/^\d{2}:\d{2}$/.test(t || '')) return ''; const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}:${pad(m)} ${h < 12 ? 'am' : 'pm'}`; };
 function detail(o) {
   if (o.kind === 'doc') return 'From Documents';
+  if (o.kind === 'study') return 'From Study';
   const ev = o.ev; const bits = [];
   if (ev.time) bits.push(clock(ev.time));
   if (ev.bday) { const age = Number(o.day.slice(0, 4)) - Number(ev.date.slice(0, 4)); bits.push(age > 0 ? `Birthday, turns ${age}` : 'Birthday'); }
@@ -82,8 +85,8 @@ function detail(o) {
   if (ev.note) bits.push(ev.note);
   return bits.join(' · ');
 }
-const FLAG = { ev: ['blue', 'cal'], bday: ['rose', 'heart'], doc: ['amber', 'doc'] };
-const eventRow = (o, when = '') => `<button class="r-row cal-row" ${o.ev ? `data-id="${D.esc(o.ev.id)}"` : 'data-doc="1"'}>
+const FLAG = { ev: ['blue', 'cal'], bday: ['rose', 'heart'], doc: ['amber', 'doc'], study: ['teal', 'cap'] };
+const eventRow = (o, when = '') => `<button class="r-row cal-row" ${o.ev ? `data-id="${D.esc(o.ev.id)}"` : `data-doc="${o.kind === 'study' ? 'study' : '1'}"`}>
     <span class="r-flag ${FLAG[o.kind][0]}">${D.icon(FLAG[o.kind][1])}</span>
     <span class="r-text"><span class="r-place">${D.esc(o.title)}</span><span class="r-when">${D.esc([when, detail(o)].filter(Boolean).join(' · '))}</span></span>
   </button>`;
@@ -118,7 +121,7 @@ function showCalendar(first) {
     });
     for (const id of ['cal-day-list', 'cal-soon']) D.$(id).addEventListener('click', (e) => {
       const b = e.target.closest('.cal-row'); if (!b) return;
-      if (b.dataset.doc) return D.openView('documents');
+      if (b.dataset.doc) return D.openView(b.dataset.doc === 'study' ? 'study' : 'documents');
       const ev = events.find((x) => x.id === b.dataset.id); if (ev) eventSheet(ev);
     });
   }
