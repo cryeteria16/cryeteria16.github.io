@@ -154,11 +154,78 @@ $('sheet-cancel').addEventListener('click', closeSheet);
 $('sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
 // Buttons in a sheet: [{ label, icon, danger, run }]. After a right-click they come as a small menu at the pointer (js/mouse.js)
 let mouse = null;
-function actionSheet(title, actions) {
+function actionSheet(title, actions, anchor) {
+  if (anchor && popMenu(anchor, title, actions)) return;
   if (mouse?.menu(actions)) return;
   const body = openSheet(title, `<div class="sheet-group">${actions.map((a, i) => `<button class="sheet-btn ${a.danger ? 'danger' : ''}" data-i="${i}">${icon(a.icon)}${esc(a.label)}</button>`).join('')}</div>`);
   body.querySelectorAll('.sheet-btn').forEach(b => b.addEventListener('click', () => { closeSheet(); actions[b.dataset.i].run(); }));
 }
+
+// Options that pop up at their button (Horizon): a film's Quality, Subtitles and Speed open as a small menu on the button
+// itself instead of a sheet across the screen. Same list of actions as a sheet; a label's words after the first " · "
+// become its small second line. True when the menu was shown (else the caller falls back to the sheet). It lives inside
+// the player when the button does, so it also shows in full screen.
+let popOff = null; let popClosed = 0;
+const popClose = () => popOff?.();
+function popMenu(anchor, title, actions) {
+  if (!anchor?.isConnected || !anchor.getClientRects().length || !document.documentElement.hasAttribute('data-glass')) return false;
+  const swap = !!popOff; const byKey = anchor.matches(':focus-visible'); popClose(); // one menu straight after another: no second entrance
+  const host = anchor.closest('.pl') || document.body; const inPl = host !== document.body;
+  const el = document.createElement('div'); el.className = `popm${inPl ? ' popm-in' : ''}${swap || performance.now() - popClosed < 350 ? ' now' : ''}`; el.setAttribute('role', 'menu'); el.setAttribute('aria-label', title);
+  el.innerHTML = `<div class="popm-t">${esc(title)}</div>` + actions.map((a, i) => {
+    const [main, ...rest] = String(a.label).split(' · '); const on = a.icon === 'check' || a.on;
+    return `<button class="popm-i${on ? ' on' : ''}${a.danger ? ' danger' : ''}" role="menuitem" data-i="${i}"><span class="popm-k">${a.icon && a.icon !== 'film' ? icon(a.icon) : ''}</span><span class="popm-w"><b>${esc(main)}</b>${rest.length ? `<small>${esc(rest.join(' · '))}</small>` : ''}</span></button>`;
+  }).join('');
+  host.appendChild(el);
+  // above the button when there is room (a player's buttons sit at the bottom), else under it; never off the edge
+  const a = anchor.getBoundingClientRect(); const h = inPl ? host.getBoundingClientRect() : { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+  const line = inPl && host.querySelector('.pl-line')?.getBoundingClientRect(); const roof = line?.width ? Math.min(a.top, line.top - 6) : a.top; // clear of the film's line
+  const w = el.offsetWidth; const tall = el.offsetHeight; const above = roof - h.top - 20; const below = h.bottom - a.bottom - 20;
+  const up = above >= Math.min(tall, 200) || above >= below;
+  const left = Math.max(h.left + 12, Math.min(h.right - w - 12, a.right - w + Math.max(0, (w - a.width) / 2 > 60 ? 12 : 0)));
+  el.style.left = `${Math.round(left - h.left)}px`; el.style.maxHeight = `${Math.max(120, Math.floor(up ? above : below))}px`;
+  if (up) el.style.bottom = `${Math.round(h.bottom - roof + 8)}px`; else el.style.top = `${Math.round(a.bottom - h.top + 8)}px`;
+  el.style.transformOrigin = `${Math.round(a.left + a.width / 2 - left)}px ${up ? '100%' : '0'}`; el.dataset.side = up ? 'up' : 'down';
+  anchor.setAttribute('aria-expanded', 'true'); if (inPl) pl?.hold?.(true);
+  const items = () => [...el.querySelectorAll('.popm-i')];
+  const close = () => {
+    if (popOff !== close) return; popOff = null; popClosed = performance.now();
+    document.removeEventListener('click', onClick, true); window.removeEventListener('keydown', onKey, true); window.removeEventListener('resize', close); window.removeEventListener('scroll', onScroll, true);
+    document.removeEventListener('fullscreenchange', close); window.removeEventListener('lair-view', close);
+    anchor.removeAttribute('aria-expanded'); if (inPl) pl?.hold?.(false);
+    if (el.contains(document.activeElement)) anchor.focus?.({ preventScroll: true });
+    el.classList.remove('in'); setTimeout(() => el.remove(), 160);
+  };
+  // a press anywhere else closes it and does nothing more (it must not also pause the film); another of the player's
+  // buttons still does its own thing
+  const onClick = (e) => {
+    if (el.contains(e.target)) return;
+    const other = e.target.closest?.('.pl [data-a], #video-q, #video-cc'); close();
+    if (!other || other === anchor) { e.stopPropagation(); e.preventDefault(); }
+  };
+  const onKey = (e) => {
+    if (e.key === 'Tab') return close();
+    if (e.key === 'Enter' || (e.key === ' ' && el.contains(e.target))) { e.stopImmediatePropagation(); return; }
+    e.stopImmediatePropagation(); // the film's own keys rest while the menu is open
+    const list = items(); const at = list.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.preventDefault(); close(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); list[(at + 1) % list.length]?.focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); list[(at - 1 + list.length) % list.length]?.focus(); }
+    else if (e.key === 'Home') { e.preventDefault(); list[0]?.focus(); } else if (e.key === 'End') { e.preventDefault(); list[list.length - 1]?.focus(); }
+    else if (e.key === ' ') e.preventDefault();
+  };
+  const onScroll = (e) => { if (!el.contains(e.target)) close(); };
+  el.addEventListener('click', (e) => { e.stopPropagation(); const b = e.target.closest('.popm-i'); if (!b) return; close(); actions[b.dataset.i].run(); });
+  el.addEventListener('dblclick', (e) => e.stopPropagation());
+  popOff = close;
+  document.addEventListener('click', onClick, true); window.addEventListener('keydown', onKey, true); window.addEventListener('resize', close); window.addEventListener('scroll', onScroll, true);
+  document.addEventListener('fullscreenchange', close); window.addEventListener('lair-view', close);
+  void el.offsetWidth; el.classList.add('in');
+  if (byKey) (el.querySelector('.popm-i.on') || items()[0])?.focus({ preventScroll: true }); // opened from the keyboard: start on the chosen line
+  return true;
+}
+// where a film's option menu opens: the cinema player's own button while it is up, else the one beside the title
+const popAt = (cls, id) => (document.body.classList.contains('theatre') && $('video-card').querySelector(cls)) || $(id);
 
 // ================= talking to the helper and the PC =================
 let memToken = null;
@@ -2669,7 +2736,7 @@ function qualitySheet() {
     { label: `Original${v?.size ? ` · ${fmtBytes(playSize(v))}` : ''}`, icon: w === 'orig' ? 'check' : 'film', run: pick('orig') },
     { label: `720p · about 0.6 GB an hour${note('720')}`, icon: w === '720' ? 'check' : 'film', run: pick('720') },
     { label: `480p · about 0.3 GB an hour${note('480')}`, icon: w === '480' ? 'check' : 'film', run: pick('480') },
-  ]);
+  ], popAt('.pl-q', 'video-q'));
 }
 const playSize = (v) => (v.play ? v.playSize || v.size : v.size);
 // Downloads in a lighter size (19 Dec 2026): Original, 720p or 480p, kept per device (lair.dl.q). The PC's
@@ -3259,7 +3326,7 @@ function openStandby() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=70';
+const NEWS_JS = './news.js?v=71';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -4234,12 +4301,12 @@ function subsSheet() {
     acts.push({ label: busy ? `English · being translated${a.enPct ? `, ${a.enPct}%` : ''}` : 'English · for a film in another language, a few minutes', icon: 'film', run: () => { store.set(SUBS_KEY, 'on'); store.set(EN_KEY, '1'); enSubs(v, true); } });
   }
   if (showing && playing) {
-    const s = shiftOf(playing.path); const again = (d) => () => { shiftBy(d); setTimeout(subsSheet, 260); };
+    const s = shiftOf(playing.path); const again = (d) => () => { shiftBy(d); setTimeout(subsSheet, performance.now() - popClosed < 100 ? 0 : 260); };
     acts.push({ label: `Subtitles come too late · show them earlier`, icon: 'back', run: again(-0.5) });
     acts.push({ label: `Subtitles come too early · show them later`, icon: 'next', run: again(0.5) });
     if (s) acts.push({ label: `Timing: ${shiftWords(s)} · put it back`, icon: 'refresh', run: again(-s) });
   }
-  actionSheet(showing && playing && shiftOf(playing.path) ? `Subtitles · ${shiftWords(shiftOf(playing.path))}` : 'Subtitles', acts);
+  actionSheet(showing && playing && shiftOf(playing.path) ? `Subtitles · ${shiftWords(shiftOf(playing.path))}` : 'Subtitles', acts, popAt('.pl-ccb', 'video-cc'));
 }
 async function loadSubs(v) {
   clearSubs();
@@ -4260,7 +4327,7 @@ async function loadSubs(v) {
 }
 // Called straight from a tap, so the phone lets it start playing (and go full screen on iPhone)
 // The cinema player (js/player.js): Horizon only, and not on iPhone, which always uses its own full-screen player
-const PLAYER_JS = './player.js?v=9';
+const PLAYER_JS = './player.js?v=10';
 let plMod = null; let pl = null;
 const cinemaFits = () => document.documentElement.hasAttribute('data-glass') && !/iPhone|iPod/.test(navigator.userAgent);
 async function cinemaOpen(v) {
@@ -4268,7 +4335,8 @@ async function cinemaOpen(v) {
   document.body.classList.add('theatre'); // at once, so the page does not jump under the film
   try { plMod ||= await import(PLAYER_JS); } catch { document.body.classList.remove('theatre'); return; }
   if (!playing || playing.path !== v.path) { if (!playing) document.body.classList.remove('theatre'); return; }
-  pl ||= plMod.attach({ card: $('video-card'), video: $('video-el'), onClose: closeVideo, onNext: (n) => playVideo(n.v), onLounge: sitInLounge, onQuality: qualitySheet, onSubs: subsSheet, esc });
+  pl ||= plMod.attach({ card: $('video-card'), video: $('video-el'), onClose: closeVideo, onNext: (n) => playVideo(n.v), onLounge: sitInLounge, onQuality: qualitySheet, onSubs: subsSheet, esc,
+    onSpeed: (rates, now, set) => popMenu($('video-card').querySelector('.pl-speed:not(.pl-q)'), 'Speed', rates.map((r) => ({ label: r === 1 ? 'Normal' : `${r}×`, icon: r === now ? 'check' : 'film', run: () => set(r) }))) });
   const nice = niceOf(v); const n = nextEpisode(v.path);
   pl.open({ title: nice.title, sub: nice.sub !== nice.title ? nice.sub : '', next: n ? { v: n, label: `${niceOf(n).title} · ${niceOf(n).sub}` } : null });
   loungeBtn(); loadStrip(v); qPaint();
@@ -4324,6 +4392,7 @@ function playVideo(v, autoplay = true) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 function closeVideo() {
+  popClose();
   const el = $('video-el');
   clearTimeout(liteTimer); clearTimeout(autoTimer); clearTimeout(enTimer); tgLeave(); el.pause(); savePlaying(); pl?.close(); document.body.classList.remove('theatre');
   playing = null; clearSubs(); if (el.src.startsWith('blob:')) URL.revokeObjectURL(el.src); el.removeAttribute('src'); el.load();

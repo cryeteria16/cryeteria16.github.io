@@ -20,7 +20,7 @@ const I = {
   small: '<svg viewBox="0 0 24 24" class="pl-i"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
   pip: '<svg viewBox="0 0 24 24" class="pl-i"><rect x="3" y="5" width="18" height="14" rx="2.5"/><rect x="12" y="11.5" width="6.5" height="5" rx="1" class="fill"/></svg>',
 };
-const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
+const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const clock = (s) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
 
 // Can this device use it? (lair.js asks before loading nothing more)
@@ -28,7 +28,7 @@ export const fits = () => document.documentElement.hasAttribute('data-glass') &&
 
 let P = null; // the one player
 
-export function attach({ card, video, onClose, onNext, onLounge, onQuality, onSubs, esc }) {
+export function attach({ card, video, onClose, onNext, onLounge, onQuality, onSubs, onSpeed, esc }) {
   if (P) return P;
   const ui = document.createElement('div'); ui.className = 'pl'; ui.innerHTML = `
     <div class="pl-top"><button class="pl-b pl-back" data-a="close" aria-label="Back to Watchables">${I.back}</button><div class="pl-names"><b class="pl-title"></b><span class="pl-sub"></span></div><button class="pl-pill pl-lounge" data-a="lounge" hidden><svg viewBox="0 0 24 24" class="pl-i"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg>Sit in the Lounge</button></div>
@@ -57,9 +57,9 @@ export function attach({ card, video, onClose, onNext, onLounge, onQuality, onSu
   const q = (c) => ui.querySelector(c);
   const line = q('.pl-line'); const tip = q('.pl-tip'); const tipPic = q('.pl-tip-pic'); const tipT = q('.pl-tip-t');
   let strip = null; // the film's sheet of preview pictures, once the PC has made it: { url, every, n, cols, rows, w, h }
-  let hideT = 0; let dragging = false; let countT = 0; let nextUp = null; let has = false;
+  let hideT = 0; let dragging = false; let countT = 0; let nextUp = null; let has = false; let held = false; // held: a menu is open on one of the buttons
 
-  const show = () => { card.classList.add('pl-show'); clearTimeout(hideT); if (!video.paused && !dragging && q('.pl-next').hidden) hideT = setTimeout(() => card.classList.remove('pl-show'), 3000); };
+  const show = () => { card.classList.add('pl-show'); clearTimeout(hideT); if (!video.paused && !dragging && !held && q('.pl-next').hidden) hideT = setTimeout(() => card.classList.remove('pl-show'), 3000); };
   let tapT = 0; let tapAt = 0; let tapSide = 0; let flashSide = 0;
   const flash = (html) => { const f = q('.pl-flash'); f.innerHTML = html; f.dataset.side = flashSide ? String(flashSide) : ''; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); };
   const paint = () => {
@@ -86,7 +86,8 @@ export function attach({ card, video, onClose, onNext, onLounge, onQuality, onSu
   const seek = (dt) => { if (!video.duration) return; video.currentTime = Math.max(0, Math.min(video.duration - 0.5, video.currentTime + dt)); flash(dt < 0 ? I.rew : I.fwd); paint(); show(); };
   const toggle = () => { if (video.paused || video.ended) video.play().catch(() => {}); else video.pause(); };
   const cc = () => { const tracks = [...video.textTracks].filter((t) => t.kind === 'subtitles' || t.kind === 'captions'); if (!tracks.length) return; const on = tracks.some((t) => t.mode === 'showing'); tracks.forEach((t, i) => { t.mode = !on && i === 0 ? 'showing' : 'hidden'; }); state(); };
-  const speed = () => { video.playbackRate = SPEEDS[(SPEEDS.indexOf(video.playbackRate) + 1) % SPEEDS.length] || 1; state(); };
+  // Speed: a small menu on the button when the page offers one, else each press steps to the next speed
+  const speed = () => { if (onSpeed?.(SPEEDS, video.playbackRate, (r) => { video.playbackRate = r; state(); })) return; video.playbackRate = SPEEDS[(SPEEDS.indexOf(video.playbackRate) + 1) % SPEEDS.length] || 1; state(); };
   const stopCount = () => { clearInterval(countT); countT = 0; q('.pl-next').hidden = true; card.classList.remove('pl-count'); };
   const act = {
     close: () => { stopCount(); if (isFull()) full(); onClose(); },
@@ -196,6 +197,7 @@ export function attach({ card, video, onClose, onNext, onLounge, onQuality, onSu
     lounge(show) { q('.pl-lounge').hidden = !show; },
     quality(label) { q('.pl-q').textContent = label; }, // what the quality button says
     subs() { state(); }, // subtitles were switched from outside: light the button
+    hold(on) { held = !!on; show(); }, // keep the buttons up while a menu is open on one of them
     // preview pictures for the line (null: none for this video)
     strip(s) {
       strip = s && s.n ? s : null; tipPic.hidden = !strip; tip.classList.toggle('has-pic', !!strip);
