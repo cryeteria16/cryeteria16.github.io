@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en" data-light="night">
+<head>
+<script>/* always the secure address */if(location.protocol==='http:'&&!/^(localhost|127\.|\[::1\])/.test(location.hostname))location.replace('https:'+location.href.slice(5));</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#000000">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script src="/js/icon.js?v=2"></script>
+<title>Ibad Hasan — Photographs</title>
+<script>
+// the right light before anything is drawn (shared with the homepage: localStorage os.light)
+(function () {
+  var m = null;
+  try { m = new URLSearchParams(location.search).get('light') || localStorage.getItem('os.light'); } catch (e) {}
+  if (m !== 'night' && m !== 'day') m = 'night';
+  document.documentElement.setAttribute('data-light', m);
+})();
+</script>
+<link rel="preload" href="fonts/inter.woff2?v=1" as="font" type="font/woff2" crossorigin>
+<link rel="preconnect" href="https://api.ibadhasan.com" crossorigin>
+<link rel="stylesheet" href="css/walk.css?v=1">
+</head>
+<body>
+<div class="wk-stage" id="stage" aria-label="A room with photographs on its wall">
+  <div class="wk-world" id="world"></div>
+</div>
+
+<header class="wk-top">
+  <a class="wk-name" href="/">Ibad Hasan <span>Photographs</span></a>
+  <nav class="wk-nav" aria-label="The room">
+    <button type="button" id="b-round" class="wk-b">Round room</button>
+    <button type="button" id="b-hall" class="wk-b">Hall</button>
+    <i></i>
+    <button type="button" id="b-labels" class="wk-b">Labels</button>
+    <button type="button" id="b-light" class="wk-b">Day</button>
+    <button type="button" id="b-list" class="wk-b">List view</button>
+  </nav>
+</header>
+
+<footer class="wk-foot">
+  <p class="wk-count" id="count" aria-live="polite"></p>
+  <p class="wk-hint" id="hint">Scroll or drag to walk · press a photograph to step up to it</p>
+  <div class="wk-step">
+    <button type="button" id="b-prev" class="wk-arrow" aria-label="The photograph before"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+    <button type="button" id="b-next" class="wk-arrow" aria-label="The next photograph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></button>
+  </div>
+</footer>
+
+<p class="wk-msg" id="msg" hidden></p>
+
+<section class="wk-list" id="list" hidden aria-label="Every photograph">
+  <header><h2>Every photograph</h2><button type="button" id="b-close" class="wk-b">Back to the room</button></header>
+  <div class="wk-grid" id="grid"></div>
+</section>
+
+<script type="module" src="js/walk.js?v=1"></script>
+</body>
+</html>

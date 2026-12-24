@@ -470,16 +470,26 @@ if (!calm && 'IntersectionObserver' in window && document.body.dataset.fx !== 'h
 // browser's own scrolling. Off: Settings › This device › Glide scrolling.
 let glideOff = false; try { glideOff = localStorage.getItem('lair.glide') === '0'; } catch { /* no storage: on */ }
 if (!calm && !glideOff && mouse.matches && document.body.dataset.fx !== 'home') {
-  let to = 0, at = 0, put = 0, raf = 0, last = 0, pads = 0, held = true, heard = 0;
+  let to = 0, at = 0, put = 0, raf = 0, last = 0, pads = 0, held = true, heard = 0, past = 0, gave = 0;
+  // Elastic ends: pushed past its top or bottom, the page gives a little and springs back (the page's own content
+  // moves, played once as a transform; the bars around it stay put).
+  const sheet = document.querySelector('main');
+  const give = (over) => {
+    const now = performance.now(); if (!sheet || !over || now - gave < 420) return; gave = now;
+    const y = -Math.sign(over) * Math.min(30, 9 + Math.abs(over) * 0.07);
+    sheet.animate([{ transform: 'translate3d(0, 0, 0)' }, { transform: `translate3d(0, ${y}px, 0)`, offset: 0.26, easing: 'cubic-bezier(.3, 0, .2, 1)' }, { transform: 'translate3d(0, 0, 0)' }], { duration: 560, easing: 'cubic-bezier(.2, .8, .3, 1)' });
+  };
+  const atEnd = (el, dy) => (dy < 0 ? el.scrollTop <= 0 : el.scrollTop >= el.scrollHeight - el.clientHeight - 1);
   const page = () => document.scrollingElement || root;
-  const stop = () => { cancelAnimationFrame(raf); raf = 0; };
+  const stop = () => { cancelAnimationFrame(raf); raf = 0; past = 0; };
   const step = (t) => {
     const el = page();
-    if (Math.abs(el.scrollTop - put) > 2) { raf = 0; return; } // something else moved the page: let it
+    if (Math.abs(el.scrollTop - put) > 2) { raf = 0; past = 0; return; } // something else moved the page: let it
     at += (to - at) * (1 - Math.exp(-(last ? Math.max(1, Math.min(50, t - last)) : 16) / 115)); last = t;
     if (Math.abs(to - at) < 0.5) at = to;
     el.scrollTop = at; put = at;
     raf = at === to ? 0 : requestAnimationFrame(step);
+    if (!raf && past) { give(past); past = 0; }
   };
   const own = (n) => { // under the pointer: something that scrolls by itself, or a layer over the page
     for (; n && n !== document.body && n !== root; n = n.parentElement) {
@@ -495,6 +505,7 @@ if (!calm && !glideOff && mouse.matches && document.body.dataset.fx !== 'home') 
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
     if (e.deltaMode === 0 && Math.abs(e.deltaY) < 40) { // a touchpad's small steps
       stop(); if (held && ++pads > 3) hold(false);
+      if (Math.abs(e.deltaY) > 3 && !e.defaultPrevented && !document.fullscreenElement && !document.querySelector('.overlay.active') && atEnd(page(), e.deltaY) && page().scrollHeight - page().clientHeight > 2 && !own(e.target)) give(e.deltaY * 6);
       return;
     }
     if (!held) { if (e.deltaMode === 1 || (Math.abs(e.deltaY) >= 60 && gap > 120)) hold(true); return; } // a wheel again: the next notch glides
@@ -505,7 +516,8 @@ if (!calm && !glideOff && mouse.matches && document.body.dataset.fx !== 'home') 
     const max = el.scrollHeight - el.clientHeight; if (max < 2) return;
     if (!raf) { at = el.scrollTop; to = at; put = at; last = 0; }
     const next = Math.max(0, Math.min(max, to + dy));
-    if (next === at && !raf) return; // already at that end
+    if (next === at && !raf) { give(dy); return; } // already at that end: it gives
+    past = to + dy - next; // how far past the end this was asked to go; felt on arriving
     e.preventDefault(); to = next;
     if (!raf) raf = requestAnimationFrame(step);
   };
