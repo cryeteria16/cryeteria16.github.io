@@ -242,3 +242,39 @@ html:root[data-velvet][data-glass] :is(.sheet, .dialog, .card, form) select { ba
   html:root[data-velvet][data-glass] .set-nav button.on { background: none; color: var(--ink); font-weight: 650; }
   html:root[data-velvet][data-glass] .set-nav button.on::after { content: ""; position: absolute; left: 1px; bottom: 3px; width: 18px; height: 2px; border-radius: 1px; background: var(--vv-soft); }
 }
+
+/* ---------- a quieter Home (24 Dec 2026) ----------
+   Icons stand alone, without a bead around them, on Home and in every list. The apps sit straight on the room instead
+   of inside a panel. Panels keep their glass but with a fainter edge and a lighter shadow. */
+html:root:root[data-velvet][data-glass] .tile-icon:not(.ring), html:root:root[data-velvet][data-glass] .app .cal-leaf { border-color: transparent; background: none; box-shadow: none; }
+html:root[data-velvet][data-glass] .app .tile-icon, html:root[data-velvet][data-glass] .app .cal-leaf { width: 48px; height: 40px; }
+html:root[data-velvet][data-glass] .app .tile-icon > :is(svg, .ic) { width: 27px; height: 27px; stroke-width: 1.45; }
+html:root[data-velvet][data-glass] .tile > .tile-icon:not(.ring) { width: auto; height: auto; justify-content: flex-start; }
+html:root[data-velvet][data-glass] .tile > .tile-icon:not(.ring) > :is(svg, .ic) { width: 24px; height: 24px; stroke-width: 1.5; }
+html:root[data-velvet][data-glass] .app .cal-leaf { border-radius: 0; overflow: visible; justify-content: center; }
+html:root[data-velvet][data-glass] .app .cal-leaf b { background: none; color: var(--vv-soft); font-size: 9.5px; line-height: 11px; letter-spacing: .12em; }
+html:root[data-velvet][data-glass] .app .cal-leaf span { flex: none; font: 300 25px/1 var(--ui); letter-spacing: -.02em; }
+/* the apps: no panel around them */
+html:root[data-velvet][data-glass] #view-home .card.apps { background: none; border-color: transparent; box-shadow: none; padding-inline: 0; }
+html:root[data-velvet][data-glass] #view-home .card.apps::before { content: none; }
+html:root[data-velvet][data-glass]:not([data-light="day"]) #view-home .apps :is(.app-name, .app-sub, .apps-more) { text-shadow: 0 1px 10px rgba(0, 0, 0, .8); }
+html:root[data-velvet][data-glass] .app:active { background: var(--q-wash2); }
+@media (hover: hover) { html:root[data-velvet][data-glass] .app:hover { background: var(--q-wash); } }
+html:root[data-velvet][data-glass] .key-hint { border-color: transparent; background: none; box-shadow: none; opacity: .55; }
+/* panels: a fainter edge, a lighter shadow */
+html:root[data-velvet][data-glass] {
+  --rim: linear-gradient(140deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .03) 30%, rgba(255, 255, 255, 0) 55%);
+  --glass-shine: linear-gradient(180deg, rgba(255, 255, 255, .04), rgba(255, 255, 255, 0) 40%);
+  --glass-shadow: 0 14px 34px -14px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+html:root[data-velvet][data-glass][data-light="day"] {
+  --rim: linear-gradient(140deg, #fff, rgba(255, 255, 255, .4) 34%, rgba(17, 17, 20, 0) 60%);
+  --glass-shine: linear-gradient(180deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, 0) 42%);
+  --glass-shadow: 0 12px 30px -14px rgba(17, 17, 20, .2), inset 0 1px 0 #fff;
+}
+html:root[data-velvet][data-glass] :is(.card, .group, .signin-card, .upload-queue, .pc-jobs) { border-color: rgba(255, 255, 255, .055); }
+html:root[data-velvet][data-glass][data-light="day"] :is(.card, .group, .signin-card, .upload-queue, .pc-jobs) { border-color: rgba(17, 17, 20, .06); }
+/* someone is in the Lounge: the Chat icon turns green (the ring went with the bead) */
+html:root:root[data-velvet][data-glass] .app.live .tile-icon:not(.ring) { box-shadow: none; color: #2fd16b; }
+/* list icons (a folder, a song without a cover) stand alone as well */
+html:root[data-velvet][data-glass] .thumb:not(:has(img)):not(.m-made) { border-color: transparent; background: none; box-shadow: none; }
