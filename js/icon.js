@@ -1,5 +1,5 @@
 // The site's icon in the browser tab and on a phone's home screen (Dec 2026): the owner's own picture if the owner uploaded one
-// in Settings › Website, else the standard IH icon in /icons. Loaded in the <head> of every page (not pdf.html, a made
+// in Settings › Website, else the standard icon in /icons (the owner's mark). Loaded in the <head> of every page (not pdf.html, a made
 // file). The last answer is remembered (localStorage os.icon) so it shows at once; the helper is asked once per visit.
 (function () {
   var EDGE = 'https://api.ibadhasan.com', KEY = 'os.icon';

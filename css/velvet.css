@@ -308,3 +308,24 @@ html:root:root[data-velvet][data-glass] #view-home .widget button:not([class]) {
   html:root:root:root[data-velvet][data-glass] .cal-day { border-radius: 16px; }
   html:root:root:root[data-velvet][data-glass] .vc-main { border-radius: 9px; }
 }
+
+/* ---- a warm day ----
+   Day in Horizon is a gallery in daylight: warm white walls, ink a soft black, panels a calmer white so the room's lines
+   (now a faint warm grey, set in js/glass.js) do not run through the words. Night is untouched. */
+html:root:root[data-velvet][data-light="day"] {
+  --hz-bg: #f2efe8; --face: #f2efe8; --paper: #fffefb; --ink: #1b1915; --soft: #6c665c; --line: #ded9cf; --field: #b9b2a6;
+  --title: linear-gradient(#f2efe8, #f2efe8); --bar: linear-gradient(#f2efe8, #f2efe8); --tray: linear-gradient(#f2efe8, #f2efe8); --trayedge: #ded9cf;
+  --titletext: #1b1915; --headink: #1b1915; --tipink: #1b1915; --hover: #ebe6dc; --taskon: linear-gradient(#e6e1d6, #e6e1d6);
+  --winedge: #cfc9bd; --btnedge: #b9b2a6; --tbedge: #b9b2a6; --tipedge: #b9b2a6; --hz-edge: rgba(40, 32, 20, .16);
+  --well: rgba(40, 32, 20, .06); --rule: rgba(40, 32, 20, .1); --blue: #4f4a42; --blue-bg: rgba(40, 32, 20, .06);
+}
+html:root:root:root[data-velvet][data-glass][data-light="day"] {
+  --flat: rgba(255, 254, 251, .76); --hair: rgba(40, 32, 20, .1); --hair2: rgba(40, 32, 20, .26);
+  --glass: rgba(255, 254, 251, .9); --glass-sheet: rgba(252, 250, 246, .985); --glass-bar: rgba(255, 254, 251, .82);
+  --solid-on: #1b1915; --q-wash: rgba(40, 32, 20, .06); --q-wash2: rgba(40, 32, 20, .12); --q-ink: rgba(27, 25, 21, .72);
+}
+html:root[data-velvet][data-glass][data-light="day"] .overlay { background: radial-gradient(120% 120% at 50% 50%, rgba(40, 32, 20, .16), rgba(40, 32, 20, .36)); }
+/* the owner's mark above the name on the sign-in box */
+html:root[data-velvet] .signin-head { flex-direction: column; align-items: flex-start; gap: 4px; }
+html:root[data-velvet] .signin-mark { display: block; width: 104px; height: 86px; border: 0; border-radius: 0; background: var(--ink); -webkit-mask: url(/img/mark.png?v=1) left center / contain no-repeat; mask: url(/img/mark.png?v=1) left center / contain no-repeat; }
+html:root[data-velvet] .signin-mark::after { content: none; }

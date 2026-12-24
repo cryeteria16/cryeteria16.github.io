@@ -487,3 +487,10 @@
   :where(:root[data-glass] body *) { scrollbar-width: thin; }
   :where(:root[data-glass] body *:hover) { scrollbar-color: var(--sb) transparent; }
 }
+
+/* ---- the page steps back while a sheet or a dialog is open (js/glass.js, part 11) ---- */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-glass] main { transition: transform .5s cubic-bezier(.22, .9, .3, 1); }
+  :root[data-glass].gl-back main { transform: scale(.955); }
+}
+@media print { :root[data-glass].gl-back main { transform: none; } }

@@ -268,9 +268,9 @@ $('btn-save-profile').addEventListener('click', (e) => !notLoaded() && merge('pr
 async function drawIcon() {
   let url = '';
   try { const site = await (await fetch(`${EDGE}/public/site`, { cache: 'no-store' })).json(); url = site.profile?.iconUrl ? EDGE + site.profile.iconUrl : ''; } catch { return; }
-  $('icon-preview').src = url || '/icons/apple-touch-icon.png';
+  $('icon-preview').src = url || '/icons/apple-touch-icon.png?v=2';
   $('icon-name').textContent = url ? 'Your own icon' : 'Standard icon';
-  $('icon-note').textContent = url ? 'From your picture' : 'The IH icon';
+  $('icon-note').textContent = url ? 'From your picture' : 'Your mark';
   $('btn-icon-reset').hidden = !url;
   window.siteIcon?.(url);
   if (url) shrinkIcon(url);

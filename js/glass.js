@@ -48,7 +48,7 @@ const SQ = Math.sqrt(R);
 const night = () => root.getAttribute('data-light') !== 'day';
 // Velvet (The Lair, Settings, Phone backup): the same room in a quiet grey with a breath of purple, fainter
 const velvet = () => document.documentElement.hasAttribute('data-velvet');
-const tone = () => velvet() ? (night() ? { rgb: '150,140,190', a: [0.34, 0.62, 0.24] } : { rgb: '70,62,110', a: [0.24, 0.5, 0.2] }) : night() ? { rgb: '64,176,240', a: [0.5, 0.95, 0.36] } : { rgb: '27,86,166', a: [0.3, 0.62, 0.24] };
+const tone = () => velvet() ? (night() ? { rgb: '150,140,190', a: [0.34, 0.62, 0.24] } : { rgb: '122,112,96', a: [0.12, 0.3, 0.1] }) : night() ? { rgb: '64,176,240', a: [0.5, 0.95, 0.36] } : { rgb: '27,86,166', a: [0.3, 0.62, 0.24] };
 const DIM = homeDesk ? 1 : 0.72;
 let vx = 0;
 function stops() { const t = hy / H; return [[0, 0], [Math.max(0, t - 0.05), 1], [Math.min(1, t + 0.03), 1], [1, 2]]; }
@@ -534,4 +534,21 @@ if (mouse.matches) {
   const show = () => { if (!t) root.classList.add('sb-on'); clearTimeout(t); t = setTimeout(() => { t = 0; root.classList.remove('sb-on'); }, 900); };
   addEventListener('scroll', show, { passive: true });
   addEventListener('mousemove', (e) => { if (e.clientX > innerWidth - 22) show(); }, { passive: true });
+}
+
+// 11. The page steps back while a sheet or a dialog is open: main shrinks a little around the middle of the screen and
+//     comes back when it closes. Full-screen layers (a photo, Now Playing) cover the page, so they are left out.
+{
+  const page = document.querySelector('main');
+  const laid = [...document.querySelectorAll('body > .overlay:not(.lightbox):not(#now-playing)')];
+  if (page && laid.length && !calm) {
+    const see = () => {
+      const on = laid.some((o) => o.classList.contains('active'));
+      if (on === root.classList.contains('gl-back')) return;
+      if (on) page.style.transformOrigin = `50% ${Math.round(innerHeight / 2 - page.getBoundingClientRect().top)}px`;
+      root.classList.toggle('gl-back', on);
+    };
+    const watch = new MutationObserver(see);
+    for (const o of laid) watch.observe(o, { attributes: true, attributeFilter: ['class'] });
+  }
 }

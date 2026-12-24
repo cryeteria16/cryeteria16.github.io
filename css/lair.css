@@ -3320,3 +3320,7 @@ html:root[data-velvet] .m-sorting > .q-row.m-drag { outline: 0; background: #242
 :root[data-light="day"] .popm:not(.popm-in) .popm-i:active { background: rgba(17, 17, 20, .1); }
 @media (hover: hover) { :root[data-light="day"] .popm:not(.popm-in) .popm-i:hover { background: rgba(17, 17, 20, .06); } }
 @media (prefers-reduced-motion: reduce) { .popm { transition: none; transform: none; } }
+
+/* the owner's mark on the log-on box: his calligraphy (img/mark.png), given its colour here */
+.signin-mark svg { display: none; }
+.signin-mark::after { content: ""; width: 36px; height: 31px; background: currentColor; -webkit-mask: url(/img/mark.png?v=1) center / contain no-repeat; mask: url(/img/mark.png?v=1) center / contain no-repeat; }
