@@ -3034,3 +3034,64 @@ body.person #tile-vault { grid-column: 1 / -1; }
 
 /* Study dates in the Calendar */
 .r-flag.teal { background: var(--teal-bg); color: var(--teal); }
+
+/* ---- Music: a playlist's picture, the top of an album or playlist, and how the page arrives (24 Dec 2026) ---- */
+/* four covers as one square */
+.m-four { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.album-cover .m-four { inset: 4px; }
+.m-four .m-art, .album-cover .m-four .m-art { position: static; inset: auto; width: 100%; height: 100%; }
+#view-music .album-cover.m-autocover { color: var(--rose); }
+.album.m-pl .album-count { display: flex; align-items: center; min-width: 0; }
+.album.m-pl .album-count > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.album.m-pl .album-count:not(:has(> span)) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the top of an album or a playlist */
+.m-hero { display: flex; align-items: flex-end; gap: 14px; margin: 0 0 14px; }
+.m-hero-pic { position: relative; flex: 0 0 auto; width: 116px; padding: 0; border: 0; background: none; display: block; color: inherit; font: inherit; }
+button.m-hero-pic { cursor: pointer; }
+button.m-hero-pic:active { filter: brightness(.92); }
+.m-hero-pic .album-cover .ic { width: 40px; height: 40px; }
+.m-hero-edit { position: absolute; right: 7px; bottom: 7px; width: 24px; height: 22px; display: grid; place-items: center; background: var(--paper); border: 1px solid var(--field); color: var(--ink); }
+.m-hero-edit .ic { width: 14px; height: 14px; }
+.m-hero-text { min-width: 0; display: flex; flex-direction: column; gap: 4px; padding-bottom: 3px; }
+.m-hero-name { font-size: 19px; line-height: 1.2; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.m-hero-meta { font-size: 13px; color: var(--soft); }
+@media (min-width: 760px) { .m-hero-pic { width: 168px; } .m-hero-name { font-size: 24px; } .m-hero { gap: 18px; } }
+/* a song that was asked for and is not sounding yet: the small player's line runs, its row breathes */
+.pb-line { overflow: hidden; }
+.player-bar.m-wait .pb-line span { width: 28% !important; animation: m-run 1.15s linear infinite; }
+@keyframes m-run { from { transform: translate3d(-110%, 0, 0); } to { transform: translate3d(370%, 0, 0); } }
+.m-list .item.waiting .thumb { animation: m-breathe .8s ease-in-out infinite alternate; }
+@keyframes m-breathe { from { opacity: .4; } to { opacity: 1; } }
+/* a long list: rows far down are only laid out when they come near the screen */
+.m-list > .item:nth-child(n+41) { content-visibility: auto; contain-intrinsic-size: auto 57px; }
+/* the page's shape while the list is on its way: Horizon only, Classic says Loading */
+.m-sk { display: none; }
+:root[data-glass] .m-sk-word { display: none; }
+:root[data-glass] .m-sk { display: grid; gap: 8px; }
+:root[data-glass] .m-sk > i { display: flex; align-items: center; gap: 12px; height: 58px; padding: 0 10px; border-radius: 14px; background: rgba(140, 140, 150, .13); animation: vsk 1.4s ease-in-out infinite alternate; }
+:root[data-glass] .m-sk > i:nth-child(2n) { animation-delay: .2s; }
+:root[data-glass] .m-sk > i > b { flex: none; width: 40px; height: 40px; border-radius: 10px; background: rgba(140, 140, 150, .16); }
+:root[data-glass] .m-sk > i > u { height: 9px; width: 46%; border-radius: 5px; background: rgba(140, 140, 150, .16); }
+:root[data-glass] .m-sk > i:nth-child(3n) > u { width: 30%; }
+:root[data-glass] .m-sk.m-sk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+:root[data-glass] .m-sk.m-sk-grid > i { height: auto; aspect-ratio: 1; }
+@media (min-width: 620px) { :root[data-glass] .m-sk.m-sk-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }
+/* Horizon: bigger, rounder, the picture lifted off the page; rows and tiles arrive one after another; covers fade in */
+:root[data-glass] .m-four { inset: 0; border-radius: 14px; overflow: hidden; }
+:root[data-glass] .m-four .m-art { border-radius: 0; }
+:root[data-glass] .m-hero { gap: 16px; margin-bottom: 18px; }
+:root[data-glass] .m-hero-pic { width: 138px; border-radius: 16px; }
+:root[data-glass] .m-hero-pic .album-cover { box-shadow: 0 16px 36px rgba(0, 0, 0, .42); }
+:root[data-glass] .m-hero-name { font-size: 25px; font-weight: 650; letter-spacing: -.015em; line-height: 1.12; }
+:root[data-glass] .m-hero-edit { right: 8px; bottom: 8px; width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .58); color: #fff; }
+:root[data-glass] .m-hero-edit .ic { width: 15px; height: 15px; }
+@media (min-width: 760px) { :root[data-glass] .m-hero-pic { width: 216px; } :root[data-glass] .m-hero-name { font-size: 40px; } :root[data-glass] .m-hero { gap: 26px; margin-bottom: 24px; } }
+:root[data-glass] #music-body .m-art { opacity: 0; transition: opacity .34s ease; }
+:root[data-glass] #music-body .m-art.ld { opacity: 1; }
+:root[data-glass] #music-body .m-in { animation: m-in .46s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(var(--i, 0) * 32ms + var(--m-t0, 0ms)); }
+@keyframes m-in { from { opacity: 0; transform: translate3d(0, 12px, 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .player-bar.m-wait .pb-line span, .m-list .item.waiting .thumb, .m-sk > i { animation: none !important; }
+  :root[data-glass] #music-body .m-art { transition: none; }
+  :root[data-glass] #music-body .m-in { animation: none; }
+}

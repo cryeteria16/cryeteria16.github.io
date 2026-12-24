@@ -16,7 +16,7 @@
 <title>The Lair</title>
 <script src="/js/light.js?v=31"></script>
 <script src="/js/xp.js?v=1"></script>
-<link rel="stylesheet" href="/css/lair.css?v=120">
+<link rel="stylesheet" href="/css/lair.css?v=121">
 </head>
 <body class="auth-pending signed-out">
 <!-- 15 Dec 2026 (a smooth opening): a remembered sign-in lays The Lair out, still invisible, before its script runs, so the dock does not grow and nothing jumps when it appears -->
@@ -674,6 +674,7 @@
       <button class="btn" id="music-status-stop">Stop</button>
     </div>
     <div id="music-body"></div>
+    <input type="file" id="music-cover" accept="image/*" hidden>
     <input type="file" id="music-input" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus" multiple hidden>
   </section>
 </main>
@@ -802,6 +803,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=143"></script>
+<script type="module" src="/js/lair.js?v=144"></script>
 </body>
 </html>

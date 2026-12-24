@@ -27,12 +27,17 @@ const dl = { queue: [], active: false, done: 0, failed: 0, total: 0, stop: false
 // ---------- small helpers ----------
 const fmtDur = (s) => { s = Math.max(0, Math.round(s || 0)); const m = Math.floor(s / 60); return `${m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` : m}:${String(s % 60).padStart(2, '0')}`; };
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const byText = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+const sorter = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }); // one made once: asking each time made sorting 700 songs the slowest part of drawing the page
+const byText = (a, b) => sorter.compare(a, b);
 const artistOf = (t) => t.artist || 'Unknown artist';
 const albumKey = (t) => `${(t.aa || t.artist || '').toLowerCase()}|${(t.album || '').toLowerCase()}`;
 // a cover kept on this phone is shown from the phone; otherwise it comes from the PC, when the PC is on
 const kept = new Map(); // cover key -> local address
-const coverUrl = (t) => (!t || !t.art ? '' : kept.get(t.art) || (S.pcOn ? `${L.PC}/api/music/cover?k=${t.art}&t=${encodeURIComponent(S.pass)}` : ''));
+const coverUrl = (t) => (!t || !t.art ? '' : kept.get(t.art) || (S.pcOn !== false && S.pass ? `${L.PC}/api/music/cover?k=${t.art}&t=${encodeURIComponent(S.pass)}` : ''));
+// The pass is remembered on the device, so covers the device already holds show at once, before the PC has answered.
+// Only while it has a good hour left: a link the PC refuses counts toward its lock-out. Songs still wait for a new one.
+const PASS_KEY = 'lair.music.pass';
+const passGood = (p) => { try { return JSON.parse(atob(p.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp * 1000 - Date.now() > 3600_000; } catch { return false; } };
 async function keepCover(cache, key) {
   if (kept.has(key)) return;
   const r = await cache.match(KEY.cover(key));
@@ -48,10 +53,19 @@ function keepUp() { // queue anything missing from kept playlists (only when the
   const keep = keptLists(); if (!keep.size) return;
   const live = new Set(S.lists.map((l) => l.id));
   const gone = [...keep].filter((id) => !live.has(id)); if (gone.length) { gone.forEach((id) => keep.delete(id)); setKept(keep); }
+  keepListArt(keep).catch(() => {});
   const want = S.lists.filter((l) => keep.has(l.id)).flatMap((l) => l.tracks).filter((id) => S.byId.has(id) && !S.saved.has(id));
   if (want.length) saveTracks([...new Set(want)]);
 }
 const store = async () => caches.open(CACHE);
+async function keepListArt(keep) { // a kept playlist's own picture is saved with its songs
+  const want = S.lists.filter((l) => keep.has(l.id) && l.art && !kept.has(l.art)).map((l) => l.art); if (!want.length) return;
+  const cache = await store();
+  for (const k of want) {
+    if (!(await cache.match(KEY.cover(k)))) { const c = await L.fetchWithAuth(`${L.PC}/api/music/cover?k=${k}`).catch(() => null); if (c && c.ok) await cache.put(KEY.cover(k), c); }
+    await keepCover(cache, k).catch(() => {});
+  }
+}
 
 // ---------- how often each song was played ----------
 // A play counts once a good part of the song was heard. The owner's counts live on the PC, so every
@@ -130,7 +144,7 @@ function apply(data) {
   if (L.lookOnly) S.plays = readStore(MINE, {});
   else if (data.plays && typeof data.plays === 'object') S.plays = data.plays;
   S.scanning = data.scanning || null;
-  if (data.pass) { S.pass = data.pass; S.passAt = Date.now(); S.listsAt = Date.now(); } // only the PC's own answer carries a pass
+  if (data.pass) { S.pass = data.pass; S.passAt = Date.now(); S.listsAt = Date.now(); try { localStorage.setItem(PASS_KEY, data.pass); } catch {} } // only the PC's own answer carries a pass
   S.loaded = true;
 }
 async function readSaved() {
@@ -151,16 +165,17 @@ async function recall() {
   try { const r = await (await store()).match(KEY.lib); return r ? await r.json() : null; } catch { return null; }
 }
 
-let loading = null; let pollTimer = null;
+let loading = null; let pollTimer = null; let savedReady = Promise.resolve(); let savedKnown = true; let drewBlind = false;
 function load(fresh = false) {
   if (loading) return loading;
   loading = (async () => {
     try {
       const data = await L.api(`/api/music/library${fresh ? '?fresh=1' : ''}`);
+      await savedReady; // what is on this phone is known before anything is queued for saving
       apply(data); S.pcOn = true; S.problem = '';
       remember(data); keepUp(); sendPlays(); setTimeout(autoCovers, 4000);
       clearTimeout(pollTimer);
-      if (data.scanning && visible()) pollTimer = setTimeout(() => load(), 3000);
+      if ((data.scanning || data.looking) && visible()) pollTimer = setTimeout(() => load(), data.scanning ? 3000 : 2000); // it answered with what it knew and is still looking
     } catch (e) {
       S.pcOn = false; S.problem = e.offline ? '' : e.message;
       if (!S.loaded) { const old = await recall(); if (old) apply(old); else S.loaded = true; }
@@ -211,6 +226,29 @@ async function showShelf(albums) {
 }
 // a phone turned on its side on Albums: the shelf takes the whole screen, and goes back when it is upright again
 function turnShelf() { shelf?.turned(visible() && S.seg === 'albums' && !S.detail && !S.pick && !document.querySelector('.overlay.active')); }
+// A playlist's picture: the one the owner chose; without one, the covers of its first songs (four as a square of
+// squares, fewer as one picture), else the list icon.
+function listArt(l, cls) {
+  const img = (u) => `<img class="m-art" src="${L.esc(u)}" alt="" loading="lazy" decoding="async">`;
+  let pics = []; const own = l.art ? coverUrl(l) : '';
+  if (own) pics = [own];
+  else {
+    const seen = new Set();
+    for (const id of l.tracks) { const t = S.byId.get(id); if (!t || !t.art || seen.has(t.art)) continue; const u = coverUrl(t); if (!u) continue; seen.add(t.art); pics.push(u); if (pics.length === 4) break; }
+    if (pics.length < 4) pics = pics.slice(0, 1);
+  }
+  return `<span class="${cls}">${pics.length === 4 ? `<span class="m-four">${pics.map(img).join('')}</span>` : pics.length ? img(pics[0]) : ''}${L.icon('list')}</span>`;
+}
+// The top of an album or a playlist: its picture, its name, how much is in it. The owner taps a playlist's picture to change it.
+function hero(d, list, items) {
+  const mins = Math.round(items.reduce((n, t) => n + (t.dur || 0), 0) / 60);
+  const long = mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : mins ? `${mins} min` : '';
+  const pic = list ? listArt(list, 'album-cover') : d.type === 'album' ? art(items.find((t) => t.art) || items[0], 'album-cover') : `<span class="album-cover m-autocover">${L.icon(d.key === 'top' ? 'star' : 'repeat')}</span>`;
+  const can = list && canEditLists();
+  return `<div class="m-hero">${can ? `<button class="m-hero-pic" data-act="cover" aria-label="${list.art ? 'Change' : 'Choose'} the cover picture" title="${list.art ? 'Change' : 'Choose'} the cover picture">${pic}<span class="m-hero-edit">${L.icon('image')}</span></button>` : `<span class="m-hero-pic">${pic}</span>`}<div class="m-hero-text"><strong class="m-hero-name">${L.esc(list ? list.name : d.title)}</strong><span class="m-hero-meta">${L.esc([d.type === 'album' ? d.artist : '', plural(items.length, 'song'), long].filter(Boolean).join(' · '))}</span></div></div>`;
+}
+// The page's shape while the list is on its way (Horizon; Classic says Loading)
+const skeleton = () => { const grid = S.seg === 'albums' || S.seg === 'lists'; return `<div class="m-sk${grid ? ' m-sk-grid' : ''}" aria-hidden="true">${(grid ? '<i></i>' : '<i><b></b><u></u></i>').repeat(grid ? 6 : 9)}</div><p class="ph-empty m-sk-word">Loading…</p>`; };
 function art(t, cls = 'thumb') {
   const url = coverUrl(t);
   return `<span class="${cls}">${url ? `<img class="m-art" src="${L.esc(url)}" alt="" loading="lazy" decoding="async">` : ''}${L.icon('music')}</span>`;
@@ -241,11 +279,15 @@ function row(t, i) {
     <button class="item-more" data-more="${L.esc(t.id)}" aria-label="More for ${L.esc(t.title)}">${L.icon('more')}</button>
   </div>`;
 }
+const FIRST = 40; let quick = false; let later = null; let laterRun = 0;
 function rows(items) {
   S.shown = items.map((t) => t.id);
   if (!items.length) return '';
   const part = items.slice(0, S.limit);
-  return `<div class="drive list m-list">${part.map(row).join('')}</div>${items.length > part.length ? `<button class="btn btn-block m-more" data-act="more">Show ${Math.min(PAGE, items.length - part.length)} more</button>` : ''}`;
+  // A list that has just been opened draws its first rows now and the rest a moment later (300 rows in one go held a
+  // phone up for half a second); a repaint of a list already on screen draws all of it, so the page keeps its place.
+  later = quick && part.length > FIRST ? part.slice(FIRST).map((t, i) => row(t, i + FIRST)) : null;
+  return `<div class="drive list m-list">${(later ? part.slice(0, FIRST) : part).map(row).join('')}</div>${items.length > part.length ? `<button class="btn btn-block m-more" data-act="more">Show ${Math.min(PAGE, items.length - part.length)} more</button>` : ''}`;
 }
 function actions(items, extra = '') {
   if (!items.length) return extra ? `<div class="m-actions">${extra}</div>` : '';
@@ -304,12 +346,49 @@ async function autoCovers() {
   try { localStorage.setItem('lair.music.cv', JSON.stringify(tried)); } catch { /* full */ }
   if (got) { render(); paintNow(); }
 }
+// How the page arrives (Horizon): rows and tiles come in one after another when a section, an album or a playlist is
+// first shown, never on a repaint of the same thing, and a repaint in the middle carries on from the same moment.
+// Covers fade in as they load; one the browser already holds is there at once.
+let freshKey = ''; let freshAt = 0;
+function isFresh() { // has what the page shows changed (a section, an album, a playlist, the list arriving)?
+  const d = S.detail; const key = `${S.loaded}|${d ? `${d.type}:${d.id || d.key}` : S.seg}`;
+  if (key === freshKey) return false;
+  freshKey = key; freshAt = performance.now(); return true;
+}
+function fillLater() { // the rest of a long list, once the first rows are on screen
+  const list = L.$('music-body').querySelector('.m-list'); const rest = later; later = null;
+  if (!rest || !list) return;
+  const run = ++laterRun;
+  const step = () => { // a helping at a time, a frame apart, so a tap in between is still answered
+    if (run !== laterRun || !list.isConnected) return;
+    list.insertAdjacentHTML('beforeend', rest.splice(0, 65).join(''));
+    if (rest.length) requestAnimationFrame(() => setTimeout(step, 0)); else markPlaying();
+  };
+  requestAnimationFrame(() => setTimeout(step, 30));
+}
+const calm = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+function arrive() {
+  const body = L.$('music-body');
+  if (!document.documentElement.hasAttribute('data-glass')) return;
+  const gone = performance.now() - freshAt;
+  if (S.loaded && gone < 700 && !calm()) {
+    body.style.setProperty('--m-t0', `${-Math.round(gone)}ms`);
+    let i = 0;
+    for (const el of body.querySelectorAll('.m-hero, .m-actions, .m-list > .item, .albums > *')) { if (i >= 16) break; el.classList.add('m-in'); el.style.setProperty('--i', i++); }
+  }
+  for (const img of body.querySelectorAll('img.m-art')) if (img.complete && img.naturalWidth) img.classList.add('ld');
+}
 function render() {
   if (!L || !visible()) return;
+  quick = isFresh() && !S.pick && window.scrollY < 300; later = null; laterRun++;
+  if (S.loaded && !savedKnown) drewBlind = true; // drawn before it was known which songs are on this phone
+  draw(); arrive(); paintWait(); fillLater();
+}
+function draw() {
   const $ = L.$; const d = S.detail;
   const list = d && d.type === 'list' ? S.lists.find((x) => x.id === d.id) : null;
-  if (d && d.type === 'list' && !list) { S.detail = null; return render(); }
-  $('music-title').textContent = d ? (list ? list.name : d.title) : 'Music';
+  if (d && d.type === 'list' && !list) { S.detail = null; return draw(); }
+  $('music-title').textContent = d ? (d.type === 'album' ? 'Album' : 'Playlist') : 'Music'; // the name itself is beside the picture
   $('music-seg').hidden = !!d;
   $('music-menu').hidden = !list || !!L.lookOnly;
   $('music-add').hidden = !!d || !!L.lookOnly;
@@ -322,7 +401,7 @@ function render() {
   $('music-link').hidden = !!d || S.seg === 'explore' || !L.getSong;
   $('music-link').disabled = S.pcOn === false;
   if (!d && S.seg === 'explore') return showExplore(body, sub);
-  if (!S.loaded) { sub.textContent = ''; body.innerHTML = '<p class="ph-empty">Loading…</p>'; return; }
+  if (!S.loaded) { sub.textContent = ''; if (!body.querySelector('.m-sk')) body.innerHTML = skeleton(); return; }
   const asleep = S.pcOn === false;
   const note = asleep ? `<div class="card notice m-note"><span class="tile-icon violet">${L.icon('moon')}</span><div class="notice-text"><strong>Your PC is asleep</strong><span>${S.saved.size ? 'Songs saved on this phone still play.' : 'Songs come back when it is on.'}</span></div><button class="btn" data-act="retry">Try again</button></div>` : '';
   const reading = S.scanning ? ` · reading new songs (${S.scanning.done} of ${S.scanning.total})` : '';
@@ -338,9 +417,9 @@ function render() {
 
   if (d) {
     const items = listFor();
-    sub.textContent = d.type === 'album' ? `${d.artist} · ${plural(items.length, 'song')}` : plural(items.length, 'song');
+    sub.textContent = '';
     if (d.type === 'auto' && !items.length) { body.innerHTML = note + empty('music', 'rose', 'Nothing here yet', 'Songs show up here once you have played them.'); return; }
-    body.innerHTML = note + (items.length ? actions(items) + rows(items) : empty('list', 'blue', 'Nothing here yet', d.type === 'list' && canEditLists() ? 'Pick songs from your library to put in it.' : 'Open Songs, tap ⋯ next to a song and choose Add to playlist.', d.type === 'list' && canEditLists() ? `<button class="btn btn-primary" data-act="add-songs">${L.icon('plus')}Add songs</button>` : ''));
+    body.innerHTML = note + hero(d, list, items) + (items.length ? actions(items) + rows(items) : empty('list', 'blue', 'Nothing here yet', d.type === 'list' && canEditLists() ? 'Pick songs from your library to put in it.' : 'Open Songs, tap ⋯ next to a song and choose Add to playlist.', d.type === 'list' && canEditLists() ? `<button class="btn btn-primary" data-act="add-songs">${L.icon('plus')}Add songs</button>` : ''));
     return;
   }
   if (S.seg === 'songs' || S.seg === 'saved') {
@@ -376,12 +455,11 @@ function render() {
   const lists = [...S.lists].sort((a, b) => byText(a.name, b.name)); const keep = keptLists();
   const played = pending.length > 0 || S.tracks.some((t) => S.plays[t.id]);
   body.innerHTML = note + (L.lookOnly ? '' : `<div class="m-actions"><button class="btn btn-primary" data-act="new-list"${asleep ? ' disabled' : ''}>${L.icon('plus')}New playlist</button><button class="btn" data-act="import"${asleep ? ' disabled' : ''}>${L.icon('upload')}Import</button></div>`)
-    + (played ? `<div class="drive list m-list m-auto">${['recent', 'top'].map((k) => `<div class="item"><button class="item-main" data-auto="${k}"><span class="thumb m-listicon m-autoicon">${L.icon(k === 'top' ? 'star' : 'repeat')}</span><span class="item-text"><span class="item-name">${AUTO[k]}</span><span class="item-meta">${k === 'top' ? 'The songs you play the most, with how many times' : 'What you listened to last'}</span></span></button><span class="item-more">${L.icon('chev')}</span></div>`).join('')}</div>` : '')
-    + (lists.length ? `<div class="drive list m-list">${lists.map((l) => {
+    + (played || lists.length ? `<div class="albums m-lists">${played ? ['recent', 'top'].map((k) => `<button class="album m-pl" data-auto="${k}"><span class="album-cover m-autocover">${L.icon(k === 'top' ? 'star' : 'repeat')}</span><span class="album-name">${AUTO[k]}</span><span class="album-count">${k === 'top' ? 'The songs you play the most' : 'What you listened to last'}</span></button>`).join('') : ''}${lists.map((l) => {
       const have = l.tracks.filter((id) => S.byId.has(id)); const saved = have.filter((id) => S.saved.has(id)).length;
       const isKept = keep.has(l.id);
-      return `<div class="item"><button class="item-main" data-list="${L.esc(l.id)}"><span class="thumb m-listicon">${L.icon('list')}</span><span class="item-text"><span class="item-name">${L.esc(l.name)}</span><span class="item-meta">${isKept ? `<span class="m-saved" title="Kept on this phone">${L.icon('check')}</span>` : ''}${plural(have.length, 'song')}${isKept ? ' · kept on this phone' : saved ? ` · ${saved} on this phone` : ''}</span></span></button><span class="item-more">${L.icon('chev')}</span></div>`;
-    }).join('')}</div>` : played ? '' : empty('list', 'blue', 'No playlists yet', 'Make one, then add songs to it from Songs.'));
+      return `<button class="album m-pl" data-list="${L.esc(l.id)}">${listArt(l, 'album-cover')}<span class="album-name">${L.esc(l.name)}</span><span class="album-count">${isKept ? `<span class="m-saved" title="Kept on this phone">${L.icon('check')}</span>` : ''}<span>${plural(have.length, 'song')}${isKept ? ' · kept on this phone' : saved ? ` · ${saved} on this phone` : ''}</span></span></button>`;
+    }).join('')}</div>` : empty('list', 'blue', 'No playlists yet', 'Make one, then add songs to it from Songs.'));
 }
 
 // ---------- where the music was (Dec 2026: a Resume music button on Home) ----------
@@ -624,6 +702,15 @@ function paintNow() {
   if ('mediaSession' in navigator) navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
   paintTime();
 }
+// A song that was asked for and is not sounding yet (fetching from the PC, or caught up with the line)
+function paintWait() {
+  if (!L) return;
+  const wait = !!current() && wantPlay && audio.readyState < 3 && !audio.error;
+  L.$('player-bar').classList.toggle('m-wait', wait);
+  L.$('np-art').closest('.np')?.classList.toggle('m-wait', wait);
+  document.querySelectorAll('#music-body .item.playing, #music-body .item.waiting').forEach((el) => el.classList.toggle('waiting', wait && el.classList.contains('playing')));
+}
+for (const ev of ['loadstart', 'waiting', 'stalled', 'canplay', 'playing', 'pause', 'seeked', 'error', 'emptied']) audio.addEventListener(ev, paintWait);
 let seeking = false;
 function paintTime() {
   if (!L) return;
@@ -642,6 +729,7 @@ function markPlaying() {
   document.querySelectorAll('#music-body .item.playing').forEach((el) => el.classList.remove('playing'));
   const i = S.shown.indexOf(id);
   if (i >= 0) document.querySelector(`#music-body [data-play="${i}"]`)?.closest('.item')?.classList.add('playing');
+  paintWait();
 }
 // A moving cover (19 Dec 2026): the owner's own short clip beside an album's songs (cover.mp4) plays over the picture,
 // silent and looping, only while Now Playing is open and the song is playing; it is not loaded before that.
@@ -743,6 +831,7 @@ async function unsave(ids) {
   for (const id of ids) { await cache.delete(KEY.track(id)).catch(() => {}); S.saved.delete(id); }
   // covers no saved song uses any more
   const used = new Set(S.tracks.filter((t) => S.saved.has(t.id) && t.art).map((t) => t.art));
+  { const keep = keptLists(); for (const l of S.lists) if (l.art && keep.has(l.id)) used.add(l.art); }
   for (const r of await cache.keys()) { const p = new URL(r.url).pathname; const k = p.split('/').pop(); if (p.startsWith('/_music/cover/') && !used.has(k)) { await cache.delete(r).catch(() => {}); if (kept.has(k)) { URL.revokeObjectURL(kept.get(k)); kept.delete(k); } } }
   render(); paintNow();
 }
@@ -750,8 +839,34 @@ async function unsave(ids) {
 // ---------- playlists ----------
 async function listCall(method, path, body) {
   const data = await L.api(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
-  if (Array.isArray(data.lists)) { S.lists = data.lists; S.listsAt = Date.now(); remember({ tracks: S.tracks, lists: S.lists }); }
+  takeLists(data);
   return data;
+}
+function takeLists(data) { if (Array.isArray(data.lists)) { S.lists = data.lists; S.listsAt = Date.now(); remember({ tracks: S.tracks, lists: S.lists }); } }
+// A playlist's cover picture (24 Dec 2026): any picture from this device, shrunk here, kept on the PC as a small square
+// and shown on every device. Without one the playlist wears its first songs' covers.
+let coverFor = '';
+function chooseCover(list) {
+  if (S.pcOn === false) return L.showToast('Your PC needs to be on to change playlists.', 'error');
+  coverFor = list.id; L.$('music-cover').click();
+}
+async function sendCover(file) {
+  const id = coverFor; coverFor = ''; if (!file || !id) return;
+  try {
+    const picture = await shrinkCover(file);
+    takeLists(await L.api(`/api/music/lists/${id}/cover`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: picture }));
+    render(); keepUp(); L.showToast('Cover changed', 'success');
+  } catch (e) { L.showToast(e.offline ? 'Your PC needs to be on to change playlists.' : e.message, 'error'); }
+}
+async function dropCover(list) {
+  try { await listCall('DELETE', `/api/music/lists/${list.id}/cover`); render(); L.showToast('Back to its songs\' covers'); } catch (e) { pcNeeded(e); }
+}
+function coverMenu(list) {
+  if (!list.art) return chooseCover(list);
+  L.actionSheet('Cover picture', [
+    { label: 'Choose another picture', icon: 'image', run: () => chooseCover(list) },
+    { label: 'Remove the picture', icon: 'x', run: () => dropCover(list) },
+  ]);
 }
 // A playlist is changed from the PC's latest copy, read again when this device's is over a minute old (Dec 2026: a device
 // that had Music open for a while sent its old list back and dropped songs another device had just added).
@@ -874,6 +989,8 @@ async function importLists() {
 }
 function listMenu(list) {
   L.actionSheet(list.name, [
+    { label: list.art ? 'Change the cover picture' : 'Choose a cover picture', icon: 'image', run: () => chooseCover(list) },
+    ...(list.art ? [{ label: 'Remove the cover picture', icon: 'x', run: () => dropCover(list) }] : []),
     { label: 'Rename', icon: 'edit', run: async () => { const name = await L.askText('Rename playlist', list.name, 'Save'); if (!name || name === list.name) return; try { await listCall('PUT', `/api/music/lists/${list.id}`, { name }); render(); } catch (e) { pcNeeded(e); } } },
     { label: 'Delete playlist', icon: 'x', danger: true, run: async () => {
       if (!(await L.showConfirm(`Delete ${list.name}?`, 'The songs stay in your library and on this phone.', 'Delete'))) return;
@@ -1029,7 +1146,10 @@ function bind() {
     else if (act === 'sort-albums') sortMenu(true);
     else if (act === 'add-songs') { const l = S.detail && S.lists.find((x) => x.id === S.detail.id); if (l) pickSongs(l); }
     else if (act === 'import') importLists();
+    else if (act === 'cover') { const l = S.detail && S.lists.find((x) => x.id === S.detail.id); if (l) coverMenu(l); }
   });
+  $('music-cover').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; sendCover(f); });
+  document.addEventListener('load', (e) => { if (e.target && e.target.classList && e.target.classList.contains('m-art')) e.target.classList.add('ld'); }, true); // covers fade in as they arrive
   // a cover that cannot load (PC asleep, not saved) just shows the note icon underneath
   document.addEventListener('error', (e) => { if (e.target && e.target.classList && e.target.classList.contains('m-art')) e.target.remove(); }, true);
 
@@ -1097,12 +1217,15 @@ export async function init(helpers) {
   L = helpers; carry();
   const waiting = readStore(PEND, []); pending = Array.isArray(waiting) ? waiting.filter((x) => x && typeof x.id === 'string') : [];
   bind();
-  await readSaved();
-  // the last list kept on this device shows at once (Dec 2026: Music sat empty on the owner's work laptop until the PC answered);
-  // it has no pass in it, so covers and songs wait for the PC's own answer a moment later
-  if (!S.loaded) { const old = await recall(); if (old) apply(old); }
-  render();
-  await load();
+  try { const p = localStorage.getItem(PASS_KEY); if (p && !S.pass && passGood(p)) S.pass = p; } catch {}
+  render(); // the page's shape, before anything is read
+  // What is saved on this phone, the last list kept here and the PC are all asked at the same moment (they used to wait
+  // for each other). The kept list shows at once; covers the device holds come with it, the rest with the PC's answer.
+  savedKnown = false; savedReady = readSaved().then(() => { savedKnown = true; });
+  const pc = load();
+  if (!S.loaded) { const old = await recall(); if (old && !S.loaded) { apply(old); render(); } }
+  await savedReady; if (drewBlind && S.saved.size) render(); // the saved marks, if the list was drawn before they were known
+  await pc;
 }
 // Search everything plays songs it found: the one tapped first, then the rest of what it found
 export async function playFound(ids, startId) {
