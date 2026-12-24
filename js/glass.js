@@ -235,12 +235,16 @@ if (mouse.matches && !calm) {
 }
 
 /* ---------------- 4. ticks ---------------- */
-let tickAt = 0, sw = null;
-function tick() {
-  const now = performance.now(); if (now - tickAt < 45) return; tickAt = now;
-  if (navigator.vibrate) { try { navigator.vibrate(8); } catch {} return; }
-  if (!touch.matches) return;
-  // iPhone: Safari lets a page flip one of its own switches, and the phone ticks for it (iOS 18 and newer)
+// Six kinds, so the hand can tell them apart (24 Dec 2026): tap (anything pressed), pick (a choice changed: a switch, a
+// section, a page in the dock), hold (a long press took), edge (a pull passed the point where letting go does something),
+// ok (it worked) and warn (it did not). Android buzzes each for a different length or rhythm. An iPhone can only tick
+// (Safari's own switch tick, iOS 18 and newer), so there ok is two ticks and warn three. Other scripts reach it as
+// window.lairHaptic(kind); without the glass look they keep their own short buzz.
+const BUZZ = { tap: 7, pick: 11, hold: 18, edge: 12, ok: [9, 70, 14], warn: [14, 60, 14, 60, 20] };
+const TIMES = { ok: 2, warn: 3 };
+let tickAt = 0, sw = null, again = 0;
+function flip() {
+  // iPhone: Safari lets a page flip one of its own switches, and the phone ticks for it
   if (!sw) {
     sw = document.createElement('label'); sw.setAttribute('aria-hidden', 'true'); sw.style.display = 'none';
     const box = document.createElement('input'); box.type = 'checkbox'; box.setAttribute('switch', ''); box.tabIndex = -1;
@@ -250,24 +254,80 @@ function tick() {
   }
   sw.click();
 }
+function tick(kind = 'tap') {
+  if (document.hidden) return;
+  const now = performance.now(); const since = now - tickAt; const many = TIMES[kind] || 1;
+  if (many === 1 && since < 45) return;
+  tickAt = now;
+  if (navigator.vibrate) { try { navigator.vibrate(BUZZ[kind] || BUZZ.tap); } catch {} return; }
+  if (!touch.matches) return;
+  clearTimeout(again);
+  let left = since < 220 ? many - 1 : many;                          // the tap that led to it already gave the first tick
+  const next = () => { if (left-- > 0) { flip(); if (left > 0) again = setTimeout(next, 95); } };
+  next();
+}
+window.lairHaptic = tick;
 const TICKS = 'button, a[href], [role="button"], label, summary, select, input[type=checkbox], input[type=radio], .app, .tile';
+const PICKS = 'input[type=checkbox], input[type=radio], select, .tab, .seg, .chip, .pill-btn, [role="switch"], [role="tab"], [role="radio"]';
 document.addEventListener('click', (e) => {
   if (!e.isTrusted || (sw && sw.contains(e.target))) return;
   const el = e.target.closest && e.target.closest(TICKS);
-  if (el && !el.disabled && el.getAttribute('aria-disabled') !== 'true') tick();
+  if (el && !el.disabled && el.getAttribute('aria-disabled') !== 'true') tick(el.matches(PICKS) ? 'pick' : 'tap');
 }, true);
+
+/* ---------------- 5. a press: the lean, and the light under the finger ---------------- */
+// A tile or a card that is a button leans toward the spot that was pressed (css/glass.css turns it by --rx and --ry while it
+// is held): two numbers written once per press. Big cards lean less, so their edges travel about as far as a tile's.
+if (!calm) addEventListener('pointerdown', (e) => {
+  if (!e.isPrimary || !root.hasAttribute('data-velvet') || !(e.target instanceof Element)) return;
+  const el = e.target.closest('.tile, button.card, a.card'); if (!el) return;
+  const r = el.getBoundingClientRect(); if (!r.width || !r.height) return;
+  const most = 7 * Math.min(1, 170 / Math.max(r.width, r.height));
+  el.style.setProperty('--ry', `${(((e.clientX - r.left) / r.width - 0.5) * most).toFixed(2)}deg`);
+  el.style.setProperty('--rx', `${((0.5 - (e.clientY - r.top) / r.height) * most).toFixed(2)}deg`);
+}, { passive: true, capture: true });
+// On touch screens a soft light sits on the glass under the finger and fades when it lifts. One floating piece for the whole
+// page, cut to the panel being touched; only its place and its opacity change. A mouse has the light on the rim instead.
+if (!calm) {
+  let box = null, dot = null, lit = false, at = null, fx = 0, fy = 0, due = false;
+  const put = () => { due = false; if (lit) dot.style.transform = `translate3d(${Math.round(fx - at.left)}px, ${Math.round(fy - at.top)}px, 0)`; };
+  const fade = (from, to, ms) => { for (const a of box.getAnimations()) a.cancel(); box.animate([{ opacity: from }, { opacity: to }], { duration: ms, easing: 'ease-out', fill: 'forwards' }); };
+  const out = (ms) => { if (!lit) return; lit = false; fade(1, 0, ms); };
+  addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' || !e.isPrimary || !root.hasAttribute('data-velvet') || !(e.target instanceof Element)) return;
+    const p = e.target.closest('.card, .group, .pc-jobs, .sheet-group, .kv-group'); if (!p) return;
+    if (!box) { box = document.createElement('div'); box.className = 'gl-touch'; box.setAttribute('aria-hidden', 'true'); dot = document.createElement('i'); box.append(dot); document.body.append(box); }
+    at = p.getBoundingClientRect(); const st = box.style;
+    st.left = `${at.left}px`; st.top = `${at.top}px`; st.width = `${at.width}px`; st.height = `${at.height}px`;
+    st.borderRadius = getComputedStyle(p).borderRadius; st.zIndex = p.closest('.overlay') ? '70' : '34';
+    fx = e.clientX; fy = e.clientY; lit = true; put(); fade(0, 1, 90);
+  }, { passive: true, capture: true });
+  addEventListener('pointermove', (e) => {
+    if (!lit || e.pointerType === 'mouse') return;
+    fx = e.clientX; fy = e.clientY; if (!due) { due = true; requestAnimationFrame(put); }
+  }, { passive: true, capture: true });
+  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { if (e.pointerType !== 'mouse') out(460); }, { passive: true, capture: true });
+  addEventListener('scroll', () => out(160), { passive: true, capture: true });   // the panel moves away under it
+  addEventListener('lair-view', () => { lit = false; if (box) fade(0, 0, 1); });   // another page opened: no light left behind on it
+}
 
 /* ---------------- 2. the dock's dot ---------------- */
 const tabs = document.querySelector('.tabbar .tabs');
 if (tabs) {
   const dot = document.createElement('span'); dot.className = 'gl-dot'; dot.setAttribute('aria-hidden', 'true');
   tabs.prepend(dot);
-  let placed = false;
+  let placed = false, wasX = null;
   const place = () => {
     const t = tabs.querySelector('.tab.active');
     if (!t || !t.offsetParent) { dot.style.opacity = '0'; return; }
     if (!placed) dot.style.transition = 'none';
     dot.style.transform = `translate(${t.offsetLeft}px, ${t.offsetTop}px)`; dot.style.opacity = '1';
+    // it stretches along the way and comes back round, the further the longer
+    if (placed && !calm && wasX !== null && wasX !== t.offsetLeft) {
+      const far = Math.min(1, Math.abs(t.offsetLeft - wasX) / 160);
+      dot.animate([{ scale: '1 1' }, { scale: `${(1 + 0.26 * far).toFixed(3)} ${(1 - 0.12 * far).toFixed(3)}`, offset: 0.32 }, { scale: '1 1' }], { duration: 440, easing: 'ease-out' });
+    }
+    wasX = t.offsetLeft;
     if (!placed) { void dot.offsetWidth; dot.style.transition = ''; placed = true; }
   };
   new MutationObserver(place).observe(tabs, { subtree: true, attributes: true, attributeFilter: ['class'] });
@@ -277,9 +337,11 @@ if (tabs) {
 }
 
 /* ---------------- 3. pages, the top, sheets ---------------- */
+let first = true;
 function enter(v) {
   v.classList.remove('gl-enter'); void v.offsetWidth; v.classList.add('gl-enter');
   clearTimeout(v.glTimer); v.glTimer = setTimeout(() => v.classList.remove('gl-enter'), 1100);
+  if (first && v.id === 'view-home') { first = false; root.classList.add('gl-first'); setTimeout(() => root.classList.remove('gl-first'), 2200); }
 }
 if (!calm) {
   const seen = new MutationObserver((list) => {
@@ -296,15 +358,21 @@ if (!calm) {
     }
   }).observe(document.body, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
 }
+const menu = document.getElementById('sheet');
+if (menu && !calm) new MutationObserver((list) => {
+  for (const m of list) if (menu.classList.contains('active') && !/\bactive\b/.test(m.oldValue || '')) {
+    menu.classList.add('gl-open'); clearTimeout(menu.glTimer); menu.glTimer = setTimeout(() => menu.classList.remove('gl-open'), 700);
+  }
+}).observe(menu, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
 const scrolled = () => document.body.classList.toggle('gl-scrolled', scrollY > 6);
 addEventListener('scroll', scrolled, { passive: true }); scrolled();
 
 // pull a sheet down to close it (only from its top, so lists inside it still scroll)
 const sheet = document.querySelector('#sheet .sheet'), cancel = document.getElementById('sheet-cancel');
 if (sheet && cancel) {
-  let y0 = null, dy = 0, t0 = 0, drag = false;
+  let y0 = null, dy = 0, t0 = 0, drag = false, past = false;
   sheet.addEventListener('touchstart', (e) => {
-    y0 = sheet.scrollTop > 0 || e.touches.length > 1 ? null : e.touches[0].clientY; dy = 0; drag = false; t0 = performance.now();
+    y0 = sheet.scrollTop > 0 || e.touches.length > 1 ? null : e.touches[0].clientY; dy = 0; drag = false; past = false; t0 = performance.now();
   }, { passive: true });
   sheet.addEventListener('touchmove', (e) => {
     if (y0 === null) return;
@@ -314,6 +382,7 @@ if (sheet && cancel) {
       else { if (d < -4) y0 = null; return; }
     }
     dy = Math.max(0, e.touches[0].clientY - y0);
+    if ((dy > 110) !== past) { past = !past; tick('edge'); }
     sheet.style.transform = `translateY(${dy}px)`;
     e.preventDefault();
   }, { passive: false });
@@ -321,7 +390,7 @@ if (sheet && cancel) {
     if (!drag) { y0 = null; return; }
     const fast = dy / Math.max(1, performance.now() - t0) > 0.6;
     sheet.style.transition = ''; sheet.style.transform = '';
-    if (dy > 110 || (fast && dy > 40)) { tick(); cancel.click(); }
+    if (dy > 110 || (fast && dy > 40)) { if (!past) tick('edge'); cancel.click(); }
     y0 = null; drag = false;
   };
   sheet.addEventListener('touchend', end);

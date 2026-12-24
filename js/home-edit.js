@@ -12,7 +12,7 @@ let editing = false; let bar = null;
 const HOLD_MS = 480;   // press and hold this long to start editing
 const LIFT_MS = 170;   // in edit mode, a touch must rest this long before it picks an item up (else it scrolls)
 const items = () => [...document.querySelectorAll('#view-home [data-hk]')];
-const tick = () => { try { navigator.vibrate?.(10); } catch { /* not every phone */ } };
+const tick = (kind = 'hold') => { if (window.lairHaptic) return window.lairHaptic(kind); try { navigator.vibrate?.(10); } catch { /* not every phone */ } };
 
 export function init(helpers) {
   H = helpers;
@@ -160,6 +160,7 @@ function place(x, y) {
   if (Date.now() - (d.moved || 0) < 160) return; // let the last slide settle, so two items do not keep swapping
   d.moved = Date.now();
   flip(() => d.box.insertBefore(d.el, ref));
+  if (window.lairHaptic) tick('pick');   // each place it passes is felt
 }
 // near the top or bottom of the screen, the page scrolls along
 function edgeScroll() {

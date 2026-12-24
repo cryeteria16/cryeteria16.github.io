@@ -56,7 +56,9 @@ const whenLabel = (ms) => {
 };
 const ago = (ms) => { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : m < 2880 ? 'yesterday' : `${Math.round(m / 1440)} days ago`; };
 
-document.addEventListener('click', (e) => { if (navigator.vibrate && e.target.closest('button, .tab')) navigator.vibrate(8); });
+// The glass look has its own set of ticks (js/glass.js, window.lairHaptic); without it, a short buzz where the phone can.
+const haptic = (kind) => { if (window.lairHaptic) window.lairHaptic(kind); else { try { navigator.vibrate?.(8); } catch { /* no buzz here */ } } };
+document.addEventListener('click', (e) => { if (!window.lairHaptic && navigator.vibrate && e.target.closest('button, .tab')) navigator.vibrate(8); });
 
 function showToast(msg, type = 'info') {
   const t = document.createElement('div');
@@ -64,6 +66,7 @@ function showToast(msg, type = 'info') {
   const d = document.createElement('span'); d.className = 'dot';
   const s = document.createElement('span'); s.textContent = msg;
   t.append(d, s);
+  if (type === 'success' || type === 'error') window.lairHaptic?.(type === 'error' ? 'warn' : 'ok');
   $('toast-container').appendChild(t);
   setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 260); }, 3200);
 }
@@ -652,7 +655,7 @@ if (TOUCHY) {
     if (e.touches.length !== 1 || scrollY > 0) { away(); return; }
     const dy = e.touches[0].clientY - y0; const dx = e.touches[0].clientX - x0;
     if (!sure) { if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) { away(); return; } if (dy < -6) { away(); return; } if (dy < 12) return; sure = true; }
-    pull = Math.max(0, Math.min(120, (dy - 12) * 0.5)); paint();
+    const was = pull >= NEED; pull = Math.max(0, Math.min(120, (dy - 12) * 0.5)); if ((pull >= NEED) !== was) haptic('edge'); paint();
   }, { passive: true });
   const up = () => {
     if (!on) return;
@@ -666,7 +669,7 @@ if (TOUCHY) {
 function holdFor(el, run) {
   let t = 0; let x = 0; let y = 0;
   const off = () => { clearTimeout(t); t = 0; };
-  const go = () => { t = 0; el._held = Date.now(); try { navigator.vibrate?.(8); } catch {} run(); };
+  const go = () => { t = 0; el._held = Date.now(); haptic('hold'); run(); };
   el.addEventListener('touchstart', (e) => { off(); if (e.touches.length !== 1) return; x = e.touches[0].clientX; y = e.touches[0].clientY; t = setTimeout(go, 520); }, { passive: true });
   el.addEventListener('touchmove', (e) => { if (t && (Math.abs(e.touches[0].clientX - x) > 10 || Math.abs(e.touches[0].clientY - y) > 10)) off(); }, { passive: true });
   el.addEventListener('touchend', off, { passive: true }); el.addEventListener('touchcancel', off, { passive: true });
@@ -708,7 +711,7 @@ if (TOUCHY) {
     if (e.touches.length !== 1 || (Math.abs(my) > 16 && Math.abs(my) > Math.abs(mx))) { away(); return; }
     dx = Math.max(0, mx); if (dx > 8) paint();
   }, { passive: true });
-  addEventListener('touchend', () => { if (x0 === null) return; const did = dx > 70; away(); if (did) { try { navigator.vibrate?.(8); } catch {} goBack(); } }, { passive: true });
+  addEventListener('touchend', () => { if (x0 === null) return; const did = dx > 70; away(); if (did) { haptic('edge'); goBack(); } }, { passive: true });
   addEventListener('touchcancel', () => { if (x0 !== null) away(); }, { passive: true });
 
   // press and hold a dock / taskbar button for that page's shortcuts
@@ -3154,7 +3157,7 @@ window.addEventListener('lair-music', (e) => {
   mcState = e.detail; if (current === 'home') showResume(); });
 
 // ================= Home: the order of its cards and apps, set in Edit Home (js/home-edit.js, Dec 2026) =================
-const HOME_EDIT_JS = './home-edit.js?v=2';
+const HOME_EDIT_JS = './home-edit.js?v=3';
 const HOME_BOXES = { blocks: '#view-home .home-main', tiles: '#view-home .tiles', apps: '#view-home .apps' };
 const homeKey = () => `lair.home:${whoKey()}`;
 function homeOrder() { // what is on screen now, as { blocks, tiles, apps }
@@ -3228,7 +3231,7 @@ function openStandby() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=61';
+const NEWS_JS = './news.js?v=62';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -3809,7 +3812,7 @@ function shelfCard(v, { progress = true, note = '' } = {}) {
   el.querySelector('.vc-more').addEventListener('click', () => videoActions(v));
   // phones in Horizon show no ••• on a tile (20 Dec 2026, less clutter): press and hold the tile for the same menu
   let hold = 0; const off = () => { clearTimeout(hold); hold = 0; };
-  el.addEventListener('touchstart', () => { off(); hold = setTimeout(() => { hold = 0; el._held = Date.now(); try { navigator.vibrate?.(8); } catch {} videoActions(v); }, 520); }, { passive: true });
+  el.addEventListener('touchstart', () => { off(); hold = setTimeout(() => { hold = 0; el._held = Date.now(); haptic('hold'); videoActions(v); }, 520); }, { passive: true });
   for (const n of ['touchmove', 'touchend', 'touchcancel']) el.addEventListener(n, off, { passive: true });
   el.addEventListener('click', (e) => { if (Date.now() - (el._held || 0) < 900) { e.stopPropagation(); e.preventDefault(); } }, true);
   el.addEventListener('contextmenu', (e) => { e.preventDefault(); if (Date.now() - (el._held || 0) > 900) videoActions(v); });

@@ -239,7 +239,7 @@
   transition: transform .42s var(--spring), background-color .2s, color .2s, opacity .2s; -webkit-tap-highlight-color: transparent; }
 :root[data-glass] :is(.btn, .tile, .home-search, .upnext-text):active { transform: scale(.97); transition-duration: .08s; filter: none; }
 :root[data-glass] :is(.tb, .pill, .app, .tab, .tray button, .start, .chip, .seg, .round, .play-btn, .pb-btn, .pill-btn):active { transform: scale(.9); transition-duration: .08s; filter: none; }
-:root[data-glass] :is(.tile, .app):active { background: var(--hover); }
+:root[data-glass]:not([data-velvet]) .tile:active, :root[data-glass] .app:active { background: var(--hover); }
 
 /* ---------- a page that opens rises into place, its parts one after another ---------- */
 :root[data-glass] .view.gl-enter > * { animation: gl-rise .4s var(--ease) both; }
@@ -248,7 +248,7 @@
 :root[data-glass] .view.gl-enter > :nth-child(4) { animation-delay: .075s; }
 :root[data-glass] .view.gl-enter > :nth-child(5) { animation-delay: .1s; }
 :root[data-glass] .view.gl-enter > :nth-child(n+6) { animation-delay: .12s; }
-@keyframes gl-rise { from { opacity: 0; transform: translate3d(0, 12px, 0); } }
+@keyframes gl-rise { from { opacity: 0; transform: translate3d(0, 14px, 0) scale(.985); } }
 :root[data-glass] .toast { animation: gl-drop .42s var(--spring) both; }
 @keyframes gl-drop { from { opacity: 0; transform: translateY(-14px) scale(.96); } }
 
@@ -326,21 +326,42 @@
   --glass-shadow: 0 1px 1px rgba(0, 0, 0, .42), 0 10px 22px rgba(0, 0, 0, .3), 0 30px 64px -20px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .09), inset 0 -1px 0 rgba(0, 0, 0, .34);
   --glass-shine: linear-gradient(180deg, rgba(255, 255, 255, .075), rgba(255, 255, 255, .012) 34%, rgba(255, 255, 255, 0) 60%);
   --glint: rgba(196, 184, 255, .075);
+  --rim: linear-gradient(140deg, rgba(255, 255, 255, .34), rgba(255, 255, 255, .07) 26%, rgba(255, 255, 255, 0) 52%, rgba(255, 255, 255, 0) 74%, rgba(255, 255, 255, .13));
+  --rim-hot: rgba(190, 172, 255, .62);
   --grain: url(data:image/png;base64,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);
 }
 :root[data-glass][data-velvet][data-light="day"] {
   --glass-shadow: 0 1px 1px rgba(17, 17, 20, .05), 0 8px 20px rgba(17, 17, 20, .07), 0 28px 60px -22px rgba(17, 17, 20, .24), inset 0 1px 0 #fff, inset 0 -1px 0 rgba(17, 17, 20, .04);
   --glass-shine: linear-gradient(180deg, rgba(255, 255, 255, .7), rgba(255, 255, 255, 0) 42%);
   --glint: rgba(124, 77, 255, .05);
+  --rim: linear-gradient(140deg, #fff, rgba(255, 255, 255, .5) 30%, rgba(17, 17, 20, 0) 60%, rgba(17, 17, 20, .08));
+  --rim-hot: rgba(124, 77, 255, .42);
   --grain: none;
 }
 @media (max-width: 640px) {                                         /* phones: fewer shadow layers to draw while scrolling */
   :root[data-glass][data-velvet] { --glass-shadow: 0 1px 1px rgba(0, 0, 0, .4), 0 12px 28px rgba(0, 0, 0, .36), inset 0 1px 0 rgba(255, 255, 255, .09); }
   :root[data-glass][data-velvet][data-light="day"] { --glass-shadow: 0 1px 1px rgba(17, 17, 20, .05), 0 12px 28px rgba(17, 17, 20, .11), inset 0 1px 0 #fff; }
 }
+/* The layers of a panel, top to bottom: the grain, the shine from above, the glass itself, then the lit rim, which only shows
+   on the 1px edge (and faintly through the glass): bright at the top left where the light comes from, a thin catch at the
+   bottom right. With a mouse two more: the soft light under the pointer on top, and a bright spot on the edge near it just
+   above the rim. All still pictures; touch screens never draw the pointer ones. */
 :root[data-glass]:where([data-velvet]) :is(.card, .group, .signin-card, .upload-queue, .pc-jobs) {
-  background-image: radial-gradient(520px circle at var(--mx, -900px) var(--my, -900px), var(--glint), rgba(255, 255, 255, 0) 64%), var(--grain), var(--glass-shine);
-  background-size: auto, 64px 64px, auto;
+  background-color: transparent;
+  background-image: var(--grain), var(--glass-shine), linear-gradient(var(--glass), var(--glass)), var(--rim);
+  background-size: 64px 64px, auto, auto, auto;
+  background-origin: padding-box, padding-box, padding-box, border-box;
+  background-clip: padding-box, padding-box, padding-box, border-box;
+}
+@media (hover: hover) and (pointer: fine) {
+  :root[data-glass]:where([data-velvet]) :is(.card, .group, .signin-card, .upload-queue, .pc-jobs) {
+    background-image: radial-gradient(520px circle at var(--mx, -900px) var(--my, -900px), var(--glint), rgba(255, 255, 255, 0) 64%), var(--grain), var(--glass-shine),
+      linear-gradient(var(--glass), var(--glass)),
+      radial-gradient(240px circle at var(--mx, -900px) var(--my, -900px), var(--rim-hot), rgba(255, 255, 255, 0) 72%), var(--rim);
+    background-size: auto, 64px 64px, auto, auto, auto, auto;
+    background-origin: padding-box, padding-box, padding-box, padding-box, border-box, border-box;
+    background-clip: padding-box, padding-box, padding-box, padding-box, border-box, border-box;
+  }
 }
 :root[data-glass][data-velvet]:not([data-light="day"]) body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 :root[data-glass][data-velvet] .clock { font-variant-numeric: tabular-nums; }
@@ -360,3 +381,78 @@
   :root[data-glass][data-velvet] .tabbar { animation: gl-dock-in .65s var(--spring) .1s backwards; }
 }
 @keyframes gl-dock-in { from { opacity: 0; translate: 0 26px; } }
+
+/* ---------- feel: the glass answers the hand ----------
+   Velvet only (The Lair, Settings, Phone backup). Nothing here runs by itself: each piece answers a touch, a pointer or a page
+   opening, moves only by transform and opacity, and is off when the device asks for less motion.
+   1. Edges: every panel has a lit rim (the layers above), and with a mouse the rim glows where the pointer is.
+   2. A press: a tile or a card that is a button leans toward the spot that was pressed, like a real key (js/glass.js sets the
+      two angles once per press), and on touch screens a soft light sits under the finger and fades when it lifts (one
+      floating piece for the whole page, .gl-touch, cut to the panel being touched).
+   3. Icons are beads of glass lit from above.
+   4. Home arrives piece by piece: its blocks one after another, the tiles in turn, the apps popping in; the first time after
+      the page loads a band of light crosses each tile once.
+   5. The dock: the icon that was chosen pops, and the white dot stretches while it travels (js/glass.js).
+   6. A sheet's rows follow it up one after another. */
+:root[data-glass][data-velvet] :where(button.card, a.card):not(.tile, .home-search, .btn) { transition: transform .42s var(--spring); -webkit-tap-highlight-color: transparent; }
+:root[data-glass][data-velvet] :is(.tile, button.card, a.card):active { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(.975); transition-duration: .08s; filter: none; }
+@media (hover: hover) and (pointer: fine) {
+  :root[data-glass][data-velvet] .tile:hover { transform: translate3d(0, -2px, 0); }
+  :root[data-glass][data-velvet] .tile:active { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(.975); }
+}
+.gl-touch { position: fixed; left: 0; top: 0; z-index: 34; overflow: hidden; pointer-events: none; opacity: 0; contain: strict; }
+.gl-touch i { position: absolute; left: -150px; top: -150px; width: 300px; height: 300px; border-radius: 50%; will-change: transform;
+  background: radial-gradient(closest-side, rgba(216, 206, 255, .2), rgba(216, 206, 255, .07) 46%, rgba(216, 206, 255, 0)); }
+:root[data-light="day"] .gl-touch i { background: radial-gradient(closest-side, rgba(106, 63, 214, .13), rgba(106, 63, 214, .045) 46%, rgba(106, 63, 214, 0)); }
+
+:root[data-glass][data-velvet] .tile-icon:not(.ring), :root[data-glass][data-velvet] .app .cal-leaf {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .03)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .15), 0 3px 8px rgba(0, 0, 0, .24); }
+:root[data-glass][data-velvet][data-light="day"] .tile-icon:not(.ring), :root[data-glass][data-velvet][data-light="day"] .app .cal-leaf {
+  background: linear-gradient(180deg, #fff, rgba(13, 19, 32, .04)); box-shadow: inset 0 1px 0 #fff, 0 2px 6px rgba(17, 17, 20, .09); }
+
+:root[data-glass][data-velvet] .app.live .tile-icon:not(.ring) { box-shadow: 0 0 0 2px #2fd16b, 0 3px 8px rgba(0, 0, 0, .2); }   /* someone is in the Lounge: the green ring stays */
+@media (prefers-reduced-motion: no-preference) {
+  /* Home: the column no longer rises as one slab */
+  :root[data-glass] #view-home.gl-enter > .home-main, :root[data-glass] #view-home.gl-enter > .home-main > .tiles { animation: none; }
+  :root[data-glass] #view-home.gl-enter > .home-main > * { animation: gl-rise .46s var(--ease) both; }
+  :root[data-glass] #view-home.gl-enter > .home-main > :nth-child(2) { animation-delay: .03s; }
+  :root[data-glass] #view-home.gl-enter > .home-main > :nth-child(3), :root[data-glass] #view-home.gl-enter > .home-main > :nth-child(4) { animation-delay: .06s; }
+  :root[data-glass] #view-home.gl-enter > .home-main > :nth-child(5), :root[data-glass] #view-home.gl-enter > .home-main > :nth-child(6) { animation-delay: .09s; }
+  :root[data-glass] #view-home.gl-enter > .home-main > :nth-child(8) { animation-delay: .2s; }
+  :root[data-glass] #view-home.gl-enter > .home-main > :nth-child(n+9) { animation-delay: .25s; }
+  :root[data-glass] #view-home.gl-enter .tiles > * { animation: gl-rise .5s var(--ease) both; animation-delay: .12s; }
+  :root[data-glass] #view-home.gl-enter .tiles > :nth-child(2) { animation-delay: .16s; }
+  :root[data-glass] #view-home.gl-enter .tiles > :nth-child(3) { animation-delay: .2s; }
+  :root[data-glass] #view-home.gl-enter .tiles > :nth-child(n+4) { animation-delay: .24s; }
+  :root[data-glass] #view-home.gl-enter .apps > .app { animation: gl-pop .5s var(--spring) both; animation-delay: .24s; }
+  :root[data-glass] #view-home.gl-enter .apps > .app:nth-child(2) { animation-delay: .262s; }
+  :root[data-glass] #view-home.gl-enter .apps > .app:nth-child(3) { animation-delay: .284s; }
+  :root[data-glass] #view-home.gl-enter .apps > .app:nth-child(4) { animation-delay: .306s; }
+  :root[data-glass] #view-home.gl-enter .apps > .app:nth-child(5) { animation-delay: .328s; }
+  :root[data-glass] #view-home.gl-enter .apps > .app:nth-child(6) { animation-delay: .35s; }
+  :root[data-glass] #view-home.gl-enter .apps > .app:nth-child(7) { animation-delay: .372s; }
+  :root[data-glass] #view-home.gl-enter .apps > .app:nth-child(n+8) { animation-delay: .394s; }
+  /* a band of light across each tile, once, as The Lair opens */
+  :root.gl-first[data-glass][data-velvet] #view-home .tile { position: relative; overflow: hidden; }
+  :root.gl-first[data-glass][data-velvet] #view-home .tile::after { content: ''; position: absolute; top: -20%; bottom: -20%; left: 0; width: 46%; pointer-events: none; opacity: 0;
+    background: linear-gradient(100deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .07) 40%, rgba(255, 255, 255, .15) 50%, rgba(255, 255, 255, .07) 60%, rgba(255, 255, 255, 0));
+    animation: gl-sheen .95s cubic-bezier(.4, 0, .3, 1) .62s both; }
+  :root.gl-first[data-glass][data-velvet] #view-home .tile:nth-child(2)::after { animation-delay: .74s; }
+  :root.gl-first[data-glass][data-velvet][data-light="day"] #view-home .tile::after {
+    background: linear-gradient(100deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .6) 40%, #fff 50%, rgba(255, 255, 255, .6) 60%, rgba(255, 255, 255, 0)); }
+  /* the dock */
+  :root[data-glass].gl-ready .tab.active .ic { animation: gl-pop .5s var(--spring) both; }
+  /* a sheet's rows */
+  :root[data-glass] #sheet.gl-open #sheet-body > :not(.sheet-group, .kv-group), :root[data-glass] #sheet.gl-open #sheet-body :is(.sheet-group, .kv-group) > * { animation: gl-rise .4s var(--ease) both; animation-delay: .05s; }
+  :root[data-glass] #sheet.gl-open #sheet-body > :not(.sheet-group, .kv-group):nth-child(2) { animation-delay: .08s; }
+  :root[data-glass] #sheet.gl-open #sheet-body > :not(.sheet-group, .kv-group):nth-child(n+3) { animation-delay: .11s; }
+  :root[data-glass] #sheet.gl-open #sheet-body :is(.sheet-group, .kv-group) > :nth-child(2) { animation-delay: .072s; }
+  :root[data-glass] #sheet.gl-open #sheet-body :is(.sheet-group, .kv-group) > :nth-child(3) { animation-delay: .094s; }
+  :root[data-glass] #sheet.gl-open #sheet-body :is(.sheet-group, .kv-group) > :nth-child(4) { animation-delay: .116s; }
+  :root[data-glass] #sheet.gl-open #sheet-body :is(.sheet-group, .kv-group) > :nth-child(5) { animation-delay: .138s; }
+  :root[data-glass] #sheet.gl-open #sheet-body :is(.sheet-group, .kv-group) > :nth-child(6) { animation-delay: .160s; }
+  :root[data-glass] #sheet.gl-open #sheet-body :is(.sheet-group, .kv-group) > :nth-child(7) { animation-delay: .182s; }
+  :root[data-glass] #sheet.gl-open #sheet-body :is(.sheet-group, .kv-group) > :nth-child(n+8) { animation-delay: .2s; }
+}
+@keyframes gl-pop { from { opacity: 0; transform: scale(.78); } }
+@keyframes gl-sheen { 0% { opacity: 0; transform: translate3d(-130%, 0, 0) skewX(-14deg); } 25% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; transform: translate3d(340%, 0, 0) skewX(-14deg); } }
