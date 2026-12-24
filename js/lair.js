@@ -347,7 +347,7 @@ const edgeJSON = (method, path, body) => edge(path, { method, headers: { 'Conten
 // here, item by item (what was added or changed, what was removed); when the connection is back the newest list is read,
 // the noted changes are laid over it and it is sent. So a change another device made meanwhile to a different item is
 // kept; for the same item, the one sent last wins. The note survives Lock, or the change would be lost.
-const OUT_KEY = 'lair.outbox'; const OUT_COPY = { calendar: 'lair.cal', wishlist: 'lair.wish', clipboard: 'lair.clip', docdates: 'lair.docdates' };
+const OUT_KEY = 'lair.outbox'; const OUT_COPY = { calendar: 'lair.cal', wishlist: 'lair.wish', clipboard: 'lair.clip', docdates: 'lair.docdates', board: 'lair.mood' };
 const outAll = () => { const o = store.get(OUT_KEY); return o && typeof o === 'object' ? o : {}; };
 const outHas = () => Object.keys(outAll()).length > 0;
 function outNote(doc, before, after) {
@@ -384,7 +384,7 @@ async function outFlush() {
   try {
     for (const doc of Object.keys(outAll())) {
       if (!OUT_COPY[doc]) { outDone(doc); continue; }
-      const list = outApply(doc, (await edge(`/data/${doc}`)).value?.items).slice(0, doc === 'calendar' ? 500 : doc === 'wishlist' ? 300 : doc === 'docdates' ? 200 : 40);
+      const list = outApply(doc, (await edge(`/data/${doc}`)).value?.items).slice(0, doc === 'board' ? 900 : doc === 'calendar' ? 500 : doc === 'wishlist' ? 300 : doc === 'docdates' ? 200 : 40);
       await edgeJSON('PUT', `/data/${doc}`, { value: { items: list } });
       outDone(doc); store.set(OUT_COPY[doc], list); sent++;
     }
@@ -418,7 +418,7 @@ const may = (area) => !isPerson() || (who.areas || []).includes(area) || (area =
 const VIEW_AREA = { photos: 'photos', videos: 'movies', documents: 'documents', music: 'music', comms: 'chat' };
 const DESK_VIEWS = ['calendar', 'board', 'wishlist']; // the owner's own desk things (js/desk.js), owner only
 const BOOK_VIEWS = ['books', 'reader']; // the owner's ebooks (js/books.js), owner only
-const viewAllowed = (v) => (v === 'radar' || v === 'hand' || v === 'study' || v === 'drives' || v === 'control' || v === 'pc' || DESK_VIEWS.includes(v) || BOOK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
+const viewAllowed = (v) => (v === 'radar' || v === 'hand' || v === 'study' || v === 'mood' || v === 'drives' || v === 'control' || v === 'pc' || DESK_VIEWS.includes(v) || BOOK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
 function applyWho() {
   document.body.classList.toggle('person', isPerson()); pcWordsOn(isPerson());
   for (const a of ['photos', 'files', 'movies', 'documents', 'music', 'chat']) document.body.classList.toggle(`no-${a}`, !may(a));
@@ -460,13 +460,13 @@ async function checkWho() {
 }
 
 // ================= navigation =================
-const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', 'search', 'drives', 'hand', 'study', 'control', 'pc', 'comms', ...DESK_VIEWS, ...BOOK_VIEWS];
+const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', 'search', 'drives', 'hand', 'study', 'mood', 'control', 'pc', 'comms', ...DESK_VIEWS, ...BOOK_VIEWS];
 const onOpen = {}; // view -> run once when first shown
 let current = 'home';
 // ---- pages in windows, and two pages side by side (js/windows.js, 22 Dec 2026) ----
 // Windows: Classic on a computer, unless switched off in Settings (this device). Home stays; every other page opens in a
 // window of its own. If the file cannot be loaded the page simply opens as before.
-const WINDOWS_JS = './windows.js?v=3';
+const WINDOWS_JS = './windows.js?v=4';
 let wm = null; let wmReady = null;
 const bigMouse = matchMedia('(hover: hover) and (pointer: fine) and (min-width: 1000px) and (min-height: 560px)');
 const winMode = () => !FRAMED && document.documentElement.dataset.look !== 'horizon' && bigMouse.matches && localStorage.getItem('lair.winmode') !== '0';
@@ -533,6 +533,7 @@ function openView(target, opt = {}) {
   if (!VIEWS.includes(target) || !viewAllowed(target)) target = 'home';
   if (current === 'reader' && target !== 'reader') booksMod?.leave(); // keep the place in the book
   if (current === 'study' && target !== 'study') studyReady?.then((m) => m.leave()).catch(() => {}); // a paper under way stops keeping the screen on
+  if (current === 'mood' && target !== 'mood') moodReady?.then((m) => m.leave()).catch(() => {}); // what is still unsent goes up now
   if (current === 'comms' && target !== 'comms') { commsMod?.hidden(); commsAsked = 0; } // stops asking for new messages (the voice room carries on)
   if (target === 'videos' && current !== 'videos') { videosFrom = current; shelfIntro = true; } // Watchables' Back goes where the owner came from
   const from = current; if (from !== target) { placeY[from] = { y: scrollY, at: Date.now() }; viewGen++; }
@@ -555,6 +556,7 @@ function openView(target, opt = {}) {
   if (target === 'comms') loadComms().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Communication. Check your connection.', 'error'));
   if (target === 'hand') loadHand().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Handwriting. Check your connection.', 'error'));
   if (target === 'study') loadStudy().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Study. Check your connection.', 'error'));
+  if (target === 'mood') loadMood().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open the Moodboard. Check your connection.', 'error'));
   if (target === 'drives') loadDrives().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Drives. Check your connection.', 'error'));
   if (BOOK_VIEWS.includes(target)) loadBooks().then((m) => { if (current === target) m.show(target); }).catch(() => showToast('Could not open Books. Check your connection.', 'error'));
   if (target === 'search') { const q = searchWant; searchWant = undefined; loadSearch().then((m) => { if (current === 'search') m.show(q); }).catch(() => showToast('Could not open Search. Check your connection.', 'error')); }
@@ -720,12 +722,12 @@ function whereBack(opened) {
 }
 // Pull down to refresh: at the top of a page, pull down and let go; the page loads again (with the newest version of
 // The Lair) and comes back to the same page. Touch screens only. Not over an open window, a player, StandBy, the reader,
-// the Whiteboard or a map, where a downward drag means something else.
+// the Whiteboard, the Moodboard or a map, where a downward drag means something else.
 if (TOUCHY) {
   let y0 = 0; let x0 = 0; let on = false; let sure = false; let pull = 0; let el = null; let going = false;
   const NEED = 64;
   const busy = (t) => topModal() || going || ['board', 'reader'].includes(current) || /\b(theatre|standby-on|tv-on|he-on|home-edit)\b/.test(document.body.className)
-    || !t || !t.closest || t.closest('canvas, .leaflet-container, input[type="range"], textarea, .player-bar, .ms-full, .sb, .nw, .vpk, .vr-screen, .vr-yt, .cm-msgs, video') || document.fullscreenElement;
+    || !t || !t.closest || t.closest('canvas, .leaflet-container, input[type="range"], textarea, .player-bar, .ms-full, .sb, .nw, .vpk, .vr-screen, .vr-yt, .cm-msgs, .mb-stage, video') || document.fullscreenElement;
   const inner = (t) => { for (let n = t; n && n !== document.body; n = n.parentElement) if (n.scrollTop > 0) return true; return false; };
   const paint = () => {
     if (!el) { el = document.createElement('div'); el.className = 'ptr'; el.setAttribute('aria-hidden', 'true'); el.innerHTML = `${icon('down')}<span></span>`; document.body.appendChild(el); }
@@ -737,7 +739,7 @@ if (TOUCHY) {
   addEventListener('touchstart', (e) => { on = e.touches.length === 1 && scrollY <= 0 && !busy(e.target) && !inner(e.target); sure = false; if (on) { y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; } }, { passive: true });
   addEventListener('touchmove', (e) => {
     if (!on) return;
-    if (e.touches.length !== 1 || scrollY > 0) { away(); return; }
+    if (e.touches.length !== 1 || scrollY > 0 || e.defaultPrevented) { away(); return; } // defaultPrevented: something on the page is being carried
     const dy = e.touches[0].clientY - y0; const dx = e.touches[0].clientX - x0;
     if (!sure) { if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) { away(); return; } if (dy < -6) { away(); return; } if (dy < 12) return; sure = true; }
     const was = pull >= NEED; pull = Math.max(0, Math.min(120, (dy - 12) * 0.5)); if ((pull >= NEED) !== was) haptic('edge'); paint();
@@ -783,7 +785,7 @@ if (TOUCHY) {
   if (!FRAMED) addEventListener('popstate', () => { if (booted && (wm?.split() ? wm.back() : goBack())) arm(); else { try { sessionStorage.removeItem('lair.trap'); } catch {} history.back(); } });
   // our own swipe, for a Home Screen app on an iPhone, which has no Back of its own: start at the left edge, drag right
   let x0 = null; let y0 = 0; let dx = 0; let chip = null;
-  const busy = (t) => $('photo-lightbox').classList.contains('active') || ['board', 'reader'].includes(current) || document.body.classList.contains('standby-on') || !t.closest || t.closest('canvas, .leaflet-container, input[type="range"], .sb');
+  const busy = (t) => $('photo-lightbox').classList.contains('active') || ['board', 'reader'].includes(current) || document.body.classList.contains('standby-on') || !t.closest || t.closest('canvas, .leaflet-container, input[type="range"], .sb, .mb-stage');
   const paint = () => {
     if (!chip) { chip = document.createElement('div'); chip.className = 'edge-back'; chip.setAttribute('aria-hidden', 'true'); chip.innerHTML = icon('back'); document.body.appendChild(chip); }
     chip.style.transform = `translate(${Math.round(Math.min(64, dx * 0.6)) - 44}px, -50%)`; chip.style.opacity = String(Math.max(0, Math.min(1, dx / 50))); chip.classList.toggle('ready', dx > 70);
@@ -819,7 +821,7 @@ function draftSet(k, t) { const all = store.get(DRAFT) || {}; const key = `${who
 window.lairDraft = { get: draftGet, set: draftSet };
 function forgetDevice() {
   try { navigator.serviceWorker?.controller?.postMessage({ forget: 'pics' }); caches.delete('lair-pics-v1'); } catch {} // the kept small pictures (sw.js)
-  for (const k of ['lair.clip', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars', 'lair.comms', 'lair.docdates', 'lair.music.pass', 'lair.hand', 'lair.study', 'lair.study.dates', 'lair.study.run', 'lair.study.used', WHERE_KEY, DRAFT]) store.del(k);
+  for (const k of ['lair.clip', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars', 'lair.comms', 'lair.docdates', 'lair.music.pass', 'lair.hand', 'lair.mood', 'lair.study', 'lair.study.dates', 'lair.study.run', 'lair.study.used', WHERE_KEY, DRAFT]) store.del(k);
   try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('lair.music.last') || k.startsWith('lair.videoList') || k.startsWith('lair.gal.first'))) localStorage.removeItem(k); } } catch {}
 }
 function signedOut(message = '') {
@@ -2047,9 +2049,13 @@ function photoActs(it, b, right) {
 // a video's length as on an iPhone: 0:24, 12:05, 1:02:33 (the PC reads it, `dur` in seconds; an older PC sends none)
 const lenText = (s) => { s = Math.max(1, Math.round(s)); const h = Math.floor(s / 3600); const m = Math.floor(s / 60) % 60; const p = (n) => String(n).padStart(2, '0'); return h ? `${h}:${p(m)}:${p(s % 60)}` : `${m}:${p(s % 60)}`; };
 const lenWords = (s) => { s = Math.max(1, Math.round(s)); const n = [[Math.floor(s / 3600), 'hour'], [Math.floor(s / 60) % 60, 'minute'], [s % 60, 'second']]; return n.filter(([v]) => v).map(([v, w]) => plural(v, w)).join(' '); };
+// A photo's own colours, shown in its tile until the picture has come: four colours the PC read from its corners,
+// sent as twelve hex letters (top left, top right, bottom left, bottom right).
+const picTint = (c) => (/^[0-9a-f]{12}$/.test(c || '') ? `linear-gradient(45deg, #${c.slice(6, 9)}, transparent 62%), linear-gradient(225deg, #${c.slice(3, 6)}, transparent 62%), linear-gradient(135deg, #${c.slice(0, 3)}, #${c.slice(9, 12)})` : '');
 function photoTile(it) {
   const b = document.createElement('button');
   b.className = `ph${selected.has(it.path) ? ' sel' : ''}${it.fav ? ' fav' : ''}`; b.dataset.path = it.path; b._it = it;
+  if (it.c) b.style.backgroundImage = picTint(it.c);
   b.setAttribute('aria-label', `${it.kind === 'video' ? 'Video' : 'Photo'}, ${takenLabel(it.taken)}${it.dur ? `, ${lenWords(it.dur)}` : ''}${it.fav ? ', favourite' : ''}`);
   b.innerHTML = (it.kind === 'video' || !it.thumb ? `<span class="ph-vid">${icon(it.kind === 'video' ? 'film' : 'image')}</span>` : '')
     + (it.thumb ? `<img src="${esc(picUrl(it.thumb))}" alt="" loading="lazy" decoding="async">` : '')
@@ -2160,6 +2166,71 @@ async function deleteSelected() {
 // ---- Homepage: the photos shown on ibadhasan.com ----
 // They live in the always-on helper, so this works with the PC off. Photos added from this phone
 // are shrunk here first (long side 1400 px), so only a light copy goes up and the original stays put.
+// The order they hang in is arranged by hand: drag a photo with a mouse, or press and hold it and then drag on a touch
+// screen. The others make room; letting go saves the order in the helper, which hands the homepage that order.
+function siteSort(grid) {
+  if (grid._sort) return; grid._sort = true;
+  let drag = null; let timer = 0; let hx = 0; let hy = 0; let raf = 0;
+  const tiles = () => [...grid.querySelectorAll('.ph')];
+  const spot = (t) => (t.offsetParent === grid ? [t.offsetLeft, t.offsetTop] : [t.offsetLeft - grid.offsetLeft, t.offsetTop - grid.offsetTop]); // where it sits in the grid, whatever is moving
+  const scroller = () => { for (let n = grid.parentElement; n && n !== document.body; n = n.parentElement) { const o = getComputedStyle(n).overflowY; if ((o === 'auto' || o === 'scroll') && n.scrollHeight > n.clientHeight + 4) return n; } return document.scrollingElement; };
+  const place = () => { const g = grid.getBoundingClientRect(); const [l, t] = spot(drag.el); drag.el.style.transform = `translate(${drag.x - drag.dx - g.left - l}px, ${drag.y - drag.dy - g.top - t}px) scale(1.06)`; };
+  const start = (el, x, y) => {
+    const r = el.getBoundingClientRect();
+    drag = { el, x, y, dx: x - r.left, dy: y - r.top, was: tiles().map((t) => t.dataset.id).join('|'), box: scroller() };
+    el.classList.add('ph-carry'); grid.classList.add('ph-sorting'); haptic('hold'); place();
+    const step = () => { // near the top or bottom of the screen the page moves along
+      if (!drag) return;
+      const edge = Math.min(110, innerHeight * 0.16); const v = drag.y < edge ? -(edge - drag.y) : drag.y > innerHeight - edge ? drag.y - (innerHeight - edge) : 0;
+      if (v) { const before = drag.box.scrollTop; drag.box.scrollTop += Math.round(v * 0.16); if (drag.box.scrollTop !== before) move(drag.x, drag.y); }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  };
+  const move = (x, y) => {
+    drag.x = x; drag.y = y;
+    const g = grid.getBoundingClientRect(); const px = x - g.left; const py = y - g.top; const list = tiles();
+    const over = list.find((t) => { if (t === drag.el) return false; const [l, tp] = spot(t); return px >= l && px < l + t.offsetWidth && py >= tp && py < tp + t.offsetHeight; });
+    if (over) {
+      const rest = list.filter((t) => t !== drag.el); const at = new Map(rest.map((t) => [t, spot(t)]));
+      grid.insertBefore(drag.el, list.indexOf(drag.el) < list.indexOf(over) ? over.nextSibling : over);
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) for (const t of rest) { const [l0, t0] = at.get(t); const [l1, t1] = spot(t); if (l0 !== l1 || t0 !== t1) t.animate([{ transform: `translate(${l0 - l1}px, ${t0 - t1}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' }); }
+      haptic('pick');
+    }
+    place();
+  };
+  const end = (keep) => {
+    if (!drag) return; cancelAnimationFrame(raf);
+    const d = drag; drag = null;
+    d.el.classList.remove('ph-carry'); grid.classList.remove('ph-sorting'); d.el.style.transform = '';
+    const ids = tiles().map((t) => t.dataset.id);
+    if (ids.join('|') === d.was) return;
+    if (!keep) { loadSitePhotos(); return; }
+    edgeJSON('PUT', '/exhibition/order', { ids }).then(() => showToast('The homepage shows them in this order now', 'success')).catch((e) => { showToast(e.message, 'error'); loadSitePhotos(); });
+  };
+  const tileAt = (e) => (tiles().length > 1 ? e.target.closest('.ph') : null);
+  const eat = () => { const stop = (c) => { c.stopPropagation(); c.preventDefault(); }; grid.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => grid.removeEventListener('click', stop, { capture: true }), 300); }; // the click a drag ends in
+  grid.addEventListener('touchstart', (e) => {
+    clearTimeout(timer); timer = 0; const t = e.touches.length === 1 ? tileAt(e) : null; if (!t) return;
+    hx = e.touches[0].clientX; hy = e.touches[0].clientY;
+    timer = setTimeout(() => { timer = 0; start(t, hx, hy); }, 380);
+  }, { passive: true });
+  grid.addEventListener('touchmove', (e) => {
+    if (drag) { if (e.cancelable) e.preventDefault(); move(e.touches[0].clientX, e.touches[0].clientY); return; }
+    if (timer && (Math.abs(e.touches[0].clientX - hx) > 8 || Math.abs(e.touches[0].clientY - hy) > 8)) { clearTimeout(timer); timer = 0; }
+  }, { passive: false });
+  grid.addEventListener('touchend', (e) => { clearTimeout(timer); timer = 0; if (drag) { if (e.cancelable) e.preventDefault(); eat(); end(true); } });
+  grid.addEventListener('touchcancel', () => { clearTimeout(timer); timer = 0; end(false); });
+  grid.addEventListener('contextmenu', (e) => { if (drag || (e.pointerType === 'touch' && tileAt(e))) e.preventDefault(); });
+  grid.addEventListener('dragstart', (e) => e.preventDefault());
+  grid.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return; const t = tileAt(e); if (!t) return;
+    const x1 = e.clientX; const y1 = e.clientY; let moved = false;
+    const mv = (m) => { if (!moved && Math.hypot(m.clientX - x1, m.clientY - y1) > 6) { moved = true; start(t, x1, y1); } if (moved) { m.preventDefault(); move(m.clientX, m.clientY); } };
+    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); if (moved) { eat(); end(true); } };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  });
+}
 const sitePhotoUrl = (it) => `${EDGE}/public/photo/${encodeURIComponent(it.id)}?v=${it.added}`;
 async function loadSitePhotos() {
   const grid = $('site-grid');
@@ -2168,12 +2239,12 @@ async function loadSitePhotos() {
   try { items = (await edge('/exhibition')).items || []; }
   catch (e) { grid.innerHTML = `<p class="ph-empty">${esc(e.message)}</p>`; return; }
   exhibitionCache = Promise.resolve(new Set(items.map(i => i.id)));
-  $('photos-sub').textContent = items.length ? `${items.length} on ibadhasan.com · tap one to take it off` : '';
+  $('photos-sub').textContent = items.length ? `${items.length} on ibadhasan.com · tap one to take it off${items.length > 1 ? (matchMedia('(pointer: coarse)').matches ? ' · press and hold, then drag, to arrange' : ' · drag to arrange') : ''}` : '';
   if (!items.length) { grid.innerHTML = `<div class="ph-empty"><span class="tile-icon amber">${icon('star')}</span><strong>Nothing on the homepage yet</strong>Add photos from this phone, or pick some in Library with Select and the star.</div>`; return; }
   grid.innerHTML = '';
   for (const it of items) {
     const b = document.createElement('button');
-    b.className = 'ph'; b.setAttribute('aria-label', `Homepage photo, ${it.date || ''}`);
+    b.className = 'ph'; b.dataset.id = it.id; b.setAttribute('aria-label', `Homepage photo, ${it.date || ''}`);
     b.innerHTML = `<img src="${esc(sitePhotoUrl(it))}" alt="" loading="lazy" decoding="async">`;
     b.addEventListener('click', () => actionSheet(it.date || 'Homepage photo', [
       { label: 'Take off the homepage', icon: 'x', danger: true, run: async () => {
@@ -2183,6 +2254,7 @@ async function loadSitePhotos() {
     ]));
     grid.appendChild(b);
   }
+  siteSort(grid);
 }
 async function shrinkForSite(file) {
   const img = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => null);
@@ -2361,6 +2433,7 @@ const pasteName = (f) => {
   return new File([f], `Screenshot ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}.${p(d.getSeconds())}.${f.name.split('.').pop().toLowerCase()}`, { type: f.type, lastModified: Date.now() });
 };
 document.addEventListener('paste', async (e) => {
+  if (current === 'mood') return; // the Moodboard takes what is pasted on it (js/mood.js)
   const files = [...(e.clipboardData?.files || [])];
   if (!files.length || document.body.classList.contains('signed-out') || document.body.classList.contains('auth-pending')) return;
   const field = e.target?.closest?.('input, textarea, [contenteditable=""], [contenteditable="true"]');
@@ -3383,7 +3456,7 @@ function openStandby() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=75';
+const NEWS_JS = './news.js?v=76';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -4616,6 +4689,14 @@ function loadHand() {
   handReady.catch(() => { handReady = null; });
   return handReady;
 }
+// Moodboard (24 Dec 2026): a free board of notes, links and pictures, owner only; js/mood.js, loaded the first time it is opened
+const MOOD_JS = './mood.js?v=1';
+let moodReady = null;
+function loadMood() {
+  moodReady ||= import(MOOD_JS).then((m) => { m.init({ failHtml, esc, icon, store, newId, edge, edgeJSON, fetchWithAuth, EDGE, showToast, showConfirm, askText, actionSheet, docChange, outApply, haptic, current: () => current }); return m; });
+  moodReady.catch(() => { moodReady = null; });
+  return moodReady;
+}
 // Study (24 Dec 2026): a path through each course, assignments, labs and exams, owner only; js/study.js, loaded the first time it is opened
 const STUDY_JS = './study.js?v=3';
 let studyReady = null;
@@ -4668,7 +4749,7 @@ function driveFromHash() {
 window.addEventListener('hashchange', () => { if (booted) driveFromHash(); });
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=20';
+const SEARCH_JS = './search.js?v=21';
 let searchReady = null; let searchWant;
 function loadSearch() {
   searchReady ||= import(SEARCH_JS).then((m) => {
@@ -4735,7 +4816,7 @@ const STUDY_KEEP = [new URL(STUDY_JS, import.meta.url).href, '/css/study.css?v=2
 if ('serviceWorker' in navigator && !FRAMED) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=1', import.meta.url).href, '/css/shelf.css?v=1', ...(isPerson() ? [] : STUDY_KEEP), '/fonts/ibad-hand.woff2?v=2', ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=1', import.meta.url).href, '/css/shelf.css?v=1', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MOOD_JS, import.meta.url).href, '/css/mood.css?v=1']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
   }).catch(() => {});
 }
 

@@ -10,7 +10,7 @@ let D = null;
 const PAGES = {
   home: ['Home', 'home'], photos: ['Gallery', 'photos', 1040, 720], videos: ['Watchables', 'film', 1120, 740], vault: ['Vault', 'folder', 900, 640],
   music: ['Music', 'music', 760, 680], comms: ['Chat', 'chat', 760, 640], books: ['Books', 'book', 860, 700], documents: ['Documents', 'doc', 780, 660],
-  calendar: ['Calendar', 'cal', 760, 700], wishlist: ['Wishlist', 'gift', 620, 620], board: ['Whiteboard', 'edit', 980, 700], hand: ['Handwriting', 'edit', 980, 680], study: ['Study', 'cap', 1000, 740],
+  calendar: ['Calendar', 'cal', 760, 700], wishlist: ['Wishlist', 'gift', 620, 620], board: ['Whiteboard', 'edit', 980, 700], hand: ['Handwriting', 'edit', 980, 680], study: ['Study', 'cap', 1000, 740], mood: ['Moodboard', 'mood', 1100, 760],
   drives: ['Drives', 'car', 1000, 700], control: ['Control room', 'pc', 960, 720], pc: ['My Computer', 'drive', 960, 660], radar: ['Visitors', 'radar', 760, 640],
   search: ['Search', 'search', 720, 660], settings: ['Settings', 'settings', 940, 720, '/admin'], backup: ['Phone backup', 'cloudup', 720, 680, '/backup'],
 };

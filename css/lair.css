@@ -3324,3 +3324,9 @@ html:root[data-velvet] .m-sorting > .q-row.m-drag { outline: 0; background: #242
 /* the owner's mark on the log-on box: his calligraphy (img/mark.png), given its colour here */
 .signin-mark svg { display: none; }
 .signin-mark::after { content: ""; width: 36px; height: 31px; background: currentColor; -webkit-mask: url(/img/mark.png?v=1) center / contain no-repeat; mask: url(/img/mark.png?v=1) center / contain no-repeat; }
+
+/* Homepage photos carried into a new place (Gallery, Homepage) */
+.site-grid .ph { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.site-grid .ph img { -webkit-user-drag: none; pointer-events: none; }
+.site-grid .ph.ph-carry { z-index: 5; box-shadow: 0 12px 30px rgba(0, 0, 0, .5); transition: none; }
+.site-grid.ph-sorting { cursor: grabbing; }
