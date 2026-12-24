@@ -319,6 +319,8 @@ function render() {
   const body = $('music-body'); const sub = $('music-sub');
 
   $('music-add').hidden = $('music-add').hidden || S.seg === 'explore';
+  $('music-link').hidden = !!d || S.seg === 'explore' || !L.getSong;
+  $('music-link').disabled = S.pcOn === false;
   if (!d && S.seg === 'explore') return showExplore(body, sub);
   if (!S.loaded) { sub.textContent = ''; body.innerHTML = '<p class="ph-empty">Loading…</p>'; return; }
   const asleep = S.pcOn === false;
@@ -980,6 +982,7 @@ function bind() {
   $('music-back').addEventListener('click', () => { if (S.pick) return endPick(); if (S.detail) { S.detail = null; S.limit = PAGE; render(); window.scrollTo(0, 0); } else L.openView('home'); });
   $('music-menu').addEventListener('click', () => { const l = S.detail && S.lists.find((x) => x.id === S.detail.id); if (l) listMenu(l); });
   $('music-add').addEventListener('click', () => $('music-input').click());
+  $('music-link').addEventListener('click', () => L.getSong && L.getSong());   // search YouTube or paste a link: the PC keeps the sound
   $('music-input').addEventListener('change', (e) => {
     const files = [...e.target.files].filter((f) => /\.(mp3|m4a|aac|wav|flac|ogg|opus)$/i.test(f.name)); const all = e.target.files.length; e.target.value = '';
     if (!files.length) { if (all) L.showToast('Those are not songs. Choose MP3, M4A, FLAC, OGG, OPUS or WAV files.', 'error'); return; }
@@ -1131,6 +1134,8 @@ export function putAway() {
   return was;
 }
 export function nextSong() { if (current()) next(); }
+// a song the PC just saved from a link: look at the folder again
+export function reload() { if (!loading) load(true); }
 // lair.js calls this each time Music is opened again
 export function shown() {
   render();

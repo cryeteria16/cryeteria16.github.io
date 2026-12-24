@@ -7,6 +7,7 @@
 // who: 'owner' for the owner's things only; area: one of photos/movies/music/documents/chat/files (or a list: any of them);
 // mouse: true for things only a computer has (not told to phones).
 const NEWS = [
+  { id: 'song-link', date: '2026-12-24', area: 'movies', title: 'Music: get a song from YouTube', text: 'A link button at the top of Music. Type a song or paste a link, pick MP3 or M4A, and the PC keeps the sound with its name, artist and cover. It shows in Songs when it is done.', go: 'music' },
   { id: 'feel', date: '2026-12-24', title: 'Horizon: glass that answers your hand', text: 'In the Horizon look, panels have a lit edge that glows near a mouse, a tile leans toward where you press it, a soft light sits under your finger, and Home arrives piece by piece. The ticks now differ too: a tap, a choice, a long press, a pull that has gone far enough, done, and something went wrong.', go: 'home' },
   { id: 'study-papers', date: '2026-12-24', who: 'owner', title: 'Study: papers on the units you choose', text: 'On a course’s Exam tab, tap the units a paper should cover, for a mid-term or the whole course. A paper or check now survives the page reloading, keeps the screen on, and asks questions the last paper did not. The formula sheet prints in two columns.', go: 'study' },
   { id: 'study-full', date: '2026-12-24', who: 'owner', title: 'Study: the first course is complete', text: 'All seven units are written: 27 topics, each with its lesson, worked examples, practice and a check, and one formula sheet for the lot.', go: 'study' },
