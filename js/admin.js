@@ -76,10 +76,18 @@ async function merge(key, patch, button) {
 }
 
 // Watchables on this device (14 Dec 2026): both on unless switched off here; js/lair.js reads them when it downloads
-for (const [id, key] of [['dl-smart', 'lair.dl.smart'], ['dl-fast', 'lair.dl.fast'], ['video-bg', 'lair.video.bg'], ['lair-winmode', 'lair.winmode']]) {
+for (const [id, key] of [['dl-smart', 'lair.dl.smart'], ['dl-fast', 'lair.dl.fast'], ['video-bg', 'lair.video.bg'], ['lair-winmode', 'lair.winmode'], ['lair-glide', 'lair.glide']]) {
   const box = $(id);
   try { box.checked = localStorage.getItem(key) !== '0'; } catch { box.checked = true; }
   box.addEventListener('change', () => { try { if (box.checked) localStorage.removeItem(key); else localStorage.setItem(key, '0'); } catch {} });
+}
+// Glide scrolling is a computer's switch (js/glass.js); The Lair as an app shows once the browser says it can be installed.
+if (matchMedia('(hover: hover) and (pointer: fine)').matches) $('glide-row').hidden = false;
+{
+  let ask = null;
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); ask = e; $('install-row').hidden = false; });
+  addEventListener('appinstalled', () => { ask = null; $('install-row').hidden = true; });
+  $('install-btn').addEventListener('click', async () => { const e = ask; if (!e) return; ask = null; $('install-row').hidden = true; e.prompt(); const c = await e.userChoice.catch(() => null); if (c?.outcome !== 'accepted') { ask = e; $('install-row').hidden = false; } });
 }
 // Move with the phone (24 Dec 2026): Home's tiles and the Now Playing cover follow the phone's tilt (js/tilt.js). Shown on
 // touch devices that can tell. Switching it on is the tap an iPhone needs for its own question.

@@ -468,3 +468,22 @@
     background: radial-gradient(closest-side, rgba(255, 255, 255, .9), rgba(255, 255, 255, .4) 46%, rgba(255, 255, 255, 0) 74%); }
 }
 @keyframes gl-tilt-in { from { opacity: 0; } }
+
+/* ---- more feel (24 Dec 2026): the section line slides, what lies further down rises, quiet scrollbars ---- */
+:root[data-glass] .seg-moving :is(.seg, button)::after { transition: none !important; }
+:root[data-glass] :is(.seg, .set-nav button).seg-slide::after { animation: seg-slide .4s var(--spring, cubic-bezier(.2, .8, .2, 1)) both; }
+@keyframes seg-slide { from { transform: translate3d(var(--seg-dx, 0), var(--seg-dy, 0), 0); } to { transform: none; } }
+:root[data-glass] .gl-wait { opacity: 0 !important; }
+:root[data-glass] .gl-rise { animation: gl-rise .5s cubic-bezier(.2, .7, .2, 1) both !important; }
+@keyframes gl-rise { from { opacity: 0; transform: translate3d(0, 18px, 0); } to { opacity: 1; transform: none; } }
+@media print { :root[data-glass] .gl-wait { opacity: 1 !important; } }
+@media (prefers-reduced-motion: reduce) { :root[data-glass] .gl-wait { opacity: 1 !important; } :root[data-glass] .gl-rise { animation: none !important; } }
+@media (hover: hover) and (pointer: fine) {
+  :root[data-glass] { --sb: rgba(255, 255, 255, .3); scrollbar-width: thin; scrollbar-color: transparent transparent; }
+  :root[data-glass][data-light="day"] { --sb: rgba(17, 17, 20, .32); }
+  :root[data-glass].sb-on { scrollbar-color: var(--sb) transparent; }
+  /* lists that scroll inside the page: a thin line under the pointer, nothing otherwise (no weight, so a rule that hides a scrollbar still wins) */
+  :where(:root[data-glass] body), :where(:root[data-glass] body *) { scrollbar-color: transparent transparent; }
+  :where(:root[data-glass] body *) { scrollbar-width: thin; }
+  :where(:root[data-glass] body *:hover) { scrollbar-color: var(--sb) transparent; }
+}

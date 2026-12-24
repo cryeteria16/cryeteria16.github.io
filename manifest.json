@@ -19,6 +19,13 @@
       "purpose": "any maskable"
     }
   ],
+  "launch_handler": { "client_mode": "navigate-existing" },
+  "shortcuts": [
+    { "name": "Watchables", "url": "/lair#videos" },
+    { "name": "Music", "url": "/lair#music" },
+    { "name": "Gallery", "url": "/lair#photos" },
+    { "name": "Vault", "url": "/lair#vault" }
+  ],
   "scope": "/",
   "id": "/lair"
 }

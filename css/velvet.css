@@ -294,3 +294,17 @@ html:root:root[data-velvet][data-glass] main .pc-addr { border-color: transparen
 html:root:root[data-velvet][data-glass] #view-home .widget button:not([class]) { border-color: transparent; }
 @media (hover: hover) { html:root:root[data-velvet][data-glass] #view-home :is(button.card, a.card, .tile):hover { border-color: var(--hair2); } }
 @media (min-width: 900px) { html:root:root[data-velvet][data-glass] .set-nav { border-color: var(--hair); background: var(--flat); } }
+
+/* ---- softer corners (24 Dec 2026): the continuous corner shape of a phone's icons, where the browser has it.
+   The shape sits closer to the corner than a round one, so the same look needs a larger radius. Elsewhere
+   nothing changes. Pills and circles stay round. ---- */
+@supports (corner-shape: squircle) {
+  html:root[data-velvet][data-glass] :is(.card, .group, .drive.list, .dialog, .sheet, .np-up, .set-nav, .nw-glass, .popm, .album-cover, .m-art, .m-made-in, .np-art, .poster-sm, .vc-main, .cal-day, .dr-tile, .vpk) { corner-shape: squircle; }
+  html:root:root:root[data-velvet][data-glass] main :is(.card, .group):not(.card .card, .st-list, .cm-list, .cm-chat) { border-radius: 36px; }
+  html:root:root:root[data-velvet][data-glass] main .drive.list { border-radius: 34px; }
+  html:root:root:root[data-velvet][data-glass] main :is(.cm-list, .cm-chat) { border-radius: 30px; }
+  html:root:root:root[data-velvet][data-glass] :is(.album-cover, .m-art, .m-made-in, .np-art) { border-radius: 20px; }
+  html:root:root:root[data-velvet][data-glass] .poster-sm { border-radius: 22px; }
+  html:root:root:root[data-velvet][data-glass] .cal-day { border-radius: 16px; }
+  html:root:root:root[data-velvet][data-glass] .vc-main { border-radius: 9px; }
+}

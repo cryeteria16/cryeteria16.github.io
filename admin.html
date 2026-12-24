@@ -6,12 +6,13 @@
 <script>/* night opens black from the very first frame, before any other file has arrived */try{var _l=localStorage.getItem('os.light'),_k=localStorage.getItem('os.look');if(_l==='night'||(_l!=='day'&&(_k==='horizon'||(!_k&&localStorage.getItem('os.look.default')==='horizon')))){var _s=document.createElement('style');_s.textContent='html{background:#000}';document.head.appendChild(_s);addEventListener('load',function(){_s.remove()})}}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0f55d0">
+<link rel="manifest" href="/manifest.json">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <script src="/js/icon.js?v=2"></script>
 <meta name="robots" content="noindex, nofollow">
 <title>Settings · The Lair</title>
-<script src="/js/light.js?v=37"></script>
+<script src="/js/light.js?v=38"></script>
 <script src="/js/xp.js?v=1"></script>
 <link rel="stylesheet" href="/css/admin.css?v=19">
 </head>
@@ -75,6 +76,8 @@
     <div class="row field" id="place-row" hidden><span>The place behind the page <small>with Horizon; it moves gently and rests by itself on a phone</small></span><div id="place-pick"></div></div>
     <div class="row field" id="xp-row" hidden><span>Window colours <small>the three of Windows XP; the homepage follows. At night everything stays black</small></span><div id="xp-pick"></div></div>
     <label class="row" id="tilt-row" hidden><span>Move with the phone <small>the cover in Now Playing and the record shelf lean and catch the light as you tilt it. An iPhone asks once each time The Lair is opened afresh; that question is Apple's</small></span><input type="checkbox" class="switch" id="lair-tilt"></label>
+    <label class="row" id="glide-row" hidden><span>Glide scrolling <small>with Horizon on a computer, the mouse wheel eases the page to a stop instead of moving it in steps</small></span><input type="checkbox" class="switch" id="lair-glide"></label>
+    <div class="row" id="install-row" hidden><span>The Lair as an app <small>its own window and an icon on the taskbar, without the browser's bars</small></span><button type="button" class="btn" id="install-btn">Install</button></div>
     <label class="row"><span>Pages in windows <small>on a computer in the Classic look, each page opens in its own window</small></span><input type="checkbox" class="switch" id="lair-winmode"></label>
   </section>
 
@@ -206,6 +209,6 @@
 </main>
 <div class="a-toasts" id="a-toasts" aria-live="polite"></div>
 
-<script type="module" src="/js/admin.js?v=37"></script>
+<script type="module" src="/js/admin.js?v=38"></script>
 </body>
 </html>

@@ -173,6 +173,7 @@ function places() {
     { label: 'StandBy', words: 'standby stand by bedside clock night charger photo frame screensaver big clock', icon: 'moon', run: () => L.openStandby() },
     { label: 'Remote PC', words: 'remote desktop pc computer access control chrome screen', icon: 'pc', run: () => L.openRemote(), ok: !p },
     { label: 'Google Hub', words: 'google hub web app script work', icon: 'grid', run: () => { const a = L.$('tile-ghub'); if (a) window.open(a.href, '_blank', 'noopener'); }, ok: !p },
+    { label: 'Install The Lair as an app', words: 'install app application window taskbar desktop start menu pin own window', icon: 'pc', run: () => window.lairInstall(), ok: !!window.lairInstall?.ready() },
     { label: 'Phone backup', words: 'phone backup back up upload samsung iphone', icon: 'cloudup', href: '/backup' },
     { label: 'Settings', words: 'settings wallpaper people password face id security homepage', icon: 'settings', href: '/admin', ok: !p },
     { label: document.documentElement.dataset.look === 'horizon' ? 'Switch to Classic look' : 'Switch to Horizon look', words: 'switch look classic horizon modern xp glass theme style', icon: 'pc', run: () => window.lookSwitch && window.lookSwitch() },

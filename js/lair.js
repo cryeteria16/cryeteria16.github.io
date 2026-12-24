@@ -2341,6 +2341,63 @@ function clipSheet() {
   });
 }
 
+// ================= THE LAIR AS AN APP, AND PASTING =================
+// The browser says when The Lair can be installed as an app of its own: a window without the browser's bars and an
+// icon on the taskbar. It is offered in Search and in Settings › This device; nothing is shown by itself.
+let installAsk = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installAsk = e; });
+window.addEventListener('appinstalled', () => { installAsk = null; showToast('The Lair is installed as an app on this device.', 'success'); });
+window.lairInstall = Object.assign(async () => {
+  const e = installAsk; if (!e) return false;
+  installAsk = null; e.prompt(); const c = await e.userChoice.catch(() => null); return c?.outcome === 'accepted';
+}, { ready: () => !!installAsk });
+
+// Ctrl+V with a picture (a screenshot just taken) or with files copied on the computer: into the open Vault folder;
+// into the open chat (pictures, asked first); with the Clipboard open, into Vault › Files › Clipboard with a line
+// there that says so (the Clipboard itself keeps words only).
+const pasteName = (f) => {
+  if (!/^image\.\w+$/i.test(f.name)) return f;
+  const d = new Date(); const p = (n) => String(n).padStart(2, '0');
+  return new File([f], `Screenshot ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}.${p(d.getSeconds())}.${f.name.split('.').pop().toLowerCase()}`, { type: f.type, lastModified: Date.now() });
+};
+document.addEventListener('paste', async (e) => {
+  const files = [...(e.clipboardData?.files || [])];
+  if (!files.length || document.body.classList.contains('signed-out') || document.body.classList.contains('auth-pending')) return;
+  const field = e.target?.closest?.('input, textarea, [contenteditable=""], [contenteditable="true"]');
+  if (field && e.clipboardData.getData('text/plain')) return; // words were copied too (a table, a document): they go into the box as usual
+  const pics = files.filter((f) => f.type.startsWith('image/')).map(pasteName);
+  const sheetOpen = $('sheet')?.classList.contains('active');
+  if (sheetOpen && $('clip-text')) {
+    if (!pics.length || isPerson()) return;
+    e.preventDefault();
+    try { await postJSON('/api/drive/mkdir', { path: 'Files', name: 'Clipboard' }); }
+    catch (err) { if (err.status !== 409) return showToast(err.offline ? 'The PC is not answering, so the picture could not be kept. Words still work.' : err.message, 'error'); }
+    queueUploads(pics, 'Files/Clipboard');
+    try {
+      const lines = pics.map((f) => ({ id: newId().slice(0, 12), text: `Picture in the Vault: Files › Clipboard › ${safeName(f.name)}`, at: Date.now() }));
+      await changeClips((list) => [...lines, ...list]);
+      if ($('sheet')?.classList.contains('active') && $('clip-text')) clipSheet();
+    } catch (err) { showToast(err.message, 'error'); }
+    return;
+  }
+  if (sheetOpen || document.querySelector('.overlay.active')) return; // something is open over the page: leave it be
+  if (current === 'comms') {
+    const c = pics.length && commsMod?.dropAt($('cm-chat')); if (!c) return;
+    e.preventDefault();
+    if (await showConfirm(pics.length > 1 ? `Send these ${pics.length} pictures to ${c.name}?` : `Send this picture to ${c.name}?`, 'Pasted on this device.', 'Send')) commsMod.sendPictures(pics, c.room);
+    return;
+  }
+  if (current === 'vault') {
+    e.preventDefault();
+    if (!drivePath) return showToast('Open a folder first, then paste.');
+    if (driveReadOnly) return showToast('This folder is look-only, so nothing can be pasted here.');
+    const list = files.map(pasteName); queueUploads(list, drivePath);
+    showToast(list.length > 1 ? `Pasting ${list.length} files here` : `Pasting ${list[0].name}`);
+    return;
+  }
+  if (pics.length && !field) showToast('Open a Vault folder or a chat, then paste the picture there.');
+});
+
 // ================= SAVE FROM LINK (Watchables) =================
 // 20 Dec 2026: everyone with Watchables may use it (a person sees their own links), and a choice of what to
 // keep: the video (1080p or 720p, MP4) or only its sound (MP3 or M4A, which lands in Music › From links).
@@ -3326,7 +3383,7 @@ function openStandby() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=72';
+const NEWS_JS = './news.js?v=73';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -4611,7 +4668,7 @@ function driveFromHash() {
 window.addEventListener('hashchange', () => { if (booted) driveFromHash(); });
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=19';
+const SEARCH_JS = './search.js?v=20';
 let searchReady = null; let searchWant;
 function loadSearch() {
   searchReady ||= import(SEARCH_JS).then((m) => {

@@ -400,3 +400,126 @@ if (sheet && cancel) {
 /* ---------------- 6. the phone's movement ---------------- */
 // Home has no tiles or panels any more (the flat look), so nothing here follows the phone: the Now Playing cover and the
 // record shelf read it themselves through js/tilt.js.
+
+/* ---------------- 7. the line under the open section slides ---------------- */
+// One short line marks the open section (css/velvet.css). On a press it travels from the old section to the new one:
+// both places are measured once and the new one's own line plays the way across, so only a transform moves.
+if (!calm) {
+  const marked = (b) => b.classList.contains('active') || b.classList.contains('on');
+  const openOf = (row) => [...row.querySelectorAll('.seg, button')].find(marked);
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest?.('.segmented .seg, .set-nav button');
+    if (!b || marked(b) || !root.hasAttribute('data-velvet')) return;
+    const row = b.closest('.segmented, .set-nav'); const old = openOf(row); if (!old) return;
+    const from = old.getBoundingClientRect(); const id = row.id; let tries = 0;
+    const go = () => {
+      const r = row.isConnected ? row : id && document.getElementById(id); const now = r && openOf(r);
+      if (!now || (now === old && old.isConnected)) { if (tries++ < 2) setTimeout(go, 90); return; }
+      const to = now.getBoundingClientRect(); const dx = from.left - to.left; const dy = from.bottom - to.bottom;
+      if (Math.abs(dx) + Math.abs(dy) < 2) return;
+      now.style.setProperty('--seg-dx', `${dx}px`); now.style.setProperty('--seg-dy', `${dy}px`);
+      r.classList.add('seg-moving'); now.classList.remove('seg-slide'); void now.offsetWidth; now.classList.add('seg-slide');
+      clearTimeout(r.segTimer); r.segTimer = setTimeout(() => { r.classList.remove('seg-moving'); now.classList.remove('seg-slide'); }, 460);
+    };
+    requestAnimationFrame(go);
+  }, true); // before the section's own handler marks the new one
+}
+
+/* ---------------- 8. what lies further down rises as it is scrolled to ---------------- */
+// Panels, rows and album tiles below the first screenful wait unseen and come up once when they are reached. What is on
+// screen when a page opens is left to that page's own arrival. Each piece is looked at once and then let go, so nothing
+// is kept running; anything taller than the screen simply shows.
+if (!calm && 'IntersectionObserver' in window && document.body.dataset.fx !== 'home') {
+  const RISE = 'main .card, main .group, main .m-row, main .albums > .album';
+  const known = new WeakSet(); const box = document.querySelector('main') || document.body;
+  // one piece every other frame, so a screenful of panels is never set moving in a single frame
+  const line = []; let pump = 0;
+  const next = () => {
+    const el = line.shift();
+    if (el) { el.classList.remove('gl-wait'); el.classList.add('gl-rise'); setTimeout(() => el.classList.remove('gl-rise'), 800); }
+    pump = line.length ? requestAnimationFrame(() => requestAnimationFrame(next)) : 0;
+  };
+  const up = new IntersectionObserver((list) => {
+    const vh = innerHeight;
+    for (const en of list) {
+      const el = en.target;
+      if (!known.has(el)) { // the first word about it: is it out of sight below?
+        if (!el.offsetParent) { up.unobserve(el); continue; } // its page is not open: looked at again later
+        known.add(el);
+        const r = en.boundingClientRect;
+        if (en.isIntersecting || r.top < vh || r.height > vh * 0.9 || el.closest('.gl-wait, .gl-rise')) { up.unobserve(el); continue; }
+        el.classList.add('gl-wait'); continue;
+      }
+      if (!en.isIntersecting) continue;
+      up.unobserve(el);
+      if (line.length > 7) { el.classList.remove('gl-wait'); continue; } // a jump far down the page: the rest is simply there
+      line.push(el); if (!pump) pump = requestAnimationFrame(next);
+    }
+  });
+  let due = 0;
+  const look = () => { due = 0; for (const el of box.querySelectorAll(RISE)) if (!known.has(el)) up.observe(el); };
+  const soon = () => { if (!due) due = setTimeout(look, 140); };
+  new MutationObserver(soon).observe(box, { childList: true, subtree: true });
+  addEventListener('lair-view', soon); addEventListener('hashchange', soon); soon();
+}
+
+/* ---------------- 9. the mouse wheel glides ---------------- */
+// On a computer a wheel moves a page in steps. Here each notch sets where the page should end up and the page eases
+// there. A touchpad already glides by itself, so its small steps are left alone (and after a few of them the wheel is
+// only listened to, not held). Lists that scroll inside the page, layers over the page and a locked page keep the
+// browser's own scrolling. Off: Settings › This device › Glide scrolling.
+let glideOff = false; try { glideOff = localStorage.getItem('lair.glide') === '0'; } catch { /* no storage: on */ }
+if (!calm && !glideOff && mouse.matches && document.body.dataset.fx !== 'home') {
+  let to = 0, at = 0, put = 0, raf = 0, last = 0, pads = 0, held = true, heard = 0;
+  const page = () => document.scrollingElement || root;
+  const stop = () => { cancelAnimationFrame(raf); raf = 0; };
+  const step = (t) => {
+    const el = page();
+    if (Math.abs(el.scrollTop - put) > 2) { raf = 0; return; } // something else moved the page: let it
+    at += (to - at) * (1 - Math.exp(-(last ? Math.max(1, Math.min(50, t - last)) : 16) / 115)); last = t;
+    if (Math.abs(to - at) < 0.5) at = to;
+    el.scrollTop = at; put = at;
+    raf = at === to ? 0 : requestAnimationFrame(step);
+  };
+  const own = (n) => { // under the pointer: something that scrolls by itself, or a layer over the page
+    for (; n && n !== document.body && n !== root; n = n.parentElement) {
+      if (/^(TEXTAREA|SELECT|IFRAME)$/.test(n.tagName)) return true;
+      const s = getComputedStyle(n);
+      if (s.position === 'fixed' && n.offsetHeight > innerHeight * 0.6 && n.offsetWidth > innerWidth * 0.6) return true;
+      if (/auto|scroll/.test(s.overflowY) && n.scrollHeight > n.clientHeight + 1) return true;
+    }
+    return false;
+  };
+  const wheel = (e) => {
+    const now = e.timeStamp; const gap = now - heard; heard = now;
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    if (e.deltaMode === 0 && Math.abs(e.deltaY) < 40) { // a touchpad's small steps
+      stop(); if (held && ++pads > 3) hold(false);
+      return;
+    }
+    if (!held) { if (e.deltaMode === 1 || (Math.abs(e.deltaY) >= 60 && gap > 120)) hold(true); return; } // a wheel again: the next notch glides
+    pads = 0;
+    if (document.fullscreenElement || document.querySelector('.overlay.active') || own(e.target)) return;
+    const el = page(); if (getComputedStyle(root).overflowY === 'hidden' || getComputedStyle(document.body).overflowY === 'hidden') return;
+    const dy = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * innerHeight * 0.9 : e.deltaY;
+    const max = el.scrollHeight - el.clientHeight; if (max < 2) return;
+    if (!raf) { at = el.scrollTop; to = at; put = at; last = 0; }
+    const next = Math.max(0, Math.min(max, to + dy));
+    if (next === at && !raf) return; // already at that end
+    e.preventDefault(); to = next;
+    if (!raf) raf = requestAnimationFrame(step);
+  };
+  const hold = (on) => { held = on; pads = 0; removeEventListener('wheel', wheel, { capture: false }); addEventListener('wheel', wheel, { passive: !on }); };
+  addEventListener('wheel', wheel, { passive: false });
+  addEventListener('keydown', stop, true); addEventListener('pointerdown', stop, true); addEventListener('lair-view', stop);
+}
+
+/* ---------------- 10. quiet scrollbars ---------------- */
+// With a mouse the page's scrollbar is a thin line that shows while the page moves, or while the pointer is at the
+// right edge (css/glass.css). One class on the page, nothing else.
+if (mouse.matches) {
+  let t = 0;
+  const show = () => { if (!t) root.classList.add('sb-on'); clearTimeout(t); t = setTimeout(() => { t = 0; root.classList.remove('sb-on'); }, 900); };
+  addEventListener('scroll', show, { passive: true });
+  addEventListener('mousemove', (e) => { if (e.clientX > innerWidth - 22) show(); }, { passive: true });
+}
