@@ -1,12 +1,13 @@
-// Control room extras (13 Dec 2026): Incoming (sort what arrived into the Gallery), the Jobs board and
-// Who's on your Wi-Fi. Owner only, loaded by control.js. The PC side: lair-server incoming.js, jobs.js, network.js.
+// Control room extras (13 Dec 2026): Incoming (sort what arrived into the Gallery), From Google (25 Dec 2026: the
+// archives Google hands over, brought into the Gallery and the Vault), the Jobs board and Who's on your Wi-Fi.
+// Owner only, loaded by control.js. The PC side: lair-server incoming.js, takeout.js, jobs.js, network.js.
 // Each part hides itself when the PC does not answer it (asleep, or a PC that has not updated yet).
 // Asking: once when the Control room opens; Incoming and Jobs again every 3 s only while something of theirs is running;
 // the Wi-Fi list only when opened or on "Look again" (the PC pings the network for it).
 import { size } from './transfers.js?v=5';
 
 let C; let on = false; let timer = null;
-let inc = null; let jobs = null; let net = null; let speed = null;
+let inc = null; let jobs = null; let net = null; let speed = null; let gg = null; let ggHtml = '';
 
 const n = (x) => Number(x || 0).toLocaleString('en-GB');
 const plural = (x, w) => `${n(x)} ${w}${x === 1 ? '' : 's'}`;
@@ -14,6 +15,7 @@ const plural = (x, w) => `${n(x)} ${w}${x === 1 ? '' : 's'}`;
 export function init(deps) {
   C = deps;
   C.$('ct-in').addEventListener('click', onIncoming);
+  C.$('ct-gg').addEventListener('click', onGoogle);
   C.$('ct-jobs').addEventListener('click', onJob);
   C.$('ct-net').addEventListener('click', onNet);
   C.$('ct-net-again').addEventListener('click', () => loadNet(true));
@@ -22,13 +24,15 @@ export function init(deps) {
 export function show() { on = true; tick(); loadNet(false); }
 export function hide() { on = false; clearTimeout(timer); }
 
-const busy = () => (inc?.items || []).some((i) => i.state === 'sorting' || i.state === 'waiting') || (jobs?.jobs || []).some((j) => j.state === 'running');
+const GG_BUSY = ['reading', 'bringing', 'finishing'];
+const ggGoing = () => !!gg?.job && GG_BUSY.includes(gg.job.state);
+const busy = () => (inc?.items || []).some((i) => i.state === 'sorting' || i.state === 'waiting') || (jobs?.jobs || []).some((j) => j.state === 'running') || ggGoing();
 async function tick() {
   clearTimeout(timer);
   if (!on || C.current() !== 'control') return;
-  const [a, b] = await Promise.allSettled([C.api('/api/incoming'), C.api('/api/jobs')]);
-  inc = a.status === 'fulfilled' ? a.value : null; jobs = b.status === 'fulfilled' ? b.value : null;
-  paintIncoming(); paintJobs();
+  const [a, b, g] = await Promise.allSettled([C.api('/api/incoming'), C.api('/api/jobs'), C.api('/api/takeout')]);
+  inc = a.status === 'fulfilled' ? a.value : null; jobs = b.status === 'fulfilled' ? b.value : null; gg = g.status === 'fulfilled' && Array.isArray(g.value?.items) ? g.value : null;
+  paintIncoming(); paintGoogle(); paintJobs();
   if (on && document.visibilityState === 'visible') timer = setTimeout(tick, busy() ? 3000 : 20000);
 }
 
@@ -70,6 +74,69 @@ async function onIncoming(e) {
       const left = it.last?.left ?? it.files;
       if (!(await C.showConfirm(`Remove what is left of ${name}?`, `${plural(left, 'file')} still in Incoming ${left === 1 ? 'is' : 'are'} deleted from the PC for good: things that are not photos or videos, and copies of ones already in the Gallery. What was filed into the Gallery stays.`, 'Remove'))) return;
       inc = await C.postJSON('/api/incoming/remove', { name }); paintIncoming(); C.showToast('Removed from Incoming', 'success');
+    }
+  } catch (err) { C.showToast(err.message, 'error'); tick(); }
+}
+
+// ---------- From Google ----------
+// One row for the whole export, however many parts it came in. The steps for asking Google stay folded under it.
+const GG_HOW = '<details class="gg-how"><summary>How to get your files from Google</summary><ol>'
+  + '<li>On the PC, open <a href="https://takeout.google.com" target="_blank" rel="noopener">takeout.google.com</a> and sign in to Google.</li>'
+  + '<li>Press “Deselect all”, then tick only Google Photos and Drive.</li>'
+  + '<li>On the next step choose file type .zip and file size 50 GB, keep “Export once”, and press “Create export”.</li>'
+  + '<li>Google sends an e-mail when the export is ready, hours or sometimes days later. Download every part into the PC’s Downloads folder.</li>'
+  + '<li>Come back here. The files show up by themselves, and one button brings them in.</li></ol></details>';
+const ggBytes = (l) => l.reduce((a, i) => a + i.bytes, 0);
+function ggSum(l) {
+  const bits = [`${n(l.photos)} photos and videos into the Gallery (Photos › Google)`];
+  if (l.dups + l.same) bits.push(`${n(l.dups + l.same)} you already had`);
+  if (l.bin) bits.push(`${n(l.bin)} from Google’s bin left out`);
+  if (l.files) bits.push(`${plural(l.files, 'file')} into the Vault (Files › Google)`);
+  if (l.had) bits.push(`${plural(l.had, 'file')} already there`);
+  if (l.favs) bits.push(`${plural(l.favs, 'favourite')} marked`);
+  if (l.failed) bits.push(`${n(l.failed)} could not be read`);
+  return `${bits.join(' · ')}.`;
+}
+function paintGoogle() {
+  const wrap = C.$('ct-gg-wrap'); wrap.hidden = !gg; if (!gg) return;
+  const esc = C.esc; const j = gg.job; const zips = gg.items.filter((i) => i.state !== 'other');
+  const ready = zips.filter((i) => i.state === 'ready'); const coming = zips.filter((i) => i.state === 'arriving'); const brought = zips.filter((i) => i.state === 'brought');
+  let sub; let extra = ''; let btn = '';
+  if (!zips.length) sub = gg.items.length ? 'These are .tgz files. Ask Google for the export again and choose .zip.' : 'Nothing from Google is on the PC yet.';
+  else sub = `${plural(zips.length, 'file')} from Google on the PC · ${size(ggBytes(zips))}${coming.length ? ' · still arriving' : ''}`;
+  if (ggGoing()) {
+    const pct = j.all ? Math.min(100, (j.now / j.all) * 100) : 0;
+    const what = j.state === 'reading' ? `Reading Google’s notes: ${n(j.read)}` : j.state === 'finishing' ? 'Finishing' : `Part ${n(Math.min(j.parts, j.partsDone + 1))} of ${n(j.parts)} · ${n(j.photos)} photos and videos in, ${n(j.dups + j.same)} already here · ${plural(j.files, 'file')}`;
+    extra = `<span class="bar tx-bar"><span class="bar-fill" style="width:${pct.toFixed(1)}%"></span></span><span class="tx-sub">${esc(what)}</span>`;
+    btn = '<button class="pill-btn" data-stop>Stop</button>';
+  } else {
+    const paused = !!j && (j.state === 'stopped' || j.state === 'failed');
+    if (j && j.state === 'failed') extra = `<span class="tx-sub">${esc(j.error || 'It stopped.')}</span>`;
+    else if (j && j.state === 'stopped') extra = '<span class="tx-sub">Stopped part of the way. It carries on from where it was.</span>';
+    else if (gg.last) extra = `<span class="tx-sub">${esc(ggSum(gg.last))}</span>`;
+    if (ready.length && !coming.length) btn += `<button class="btn" data-bring>${paused ? 'Carry on' : 'Bring into The Lair'}</button>`;
+    if (brought.length) btn += `<button class="pill-btn" data-clear>Remove Google’s files from the PC (${size(ggBytes(brought))})</button>`;
+  }
+  const html = `<div class="tx pm-in"><div class="tx-top"><b class="tx-name">Google Photos and Drive</b></div><span class="tx-sub">${esc(sub)}</span>${extra}${btn ? `<span class="tx-acts">${btn}</span>` : ''}${ggGoing() ? '' : GG_HOW}</div>`;
+  if (html === ggHtml) return; // the same as on screen: the steps stay open while they are being read
+  const open = !!C.$('ct-gg').querySelector('details[open]');
+  ggHtml = html; C.$('ct-gg').innerHTML = html;
+  if (open) C.$('ct-gg').querySelector('details')?.setAttribute('open', '');
+}
+async function onGoogle(e) {
+  if (!gg) return;
+  const zips = gg.items.filter((i) => i.state !== 'other');
+  try {
+    if (e.target.closest('[data-bring]')) {
+      const ready = zips.filter((i) => i.state === 'ready');
+      if (!(await C.showConfirm('Bring Google’s files into The Lair?', `${plural(ready.length, 'file')} (${size(ggBytes(ready))}) ${ready.length === 1 ? 'is' : 'are'} read where ${ready.length === 1 ? 'it lies' : 'they lie'} on the PC. Photos and videos go into the Gallery under Photos › Google, a folder per month; the ones you already have are skipped. Everything else goes into the Vault under Files › Google. Google’s files are not changed. A big export takes hours, and it carries on by itself if the PC restarts.`, 'Bring in'))) return;
+      gg = await C.postJSON('/api/takeout/start', {}); paintGoogle(); tick();
+    } else if (e.target.closest('[data-stop]')) {
+      gg = await C.postJSON('/api/takeout/stop', {}); paintGoogle(); tick();
+    } else if (e.target.closest('[data-clear]')) {
+      const brought = zips.filter((i) => i.state === 'brought');
+      if (!(await C.showConfirm('Remove Google’s files from the PC?', `${plural(brought.length, 'file')} (${size(ggBytes(brought))}) that ${brought.length === 1 ? 'has' : 'have'} been brought in ${brought.length === 1 ? 'is' : 'are'} deleted from the PC for good. What ${brought.length === 1 ? 'it' : 'they'} held stays in The Lair, and Google keeps its own copy.`, 'Remove'))) return;
+      gg = await C.postJSON('/api/takeout/remove', {}); paintGoogle(); C.showToast('Removed from the PC', 'success');
     }
   } catch (err) { C.showToast(err.message, 'error'); tick(); }
 }

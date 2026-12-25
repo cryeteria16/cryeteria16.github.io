@@ -3386,3 +3386,9 @@ html:root[data-velvet] .dw mark { background: rgba(169, 139, 255, .3); color: in
 .ex-job .btn { grid-column: 2; grid-row: 1; }
 .ex-job.bad .ex-job-t span { color: var(--bad, #b3261e); }
 :root[data-glass] .ex-job { border: 1px solid var(--hair, rgba(255, 255, 255, .1)); border-radius: 14px; background: var(--flat, rgba(20, 20, 25, .46)); }
+
+/* From Google (Control room): the steps for asking Google, folded away under the row */
+.gg-how { margin-top: 4px; font-size: 12.5px; color: var(--soft); }
+.gg-how summary { width: fit-content; cursor: pointer; color: var(--link); }
+.gg-how ol { display: grid; gap: 5px; margin: 8px 0 2px; padding-left: 20px; line-height: 1.45; }
+.gg-how a { color: var(--link); }

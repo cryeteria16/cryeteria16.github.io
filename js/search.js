@@ -160,6 +160,7 @@ function places() {
     { label: 'Games', words: 'games game play gameboy game boy color advance gba gbc cartridge emulator arcade saves', icon: 'pad', go: 'games', ok: !p },
     { label: 'Study', words: 'study courses course university college engineering assignments exams labs formula sheet revision heat transfer', icon: 'cap', go: 'study', ok: !p },
     { label: 'Calendar', words: 'calendar dates events birthdays reminders', icon: 'cal', go: 'calendar', ok: !p },
+    { label: 'From Google', words: 'google photos drive takeout export import bring home account gallery vault', icon: 'pc', go: 'control', ok: !p },
     { label: 'Control room', words: 'control room pc computer health restart tunnel lair apps memory ram cpu disk drive temperature gpu', icon: 'pc', go: 'control', ok: !p },
     { label: 'My Computer', words: 'my computer pc files grab desktop downloads drive c: d: explorer copy from pc', icon: 'drive', go: 'pc', ok: !p },
     { label: 'Whiteboard', words: 'whiteboard draw sketch board', icon: 'edit', go: 'board', ok: !p },
