@@ -122,7 +122,7 @@ function paintList() {
       <span class="cm-row-text"><span class="cm-row-name">${esc(r.name)}</span><span class="cm-row-last">${esc(what)}</span></span>${l ? `<span class="cm-row-time">${esc(clock(l.at))}</span>` : ''}${n ? `<b class="cm-n">${n > 99 ? '99+' : n}</b>` : ''}</button>`;
   }).join('') + (S.people.length < 2 ? '<p class="empty cm-alone">Nobody else is in Communication yet.' + (S.me.owner ? ' Tick Communication for someone in Settings › People.' : '') + '</p>' : '');
   D.arriveIn(D.$('cm-list'), 'chats', '.cm-row', 14);
-  D.$('cm-note').textContent = `Messages are kept ${S.days} days. There are no notifications: new messages show when The Lair is open.`;
+  D.$('cm-note').textContent = `Messages are kept ${S.days} days. New messages show when The Lair is open.`;
   badge();
 }
 function paintHead() {

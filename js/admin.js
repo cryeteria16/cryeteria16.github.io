@@ -42,7 +42,7 @@ window.lairToast = toast; window.lairAsk = ask;
 
 // Sections (19 Dec 2026): Settings is a set of pages with a list to pick from (down the side on a computer, a row of
 // buttons on a phone) instead of one long scroll. /admin#people etc. open one; the last one is remembered for the visit.
-const PANES = ['look', 'homepage', 'people', 'signin', 'device', 'iphone', 'app', 'labs', 'links'];
+const PANES = ['look', 'homepage', 'people', 'signin', 'device', 'alerts', 'iphone', 'app', 'labs', 'links'];
 function showPane(id, quiet) {
   if (!PANES.includes(id) || !$('pane-' + id)) id = 'look';
   document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === 'pane-' + id));
@@ -673,6 +673,19 @@ async function loadKeys() {
   document.addEventListener('set-pane', (e) => { if (e.detail === 'app') draw(); });
   if ($('pane-app')?.classList.contains('on')) draw();
 }
+// ---- Notifications: this device, which kinds, every device (js/notify.js, loaded when opened) ----
+{
+  const box = $('alerts-box'); let drawn = false;
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ago = (ms) => { const m = Math.round((Date.now() - ms) / 60000); return m < 2 ? 'just now' : m < 60 ? `${m} minutes ago` : m < 2880 ? `${Math.round(m / 60)} hours ago` : fmtDate(ms); };
+  const draw = async () => {
+    if (drawn) return; drawn = true;
+    try { await (await import('./notify.js?v=1')).drawPanel(box, { edge, esc, ago, toast }); }
+    catch { drawn = false; box.innerHTML = '<p class="note">Could not load. Check your connection and open this again.</p>'; }
+  };
+  document.addEventListener('set-pane', (e) => { if (e.detail === 'alerts') draw(); });
+  if ($('pane-alerts')?.classList.contains('on')) draw();
+}
 // ---- iPhone: the one key and its Shortcuts (js/phone.js, loaded when opened; /admin#iphone opens it) ----
 {
   const det = $('iphone'); let drawn = false;
@@ -681,7 +694,7 @@ async function loadKeys() {
   const draw = async () => {
     if (drawn) return; drawn = true;
     try {
-      const [mod, carsDoc] = await Promise.all([import('./phone.js?v=8'), getValue('cars').catch(() => ({}))]);
+      const [mod, carsDoc] = await Promise.all([import('./phone.js?v=9'), getValue('cars').catch(() => ({}))]);
       await mod.mount($('iphone-box'), { edge, pc, esc, ago }, { cars: Array.isArray(carsDoc.cars) ? carsDoc.cars : [], section: new URLSearchParams(location.search).get('open') || '' });
     } catch (e) { drawn = false; $('iphone-box').innerHTML = '<p class="note">Could not load. Check your connection and open this again.</p>'; }
   };

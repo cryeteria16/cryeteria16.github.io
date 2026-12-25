@@ -10,7 +10,7 @@
 // Vault, Watchables and Music are kept on this device once seen ("lair-pics-v1"), so they show at once next time. Their links
 // change every day (the signed pass t=), so they are kept under the link without it. Lock or signing out deletes them.
 
-const SHELL = 'lair-os-v121';
+const SHELL = 'lair-os-v122';
 const VIDEOS = 'lair-videos-v1';
 const VIDEO_PATH = /^\/_video\/([a-f0-9]{32})\/play$/;
 // Fourth job (19 Dec 2026): the public pages too. The
@@ -25,7 +25,7 @@ const DATA_HOST = 'api.ibadhasan.com';
 const LIBS = 'site-libs-v1';
 const LIB_URL = /^https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/(pdf-lib|pdf\.js|heic2any|lamejs|mammoth|xlsx|tesseract\.js)\/[\w.@-]+\/[\w./-]+\.js$/;
 // The Games player (js/games.js): its engine comes from jsDelivr at a fixed version and is kept with the libraries above.
-const ENGINE_URL = /^https:\/\/cdn\.jsdelivr\.net\/(npm\/(nostalgist|@zip\.js\/zip\.js)@[\d.]+\/[\w.+\/-]*|gh\/arianrhodsandlot\/retroarch-emscripten-build@v[\d.]+\/retroarch\/mgba_libretro\.zip)$/;
+const ENGINE_URL = /^https:\/\/cdn\.jsdelivr\.net\/(npm\/(nostalgist|emulators|@zip\.js\/zip\.js)@[\d.]+\/[\w.+\/-]*|gh\/arianrhodsandlot\/retroarch-emscripten-build@v[\d.]+\/retroarch\/(mgba|fceumm|snes9x|genesis_plus_gx)_libretro\.zip)$/;
 const PICS = 'lair-pics-v1';
 const PICS_MAX = 6000; // about 60 MB of small pictures; the oldest go first
 const PIC_HOSTS = /^(vault\.ibadhasan\.com|home\.ibadhasan\.com:8443)$/;
@@ -56,6 +56,24 @@ async function carryOver() {
     await caches.delete(name);
   }
 }
+
+// Fifth job (25 Dec 2026): notifications, when switched on in Settings > Notifications. The helper sends them, sealed for
+// this device. An iPhone shows them by itself (the same message is written in the form it reads without this file); every
+// other browser hands them here. A tap opens The Lair at the right page, in the window that is already open if there is one.
+self.addEventListener('push', (event) => {
+  let n = {}; try { n = event.data.json().notification || {}; } catch { /* not ours */ }
+  event.waitUntil(self.registration.showNotification(n.title || 'The Lair', { body: n.body || '', icon: '/icons/icon-192.png?v=2', data: { url: n.navigate || '/lair' }, silent: !!n.silent, ...(n.tag ? { tag: n.tag, renotify: true } : {}) }));
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  let url; try { url = new URL(event.notification.data.url, self.location.origin); } catch { url = new URL('/lair', self.location.origin); }
+  if (url.origin !== self.location.origin) url = new URL('/lair', self.location.origin);
+  event.waitUntil((async () => {
+    const open = (await self.clients.matchAll({ type: 'window' })).find((c) => /^\/lair(\.html)?$/.test(new URL(c.url).pathname));
+    if (!open) { await self.clients.openWindow(url.href); return; }
+    open.postMessage({ open: url.hash.slice(1) }); await open.focus().catch(() => {});
+  })());
+});
 
 // Lock or signing out: the kept small pictures go (asked here, so this worker stops using them at once)
 self.addEventListener('message', (event) => { if (event.data && event.data.forget === 'pics') event.waitUntil(caches.delete(PICS)); });

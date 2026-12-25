@@ -418,7 +418,7 @@ const may = (area) => !isPerson() || (who.areas || []).includes(area) || (area =
 const VIEW_AREA = { photos: 'photos', videos: 'movies', documents: 'documents', music: 'music', comms: 'chat' };
 const DESK_VIEWS = ['calendar', 'board', 'wishlist']; // the owner's own desk things (js/desk.js), owner only
 const BOOK_VIEWS = ['books', 'reader']; // the owner's ebooks (js/books.js), owner only
-const viewAllowed = (v) => (v === 'radar' || v === 'hand' || v === 'study' || v === 'mood' || v === 'live' || v === 'games' || v === 'drives' || v === 'control' || v === 'pc' || DESK_VIEWS.includes(v) || BOOK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
+const viewAllowed = (v) => (v === 'radar' || v === 'hand' || v === 'study' || v === 'mood' || v === 'live' || v === 'webcam' || v === 'games' || v === 'drives' || v === 'control' || v === 'pc' || DESK_VIEWS.includes(v) || BOOK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
 function applyWho() {
   document.body.classList.toggle('person', isPerson()); pcWordsOn(isPerson());
   for (const a of ['photos', 'files', 'movies', 'documents', 'music', 'chat']) document.body.classList.toggle(`no-${a}`, !may(a));
@@ -466,13 +466,13 @@ async function checkWho() {
 }
 
 // ================= navigation =================
-const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', 'search', 'drives', 'hand', 'study', 'mood', 'live', 'games', 'control', 'pc', 'comms', ...DESK_VIEWS, ...BOOK_VIEWS];
+const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', 'search', 'drives', 'hand', 'study', 'mood', 'live', 'webcam', 'games', 'control', 'pc', 'comms', ...DESK_VIEWS, ...BOOK_VIEWS];
 const onOpen = {}; // view -> run once when first shown
 let current = 'home';
 // ---- pages in windows, and two pages side by side (js/windows.js, 22 Dec 2026) ----
 // Windows: Classic on a computer, unless switched off in Settings (this device). Home stays; every other page opens in a
 // window of its own. If the file cannot be loaded the page simply opens as before.
-const WINDOWS_JS = './windows.js?v=5';
+const WINDOWS_JS = './windows.js?v=6';
 let wm = null; let wmReady = null;
 const bigMouse = matchMedia('(hover: hover) and (pointer: fine) and (min-width: 1000px) and (min-height: 560px)');
 const winMode = () => !FRAMED && document.documentElement.dataset.look !== 'horizon' && bigMouse.matches && localStorage.getItem('lair.winmode') !== '0';
@@ -564,6 +564,7 @@ function openView(target, opt = {}) {
   if (target === 'hand') loadHand().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Handwriting. Check your connection.', 'error'));
   if (target === 'study') loadStudy().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Study. Check your connection.', 'error'));
   if (target === 'live') loadLive().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Go live. Check your connection.', 'error'));
+  if (target === 'webcam') loadWebcam().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Webcam. Check your connection.', 'error'));
   if (target === 'mood') loadMood().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open the Moodboard. Check your connection.', 'error'));
   if (target === 'games') loadGames().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Games. Check your connection.', 'error'));
   if (target === 'drives') loadDrives().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Drives. Check your connection.', 'error'));
@@ -789,9 +790,10 @@ function goBack() {
 if (TOUCHY) {
   // the phone's own Back (Android's button or edge swipe, Safari's swipe) does the same: one spare step is kept in the
   // browser's history, and each time it is used up goBack runs and the step is put back
-  const arm = () => { if (FRAMED) return; try { history.pushState(null, '', location.href); sessionStorage.setItem('lair.trap', String(history.length)); } catch {} };
+  const arm = () => { if (FRAMED) return; try { history.replaceState({ lair: 1 }, ''); history.pushState({ lair: 1 }, '', location.href); sessionStorage.setItem('lair.trap', String(history.length)); } catch {} };
   try { const n = Number(sessionStorage.getItem('lair.trap')); if (!n || history.length < n || performance.getEntriesByType('navigation')[0]?.type === 'navigate') arm(); } catch {} // come to afresh (from the homepage, say): that step is not there yet
-  if (!FRAMED) addEventListener('popstate', () => { if (booted && (wm?.split() ? wm.back() : goBack())) arm(); else { try { sessionStorage.removeItem('lair.trap'); } catch {} history.back(); } });
+  // (an address changed from outside, by a tapped notification or a Shortcut, also arrives here, without our mark: not Back)
+  if (!FRAMED) addEventListener('popstate', (e) => { const h = location.hash.slice(1); if (booted && !e.state && (VIEWS.includes(h) || h.startsWith('drive-'))) return; if (booted && (wm?.split() ? wm.back() : goBack())) arm(); else { try { sessionStorage.removeItem('lair.trap'); } catch {} history.back(); } });
   // our own swipe, for a Home Screen app on an iPhone, which has no Back of its own: start at the left edge, drag right
   let x0 = null; let y0 = 0; let dx = 0; let chip = null;
   const busy = (t) => $('photo-lightbox').classList.contains('active') || ['board', 'reader'].includes(current) || document.body.classList.contains('standby-on') || !t.closest || t.closest('canvas, .leaflet-container, input[type="range"], .sb, .mb-stage, .gm-play');
@@ -3509,7 +3511,7 @@ function openStandby() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=83';
+const NEWS_JS = './news.js?v=84';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -4709,7 +4711,7 @@ if (!TOUCHY && matchMedia('(any-hover: hover) and (any-pointer: fine)').matches)
 }).catch(() => {}), FRAMED ? 200 : 900);
 
 // Communication (15 Dec 2026): chat and the voice room, js/comms.js, loaded the first time it is opened
-const COMMS_JS = './comms.js?v=18';
+const COMMS_JS = './comms.js?v=19';
 let commsReady = null; let commsMod = null;
 function loadComms() {
   commsReady ||= import(COMMS_JS).then((m) => {
@@ -4752,6 +4754,14 @@ function loadLive() {
   liveReady.catch(() => { liveReady = null; });
   return liveReady;
 }
+// Webcam (js/webcam.js, 25 Dec 2026): this phone's camera as a source in OBS on a computer, owner only
+const WEBCAM_JS = './webcam.js?v=1';
+let webcamReady = null;
+function loadWebcam() {
+  webcamReady ||= import(WEBCAM_JS).then((m) => { m.init({ $, esc, edge, edgeJSON, newId, showToast, showConfirm, haptic, current: () => current }); return m; });
+  webcamReady.catch(() => { webcamReady = null; });
+  return webcamReady;
+}
 const MOOD_JS = './mood.js?v=1';
 let moodReady = null;
 function loadMood() {
@@ -4759,8 +4769,8 @@ function loadMood() {
   moodReady.catch(() => { moodReady = null; });
   return moodReady;
 }
-// Games (25 Dec 2026): a shelf of the owner's own Game Boy and Game Boy Advance game files and a player, owner only; js/games.js, loaded the first time it is opened
-const GAMES_JS = './games.js?v=1';
+// Games (25 Dec 2026): a shelf of the owner's own game files (Game Boy to Mega Drive, and DOS) and a player, owner only; js/games.js, loaded the first time it is opened
+const GAMES_JS = './games.js?v=2';
 let gamesReady = null;
 function loadGames() {
   gamesReady ||= import(GAMES_JS).then((m) => { m.init({ esc, icon, ago, store, api, postJSON, fetchWithAuth, PC: TUNNEL_URL, sendFile, showToast, showConfirm, actionSheet, onSheetClose, current: () => current }); return m; });
@@ -4816,10 +4826,15 @@ function driveFromHash() {
   driveCommand(m[1], m[2] || '');
   return true;
 }
-window.addEventListener('hashchange', () => { if (booted) driveFromHash(); });
+window.addEventListener('hashchange', () => { if (booted && !driveFromHash()) fromNote(location.hash.slice(1)); });
+// A notification was tapped while The Lair is already open: go to its page (sw.js says which; an iPhone changes the address)
+function fromNote(v) { if (!booted || FRAMED || !VIEWS.includes(v) || !viewAllowed(v)) return; if (location.hash) history.replaceState(null, '', location.pathname + location.search); if (v !== current || winMode()) openView(v); }
+if (!FRAMED) navigator.serviceWorker?.addEventListener('message', (e) => { if (typeof e.data?.open === 'string') fromNote(e.data.open); });
+// this device has notifications on: keep its address current (js/notify.js)
+if (!FRAMED) setTimeout(() => { try { if (localStorage.getItem('lair.push') && session.get() && !isPerson()) import('./notify.js?v=1').then((m) => m.refresh(edge)).catch(() => {}); } catch { /* private mode */ } }, 9000);
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=24';
+const SEARCH_JS = './search.js?v=25';
 let searchReady = null; let searchWant;
 function loadSearch() {
   searchReady ||= import(SEARCH_JS).then((m) => {

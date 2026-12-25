@@ -20,6 +20,18 @@
 .gm-cart.gm-gba .gm-ridge { display: none; }
 .gm-cart.gm-gba .gm-label { margin-top: 6%; }
 .gm-cart.gm-gba .gm-label b { -webkit-line-clamp: 2; }
+/* the other consoles: NES tall and grey with a notch, Super Nintendo wide and pale, Mega Drive black, DOS a floppy disk */
+.gm-cart.gm-nes { --gm-shell: #8f8f93; --gm-edge: #5f5f64; --gm-ink: rgba(0, 0, 0, .62); aspect-ratio: 56 / 65; border-radius: 3px; padding-left: 20%; }
+.gm-cart.gm-nes .gm-ridge { position: absolute; left: 0; top: 0; bottom: 0; width: 15%; height: auto; margin: 0; background: repeating-linear-gradient(180deg, rgba(0, 0, 0, .2) 0 2px, transparent 2px 7px); border: 0; border-right: 1px solid rgba(0, 0, 0, .2); }
+.gm-cart.gm-snes { --gm-shell: #d3d2d6; --gm-edge: #96959c; height: auto; width: 100%; aspect-ratio: 65 / 46; padding: 0 14% 4%; border-radius: 10px 10px 4px 4px; }
+.gm-cart.gm-snes .gm-ridge { height: 9%; margin: 0 -20%; background: repeating-linear-gradient(90deg, rgba(0, 0, 0, .12) 0 3px, transparent 3px 9px); }
+.gm-cart.gm-md { --gm-shell: #26262a; --gm-edge: #0d0d10; --gm-ink: rgba(255, 255, 255, .6); aspect-ratio: 60 / 58; border-radius: 12px 12px 3px 3px; padding: 0 9% 5%; }
+.gm-cart.gm-md .gm-ridge { height: 9%; background: none; border: 0; }
+.gm-cart.gm-dos { --gm-shell: hsl(var(--gm-h) 22% 34%); --gm-edge: hsl(var(--gm-h) 24% 18%); --gm-ink: rgba(255, 255, 255, .7); height: 92%; aspect-ratio: 1; border-radius: 3px 12px 3px 3px; padding: 0 10% 5%; }
+.gm-cart.gm-dos .gm-ridge { width: 58%; height: 27%; margin: 0 auto; background: linear-gradient(90deg, #d7d8db 0 62%, rgba(0, 0, 0, .5) 62% 80%, #d7d8db 80%); border: 0; border-radius: 0 0 3px 3px; }
+.gm-cart.gm-dos .gm-label { background: #f3f1e9; color: #23231f; border-top: 5px solid hsl(var(--gm-h) 60% 48%); }
+.gm-cart.gm-dos .gm-label b { text-shadow: none; -webkit-line-clamp: 3; }
+.gm-cart.gm-snes .gm-label b { -webkit-line-clamp: 3; }
 .gm-meta { display: flex; align-items: flex-start; gap: 2px; margin-top: 8px; }
 .gm-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .gm-title { font: 600 13.5px/1.25 var(--ui); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
@@ -73,7 +85,7 @@ body.gaming { overflow: hidden; }
 .gm-sh { height: 38px; width: min(34vw, 150px); margin: 8px 14px 0; border-radius: 10px 10px 4px 4px; }
 .gm-l { grid-area: l; justify-self: start; }
 .gm-r { grid-area: r; justify-self: end; }
-.gm-play.gm-is-gb .gm-sh, .gm-play.gm-is-gbc .gm-sh { visibility: hidden; height: 6px; margin-top: 0; }
+.gm-play:is(.gm-is-gb, .gm-is-gbc, .gm-is-nes, .gm-is-md, .gm-is-dos) .gm-sh { visibility: hidden; height: 6px; margin-top: 0; }
 .gm-play.touch .gm-dpad { grid-area: dpad; display: block; position: relative; justify-self: start; align-self: center; width: clamp(132px, 38vw, 176px); aspect-ratio: 1; margin: 10px 0 6px 18px; touch-action: none; }
 .gm-dpad span { position: absolute; background: var(--gm-btn); border: 1px solid var(--gm-btn-edge); box-sizing: border-box; }
 .gm-dp-u { left: 34%; right: 34%; top: 0; height: 36%; border-bottom: 0 !important; border-radius: 6px 6px 0 0; }
@@ -87,6 +99,23 @@ body.gaming { overflow: hidden; }
 .gm-play.touch .gm-rnd { position: absolute; width: 46%; aspect-ratio: 1; border-radius: 50%; background: var(--gm-ab); border-color: rgba(0, 0, 0, .5); color: #fff; font-size: 17px; }
 .gm-ba { right: 0; top: 2%; }
 .gm-bb { left: 2%; bottom: 2%; }
+/* four buttons in a diamond (Super Nintendo, DOS), three in a rising row (Mega Drive) */
+.gm-play.touch:is(.gm-is-snes, .gm-is-dos) .gm-ab { aspect-ratio: 1; }
+.gm-play.touch:is(.gm-is-snes, .gm-is-dos) .gm-rnd { width: 37%; }
+.gm-play.touch.gm-is-dos .gm-rnd { font-size: 11px; }
+.gd-u { left: 31.5%; top: 0; } .gd-d { left: 31.5%; bottom: 0; } .gd-l { left: 0; top: 31.5%; } .gd-r { right: 0; top: 31.5%; }
+.gm-play.touch.gm-is-md .gm-rnd { width: 37%; }
+.gt-a { left: 0; bottom: 4%; } .gt-b { left: 31.5%; bottom: 25%; } .gt-c { right: 0; top: 8%; }
+.gm-kbb { display: none; }
+.gm-play.touch .gm-kbb { display: inline-flex; width: auto; border: 1px solid var(--gm-btn-edge); background: var(--gm-btn); color: var(--gm-btn-ink); font: 700 11px/1 var(--ui); }
+.gm-is-dos .gm-canvas { cursor: crosshair; }
+.gm-kb { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: grid; gap: 6px; padding: 10px 6px calc(env(safe-area-inset-bottom, 0px) + 56px); background: #101013; }
+.gm-kb div { display: flex; gap: 4px; justify-content: center; }
+.gm-kb button { flex: 1 1 0; min-width: 0; max-width: 64px; height: 40px; padding: 0; border: 1px solid var(--gm-btn-edge); border-radius: 5px; background: var(--gm-btn); color: var(--gm-btn-ink); font: 600 13px/1 var(--ui); touch-action: none; }
+.gm-kb div:first-child button { height: 30px; font-size: 11px; }
+.gm-kb button.wide { flex: 3 1 0; max-width: 220px; }
+.gm-kb button.down { filter: var(--gm-down); background: #6a6a74; }
+.gm-play.touch.with-kb .gm-sta { z-index: 3; }
 .gm-pill { height: 30px; min-width: 76px; padding: 0 14px !important; margin: 4px 7px 0; border-radius: 15px; font-size: 11px !important; letter-spacing: .06em; text-transform: uppercase; }
 .gm-sel { grid-area: sel; justify-self: end; }
 .gm-sta { grid-area: sta; justify-self: start; }
@@ -98,6 +127,8 @@ body.gaming { overflow: hidden; }
   .gm-play.touch .gm-ab { justify-self: center; width: clamp(126px, 18vw, 184px); margin: 6px calc(env(safe-area-inset-right, 0px) + 6px) 6px; }
   .gm-play.touch .gm-pill { justify-self: center; margin: 0 0 2px; }
   .gm-play.touch .gm-top { padding-top: calc(env(safe-area-inset-top, 0px) + 2px); padding-bottom: 0; }
+  .gm-kb { gap: 4px; padding: 6px 18vw calc(env(safe-area-inset-bottom, 0px) + 40px); }
+  .gm-kb button { height: 32px; } .gm-kb div:first-child button { height: 26px; }
 }
 @media print { .gm-play { display: none; } }
 
@@ -114,6 +145,9 @@ html:root[data-glass] .gm-open:focus-visible .gm-cart, html:root[data-glass] .gm
 :root[data-glass] .gm-play { --gm-btn: rgba(255, 255, 255, .07); --gm-btn-ink: rgba(255, 255, 255, .86); --gm-btn-edge: rgba(255, 255, 255, .26); --gm-ab: rgba(255, 255, 255, .07); --gm-down: none; }
 :root[data-glass] .gm-play .gm-tb { border-radius: 999px; width: 38px; }
 :root[data-glass] .gm-play.touch .gm-btn { font-weight: 500; }
+:root[data-glass] .gm-kb { background: rgba(8, 8, 11, .96); }
+:root[data-glass] .gm-kb button { border-radius: 10px; }
+:root[data-glass] .gm-kb button.down { background: rgba(255, 255, 255, .34); }
 :root[data-glass] .gm-play.touch .gm-rnd { border-color: var(--gm-btn-edge); }
 :root[data-glass] .gm-play.touch .gm-btn.down, :root[data-glass] .gm-dpad.go-up .gm-dp-u, :root[data-glass] .gm-dpad.go-down .gm-dp-d, :root[data-glass] .gm-dpad.go-left .gm-dp-l, :root[data-glass] .gm-dpad.go-right .gm-dp-r { background: rgba(255, 255, 255, .3); }
 :root[data-glass] .gm-sh { border-radius: 16px 16px 8px 8px; }

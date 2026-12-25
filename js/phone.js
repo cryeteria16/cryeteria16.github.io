@@ -100,13 +100,14 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
       </ol>
       <p>You can still run it by hand from Shortcuts. The iPhone gives a run a limited time, so after a busy day it can take a couple of runs to finish; each run picks up where the last stopped. Live Photos arrive as still photos. Videos of any size go at home. Away from home, ones over about 95 MB can't go through the internet: they wait and go by themselves the next time it runs at home (listed above meanwhile).</p>`;
 
-    const widget = `${need}<p>A widget for your iPhone's Home Screen: km driven this month, what's next in your Calendar, and whether the PC is on. A tap opens The Lair. It only reads, and iOS decides when it refreshes (about every half hour), so it's light on battery.</p>
+    const widget = `${need}<p>A widget for your iPhone's Home Screen: km driven this month, what's next in your Calendar, and whether the PC is on. The medium and large sizes also have <b>buttons that work right there</b>: Quiet (notifications off and on), Sort Incoming into the Gallery, and on the large one your cars and Restart The Lair (it asks for a second tap). A tap anywhere else opens The Lair. iOS decides when it refreshes by itself (about every half hour).</p>
       <ol>
         <li>Install <a href="https://apps.apple.com/app/scriptable/id1405459188" target="_blank" rel="noopener">Scriptable</a> (free) from the App Store.</li>
         <li>Tap <b>Copy the script</b> below. In Scriptable tap <b>+</b>, paste, and name it <b>The Lair</b> (tap the title).</li>
         <li>On the Home Screen: press and hold › <b>Edit</b> › <b>Add Widget</b> › <b>Scriptable</b> › a size › add it. Press and hold it › <b>Edit Widget</b> › Script: <b>The Lair</b>.</li>
       </ol>
       ${tok ? '<button class="btn" type="button" id="ph-script">Copy the script</button>' : ''}
+      <p>Have the widget already? Open <b>The Lair</b> in Scriptable, select everything, and paste the new script over it. The buttons need the newest Scriptable, so update it in the App Store if they don't show.</p>
       <p>The script holds your key. A new key means pasting the script again.</p>`;
 
     el.innerHTML = `${keyBox}
@@ -172,12 +173,36 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
 // The widget, for Scriptable (plain JavaScript that runs on the iPhone). The key is put in when copied.
 function widgetScript(key) {
   return `// The Lair: a Home Screen widget (Scriptable). Made in The Lair › Settings › iPhone.
-// Read only: km driven this month, what is next in your Calendar, and whether the PC is on. A tap opens The Lair.
+// Km driven this month, what is next in your Calendar, whether the PC is on, and buttons that work in place.
 const KEY = ${JSON.stringify(key || '')};
 const API = "${API}/phone/widget";
+const PC = "${VAULT}/api/phone/do";
 const fm = FileManager.local();
 const CACHE = fm.joinPath(fm.documentsDirectory(), "lair-widget.json");
-let d = null, stale = false;
+const ASK = fm.joinPath(fm.documentsDirectory(), "lair-widget-ask.json");
+let d = null, stale = false, say = "", sure = false;
+async function send(url, body, okSay, offSay) {
+  try {
+    const r = new Request(url);
+    r.method = "POST"; r.timeoutInterval = 12;
+    r.headers = { Authorization: "Bearer " + KEY, "Content-Type": "application/json" };
+    r.body = JSON.stringify(body);
+    const text = await r.loadString();
+    if (r.response.statusCode === 200) { say = okSay; return; }
+    let why = ""; try { why = JSON.parse(text).error || ""; } catch (e) {}
+    say = r.response.statusCode >= 500 ? offSay : (why || offSay);
+  } catch (e) { say = offSay; }
+}
+// a button was tapped
+const tap = (typeof args !== "undefined" && args.widgetAction) || null;
+if (tap && tap.id === "quiet") await send("${API}/phone/do", { quiet: !!tap.isOn }, tap.isOn ? "Notifications are quiet" : "Notifications are on", "No connection, nothing changed");
+else if (tap && tap.id === "incoming") await send(PC, { do: "incoming" }, "Sorting Incoming", "Your PC is not answering");
+else if (tap && String(tap.id).indexOf("car:") === 0) await send("${API}/phone/car", { car: String(tap.id).slice(4) }, "Next drive: " + String(tap.id).slice(4), "No connection, nothing changed");
+else if (tap && tap.id === "restart") {
+  let at = 0; try { at = JSON.parse(fm.readString(ASK)).at || 0; } catch (e) {}
+  if (Date.now() - at < 60000) { fm.writeString(ASK, "{}"); await send(PC, { do: "restart-lair" }, "Restarting, back in 10 seconds", "Your PC is not answering"); }
+  else { fm.writeString(ASK, JSON.stringify({ at: Date.now() })); sure = true; say = "Tap again within a minute to restart"; }
+}
 try {
   const r = new Request(API);
   r.headers = { Authorization: "Bearer " + KEY };
@@ -236,8 +261,24 @@ if (!d) {
     line(w, "Last drive: " + d.drives.last.km + " km" + (car ? " in the " + car.name : "") + (d.drives.last.live ? " (on the way)" : ""), 12, C.soft);
     line(w, kms(d.drives.yearKm) + " km this year", 12, C.soft);
   }
-  if (fam !== "small" && d.pc.used != null && d.pc.quota) { w.addSpacer(4); line(w, "Storage " + Math.round((d.pc.used / d.pc.quota) * 100) + "% of " + Math.round(d.pc.quota / 1073741824) + " GB", 11, C.soft); }
-  if (fam !== "small") w.addSpacer();
+  if (fam === "large" && d.pc.used != null && d.pc.quota) { w.addSpacer(4); line(w, "Storage " + Math.round((d.pc.used / d.pc.quota) * 100) + "% of " + Math.round(d.pc.quota / 1073741824) + " GB", 11, C.soft); }
+  if (fam !== "small") {
+    w.addSpacer();
+    if (say) line(w, say, 11, C.blue, "medium");
+    if (typeof w.addButton === "function") {
+      const row = () => { const s = w.addStack(); s.spacing = 6; return typeof s.addButton === "function" ? s : w; };
+      const a = row();
+      a.addToggle("Quiet", !!d.quiet, { id: "quiet" });
+      a.addButton("Sort Incoming", { id: "incoming" });
+      if (fam === "large") {
+        const cars = (d.cars || []).slice(0, 3);
+        if (cars.length > 1) { const b = row(); for (const c of cars) b.addButton((c.id === d.car ? "\\u2713 " : "") + c.name, { id: "car:" + c.name }); }
+        const e = row();
+        e.addButton(sure ? "Tap again to restart" : "Restart The Lair", { id: "restart" });
+        if (typeof e.addRefreshButton === "function") e.addRefreshButton("Refresh");
+      }
+    } else line(w, "Update Scriptable for the buttons", 10, C.soft);
+  }
   if (stale) line(w, "as of " + new Date(d.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }), 9, C.soft);
 }
 if (config.runsInWidget) Script.setWidget(w);
