@@ -7,6 +7,7 @@
 // who: 'owner' for the owner's things only; area: one of photos/movies/music/documents/chat/files (or a list: any of them);
 // mouse: true for things only a computer has (not told to phones).
 const NEWS = [
+  { id: 'grain', date: '2026-12-25', title: 'A fine film grain', text: 'The Horizon look now has a faint, still grain over it, like matte paper. It steps aside while a photo, a film or a book fills the screen.' },
   { id: 'moodboard', date: '2026-12-24', who: 'owner', title: 'Moodboard', text: 'A new app on Home (under All apps until you have used it a few times): a free board you drag around and zoom. Put notes, words, pictures and links on it; a link becomes a card with the page’s own picture and title. Paste or drop things straight in, and keep several boards. It lives in the helper, so it opens with the PC off.', go: 'mood' },
   { id: 'photo-order', date: '2026-12-24', who: 'owner', title: 'Arrange the homepage photos', text: 'In Gallery › Homepage, drag a photo (press and hold first on a phone) to put them in the order the homepage and the hall show them. A photo added later goes in front until you move it. And in the Library a photo’s own colours now fill its square until the picture arrives.' },
   { id: 'mark-day', date: '2026-12-24', title: 'Your mark, a warmer day look, and the page steps back', text: 'Your calligraphy is now the icon of the site and of The Lair, and sits on the sign-in box. In the Horizon look, day mode is a warm gallery white with fainter lines, and the page steps back a little while a sheet or a question is open.' },

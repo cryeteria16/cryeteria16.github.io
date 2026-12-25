@@ -494,3 +494,14 @@
   :root[data-glass].gl-back main { transform: scale(.955); }
 }
 @media print { :root[data-glass].gl-back main { transform: none; } }
+
+/* ---------- film grain (25 Dec 2026) ----------
+   One still layer over everything in this look: a small tile of light and dark specks, each see-through, so it reads as
+   matte paper on dark and on light. Nothing animates and nothing blends, so it is one flat layer for the graphics chip.
+   It is gone while a photograph, a film, the TV screen or a book fills the screen, and on paper. js/glass.js adds it. */
+.gl-grain { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; contain: strict; background: url(../img/grain.png?v=1) 0 0 / 192px 192px; opacity: var(--grain-on, .9); }
+@media (min-resolution: 2dppx) { .gl-grain { background-size: 96px 96px; } }       /* sharp screens: one speck a screen dot, not two */
+:root[data-light="day"] .gl-grain { opacity: var(--grain-on, .62); }
+body.theatre .gl-grain, body.tv-on .gl-grain, body.st-printing .gl-grain, body[data-view="reader"] .gl-grain,
+.lightbox.active ~ .gl-grain, .viewer:not([hidden]) ~ .gl-grain, .gl-grain:has(~ .mb-big) { display: none; }
+@media print { .gl-grain { display: none; } }

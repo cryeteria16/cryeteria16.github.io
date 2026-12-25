@@ -552,3 +552,7 @@ if (mouse.matches) {
     for (const o of laid) watch.observe(o, { attributes: true, attributeFilter: ['class'] });
   }
 }
+
+// 12. A fine film grain lies over the whole look, still, like matte paper: one small picture tiled on one layer that
+//     never moves and is never redrawn (css/glass.css). It steps aside while a photograph, a film or a book fills the screen.
+if (!framed) { const grain = document.createElement('div'); grain.className = 'gl-grain'; grain.setAttribute('aria-hidden', 'true'); document.body.append(grain); }
