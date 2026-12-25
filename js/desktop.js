@@ -112,7 +112,7 @@ const APPS = {
     body: () => `<div class="bar"><b>Kleve · roll no. 1</b><span>click a photo to open it</span></div>${folder(FILM, '')}`,
     mount: openFrom(() => FILM) },
   photos: { title: 'Photos', icon: 'picture', w: 560, h: 420, status: () => [`${photos.length} photo${photos.length === 1 ? '' : 's'}`, ''],
-    body: () => `<div class="bar"><b>My Pictures</b><span>click a photo to open it</span></div>${folder(photos, 'Nothing here yet.')}`,
+    body: () => `<div class="bar"><b>My Pictures</b><span>click a photo to open it</span>${hallOn() ? '<a href="/walk">walk through the hall</a>' : ''}</div>${folder(photos, 'Nothing here yet.')}`,
     mount: openFrom(() => photos) },
   view: { title: 'Photo', icon: 'picture', w: 660, h: 520, status: () => ['', ''],
     body: () => '<div class="view"><div class="pic"><img alt="Photograph by Ibad Hasan"></div><div class="nav"><button class="btn" type="button" data-step="-1">◀ back</button><button class="btn" type="button" data-step="1">next ▶</button></div></div>',
@@ -225,6 +225,10 @@ addEventListener('pageshow', (e) => { if (e.persisted) { document.body.classList
 APPS.horizon = { title: 'Switch to modern website', icon: 'horizon', go: toHorizon };
 // Things the owner switched off in Settings › Website (kept from the last visit so they do not flash)
 let hide = []; try { hide = JSON.parse(recall(localStorage, 'os.hide') || '[]'); } catch (e) {}
+// The hall (a try-out switched in Settings > Labs): a link in Photos while it is on for everyone, or on for the owner
+// alone on a device signed in to The Lair
+let labs = []; try { labs = JSON.parse(recall(localStorage, 'os.labs') || '[]') || []; } catch (e) {}
+const hallOn = () => { let own = []; try { own = JSON.parse(recall(localStorage, 'lair.labs') || '[]'); } catch (e) {} return labs.includes('walk') || (Array.isArray(own) && own.includes('walk')); };
 if (!Array.isArray(hide)) hide = [];
 const onDesktop = () => ['welcome', 'film', ...(photos.length ? ['photos'] : []), 'videos', ...(bookCount ? ['books'] : []), 'lair', 'hub', 'pdf', 'hello', 'horizon'].filter((id) => !hide.includes(id));
 
@@ -612,6 +616,7 @@ async function load() {
     profile = data.profile || {};
     hide = Array.isArray(profile.hide) ? profile.hide.map(text) : [];
     keep(localStorage, 'os.hide', JSON.stringify(hide));
+    labs = Array.isArray(profile.labs) ? profile.labs.map(text) : []; keep(localStorage, 'os.labs', JSON.stringify(labs));
     // The default look from Settings: a visitor who never picked one follows it
     const site = profile.look === 'horizon' ? 'horizon' : 'classic';
     keep(localStorage, 'os.look.default', site);

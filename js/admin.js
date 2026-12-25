@@ -42,13 +42,14 @@ window.lairToast = toast; window.lairAsk = ask;
 
 // Sections (19 Dec 2026): Settings is a set of pages with a list to pick from (down the side on a computer, a row of
 // buttons on a phone) instead of one long scroll. /admin#people etc. open one; the last one is remembered for the visit.
-const PANES = ['look', 'homepage', 'people', 'signin', 'device', 'iphone', 'links'];
+const PANES = ['look', 'homepage', 'people', 'signin', 'device', 'iphone', 'app', 'labs', 'links'];
 function showPane(id, quiet) {
   if (!PANES.includes(id) || !$('pane-' + id)) id = 'look';
   document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === 'pane-' + id));
   document.querySelectorAll('#set-nav button').forEach((b) => { const on = b.dataset.pane === id; b.classList.toggle('on', on); if (on) { b.setAttribute('aria-current', 'page'); const row = b.parentElement; const mid = () => { row.scrollLeft = b.offsetLeft - (row.clientWidth - b.offsetWidth) / 2; }; mid(); requestAnimationFrame(mid); } else b.removeAttribute('aria-current'); });
   try { sessionStorage.setItem('admin.pane', id); } catch { /* private mode */ }
   if (id === 'iphone') { const d = $('iphone'); if (d && !d.open) d.open = true; }
+  document.dispatchEvent(new CustomEvent('set-pane', { detail: id }));
   if (!quiet) { history.replaceState(null, '', location.pathname + location.search + '#' + id); window.scrollTo(0, 0); }
 }
 {
@@ -620,6 +621,57 @@ async function loadKeys() {
     });
     row.append(meta, rm); box.appendChild(row);
   });
+}
+// ---- Labs: try-outs with a switch each (off, only the owner, everyone). The helper keeps them (doc 'labs') and tells
+// each viewer only what is on for them. A new try-out needs a line here and its name in the helper's LABS. ----
+{
+  const LABS = [
+    { id: 'walk', name: 'The hall', about: 'Your homepage photos as a gallery to walk through. Only you: a link in the homepage’s Photos window on devices signed in to The Lair. Everyone: visitors get that link too.', open: '/walk' },
+    { id: 'freefilms', name: 'Free films', about: 'Old films from the Internet Archive in Watchables › Explore, saved to your PC with one tap. Everyone: people who have Watchables can browse and save them as well.' },
+  ];
+  const STATES = [['off', 'Off'], ['me', 'Only you'], ['all', 'Everyone']];
+  const box = $('labs-list'); let items = null; let busy = false;
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const paint = () => {
+    box.innerHTML = LABS.map((l) => `<div class="row lab-row"><span class="meta"><span>${esc(l.name)}${l.open && items[l.id] !== 'off' ? ` <a class="lab-open" href="${l.open}" target="_blank" rel="noopener">Open</a>` : ''}</span><small>${esc(l.about)}</small></span>
+      <span class="lab-pick" role="radiogroup" aria-label="${esc(l.name)}">${STATES.map(([v, t]) => `<button type="button" role="radio" aria-checked="${items[l.id] === v}" data-lab="${l.id}" data-to="${v}">${t}</button>`).join('')}</span></div>`).join('');
+  };
+  const load = async () => {
+    if (items || busy) return; busy = true;
+    try { items = (await edge('/labs')).items || {}; paint(); }
+    catch (e) { box.innerHTML = '<p class="note">Could not load. Check your connection and open this again.</p>'; }
+    busy = false;
+  };
+  box.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-lab]'); if (!b || !items || busy || items[b.dataset.lab] === b.dataset.to) return;
+    const was = items[b.dataset.lab]; items[b.dataset.lab] = b.dataset.to; paint(); busy = true;
+    try {
+      await edge('/data/labs', { method: 'PUT', body: JSON.stringify({ value: { items } }) });
+      try { // this device follows at once; the others the next time they open The Lair
+        const mine = Object.keys(items).filter((n) => items[n] !== 'off'); localStorage.setItem('lair.labs', JSON.stringify(mine));
+      } catch { /* private mode */ }
+      toast(b.dataset.to === 'all' ? 'On for everyone. It can take a minute to show.' : b.dataset.to === 'me' ? 'On, only for you.' : 'Switched off.', 'ok');
+    } catch (err) { items[b.dataset.lab] = was; paint(); toast(err.message); }
+    busy = false;
+  });
+  document.addEventListener('set-pane', (e) => { if (e.detail === 'labs') load(); });
+  if ($('pane-labs')?.classList.contains('on')) load();
+}
+// ---- Android app: where to get it, and inside the app its switches (js/app.js, loaded when the section opens) ----
+{
+  const box = $('app-box'); let drawn = false;
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ago = (ms) => { const m = Math.round((Date.now() - ms) / 60000); return m < 2 ? 'just now' : m < 60 ? `${m} minutes ago` : m < 2880 ? `${Math.round(m / 60)} hours ago` : fmtDate(ms); };
+  const draw = async () => {
+    if (drawn) return; drawn = true;
+    try {
+      const [mod, carsDoc] = await Promise.all([import('./app.js?v=1'), getValue('cars').catch(() => ({}))]);
+      await mod.drawPanel(box, { edge, pc, esc, ago, cars: Array.isArray(carsDoc.cars) ? carsDoc.cars : [], token: () => token || '',
+        latest: async () => { const v = await edge('/app/version'); return { versionCode: v.versionCode, versionName: v.versionName, url: EDGE + v.url }; } });
+    } catch (e) { drawn = false; box.innerHTML = '<p class="note">Could not load. Check your connection and open this again.</p>'; }
+  };
+  document.addEventListener('set-pane', (e) => { if (e.detail === 'app') draw(); });
+  if ($('pane-app')?.classList.contains('on')) draw();
 }
 // ---- iPhone: the one key and its Shortcuts (js/phone.js, loaded when opened; /admin#iphone opens it) ----
 {

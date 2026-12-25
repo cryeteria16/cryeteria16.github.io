@@ -3,6 +3,8 @@
 // Loaded by lair.js the first time Explore is opened. The PC (lair-server explore.js) asks the film list with the owner's own key
 // and keeps the one watchlist everybody adds to. Posters come straight from the film list's picture server.
 // Nothing here downloads anything: the watchlist is a note for the owner.
+// The one exception is the Free films tab (25 Dec 2026, at the end; a try-out switched in Settings > Labs): old films the Internet Archive keeps free
+// for everyone, which the PC saves into Watchables.
 let ctx = null; let root = null;
 let home = null; let wl = { items: [], me: '' }; let wlAt = 0;
 const st = { tab: 'explore', kind: '', genre: '', gname: '', page: 1, pages: 1, list: [], q: '' };
@@ -28,8 +30,8 @@ const chips = (kind, list) => `<div class="ex-chips">${list.map((g) => `<button 
 function head() {
   const n = waiting().length;
   return `<div class="ex-head">
-    <div class="ex-tabs" role="tablist"><button class="pill-btn${st.tab === 'explore' ? ' on' : ''}" data-tab="explore">Explore</button><button class="pill-btn${st.tab === 'list' ? ' on' : ''}" data-tab="list">Watchlist${n ? ` <b class="dl-n">${n}</b>` : ''}</button></div>
-    ${st.tab === 'explore' ? `<input class="ex-q" type="search" placeholder="Find any film or show" value="${esc(st.q)}" aria-label="Find any film or show" enterkeyhint="search">` : ''}
+    <div class="ex-tabs" role="tablist"><button class="pill-btn${st.tab === 'explore' ? ' on' : ''}" data-tab="explore">Explore</button>${ctx.free ? `<button class="pill-btn${st.tab === 'free' ? ' on' : ''}" data-tab="free">Free films</button>` : ''}<button class="pill-btn${st.tab === 'list' ? ' on' : ''}" data-tab="list">Watchlist${n ? ` <b class="dl-n">${n}</b>` : ''}</button></div>
+    ${st.tab === 'explore' ? `<input class="ex-q" type="search" placeholder="Find any film or show" value="${esc(st.q)}" aria-label="Find any film or show" enterkeyhint="search">` : ''}${st.tab === 'free' ? `<input class="ex-q" type="search" placeholder="Find a free film" value="${esc(fr.q)}" aria-label="Find a free film" enterkeyhint="search">` : ''}
   </div>`;
 }
 
@@ -38,6 +40,7 @@ function paint(arrive) {
   root.classList.toggle('ex-arrive', !!arrive); // the new page's pieces rise in, once
   const keepQ = document.activeElement?.classList?.contains('ex-q'); let body = '';
   if (st.tab === 'list') body = listHtml();
+  else if (st.tab === 'free') body = freeHtml();
   else if (home?.off) body = '<p class="empty">Explore needs the film list switched on at the PC.</p>';
   else if (!home) body = '<p class="empty">Loading…</p>';
   else if (st.q) body = st.list.length ? `<div class="ex-grid" role="list">${st.list.map(card).join('')}</div>` : `<p class="empty">${st.busy ? 'Looking…' : `Nothing called “${esc(st.q)}”.`}</p>`;
@@ -48,7 +51,7 @@ function paint(arrive) {
     body = home.rows.map((r) => row(r.t, r.items)).join('')
       + `<section class="ex-genres"><h2 class="section-title tight">Films by genre</h2>${chips('movie', home.genres.movie)}<h2 class="section-title tight">Shows by genre</h2>${chips('tv', home.genres.tv)}</section>`;
   }
-  root.innerHTML = head() + `<p class="ex-note">${st.tab === 'list' ? (ctx.owner ? 'What people would like to watch. Tick one when it is in the Lair.' : 'What you and the others asked for. Ibad adds them when he can.') : 'Tap + on anything you would like to watch here. It goes on the watchlist for Ibad to get.'}</p>` + body;
+  root.innerHTML = head() + `<p class="ex-note">${st.tab === 'list' ? (ctx.owner ? 'What people would like to watch. Tick one when it is in the Lair.' : 'What you and the others asked for. Ibad adds them when he can.') : st.tab === 'free' ? 'Old films and shorts the Internet Archive keeps free for everyone. Tap + and your PC saves it into Watchables.' : 'Tap + on anything you would like to watch here. It goes on the watchlist for Ibad to get.'}</p>` + body;
   if (keepQ) { const q = root.querySelector('.ex-q'); q?.focus(); q?.setSelectionRange(q.value.length, q.value.length); }
 }
 
@@ -141,7 +144,11 @@ function wire() {
   root.addEventListener('click', (e) => {
     const t = (sel) => e.target.closest(sel);
     let b;
-    if ((b = t('[data-tab]'))) { if (st.tab === b.dataset.tab) return; st.tab = b.dataset.tab; ctx.swap(() => paint(true)); if (st.tab === 'list') fresh(true); return; }
+    if ((b = t('[data-tab]'))) { if (st.tab === b.dataset.tab) return; st.tab = b.dataset.tab; ctx.swap(() => paint(true)); if (st.tab === 'list') fresh(true); if (st.tab === 'free') freeOpen(); return; }
+    if ((b = t('[data-fsave]'))) return freeSave(b.dataset.fsave);
+    if ((b = t('[data-fopen]'))) return freeSheet(b.dataset.fopen);
+    if ((b = t('[data-fstop]'))) return freeStop(b.dataset.fstop);
+    if (t('[data-fagain]')) { fr.home = null; fr.err = ''; return freeOpen(); }
     if ((b = t('[data-add]'))) return toggle(b.dataset.add);
     if ((b = t('[data-open]'))) return sheet(b.dataset.open);
     if ((b = t('[data-genre]'))) { Object.assign(st, { kind: b.dataset.kind, genre: b.dataset.genre, gname: b.dataset.name, page: 1, list: [] }); load(); root.scrollIntoView({ block: 'start' }); return; }
@@ -152,6 +159,7 @@ function wire() {
   });
   root.addEventListener('input', (e) => {
     if (!e.target.classList.contains('ex-q')) return;
+    if (st.tab === 'free') { fr.q = e.target.value.trim(); clearTimeout(qTimer); if (!fr.q) { frAsk++; fr.busy = false; fr.list = []; paint(); return; } qTimer = setTimeout(freeFind, 450); return; }
     st.q = e.target.value.trim(); clearTimeout(qTimer);
     if (!st.q) { ask++; st.busy = false; st.list = []; if (st.kind) { st.page = 1; load(); } else paint(); return; }
     qTimer = setTimeout(load, 450);
@@ -166,8 +174,104 @@ async function fresh(force) {
 
 export async function render(el, c) {
   ctx = c;
+  if (st.tab === 'free' && !ctx.free) st.tab = 'explore'; // the try-out was switched off
   if (root !== el || !el.querySelector('.ex-head')) { root = el; if (!el._ex) { el._ex = true; wire(); } paint(); }
   fresh(false);
+  if (st.tab === 'free') freeOpen();
   if (!home) { try { home = await ctx.api('/api/explore'); } catch (e) { root.innerHTML = head() + `<p class="empty">${esc(e.message)}</p>`; return; } paint(true); }
 }
 export const count = () => waiting().length;
+
+// ================= Free films (25 Dec 2026), shown while its try-out is on for this viewer =================
+// Rows of old films, and a search, from the Internet Archive's free collections, asked through the PC. + (or the button
+// on a film's sheet) has the PC fetch the film into Movies; a strip on top says how far it is, looked at every 3 s only
+// while something is being saved and this tab is on screen. Pictures come straight from the archive.
+const fr = { home: null, q: '', list: [], busy: false, err: '', jobs: [], timer: 0 };
+const frKey = new Map(); let frAsk = 0;
+const live = (j) => j.state === 'waiting' || j.state === 'going';
+const jobOf = (id) => fr.jobs.find((j) => j.id === id && live(j));
+const pct = (j) => (j.size ? Math.min(99, Math.round((j.got / j.size) * 100)) : 0);
+const frTag = (x) => { const j = jobOf(x.id); return x.have ? 'In the Lair' : j ? (j.state === 'going' ? `Saving · ${pct(j)}%` : 'Waiting') : ''; };
+function frCard(x) {
+  frKey.set(x.id, x); const tag = frTag(x);
+  return `<div class="ex-c${x.have ? ' here' : tag ? ' on' : ''}" role="listitem" data-fid="${esc(x.id)}">
+    <button class="ex-main" data-fopen="${esc(x.id)}" title="${esc(x.title)}"><span class="ex-art"><img src="${esc(x.cover)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">${tag ? `<b class="ex-tag">${tag}</b>` : ''}</span>
+    <span class="ex-t">${esc(x.title)}</span><span class="ex-m">${esc([x.year, x.mins ? `${x.mins} min` : '', x.rating ? `★ ${x.rating}` : ''].filter(Boolean).join(' · '))}</span></button>
+    ${tag ? '' : `<button class="ex-add" data-fsave="${esc(x.id)}" aria-label="Save to Watchables" title="Save to Watchables">+</button>`}
+  </div>`;
+}
+const mb = (n) => (n >= 1073741824 ? `${(n / 1073741824).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1048576))} MB`);
+function stripHtml() {
+  const rows = fr.jobs.filter((j) => live(j) || j.state === 'failed');
+  return rows.map((j) => `<div class="ex-job${j.state === 'failed' ? ' bad' : ''}" data-job="${esc(j.id)}"><span class="ex-job-t"><b>${esc(j.title)}</b><span>${j.state === 'failed' ? esc(j.error || 'It could not be saved.') : j.state === 'waiting' ? 'Waiting' : `Saving${j.size ? ` · ${pct(j)}% of ${mb(j.size)}` : '…'}`}</span></span>${j.state === 'going' ? `<span class="bar"><span class="bar-fill" style="width:${pct(j)}%"></span></span>` : ''}${live(j) ? `<button class="btn" data-fstop="${esc(j.id)}">Cancel</button>` : ''}</div>`).join('');
+}
+function freeHtml() {
+  const strip = `<div class="ex-jobs">${stripHtml()}</div>`;
+  if (fr.q) return strip + (fr.list.length ? `<div class="ex-grid ex-free" role="list">${fr.list.map(frCard).join('')}</div>` : `<p class="empty">${fr.busy ? 'Looking…' : `No free film called “${esc(fr.q)}”.`}</p>`);
+  if (fr.err) return strip + `<p class="empty">${esc(fr.err)} <button class="btn" data-fagain>Try again</button></p>`;
+  if (!fr.home) return strip + '<p class="empty">Loading…</p>';
+  return strip + `<div class="ex-free">${fr.home.rows.map((r) => `<section class="ex-row"><h2 class="section-title tight">${esc(r.t)}</h2><div class="ex-track" role="list">${r.items.map(frCard).join('')}</div></section>`).join('')}</div>`;
+}
+// one film's tiles and the strip brought in line, without redrawing the rows
+function frSync() {
+  if (!root || st.tab !== 'free') return;
+  const box = root.querySelector('.ex-jobs'); if (box) box.innerHTML = stripHtml();
+  for (const el of root.querySelectorAll('.ex-c[data-fid]')) {
+    const x = frKey.get(el.dataset.fid); if (!x) continue; const tag = frTag(x);
+    el.classList.toggle('here', !!x.have); el.classList.toggle('on', !!tag && !x.have);
+    const art = el.querySelector('.ex-art'); let b = art.querySelector('.ex-tag');
+    if (tag) { if (!b) { b = document.createElement('b'); b.className = 'ex-tag'; art.appendChild(b); } if (b.textContent !== tag) b.textContent = tag; } else b?.remove();
+    const add = el.querySelector('.ex-add');
+    if (tag && add) add.remove();
+    else if (!tag && !add) el.insertAdjacentHTML('beforeend', `<button class="ex-add" data-fsave="${esc(x.id)}" aria-label="Save to Watchables" title="Save to Watchables">+</button>`);
+  }
+}
+function frTake(jobs) {
+  const before = fr.jobs; fr.jobs = jobs || [];
+  let landed = false;
+  for (const j of fr.jobs) {
+    const was = before.find((b) => b.id === j.id);
+    if (j.state === 'done' && (!was || was.state !== 'done')) { const x = frKey.get(j.id); if (x) x.have = j.name || 'yes'; if (was) { landed = true; ctx.toast(`${j.title} is in Watchables`, 'success'); } }
+    if (j.state === 'failed' && was && live(was)) ctx.toast(`${j.title}: ${j.error || 'it could not be saved.'}`, 'error');
+  }
+  if (landed) ctx.reload?.();
+  frSync();
+  clearTimeout(fr.timer);
+  if (fr.jobs.some(live) && root?.isConnected && st.tab === 'free') fr.timer = setTimeout(frJobs, 3000);
+}
+async function frJobs() { try { frTake((await ctx.api('/api/classics/jobs')).jobs); } catch { /* the PC is asleep: the strip stays as it was */ } }
+async function freeOpen() {
+  frJobs();
+  if (fr.home || fr.q) return;
+  try { fr.home = await ctx.api('/api/classics'); fr.err = ''; }
+  catch (e) { fr.err = e.status === 404 ? 'Your PC needs its newest update for this. It gets it by itself within a few minutes.' : e.message; }
+  if (st.tab === 'free') paint(true);
+}
+async function freeFind() {
+  const n = ++frAsk; fr.busy = true; paint();
+  try { const d = await ctx.api(`/api/classics?q=${encodeURIComponent(fr.q)}`); if (n !== frAsk) return; fr.list = d.items || []; }
+  catch (e) { if (n === frAsk) { fr.list = []; ctx.toast(e.message, 'error'); } }
+  if (n === frAsk) { fr.busy = false; paint(); }
+}
+async function freeSave(id) {
+  const x = frKey.get(id); if (!x || x.have || jobOf(id)) return;
+  fr.jobs = fr.jobs.filter((j) => j.id !== id).concat({ id, title: x.title, state: 'waiting', got: 0, size: 0 }); frSync(); // shown at once
+  try { const d = await ctx.post('/api/classics/save', { id, title: x.title }); if (d.had) { x.have = 'yes'; ctx.toast('Already in Watchables'); } frTake(d.jobs); }
+  catch (e) { fr.jobs = fr.jobs.filter((j) => j.id !== id); frSync(); ctx.toast(e.message, 'error'); }
+}
+async function freeStop(id) { try { frTake((await ctx.post('/api/classics/cancel', { id })).jobs); } catch (e) { ctx.toast(e.message, 'error'); } }
+async function freeSheet(id) {
+  const x = frKey.get(id); if (!x) return;
+  const draw = (d) => `<div class="ex-sheet"><img class="ex-sheet-pic ex-sheet-free" src="${esc(x.cover)}" alt="" referrerpolicy="no-referrer">
+    <p class="ex-sheet-m">${esc([x.year || d?.year, (x.mins || d?.mins) ? `${x.mins || d.mins} min` : '', x.rating ? `★ ${x.rating}` : '', d?.size ? mb(d.size) : ''].filter(Boolean).join(' · '))}</p>
+    <p class="ex-sheet-a">${d ? esc(d.about || 'The archive says nothing more about this one.').replace(/\n+/g, '<br><br>') : 'Looking…'}</p>
+    <div class="sheet-group">${x.have ? '<button class="sheet-btn" data-find>In the Lair: show it</button>' : jobOf(id) ? '<button class="sheet-btn" disabled>Being saved to Watchables</button>' : `<button class="sheet-btn" data-save${d && !d.size ? ' disabled' : ''}>${d && !d.size ? 'The archive has no copy that plays here' : 'Save to Watchables'}</button>`}</div></div>`;
+  const body = ctx.sheet(x.title, draw(null));
+  const hook = () => {
+    body.querySelector('[data-save]')?.addEventListener('click', () => { ctx.closeSheet(); freeSave(id); });
+    body.querySelector('[data-find]')?.addEventListener('click', () => { ctx.closeSheet(); ctx.find(x.title); });
+  };
+  hook();
+  try { const d = await ctx.api(`/api/classics/item/${encodeURIComponent(id)}`); if (body.querySelector('.ex-sheet-free')?.getAttribute('src') === x.cover) { body.innerHTML = draw(d); hook(); } }
+  catch (e) { const a = body.querySelector('.ex-sheet-a'); if (a && body.querySelector('.ex-sheet-free')?.getAttribute('src') === x.cover) a.textContent = e.message; }
+}

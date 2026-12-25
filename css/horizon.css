@@ -84,6 +84,7 @@ svg { display: block; }
 
 /* ---------- what is inside the windows ---------- */
 .eyebrow { font: 600 11px/1.2 var(--mono); letter-spacing: .18em; text-transform: uppercase; color: var(--accent); }
+.eyebrow a { color: inherit; text-underline-offset: 3px; }
 .display { margin: 6px 0 14px; font: 400 clamp(46px, 7vw, 68px)/1.1 var(--script); word-spacing: .2em; }
 .lead { font-size: 18px; line-height: 1.45; margin-bottom: 14px; }
 .copy p { color: var(--soft); margin-bottom: 10px; user-select: text; -webkit-user-select: text; }

@@ -126,6 +126,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 /* photo folders */
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px; border-bottom: 1px solid var(--line); color: var(--soft); }
 .bar b { color: var(--ink); }
+.bar a { color: inherit; white-space: nowrap; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; padding: 12px; background: var(--paper); min-height: calc(100% - 32px); align-content: start; }
 .thumb { padding: 5px 5px 6px; border: 1px solid transparent; text-align: center; }
 .thumb img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border: 1px solid var(--line); background: var(--face); padding: 3px; }

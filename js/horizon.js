@@ -86,7 +86,7 @@ const APPS = {
     body: () => `<div class="reveal"><p class="eyebrow">Praktica L2 · 35 mm</p><h3 class="display">Kleve, roll no. 1</h3>${tiles(FILM, '')}</div>`,
     mount: openFrom(() => FILM) },
   photos: { title: 'Photos', w: 860, h: 620,
-    body: () => `<div class="reveal"><p class="eyebrow">${photos.length} photo${photos.length === 1 ? '' : 's'}</p><h3 class="display">Photos</h3>${tiles(photos, 'Nothing here yet.')}</div>`,
+    body: () => `<div class="reveal"><p class="eyebrow">${photos.length} photo${photos.length === 1 ? '' : 's'}${hallOn() ? ' · <a href="/walk">Walk through the hall</a>' : ''}</p><h3 class="display">Photos</h3>${tiles(photos, 'Nothing here yet.')}</div>`,
     mount: openFrom(() => photos) },
   videos: { title: 'Videos', w: 720, h: 620,
     body: () => `<div class="reveal"><div class="screen"></div><div class="list">${VIDEOS.map((v, i) => `<button class="item${i ? '' : ' on'}" type="button" data-video="${i}"><span>${esc(v.title)}</span><small>${v.length}</small></button>`).join('')}</div><a class="more" href="${YOUTUBE}" target="_blank" rel="noopener">@cryeteria on YouTube</a></div>`,
@@ -143,6 +143,10 @@ const APPS = {
 };
 // Things the owner switched off in Settings › Website (kept from the last visit so they do not flash)
 let hide = []; try { hide = JSON.parse(recall(localStorage, 'os.hide') || '[]'); } catch (e) {}
+// The hall (a try-out switched in Settings > Labs): a link in Photos while it is on for everyone, or on for the owner
+// alone on a device signed in to The Lair
+let labs = []; try { labs = JSON.parse(recall(localStorage, 'os.labs') || '[]') || []; } catch (e) {}
+const hallOn = () => { let own = []; try { own = JSON.parse(recall(localStorage, 'lair.labs') || '[]'); } catch (e) {} return labs.includes('walk') || (Array.isArray(own) && own.includes('walk')); };
 if (!Array.isArray(hide)) hide = [];
 // Photos shows only when there are some; whether there were is remembered, so the list is right from the first paint
 // (otherwise the words were drawn, then drawn again with Photos added, and the entrance played twice)
@@ -351,6 +355,7 @@ async function load() {
     profile = data.profile || {};
     hide = Array.isArray(profile.hide) ? profile.hide.map(text) : [];
     keep(localStorage, 'os.hide', JSON.stringify(hide));
+    labs = Array.isArray(profile.labs) ? profile.labs.map(text) : []; keep(localStorage, 'os.labs', JSON.stringify(labs));
     const site = profile.look === 'horizon' ? 'horizon' : 'classic';
     keep(localStorage, 'os.look.default', site);
     // Sent here only because Horizon was the default last time, and it no longer is: back to Classic

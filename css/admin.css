@@ -228,3 +228,19 @@ input::placeholder, textarea::placeholder { color: var(--soft); opacity: .8; }
 
 /* Keyboard only (21 Dec 2026): the wallpaper already chosen showed no mark when the Tab key was on it */
 .wall-opt:focus-visible { box-shadow: 0 0 0 2px var(--face, #ece9d8), 0 0 0 5px var(--ring, #316ac5); }
+
+/* ---------- Labs: a try-out and its three-way switch; the Android app's rows ---------- */
+.lab-row { align-items: flex-start; flex-wrap: wrap; padding-top: 10px; padding-bottom: 10px; }
+.lab-row .meta { flex: 1 1 260px; }
+.lab-open { margin-left: 8px; color: var(--link, var(--ink)); font-size: 13px; }
+.lab-pick { display: inline-flex; flex: none; border: 1px solid var(--btnedge); border-radius: 4px; overflow: hidden; }
+.lab-pick button { min-height: 34px; padding: 0 12px; border: 0; border-left: 1px solid var(--btnedge); background: var(--btn); color: var(--ink); font: inherit; font-size: 13.5px; white-space: nowrap; cursor: pointer; }
+.lab-pick button:first-child { border-left: 0; }
+.lab-pick button[aria-checked="true"] { background: var(--sel, var(--accent)); color: var(--seltext, #fff); font-weight: 700; }
+.lab-pick button:focus-visible { outline: 2px solid var(--ring); outline-offset: -3px; }
+.ab-from { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ab-from input { flex: 1 1 150px; min-width: 0; }
+.ph-two .danger { color: var(--err); }
+:root[data-glass] .lab-pick { border: 0; border-radius: 99px; gap: 2px; }
+:root[data-glass] .lab-pick button { border: 0; border-radius: 99px; background: none; color: var(--soft); }
+:root[data-glass] .lab-pick button[aria-checked="true"] { background: rgba(127, 127, 140, .22); color: var(--ink); }

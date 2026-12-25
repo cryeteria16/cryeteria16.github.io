@@ -1,0 +1,48 @@
+/* Control room: Disks, Program updates and Free space (js/pccare.js). The rows reuse the Control room's own
+   list styles; only what is new is here. Classic first, the modern look at the end. */
+#pcc .pm-head { margin-top: 18px; }
+.pcc-row { flex-wrap: wrap; align-items: flex-start; }
+.pcc-row .ct-app-text b { white-space: normal; overflow-wrap: anywhere; }
+.pcc-row .pill-btn { flex: 0 0 auto; height: 32px; padding: 0 12px; font-size: 13px; align-self: center; }
+.pcc-row .pcc-bad { color: var(--warn); }
+.pcc-row .pcc-now { color: var(--ink, inherit); }
+
+/* a drive's verdict: a dot in front, the word at the end */
+.pcc-dot { flex: 0 0 auto; width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; background: var(--ok); }
+.pcc-dot.watch { background: var(--warn); }
+.pcc-dot.fail { background: var(--err); }
+.pcc-word { flex: 0 0 auto; align-self: center; font-size: 12.5px; font-weight: 700; color: var(--ok); white-space: nowrap; }
+.pcc-word.watch { color: var(--warn); }
+.pcc-word.fail { color: var(--err); }
+.pcc-disk.fail .pcc-why { color: var(--err); font-weight: 600; }
+.pcc-disk.watch .pcc-why { color: var(--warn); }
+.pcc-was { opacity: .75; }
+
+/* something going on: a block that slides along the bar (only transform moves) */
+.pcc-run { display: block; flex: 1 1 100%; width: 100%; height: 12px; margin: 4px 0 2px; overflow: hidden; }
+.pcc-run .bar-fill { width: 34%; transition: none; animation: pcc-slide 1.5s linear infinite; }
+@keyframes pcc-slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+@media (prefers-reduced-motion: reduce) { .pcc-run .bar-fill { animation: none; width: 100%; opacity: .5; } }
+
+/* free space: a tick, what it is, how much */
+.pcc-clean { cursor: pointer; }
+.pcc-clean.off, .pcc-clean.atpc { cursor: default; }
+.pcc-clean input, .pcc-notick { flex: 0 0 auto; width: 18px; height: 18px; min-height: 0; margin: 2px 0 0; padding: 0; accent-color: var(--sel); }
+.pcc-size { flex: 0 0 auto; min-width: 74px; text-align: right; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pcc-clean.atpc .pcc-size { color: var(--soft); font-weight: 400; }
+.pcc-how { font-style: italic; }
+.pcc-foot { font-size: 12.5px; margin: 8px 2px 0; }
+@media (min-width: 900px) {
+  .pcc-list > .pcc-disk { display: inline-flex; width: 50%; vertical-align: top; }
+  .pcc-list > .pcc-disk + .pcc-disk { border-top: 0; }
+  .pcc-list > .pcc-disk:nth-child(n + 3) { border-top: 1px solid var(--rule); }
+}
+
+/* the modern look: quiet rows, purple only while something is in progress */
+html:root[data-velvet][data-glass] .pcc-run { height: 3px; border-radius: 2px; background: var(--q-wash, rgba(255, 255, 255, .08)); }
+html:root[data-velvet][data-glass] .pcc-run .bar-fill { background: var(--vv); border-radius: 2px; }
+html:root[data-velvet][data-glass] .pcc-row .pcc-now { color: var(--vv-soft, #a98bff); }
+html:root[data-velvet][data-glass] .pcc-clean input { accent-color: var(--vv); }
+html:root[data-velvet][data-glass] .pcc-word { font-weight: 600; letter-spacing: .01em; }
+html:root[data-velvet][data-glass] .pcc-how { font-style: normal; }
+html:root[data-velvet][data-glass] .pcc-row .pcc-bad { color: var(--ink); }

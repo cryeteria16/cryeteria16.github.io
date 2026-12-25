@@ -418,7 +418,7 @@ const may = (area) => !isPerson() || (who.areas || []).includes(area) || (area =
 const VIEW_AREA = { photos: 'photos', videos: 'movies', documents: 'documents', music: 'music', comms: 'chat' };
 const DESK_VIEWS = ['calendar', 'board', 'wishlist']; // the owner's own desk things (js/desk.js), owner only
 const BOOK_VIEWS = ['books', 'reader']; // the owner's ebooks (js/books.js), owner only
-const viewAllowed = (v) => (v === 'radar' || v === 'hand' || v === 'study' || v === 'mood' || v === 'games' || v === 'drives' || v === 'control' || v === 'pc' || DESK_VIEWS.includes(v) || BOOK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
+const viewAllowed = (v) => (v === 'radar' || v === 'hand' || v === 'study' || v === 'mood' || v === 'live' || v === 'games' || v === 'drives' || v === 'control' || v === 'pc' || DESK_VIEWS.includes(v) || BOOK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
 function applyWho() {
   document.body.classList.toggle('person', isPerson()); pcWordsOn(isPerson());
   for (const a of ['photos', 'files', 'movies', 'documents', 'music', 'chat']) document.body.classList.toggle(`no-${a}`, !may(a));
@@ -445,6 +445,11 @@ function showLetter() {
   card.querySelector('p').textContent = who.letter;
 }
 showLetter();
+// Try-outs (Settings > Labs): the names that are on for whoever is signed in, as the helper last said. Kept on the
+// device so the homepage can show the owner a try-out that is on for the owner only.
+const LABS_KEY = 'lair.labs';
+let labs = store.get(LABS_KEY);
+const labOn = (name) => (Array.isArray(labs) ? labs : isPerson() ? [] : ['freefilms']).includes(name);
 // Ask the helper who this session belongs to. Returns false when the session is no longer good.
 async function checkWho() {
   const r = await fetchWithAuth(`${EDGE}/auth/check`);
@@ -452,6 +457,7 @@ async function checkWho() {
   if (!r.ok) return true;
   const d = await r.json().catch(() => ({}));
   if (!d.role) return true; // the answer was cut off: whoever it was, it still is
+  if (Array.isArray(d.labs)) { labs = d.labs.map(String); store.set(LABS_KEY, labs); }
   const next = d.role === 'person' && d.person ? { role: 'person', username: d.person.username, name: d.person.name, areas: d.person.areas || [], folders: d.person.folders || [], extras: d.person.extras || [], ...(d.person.letter ? { letter: String(d.person.letter) } : {}) } : { role: 'owner' };
   const changed = JSON.stringify(next) !== JSON.stringify(who);
   who = next; store.set(WHO_KEY, who); applyWho(); showLetter();
@@ -460,7 +466,7 @@ async function checkWho() {
 }
 
 // ================= navigation =================
-const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', 'search', 'drives', 'hand', 'study', 'mood', 'games', 'control', 'pc', 'comms', ...DESK_VIEWS, ...BOOK_VIEWS];
+const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', 'search', 'drives', 'hand', 'study', 'mood', 'live', 'games', 'control', 'pc', 'comms', ...DESK_VIEWS, ...BOOK_VIEWS];
 const onOpen = {}; // view -> run once when first shown
 let current = 'home';
 // ---- pages in windows, and two pages side by side (js/windows.js, 22 Dec 2026) ----
@@ -557,6 +563,7 @@ function openView(target, opt = {}) {
   if (target === 'comms') loadComms().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Communication. Check your connection.', 'error'));
   if (target === 'hand') loadHand().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Handwriting. Check your connection.', 'error'));
   if (target === 'study') loadStudy().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Study. Check your connection.', 'error'));
+  if (target === 'live') loadLive().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Go live. Check your connection.', 'error'));
   if (target === 'mood') loadMood().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open the Moodboard. Check your connection.', 'error'));
   if (target === 'games') loadGames().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Games. Check your connection.', 'error'));
   if (target === 'drives') loadDrives().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Drives. Check your connection.', 'error'));
@@ -823,7 +830,7 @@ function draftSet(k, t) { const all = store.get(DRAFT) || {}; const key = `${who
 window.lairDraft = { get: draftGet, set: draftSet };
 function forgetDevice() {
   try { navigator.serviceWorker?.controller?.postMessage({ forget: 'pics' }); caches.delete('lair-pics-v1'); } catch {} // the kept small pictures (sw.js)
-  for (const k of ['lair.clip', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars', 'lair.comms', 'lair.docdates', 'lair.music.pass', 'lair.hand', 'lair.mood', 'lair.games', 'lair.games.shelf', 'lair.study', 'lair.study.dates', 'lair.study.run', 'lair.study.used', WHERE_KEY, DRAFT]) store.del(k);
+  for (const k of ['lair.clip', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars', 'lair.comms', 'lair.docdates', 'lair.music.pass', 'lair.hand', 'lair.mood', 'lair.games', 'lair.games.shelf', 'lair.study', 'lair.study.dates', 'lair.study.run', 'lair.study.used', LABS_KEY, WHERE_KEY, DRAFT]) store.del(k);
   try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('lair.music.last') || k.startsWith('lair.videoList') || k.startsWith('lair.gal.first'))) localStorage.removeItem(k); } } catch {}
 }
 function signedOut(message = '') {
@@ -1133,10 +1140,53 @@ const CAN_WORD = { look: 'Look only', add: 'Can add', edit: 'Can change' };
 const myFolder = () => (isPerson() ? `People/${who.username}` : '');
 const KIND_ICON = { image: 'image', video: 'film', audio: 'music', pdf: 'doc', text: 'doc', other: 'box' };
 
+// Words inside documents (25 Dec 2026): the PC reads PDFs, Word, PowerPoint, Excel and text files. A moment after the
+// typing stops it is asked for the typed words under the open folder, and what it finds is listed below the names
+// that match. An older PC has no such answer and nothing more shows.
+let driveWords = null; let wordsTimer = 0; let wordsSeq = 0;
+function wordsLook() {
+  clearTimeout(wordsTimer);
+  const q = driveQuery; const at = drivePath;
+  if (driveWords && driveWords.q !== q) driveWords = null;
+  if (q.length < 3) return;
+  wordsTimer = setTimeout(async () => {
+    const me = ++wordsSeq; let d;
+    try { d = await api(`/api/words?q=${encodeURIComponent(q)}${at ? `&in=${encodeURIComponent(at)}` : ''}&limit=30`); } catch { return; }
+    if (me !== wordsSeq || q !== driveQuery || at !== drivePath) return;
+    driveWords = { q, items: d.items || [], pending: d.pending || 0 };
+    renderDrive();
+  }, 380);
+}
+const markWords = (text, q) => {
+  const words = q.split(/\s+/).filter((w) => w.length >= 2).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (!words.length) return esc(text);
+  return String(text || '').split(new RegExp(`(${words.join('|')})`, 'ig')).map((part, i) => (i % 2 ? `<mark>${esc(part)}</mark>` : esc(part))).join('');
+};
+function wordsBlock(list) {
+  let box = $('drive-words');
+  const found = driveWords && driveWords.q === driveQuery ? driveWords.items : [];
+  if (!found.length) { box?.remove(); return 0; }
+  if (!box) { box = document.createElement('div'); box.id = 'drive-words'; box.className = 'drive list dw'; list.after(box); }
+  const mine = myFolder();
+  box.innerHTML = '<p class="dw-h">Inside documents</p>';
+  for (const it of found) {
+    let parts = it.path.split('/').slice(0, -1);
+    if (mine && (parts.join('/') === mine || parts.join('/').startsWith(`${mine}/`))) parts = ['My folder', ...parts.slice(2)];
+    const meta = [parts.join(' › '), it.page ? `page ${it.page}${it.pages ? ` of ${it.pages}` : ''}` : ''].filter(Boolean).join(' · ');
+    const el = document.createElement('div'); el.className = 'item dw-row';
+    el.innerHTML = `<button class="item-main" title="${esc(it.name)}"><span class="thumb k-${esc(it.kind || 'other')}">${icon(KIND_ICON[it.kind] || 'doc')}</span><span class="item-text"><span class="item-name">${esc(it.name)}</span><span class="item-meta">${esc(meta)}</span><span class="item-snip">${markWords(it.snippet, driveWords.q)}</span></span></button><button class="item-more" aria-label="Show ${esc(it.name)} in its folder" title="Show in its folder">${icon('folder')}</button>`;
+    el.querySelector('.item-main').addEventListener('click', () => (it.page && /\.pdf$/i.test(it.name) ? window.open(`${TUNNEL_URL}${it.url}#page=${it.page}`, '_blank', 'noopener') : openItem(it)));
+    el.querySelector('.item-more').addEventListener('click', () => loadDrive(it.path.split('/').slice(0, -1).join('/')));
+    box.appendChild(el);
+  }
+  if (driveWords.pending) box.insertAdjacentHTML('beforeend', `<p class="dw-note">The PC is still reading ${driveWords.pending} ${driveWords.pending === 1 ? 'document' : 'documents'}, so more may turn up.</p>`);
+  return found.length;
+}
+
 function initDrive() {
   $('drive-sort').value = driveSort;
   $('drive-sort').addEventListener('change', (e) => { driveSort = e.target.value; store.set('lair.driveSort', driveSort); renderDrive(); });
-  $('drive-search').addEventListener('input', (e) => { driveQuery = e.target.value.trim().toLowerCase(); renderDrive(); });
+  $('drive-search').addEventListener('input', (e) => { driveQuery = e.target.value.trim().toLowerCase(); wordsLook(); renderDrive(); });
   $('drive-view-toggle').addEventListener('click', () => { driveLayout = driveLayout === 'list' ? 'grid' : 'list'; store.set('lair.driveLayout', driveLayout); renderDrive(); });
   $('drive-back').addEventListener('click', () => loadDrive(drivePath === myFolder() ? '' : drivePath.split('/').slice(0, -1).join('/')));
   $('drive-add').addEventListener('click', () => {
@@ -1192,7 +1242,7 @@ async function newFolder() {
 
 async function loadDrive(path = drivePath) {
   const list = $('drive-list');
-  if (path !== drivePath) { driveQuery = ''; $('drive-search').value = ''; }
+  if (path !== drivePath) { driveQuery = ''; $('drive-search').value = ''; driveWords = null; wordsSeq++; clearTimeout(wordsTimer); }
   if (!driveItems.length) list.innerHTML = shape(driveLayout === 'grid' ? 'grid' : 'rows');
   try {
     const data = await api(`/api/drive/list?path=${encodeURIComponent(path)}`);
@@ -1240,7 +1290,8 @@ function renderDrive() {
   list.className = `drive ${grid ? 'grid' : 'list'}`;
   list.innerHTML = '';
   const items = sortedItems();
-  if (!items.length) { list.innerHTML = `<p class="empty">${driveQuery ? 'Nothing matches that search.' : driveReadOnly ? 'This folder is empty.' : 'This folder is empty. Tap + to add something.'}</p>`; return; }
+  const inside = wordsBlock(list);
+  if (!items.length) { list.innerHTML = inside ? '' : `<p class="empty">${driveQuery ? 'Nothing matches that search.' : driveReadOnly ? 'This folder is empty.' : 'This folder is empty. Tap + to add something.'}</p>`; return; }
   const frag = document.createDocumentFragment();
   items.forEach(item => {
     const el = document.createElement('div'); el.className = 'item'; el._it = item;
@@ -1839,7 +1890,7 @@ async function uploadOne(u) {
         if (res.status >= 500 || res.status === 408 || res.status === 429) { if (++said > 4) throw Object.assign(new Error(data.error || plainStatus(res.status, true)), { said: true }); throw new TypeError('not now'); }
         if (!res.ok) throw Object.assign(new Error(data.error || plainStatus(res.status, true)), { fatal: true });
         u.sent = data.received; tries = 0; u.state = 'sending'; renderQueue();
-        if (data.done) { u.duplicate = !!data.duplicate; break; }
+        if (data.done) { u.duplicate = !!data.duplicate; u.path = data.path || ''; break; }
       } catch (e) {
         if (e.fatal || e.said || ++tries > 40) throw e;
         if (upBase !== TUNNEL_URL) { upBase = TUNNEL_URL; tries = 0; } // the fast lane dropped (left home): carry on over the internet
@@ -3458,7 +3509,7 @@ function openStandby() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=79';
+const NEWS_JS = './news.js?v=80';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -3694,7 +3745,7 @@ const shelfSeen = 'IntersectionObserver' in window ? new IntersectionObserver((l
 let videoCat = ''; // Watchables' buttons: '' (everything, in rows) | shows | films | links | mine | explore
 // Explore and the watchlist (19 Dec 2026): js/explore.js, loaded the first time it is opened. What is out there
 // (the PC asks the film list), and one watchlist everyone adds to so the owner knows what to get.
-const EXPLORE_JS = './explore.js?v=2'; let exMod = null; let exN = 0; let exAsked = false;
+const EXPLORE_JS = './explore.js?v=3'; let exMod = null; let exN = 0; let exAsked = false;
 const exNorm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '');
 function exHave(title, kind) { // is it in the Lair already? by name
   const t = exNorm(title); if (!t || !videos) return false;
@@ -3705,7 +3756,7 @@ function exCount(n) { if (n === exN) return; exN = n; const b = document.querySe
 async function openExplore(el) {
   try { exMod ||= await import(EXPLORE_JS); } catch { showToast('Explore could not load. Check the connection.', 'error'); return; }
   if (videoCat !== 'explore') return;
-  exMod.render(el, { api, post: postJSON, esc, toast: showToast, sheet: openSheet, closeSheet, have: exHave, owner: !isPerson(), count: exCount, swap: vSwap,
+  exMod.render(el, { api, post: postJSON, esc, toast: showToast, sheet: openSheet, closeSheet, have: exHave, owner: !isPerson(), free: labOn('freefilms'), count: exCount, swap: vSwap, reload: () => loadVideos(),
     find: (title) => { videoCat = ''; videoQuery = title.toLowerCase(); $('videos-search').value = title; renderVideos(); } });
 }
 // how many wait on the watchlist, for the owner's button: asked once per visit
@@ -4590,6 +4641,7 @@ async function sendFile(file, dir) {
   await uploadOne(u);
   if (u.state !== 'done') { store.del(fileKey(file, dir)); throw Object.assign(new Error(u.error || 'Could not save.'), { offline: /asleep/.test(u.error || '') }); }
   if (dir === drivePath) loadDrive();
+  return u.path || ''; // where the PC put it (its name can differ from the file's)
 }
 function loadDesk() {
   deskReady ||= import(DESK_JS).then((m) => {
@@ -4601,7 +4653,7 @@ function loadDesk() {
 }
 
 // ================= Books (their own file, js/books.js, loaded the first time Books is opened) =================
-const BOOKS_JS = './books.js?v=10';
+const BOOKS_JS = './books.js?v=11';
 let booksReady = null; let booksMod = null;
 function loadBooks() {
   booksReady ||= import(BOOKS_JS).then((m) => {
@@ -4613,7 +4665,7 @@ function loadBooks() {
 }
 // ================= Drives (their own file, js/drives.js, loaded the first time Drives is opened) =================
 // ================= Control room (its own file, js/control.js, loaded the first time it is opened) =================
-const CONTROL_JS = './control.js?v=7';
+const CONTROL_JS = './control.js?v=8';
 let controlReady = null;
 function loadControl() {
   controlReady ||= import(CONTROL_JS).then((m) => {
@@ -4692,6 +4744,14 @@ function loadHand() {
   return handReady;
 }
 // Moodboard (24 Dec 2026): a free board of notes, links and pictures, owner only; js/mood.js, loaded the first time it is opened
+// Go live (js/golive.js): a live broadcast from this device and other phones, owner only
+const LIVE_JS = './golive.js?v=1';
+let liveReady = null;
+function loadLive() {
+  liveReady ||= import(LIVE_JS).then((m) => { m.init({ $, esc, icon, api, postJSON, showToast, showConfirm, haptic, PC: TUNNEL_URL, current: () => current }); return m; });
+  liveReady.catch(() => { liveReady = null; });
+  return liveReady;
+}
 const MOOD_JS = './mood.js?v=1';
 let moodReady = null;
 function loadMood() {
@@ -4759,7 +4819,7 @@ function driveFromHash() {
 window.addEventListener('hashchange', () => { if (booted) driveFromHash(); });
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=22';
+const SEARCH_JS = './search.js?v=23';
 let searchReady = null; let searchWant;
 function loadSearch() {
   searchReady ||= import(SEARCH_JS).then((m) => {
@@ -4831,6 +4891,9 @@ if ('serviceWorker' in navigator && !FRAMED) {
 }
 
 // ================= start (last, so everything above is ready) =================
+// Inside the Android app the page talks to the phone through js/app.js (music with the screen off, files saved into
+// the phone's Downloads). A browser never loads it.
+if (/\bTheLairApp\//.test(navigator.userAgent)) import('./app.js?v=1').catch(() => {});
 // A remembered session goes straight in; the helper confirms it in the background.
 if (session.get()) {
   signedIn(); if (!FRAMED) setTimeout(outFlush, 4000);

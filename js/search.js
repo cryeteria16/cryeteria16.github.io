@@ -155,6 +155,7 @@ function places() {
     { label: 'Documents', words: 'documents docs scans pdf important dates passport emirates id visa', icon: 'doc', go: 'documents', ok: may('documents') },
     { label: 'Scan a document', words: 'scan camera document pdf new', icon: 'camera', run: () => { L.openView('documents'); setTimeout(() => L.$('docs-scan')?.click(), 250); }, ok: !p },
     { label: 'Books', words: 'books ebooks read reader epub', icon: 'book', go: 'books', ok: !p },
+    { label: 'Go live', words: 'go live broadcast stream streaming camera cameras film event family watch link director', icon: 'camera', go: 'live', ok: !p },
     { label: 'Moodboard', words: 'moodboard mood board boards inspiration ideas links pictures notes pin canvas freeform reels instagram references', icon: 'mood', go: 'mood', ok: !p },
     { label: 'Games', words: 'games game play gameboy game boy color advance gba gbc cartridge emulator arcade saves', icon: 'pad', go: 'games', ok: !p },
     { label: 'Study', words: 'study courses course university college engineering assignments exams labs formula sheet revision heat transfer', icon: 'cap', go: 'study', ok: !p },
@@ -165,6 +166,8 @@ function places() {
     { label: 'Handwriting', words: 'handwriting write type my hand font letter note signature', icon: 'edit', go: 'hand', ok: !p },
     { label: 'Drives', words: 'drives driving car cars km kilometres mileage odometer map routes trips', icon: 'car', go: 'drives', ok: !p },
     { label: 'Start a drive', words: 'start drive record driving trip car', icon: 'car', run: () => L.openView('drives#start'), ok: !p },
+    { label: 'Android app', words: 'android app samsung phone apk install download backup photos drives background', icon: 'phone', run: () => { location.href = '/admin#app'; }, ok: !p },
+    { label: 'Labs', words: 'labs lab try out tryout experiment switch hall walk free films unfinished', icon: 'settings', run: () => { location.href = '/admin#labs'; }, ok: !p },
     { label: 'iPhone Shortcuts and widget', words: 'iphone shortcut shortcuts share sheet send widget home screen key overland scriptable background car bluetooth', icon: 'phone', run: () => { location.href = '/admin#iphone'; }, ok: !p },
     { label: 'Wishlist', words: 'wishlist wish buy shopping want', icon: 'gift', go: 'wishlist', ok: !p },
     { label: 'Clipboard', words: 'clipboard copy paste text links', icon: 'clip', run: () => L.clipSheet(), ok: !p },
@@ -260,8 +263,10 @@ async function run() {
   const pc = wantPc && (p.tokens.length || p.date)
     ? L.api(`/api/search?${new URLSearchParams({ q: p.tokens.join(' '), ...(kind ? { kind } : {}), ...(p.date ? { from: p.date.from, to: p.date.to } : {}), limit: f === 'all' ? '40' : '80' })}`, { signal }).catch((e) => ({ error: e }))
     : Promise.resolve(null);
-  const docs = wantPc && L.may('documents') && p.tokens.length && !p.date && (!kind || kind === 'doc' || kind === 'pdf') && f !== 'files'
-    ? L.api(`/api/docs/search?q=${encodeURIComponent(p.tokens.join(' '))}`, { signal }).catch(() => null)
+  // the words inside documents: every PDF, Word, PowerPoint, Excel and text file the user may see (an older PC only knows the Documents folder)
+  const inDocs = `q=${encodeURIComponent(p.tokens.join(' '))}`;
+  const docs = wantPc && p.tokens.length && !p.date && (!kind || kind === 'doc' || kind === 'pdf') && f !== 'files'
+    ? L.api(`/api/words?${inDocs}`, { signal }).catch((e) => (e && e.status === 404 && L.may('documents') ? L.api(`/api/docs/search?${inDocs}`, { signal }).catch(() => null) : null))
     : Promise.resolve(null);
   const nts = wantNotes ? loadNotes().catch(() => null) : Promise.resolve(null);
 
@@ -352,7 +357,7 @@ function row(h, tokens, i) {
   } else if (h.type === 'doc') {
     const it = h.it;
     thumb = it.thumb ? `<span class="thumb"><img src="${L.esc(L.PC + it.thumb)}" alt="" loading="lazy" decoding="async"></span>` : `<span class="thumb k-pdf">${L.icon('doc')}</span>`;
-    title = hl(it.name); meta = L.esc([it.folder || 'Documents', when(it.modified)].filter(Boolean).join(' · '));
+    title = hl(it.name); meta = L.esc([it.folder != null ? it.folder || 'Documents' : short(it.path), it.page ? `page ${it.page}` : '', when(it.modified)].filter(Boolean).join(' · '));
     extra = ''; side = '';
     return wrapRow(i, thumb, title, meta, `<span class="item-snip">${hl(it.snippet)}</span>`, extra, side);
   } else if (h.type === 'cal') {
@@ -456,7 +461,7 @@ async function openHit(h) {
       const ids = (S.groups.find((g) => g.key === 'songs')?.hits || []).map((x) => x.t.id);
       return L.playSongs(ids, h.t.id);
     }
-    case 'doc': return window.open(L.PC + h.it.url, '_blank', 'noopener');
+    case 'doc': return window.open(L.PC + h.it.url + (h.it.page && /\.pdf$/i.test(h.it.name) ? `#page=${h.it.page}` : ''), '_blank', 'noopener');
     case 'cal': return L.openDesk('calendar', h.e.date);
     case 'wish': return L.openView('wishlist');
     case 'clip': {

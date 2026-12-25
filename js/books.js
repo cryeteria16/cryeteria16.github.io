@@ -35,6 +35,7 @@ export function init(deps) {
   D.$('books-input').addEventListener('change', (e) => { const files = [...e.target.files]; e.target.value = ''; addBooks(files); });
   D.$('view-books').addEventListener('click', (e) => {
     if (e.target.closest('[data-web]')) { webSheet(); return; }
+    if (e.target.closest('[data-find]')) { findSheet(); return; }
     const sort = e.target.closest('[data-sort]');
     if (sort) { D.store.set(SORT, sort.dataset.sort); paintShelf(); return; }
     const more = e.target.closest('[data-more]'); const open = e.target.closest('[data-open]');
@@ -104,7 +105,8 @@ async function loadShelf() {
     pcOff = false;
     coversFrom(c.items);
     keepShelf();
-    setTimeout(() => autoCovers().catch(() => {}), 1500); // books with no cover get one from Open Library
+    // what each book is about, and covers: the PC's work when it has that part, else a cover from Open Library by the page
+    loadAbout(true).then(() => { if (!pcBooks) setTimeout(() => autoCovers().catch(() => {}), 1500); });
   } catch (e) {
     if (!e.offline) { D.showToast(e.message, 'error'); return; }
     pcOff = true;
@@ -129,11 +131,12 @@ function paintShelf() {
   note.classList.toggle('gsk-word', !books);
   if (!books) { box.innerHTML = D.shape('books', ''); now.hidden = true; head.hidden = true; note.textContent = 'Opening the shelf…'; note.hidden = false; return; }
   note.hidden = !pcOff && books.length > 0;
-  note.textContent = pcOff ? (books.length ? 'Your PC is asleep. These are the books kept on this device.' : 'Your PC is asleep, and no book has been opened on this device yet.') : 'No books yet. Press + to add EPUB or PDF files you own.';
+  if (pcOff || !pcBooks) note.textContent = pcOff ? (books.length ? 'Your PC is asleep. These are the books kept on this device.' : 'Your PC is asleep, and no book has been opened on this device yet.') : 'No books yet. Press + to add EPUB or PDF files you own.';
+  else note.innerHTML = 'No books yet. Press + to add books you own, or <button type="button" class="linkish" data-find>find a free one</button>.';
   const sort = SORTS[D.store.get(SORT)] ? D.store.get(SORT) : 'recent';
-  const titleOf = (x) => marks[x.name]?.title || tidy(x.name);
+  const titleOf = (x) => nameOf(x.name);
   const list = [...books].sort((x, y) => sort === 'title' ? titleOf(x).localeCompare(titleOf(y))
-    : sort === 'author' ? (marks[x.name]?.author || '~').localeCompare(marks[y.name]?.author || '~') || titleOf(x).localeCompare(titleOf(y))
+    : sort === 'author' ? (byOf(x.name) || '~').localeCompare(byOf(y.name) || '~') || titleOf(x).localeCompare(titleOf(y))
     : (marks[y.name]?.at || 0) - (marks[x.name]?.at || 0) || titleOf(x).localeCompare(titleOf(y)));
   // Continue reading: the book read last that isn't finished
   const cur = [...books].filter((x) => isEpub(x.name) && marks[x.name]?.pct > 0 && marks[x.name].pct < 0.99).sort((x, y) => (marks[y.name].at || 0) - (marks[x.name].at || 0))[0];
@@ -154,9 +157,10 @@ function paintShelf() {
   }
   head.hidden = !books.length;
   head.querySelector('.bk-sort').innerHTML = Object.entries(SORTS).map(([k, label]) => `<button class="pill-btn${k === sort ? ' on' : ''}" data-sort="${k}" aria-pressed="${k === sort}">${label}</button>`).join('')
-    + `<button class="pill-btn bk-web-btn" data-web aria-label="Choose the books on your website">${D.icon('globe')}<span>Website${webCount() ? ` · ${webCount()}` : ''}</span></button>`;
+    + `<button class="pill-btn bk-web-btn" data-web aria-label="Choose the books on your website">${D.icon('globe')}<span>Website${webCount() ? ` · ${webCount()}` : ''}</span></button>`
+    + (pcBooks && !pcOff ? `<button class="pill-btn bk-web-btn" data-find aria-label="Find free books">${D.icon('search')}<span>Free books</span></button>` : '');
   box.innerHTML = list.map((x) => {
-    const m = marks[x.name] || {}; const title = titleOf(x);
+    const m = { ...(marks[x.name] || {}), author: byOf(x.name) }; const title = titleOf(x);
     return `<div class="bk" data-name="${D.esc(x.name)}">
       <button class="bk-cover" data-open aria-label="Open ${D.esc(title)}" style="--bk-h:${hue(x.name)}">${coverHtml(x, title, m.author)}${web[x.name]?.on ? `<span class="bk-pub" title="On your website">${D.icon('globe')}</span>` : ''}</button>
       <div class="bk-meta"><span class="bk-text"><span class="bk-title">${D.esc(title)}</span>${m.author ? `<span class="bk-sub">${D.esc(m.author)}</span>` : ''}<span class="bk-state">${stateHtml(x, m)}</span></span>
@@ -164,14 +168,15 @@ function paintShelf() {
     </div>`;
   }).join('');
   D.arriveIn(D.$('view-books'), 'shelf', '#books-now:not([hidden]), #books-grid > .bk', 16);
-  D.$('view-books').querySelectorAll('.bk-cover img').forEach((img) => img.addEventListener('error', () => { const el = img.closest('[data-name]'); const m = marks[el.dataset.name] || {}; img.outerHTML = `<span class="bk-drawn"><b>${D.esc(m.title || tidy(el.dataset.name))}</b></span>`; }));
+  D.$('view-books').querySelectorAll('.bk-cover img').forEach((img) => img.addEventListener('error', () => { const el = img.closest('[data-name]'); img.outerHTML = `<span class="bk-drawn"><b>${D.esc(nameOf(el.dataset.name))}</b></span>`; }));
 }
 function bookMenu(b) {
-  const title = marks[b.name]?.title || tidy(b.name);
+  const title = nameOf(b.name);
   const acts = [{ label: isEpub(b.name) ? (marks[b.name]?.pct > 0 ? 'Carry on reading' : 'Read') : 'Open', icon: 'book', run: () => openBook(b) }];
   if (isEpub(b.name) && marks[b.name]?.pct > 0) acts.push({ label: 'Start from the beginning', icon: 'undo', run: () => { mark(b.name, { ch: 0, frac: 0, pct: 0 }); push(); openBook(b); } });
   const n = hlList(b.name).length;
   if (n && isEpub(b.name)) acts.push({ label: `Highlights and notes (${n})`, icon: 'edit', run: () => hlSheet(b) });
+  if (pcBooks || about[b.name]) acts.push({ label: 'About this book', icon: 'doc', run: () => aboutSheet(b) });
   acts.push({ label: web[b.name]?.on ? 'On your website…' : 'Show on your website…', icon: 'globe', run: () => webSheet(b.name) });
   if (!pcOff) acts.push({ label: 'Choose a cover…', icon: 'image', run: () => coverSheet(b) });
   if (b.download) acts.push({ label: 'Download the file', icon: 'save', run: () => { const a = document.createElement('a'); a.href = D.PC + b.download; a.download = b.name; document.body.appendChild(a); a.click(); a.remove(); } });
@@ -204,8 +209,11 @@ function hlSheet(b) { // a book's highlights from the shelf: tap one to open the
 const ensure = (path, name) => D.postJSON('/api/drive/mkdir', { path, name }).catch((e) => { if (e.status !== 409) throw e; });
 async function addBooks(files) {
   const good = files.filter((f) => IS_BOOK.test(f.name));
-  if (!good.length) { if (files.length) D.showToast('Books need to be EPUB or PDF files.', 'error'); return; }
-  if (good.length < files.length) D.showToast('Only the EPUB and PDF files are being added.');
+  const other = files.filter((f) => isOther(f.name));
+  if (other.length && !canConvert) D.showToast(pcOff ? 'Your PC is asleep. Books can be added when it is on.' : 'MOBI, Kindle, FB2 and Word books need Calibre on your PC (free). EPUB and PDF work without it.', 'error');
+  else if (other.length) { await addOther(other); if (!good.length) return; }
+  if (!good.length) { if (files.length && !other.length) D.showToast('Books need to be EPUB or PDF files.', 'error'); return; }
+  if (good.length + other.length < files.length) D.showToast('Only the book files are being added.');
   try { await ensure('Files', 'Books'); }
   catch (e) { D.showToast(e.offline ? 'Your PC is asleep. Books can be added when it is on.' : e.message, 'error'); return; }
   let added = 0;
@@ -280,7 +288,7 @@ async function saveCover(name, blob, how) {
 }
 let autoBusy = false;
 async function autoCovers() {
-  if (autoBusy || pcOff || !books?.length || navigator.onLine === false) return;
+  if (autoBusy || pcBooks || pcOff || !books?.length || navigator.onLine === false) return;
   autoBusy = true; let changed = false;
   try {
     const tried = D.store.get(CV_TRY) || {}; let asked = 0;
@@ -288,9 +296,9 @@ async function autoCovers() {
       if (covers.has(b.name) || cvOf(b.name) === 'plain' || (tried[b.name] && Date.now() - tried[b.name] < 30 * 864e5)) continue;
       if (++asked > 8) break; // a few each time the shelf opens
       tried[b.name] = Date.now(); D.store.set(CV_TRY, tried);
-      const title = marks[b.name]?.title || tidy(b.name); const want = plain(title);
+      const title = nameOf(b.name); const want = plain(title);
       if (want.length < 2) continue;
-      const docs = await olFind(title, marks[b.name]?.author || '', 20).catch(() => []);
+      const docs = await olFind(title, byOf(b.name), 20).catch(() => []);
       const hit = docs.find((d) => plain(d.title) === want) || docs.find((d) => { const t = plain(d.title); return t.length > 3 && (t.startsWith(`${want} `) || want.startsWith(`${t} `)); });
       if (!hit) continue;
       try { const res = await fetch(OL_IMG(hit.cover_i, 'L')); if (!res.ok) continue; await saveCover(b.name, await res.blob(), 'auto'); changed = true; } catch { /* try again in 30 days */ }
@@ -338,6 +346,130 @@ function coverSheet(b) {
       catch (err) { D.showToast(err.message, 'error'); }
     }
   };
+}
+
+// ================= the PC's part: about each book, free books, other formats (25 Dec 2026) =================
+// The PC reads every book on the shelf once: its own title, writer, description and cover, and what the book does not
+// say it asks Open Library (title and writer only). The page takes that list when the shelf opens, and looks again a few
+// times while the PC is still reading. An older PC has no such list and the shelf works as before.
+let about = {}; let pcBooks = false; let canConvert = false;
+let aboutLooks = 0; let aboutT = 0; let wasBusy = false; const asked = new Set(); // format changes this page asked for
+const NAMES = 'lair.books.names'; // { [file]: [title, writer] }, so a shelf shown before the PC answers has its names
+const OTHER = ['mobi', 'azw', 'azw3', 'prc', 'fb2', 'fbz', 'lit', 'pdb', 'lrf', 'rb', 'tcr', 'snb', 'docx', 'odt', 'rtf', 'htmlz', 'txtz', 'chm', 'cbz', 'cbr'];
+const isOther = (name) => OTHER.includes(((/\.([a-z0-9]+)$/i.exec(name) || [])[1] || '').toLowerCase());
+const kept = () => D.store.get(NAMES) || {};
+const nameOf = (n) => marks[n]?.title || about[n]?.title || kept()[n]?.[0] || tidy(n);
+const byOf = (n) => marks[n]?.author || about[n]?.author || kept()[n]?.[1] || '';
+async function loadAbout(first) {
+  clearTimeout(aboutT);
+  if (first) aboutLooks = 0;
+  let d; try { d = await D.api('/api/books/about'); } catch { return; }
+  const before = JSON.stringify(Object.entries(about).map(([n, a]) => [n, a.title, a.author]));
+  const fresh = !pcBooks;
+  pcBooks = true; about = d.items || {}; canConvert = !!d.tools?.convert;
+  const names = {}; for (const [n, a] of Object.entries(about)) names[n] = [a.title || '', a.author || ''];
+  D.store.set(NAMES, names);
+  let landed = false;
+  for (const j of d.changing || []) {
+    if (!asked.has(j.name) || (j.state !== 'done' && j.state !== 'failed')) continue;
+    asked.delete(j.name);
+    const nice = tidy(j.name.replace(/\.[a-z0-9]+$/i, '.epub'));
+    if (j.state === 'done') { landed = true; D.showToast(`${nice} is on the shelf`, 'success'); } else D.showToast(`${nice}: ${j.error || 'it could not be changed.'}`, 'error');
+  }
+  if (landed) { loadShelf(); return; }
+  const done = wasBusy && !d.busy; wasBusy = !!d.busy;
+  if (done) refreshCovers(); // the PC may have found covers meanwhile
+  else if (fresh || before !== JSON.stringify(Object.entries(about).map(([n, a]) => [n, a.title, a.author]))) paintShelf();
+  const going = (d.changing || []).some((j) => asked.has(j.name));
+  if ((d.busy || going) && ++aboutLooks <= (going ? 200 : 10) && D.$('view-books').offsetParent) aboutT = setTimeout(() => loadAbout(false), going ? 3000 : 4000);
+}
+const FROM = { book: 'From the book itself.', ol: 'From Open Library.' };
+function aboutSheet(b) {
+  const draw = () => {
+    const a = about[b.name] || {}; const title = nameOf(b.name); const by = byOf(b.name);
+    const facts = [a.year, isEpub(b.name) ? 'EPUB' : 'PDF', b.size ? `${(b.size / 1048576).toFixed(b.size < 10485760 ? 1 : 0)} MB` : '', marks[b.name]?.pct >= 0.99 ? 'Finished' : marks[b.name]?.pct > 0 ? `${Math.round(marks[b.name].pct * 100)}% read` : ''].filter(Boolean).join(' · ');
+    return `<div class="ba"><div class="ba-top"><span class="bk-cover ba-cover" style="--bk-h:${hue(b.name)}">${coverHtml(b, title, by)}</span>
+      <div class="ba-text"><b class="ba-title">${D.esc(title)}</b>${by ? `<span class="ba-by">${D.esc(by)}</span>` : ''}<span class="ba-facts">${D.esc(facts)}</span></div></div>
+      ${a.about ? a.about.split(/\n+/).map((p) => `<p class="ba-about">${D.esc(p)}</p>`).join('') : '<p class="sheet-note">Nothing is known about this book yet.</p>'}
+      ${a.subjects?.length ? `<div class="ba-subjects">${a.subjects.map((s) => `<span>${D.esc(s)}</span>`).join('')}</div>` : ''}
+      ${a.about ? `<p class="sheet-note">${FROM[a.from] || (String(a.from).startsWith('pg:') ? 'From Project Gutenberg.' : '')}</p>` : ''}
+      ${pcBooks && !pcOff ? '<button class="btn btn-block" type="button" data-again>Look it up again</button>' : ''}</div>`;
+  };
+  const body = D.openSheet('About this book', draw());
+  body.onclick = async (e) => {
+    const again = e.target.closest('[data-again]'); if (!again || !body.querySelector('.ba')) return;
+    again.disabled = true; again.textContent = 'Looking…';
+    try {
+      const d = await D.postJSON('/api/books/about', { name: b.name });
+      about[b.name] = d.item; await refreshCovers();
+      if (body.querySelector('.ba')) body.innerHTML = draw();
+    } catch (err) { D.showToast(err.offline ? 'Your PC is asleep.' : err.message, 'error'); again.disabled = false; again.textContent = 'Look it up again'; }
+  };
+}
+// Free books: Project Gutenberg's catalogue of books whose copyright has run out, looked up by the PC, which also fetches
+// the one picked straight into Files/Books. Only the words typed go out.
+function findSheet() {
+  if (pcOff) { D.showToast('Your PC is asleep. Free books can be added when it is on.'); return; }
+  const body = D.openSheet('Free books', `<form class="bk-cv-q"><input type="search" placeholder="Title or writer" aria-label="Title or writer" enterkeyhint="search" autocomplete="off"><button class="btn" type="submit">Search</button></form>
+    <div class="bf-list"></div>
+    <p class="sheet-note">From Project Gutenberg: books old enough to belong to everyone. Only the words you search for are sent.</p>`);
+  const list = body.querySelector('.bf-list'); let seq = 0;
+  const look = async (q) => {
+    const me = ++seq; list.innerHTML = '<p class="sheet-note">Looking…</p>';
+    let d; try { d = await D.api(`/api/books/find${q ? `?q=${encodeURIComponent(q)}` : ''}`); }
+    catch (e) { if (me === seq && list.isConnected) list.innerHTML = `<p class="sheet-note">${D.esc(e.offline ? 'Your PC is asleep.' : e.status === 404 ? 'Your PC needs its newest update for this. It gets it by itself within a few minutes.' : e.message)}</p>`; return; }
+    if (me !== seq || !list.isConnected) return;
+    list.innerHTML = d.items.length ? (q ? '' : '<p class="bf-h">Most read</p>') + d.items.map((x) => `<div class="bf-row" data-id="${D.esc(x.id)}">
+      <button type="button" class="bf-main" data-more aria-expanded="false"><span class="bf-cover"><img src="${D.esc(x.cover)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>
+        <span class="bf-text"><b>${D.esc(x.title)}</b>${x.author ? `<i>${D.esc(x.author)}</i>` : ''}</span></button>
+      <button type="button" class="btn bf-get" data-get${x.have ? ' disabled' : ''}>${x.have ? 'On the shelf' : 'Add'}</button>
+      <div class="bf-about" hidden></div></div>`).join('') : '<p class="sheet-note">Nothing found. Try the title alone, or the writer.</p>';
+    list.querySelectorAll('img').forEach((img) => img.addEventListener('error', () => { img.closest('.bf-cover').classList.add('none'); img.remove(); }));
+  };
+  look('');
+  body.querySelector('form').onsubmit = (e) => { e.preventDefault(); look(body.querySelector('input').value.trim()); };
+  body.onclick = async (e) => {
+    if (!list.isConnected) return;
+    const row = e.target.closest('.bf-row'); if (!row) return;
+    const get = e.target.closest('[data-get]');
+    if (get) {
+      get.disabled = true; get.textContent = 'Adding…';
+      try {
+        const d = await D.postJSON('/api/books/get', { id: row.dataset.id });
+        mark(d.name, { title: d.title || tidy(d.name), author: d.author || '' }); push();
+        get.textContent = 'On the shelf';
+        D.showToast(d.had ? 'Already on the shelf' : `${d.title || 'The book'} is on the shelf`, 'success');
+        loadShelf();
+      } catch (err) { D.showToast(err.offline ? 'Your PC is asleep.' : err.message, 'error'); if (get.isConnected) { get.disabled = false; get.textContent = 'Add'; } }
+      return;
+    }
+    const more = e.target.closest('[data-more]'); if (!more) return;
+    const box = row.querySelector('.bf-about'); const open = box.hidden;
+    box.hidden = !open; more.setAttribute('aria-expanded', String(open));
+    if (!open || box.dataset.got) return;
+    box.dataset.got = '1'; box.innerHTML = '<p class="sheet-note">Looking…</p>';
+    try {
+      const d = await D.api(`/api/books/find/${encodeURIComponent(row.dataset.id)}`);
+      box.innerHTML = `${d.about ? `<p class="ba-about">${D.esc(d.about)}</p>` : '<p class="sheet-note">The library says nothing more about this one.</p>'}${d.subjects?.length ? `<div class="ba-subjects">${d.subjects.map((s) => `<span>${D.esc(s)}</span>`).join('')}</div>` : ''}`;
+    } catch (err) { delete box.dataset.got; box.innerHTML = `<p class="sheet-note">${D.esc(err.offline ? 'Your PC is asleep.' : err.message)}</p>`; }
+  };
+}
+// Other formats (MOBI, Kindle, FB2, Word…): the file goes to Files/Books as it is and the PC makes an EPUB of it with
+// Calibre; the file as it came is kept in Books › Originals. The shelf shows the new book when it is made.
+async function addOther(files) {
+  try { await ensure('Files', 'Books'); }
+  catch (e) { D.showToast(e.offline ? 'Your PC is asleep. Books can be added when it is on.' : e.message, 'error'); return; }
+  let sent = 0;
+  for (const file of files) {
+    try {
+      const where = await D.sendFile(file, DIR);
+      const name = where ? where.split('/').pop() : file.name;
+      asked.add(name);
+      await D.postJSON('/api/books/convert', { name });
+      sent++;
+    } catch (e) { D.showToast(`${file.name}: ${e.offline ? 'your PC is asleep.' : e.message}`, 'error'); }
+  }
+  if (sent) { D.showToast(sent === 1 ? 'Your PC is making it into a book…' : `Your PC is making ${sent} files into books…`); aboutLooks = 0; clearTimeout(aboutT); aboutT = setTimeout(() => loadAbout(false), 2500); }
 }
 
 // ================= reading an EPUB (a zip of small web pages) =================

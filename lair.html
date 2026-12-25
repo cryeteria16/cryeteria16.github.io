@@ -62,7 +62,7 @@
 <title>The Lair</title>
 <script src="/js/light.js?v=41"></script>
 <script src="/js/xp.js?v=1"></script>
-<link rel="stylesheet" href="/css/lair.css?v=126">
+<link rel="stylesheet" href="/css/lair.css?v=127">
 </head>
 <body class="auth-pending signed-out">
 <!-- 15 Dec 2026 (a smooth opening): a remembered sign-in lays The Lair out, still invisible, before its script runs, so the dock does not grow and nothing jumps when it appears -->
@@ -309,6 +309,10 @@
         <span class="tile-icon rose"><svg class="ic"><use href="#i-gift"/></svg></span>
         <span class="app-name">Wishlist</span><span class="app-sub" id="wl-sub">Things to buy</span>
       </button>
+      <button class="app owner-only" data-go="live" data-hk="live">
+        <span class="tile-icon rose"><svg class="ic"><use href="#i-camera"/></svg></span>
+        <span class="app-name">Go live</span><span class="app-sub">Broadcast from your phone</span>
+      </button>
       <button class="app owner-only" data-go="mood" data-hk="mood">
         <span class="tile-icon violet"><svg class="ic"><use href="#i-mood"/></svg></span>
         <span class="app-name">Moodboard</span><span class="app-sub">Links, pictures and notes</span>
@@ -422,8 +426,8 @@
 
     <label class="search card">
       <svg class="ic"><use href="#i-search"/></svg>
-      <span class="sr">Search this folder</span>
-      <input type="search" id="drive-search" placeholder="Search this folder" autocomplete="off">
+      <span class="sr">Search this folder, names and inside documents</span>
+      <input type="search" id="drive-search" placeholder="Search names and inside documents" autocomplete="off">
     </label>
 
     <div class="toolbar">
@@ -538,7 +542,7 @@
       <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Books</h1></div>
       <div class="head-actions"><button class="round accent" id="books-add" aria-label="Add books"><svg class="ic"><use href="#i-plus"/></svg></button></div>
     </div>
-    <input type="file" id="books-input" accept=".epub,.pdf,application/epub+zip,application/pdf" multiple hidden>
+    <input type="file" id="books-input" accept=".epub,.pdf,.mobi,.azw,.azw3,.prc,.fb2,.fbz,.lit,.pdb,.lrf,.docx,.odt,.rtf,.htmlz,.txtz,.chm,.cbz,.cbr,application/epub+zip,application/pdf" multiple hidden>
     <p class="empty" id="books-note" hidden></p>
     <div class="card bk-now" id="books-now" hidden></div>
     <div class="bk-head" id="books-head" hidden><h2 class="bk-h2">Library</h2><div class="bk-sort" role="group" aria-label="Sort by"></div></div>
@@ -586,6 +590,13 @@
   </section>
 
   <!-- ================= MOODBOARD (js/mood.js, owner only) ================= -->
+  <section id="view-live" class="view" aria-label="Go live">
+    <div class="page-head">
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Go live</h1></div>
+    </div>
+    <div id="live-body"></div>
+  </section>
+
   <section id="view-mood" class="view" aria-label="Moodboard">
     <div class="page-head">
       <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Moodboard</h1></div>
@@ -900,6 +911,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=159"></script>
+<script type="module" src="/js/lair.js?v=160"></script>
 </body>
 </html>
