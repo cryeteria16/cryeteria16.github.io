@@ -418,7 +418,7 @@ const may = (area) => !isPerson() || (who.areas || []).includes(area) || (area =
 const VIEW_AREA = { photos: 'photos', videos: 'movies', documents: 'documents', music: 'music', comms: 'chat' };
 const DESK_VIEWS = ['calendar', 'board', 'wishlist']; // the owner's own desk things (js/desk.js), owner only
 const BOOK_VIEWS = ['books', 'reader']; // the owner's ebooks (js/books.js), owner only
-const viewAllowed = (v) => (v === 'radar' || v === 'hand' || v === 'study' || v === 'mood' || v === 'drives' || v === 'control' || v === 'pc' || DESK_VIEWS.includes(v) || BOOK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
+const viewAllowed = (v) => (v === 'radar' || v === 'hand' || v === 'study' || v === 'mood' || v === 'games' || v === 'drives' || v === 'control' || v === 'pc' || DESK_VIEWS.includes(v) || BOOK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
 function applyWho() {
   document.body.classList.toggle('person', isPerson()); pcWordsOn(isPerson());
   for (const a of ['photos', 'files', 'movies', 'documents', 'music', 'chat']) document.body.classList.toggle(`no-${a}`, !may(a));
@@ -460,13 +460,13 @@ async function checkWho() {
 }
 
 // ================= navigation =================
-const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', 'search', 'drives', 'hand', 'study', 'mood', 'control', 'pc', 'comms', ...DESK_VIEWS, ...BOOK_VIEWS];
+const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', 'search', 'drives', 'hand', 'study', 'mood', 'games', 'control', 'pc', 'comms', ...DESK_VIEWS, ...BOOK_VIEWS];
 const onOpen = {}; // view -> run once when first shown
 let current = 'home';
 // ---- pages in windows, and two pages side by side (js/windows.js, 22 Dec 2026) ----
 // Windows: Classic on a computer, unless switched off in Settings (this device). Home stays; every other page opens in a
 // window of its own. If the file cannot be loaded the page simply opens as before.
-const WINDOWS_JS = './windows.js?v=4';
+const WINDOWS_JS = './windows.js?v=5';
 let wm = null; let wmReady = null;
 const bigMouse = matchMedia('(hover: hover) and (pointer: fine) and (min-width: 1000px) and (min-height: 560px)');
 const winMode = () => !FRAMED && document.documentElement.dataset.look !== 'horizon' && bigMouse.matches && localStorage.getItem('lair.winmode') !== '0';
@@ -534,6 +534,7 @@ function openView(target, opt = {}) {
   if (current === 'reader' && target !== 'reader') booksMod?.leave(); // keep the place in the book
   if (current === 'study' && target !== 'study') studyReady?.then((m) => m.leave()).catch(() => {}); // a paper under way stops keeping the screen on
   if (current === 'mood' && target !== 'mood') moodReady?.then((m) => m.leave()).catch(() => {}); // what is still unsent goes up now
+  if (current === 'games' && target !== 'games') gamesReady?.then((m) => m.leave()).catch(() => {}); // a game being played closes, its save kept first
   if (current === 'comms' && target !== 'comms') { commsMod?.hidden(); commsAsked = 0; } // stops asking for new messages (the voice room carries on)
   if (target === 'videos' && current !== 'videos') { videosFrom = current; shelfIntro = true; } // Watchables' Back goes where the owner came from
   const from = current; if (from !== target) { placeY[from] = { y: scrollY, at: Date.now() }; viewGen++; }
@@ -557,6 +558,7 @@ function openView(target, opt = {}) {
   if (target === 'hand') loadHand().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Handwriting. Check your connection.', 'error'));
   if (target === 'study') loadStudy().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Study. Check your connection.', 'error'));
   if (target === 'mood') loadMood().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open the Moodboard. Check your connection.', 'error'));
+  if (target === 'games') loadGames().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Games. Check your connection.', 'error'));
   if (target === 'drives') loadDrives().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Drives. Check your connection.', 'error'));
   if (BOOK_VIEWS.includes(target)) loadBooks().then((m) => { if (current === target) m.show(target); }).catch(() => showToast('Could not open Books. Check your connection.', 'error'));
   if (target === 'search') { const q = searchWant; searchWant = undefined; loadSearch().then((m) => { if (current === 'search') m.show(q); }).catch(() => showToast('Could not open Search. Check your connection.', 'error')); }
@@ -727,7 +729,7 @@ if (TOUCHY) {
   let y0 = 0; let x0 = 0; let on = false; let sure = false; let pull = 0; let el = null; let going = false;
   const NEED = 64;
   const busy = (t) => topModal() || going || ['board', 'reader'].includes(current) || /\b(theatre|standby-on|tv-on|he-on|home-edit)\b/.test(document.body.className)
-    || !t || !t.closest || t.closest('canvas, .leaflet-container, input[type="range"], textarea, .player-bar, .ms-full, .sb, .nw, .vpk, .vr-screen, .vr-yt, .cm-msgs, .mb-stage, video') || document.fullscreenElement;
+    || !t || !t.closest || t.closest('canvas, .leaflet-container, input[type="range"], textarea, .player-bar, .ms-full, .sb, .nw, .vpk, .vr-screen, .vr-yt, .cm-msgs, .mb-stage, .gm-play, video') || document.fullscreenElement;
   const inner = (t) => { for (let n = t; n && n !== document.body; n = n.parentElement) if (n.scrollTop > 0) return true; return false; };
   const paint = () => {
     if (!el) { el = document.createElement('div'); el.className = 'ptr'; el.setAttribute('aria-hidden', 'true'); el.innerHTML = `${icon('down')}<span></span>`; document.body.appendChild(el); }
@@ -785,7 +787,7 @@ if (TOUCHY) {
   if (!FRAMED) addEventListener('popstate', () => { if (booted && (wm?.split() ? wm.back() : goBack())) arm(); else { try { sessionStorage.removeItem('lair.trap'); } catch {} history.back(); } });
   // our own swipe, for a Home Screen app on an iPhone, which has no Back of its own: start at the left edge, drag right
   let x0 = null; let y0 = 0; let dx = 0; let chip = null;
-  const busy = (t) => $('photo-lightbox').classList.contains('active') || ['board', 'reader'].includes(current) || document.body.classList.contains('standby-on') || !t.closest || t.closest('canvas, .leaflet-container, input[type="range"], .sb, .mb-stage');
+  const busy = (t) => $('photo-lightbox').classList.contains('active') || ['board', 'reader'].includes(current) || document.body.classList.contains('standby-on') || !t.closest || t.closest('canvas, .leaflet-container, input[type="range"], .sb, .mb-stage, .gm-play');
   const paint = () => {
     if (!chip) { chip = document.createElement('div'); chip.className = 'edge-back'; chip.setAttribute('aria-hidden', 'true'); chip.innerHTML = icon('back'); document.body.appendChild(chip); }
     chip.style.transform = `translate(${Math.round(Math.min(64, dx * 0.6)) - 44}px, -50%)`; chip.style.opacity = String(Math.max(0, Math.min(1, dx / 50))); chip.classList.toggle('ready', dx > 70);
@@ -821,7 +823,7 @@ function draftSet(k, t) { const all = store.get(DRAFT) || {}; const key = `${who
 window.lairDraft = { get: draftGet, set: draftSet };
 function forgetDevice() {
   try { navigator.serviceWorker?.controller?.postMessage({ forget: 'pics' }); caches.delete('lair-pics-v1'); } catch {} // the kept small pictures (sw.js)
-  for (const k of ['lair.clip', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars', 'lair.comms', 'lair.docdates', 'lair.music.pass', 'lair.hand', 'lair.mood', 'lair.study', 'lair.study.dates', 'lair.study.run', 'lair.study.used', WHERE_KEY, DRAFT]) store.del(k);
+  for (const k of ['lair.clip', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars', 'lair.comms', 'lair.docdates', 'lair.music.pass', 'lair.hand', 'lair.mood', 'lair.games', 'lair.games.shelf', 'lair.study', 'lair.study.dates', 'lair.study.run', 'lair.study.used', WHERE_KEY, DRAFT]) store.del(k);
   try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('lair.music.last') || k.startsWith('lair.videoList') || k.startsWith('lair.gal.first'))) localStorage.removeItem(k); } } catch {}
 }
 function signedOut(message = '') {
@@ -3456,7 +3458,7 @@ function openStandby() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=78';
+const NEWS_JS = './news.js?v=79';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -4697,6 +4699,14 @@ function loadMood() {
   moodReady.catch(() => { moodReady = null; });
   return moodReady;
 }
+// Games (25 Dec 2026): a shelf of the owner's own Game Boy and Game Boy Advance game files and a player, owner only; js/games.js, loaded the first time it is opened
+const GAMES_JS = './games.js?v=1';
+let gamesReady = null;
+function loadGames() {
+  gamesReady ||= import(GAMES_JS).then((m) => { m.init({ esc, icon, ago, store, api, postJSON, fetchWithAuth, PC: TUNNEL_URL, sendFile, showToast, showConfirm, actionSheet, onSheetClose, current: () => current }); return m; });
+  gamesReady.catch(() => { gamesReady = null; });
+  return gamesReady;
+}
 // Study (24 Dec 2026): a path through each course, assignments, labs and exams, owner only; js/study.js, loaded the first time it is opened
 const STUDY_JS = './study.js?v=3';
 let studyReady = null;
@@ -4749,7 +4759,7 @@ function driveFromHash() {
 window.addEventListener('hashchange', () => { if (booted) driveFromHash(); });
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=21';
+const SEARCH_JS = './search.js?v=22';
 let searchReady = null; let searchWant;
 function loadSearch() {
   searchReady ||= import(SEARCH_JS).then((m) => {
@@ -4816,7 +4826,7 @@ const STUDY_KEEP = [new URL(STUDY_JS, import.meta.url).href, '/css/study.css?v=2
 if ('serviceWorker' in navigator && !FRAMED) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=1', import.meta.url).href, '/css/shelf.css?v=1', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MOOD_JS, import.meta.url).href, '/css/mood.css?v=1']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=1', import.meta.url).href, '/css/shelf.css?v=1', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MOOD_JS, import.meta.url).href, '/css/mood.css?v=1', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=1']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
   }).catch(() => {});
 }
 

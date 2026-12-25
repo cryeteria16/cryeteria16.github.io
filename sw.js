@@ -24,6 +24,8 @@ const DATA = 'site-data-v1'; const DATA_MAX = 300;
 const DATA_HOST = 'api.ibadhasan.com';
 const LIBS = 'site-libs-v1';
 const LIB_URL = /^https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/(pdf-lib|pdf\.js|heic2any|lamejs|mammoth|xlsx|tesseract\.js)\/[\w.@-]+\/[\w./-]+\.js$/;
+// The Games player (js/games.js): its engine comes from jsDelivr at a fixed version and is kept with the libraries above.
+const ENGINE_URL = /^https:\/\/cdn\.jsdelivr\.net\/(npm\/(nostalgist|@zip\.js\/zip\.js)@[\d.]+\/[\w.+\/-]*|gh\/arianrhodsandlot\/retroarch-emscripten-build@v[\d.]+\/retroarch\/mgba_libretro\.zip)$/;
 const PICS = 'lair-pics-v1';
 const PICS_MAX = 6000; // about 60 MB of small pictures; the oldest go first
 const PIC_HOSTS = /^(vault\.ibadhasan\.com|home\.ibadhasan\.com:8443)$/;
@@ -247,7 +249,7 @@ self.addEventListener('fetch', (event) => {
   const pic = PIC_HOSTS.test(url.host) && picKey(url);
   if (pic) { event.respondWith(smallPic(request, pic)); return; }
   if (url.host === DATA_HOST && url.pathname.startsWith('/public/')) { event.respondWith(siteData(request)); return; }
-  if (LIB_URL.test(url.href)) { event.respondWith(lib(request)); return; }
+  if (LIB_URL.test(url.href) || ENGINE_URL.test(url.href)) { event.respondWith(lib(request)); return; }
   if (url.origin !== self.location.origin) return;
   const v = VIDEO_PATH.exec(url.pathname);
   if (v) { event.respondWith(savedVideo(request, v[1])); return; }

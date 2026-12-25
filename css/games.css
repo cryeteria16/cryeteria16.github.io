@@ -1,0 +1,126 @@
+/* Games: a shelf of cartridges and a player (js/games.js). Classic first; Horizon's own look at the end. */
+
+/* ---------- the shelf ---------- */
+.gm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 22px 16px; }
+.gm-item { min-width: 0; }
+.gm-open, .gm-now-cart { display: flex; align-items: flex-end; justify-content: center; width: 100%; aspect-ratio: 1 / 1.04; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.gm-open:active .gm-cart, .gm-now-cart:active .gm-cart { filter: brightness(.9); }
+.gm-open:focus-visible .gm-cart, .gm-now-cart:focus-visible .gm-cart { outline: 2px solid var(--blue); outline-offset: 3px; }
+/* a cartridge, drawn: grey and tall for Game Boy, dark and wide for Game Boy Advance */
+.gm-cart { --gm-h: 210; --gm-shell: #c3c2bb; --gm-edge: #8d8c85; --gm-ink: rgba(0, 0, 0, .55); position: relative; display: flex; flex-direction: column; height: 100%; aspect-ratio: 57 / 65; box-sizing: border-box;
+  padding: 0 8% 5%; background: linear-gradient(180deg, rgba(255, 255, 255, .28), rgba(255, 255, 255, 0) 30%), var(--gm-shell); border: 1px solid var(--gm-edge); border-radius: 5px 5px 9px 9px;
+  box-shadow: 2px 3px 5px rgba(0, 0, 0, .28), inset 0 -3px 0 rgba(0, 0, 0, .1); text-align: left; overflow: hidden; }
+.gm-ridge { flex: none; height: 13%; margin: 0 -10%; background: repeating-linear-gradient(90deg, rgba(0, 0, 0, .16) 0 2px, transparent 2px 6px); border-bottom: 1px solid rgba(0, 0, 0, .14); }
+.gm-label { flex: 1; min-height: 0; display: flex; align-items: flex-end; margin-top: 7%; padding: 8px 7px; border-radius: 3px; overflow: hidden;
+  background: linear-gradient(155deg, hsl(var(--gm-h) 54% 48%), hsl(calc(var(--gm-h) + 34) 50% 28%)); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .22); color: #fff; }
+.gm-label b { font: 700 13px/1.2 var(--head); text-shadow: 0 1px 2px rgba(0, 0, 0, .45); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.gm-kind { flex: none; padding-top: 5px; font: 700 8.5px/1 var(--ui); letter-spacing: .08em; text-transform: uppercase; text-align: center; color: var(--gm-ink); white-space: nowrap; }
+.gm-cart.gm-gbc { --gm-shell: hsl(var(--gm-h) 34% 62%); --gm-edge: hsl(var(--gm-h) 30% 40%); }
+.gm-cart.gm-gba { --gm-shell: #55555e; --gm-edge: #2f2f36; --gm-ink: rgba(255, 255, 255, .62); height: auto; width: 100%; aspect-ratio: 57 / 38; padding: 0 6% 4%; border-radius: 4px 4px 12px 12px; }
+.gm-cart.gm-gba .gm-ridge { display: none; }
+.gm-cart.gm-gba .gm-label { margin-top: 6%; }
+.gm-cart.gm-gba .gm-label b { -webkit-line-clamp: 2; }
+.gm-meta { display: flex; align-items: flex-start; gap: 2px; margin-top: 8px; }
+.gm-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.gm-title { font: 600 13.5px/1.25 var(--ui); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.gm-sub { font: 12px/1.3 var(--ui); color: var(--soft); }
+.gm-here { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: var(--ok); vertical-align: 1px; }
+.gm-more { width: 32px; height: 32px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; margin: -5px -6px 0 0; padding: 0; border: 0; background: none; color: var(--soft); cursor: pointer; }
+.gm-more .ic { width: 18px; height: 18px; }
+.gm-now { margin: 6px 0 20px; padding: 0; overflow: hidden; }
+.gm-now-in { display: flex; gap: 18px; align-items: center; padding: 14px 16px; }
+.gm-now-cart { width: 104px; flex: none; }
+.gm-now-cart .gm-label b { font-size: 11.5px; }
+.gm-now-cart .gm-kind { font-size: 7px; }
+.gm-now-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.gm-now-kicker { font: 700 11px/1 var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--headink); }
+.gm-now-title { font: 700 18px/1.25 var(--head); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.gm-now-sub { font-size: 13px; color: var(--soft); margin-bottom: 9px; }
+.gm-go { gap: 7px; align-self: flex-start; }
+.gm-go .ic { width: 14px; height: 14px; }
+[data-light="night"] .gm-cart { filter: brightness(.82); }
+
+/* ---------- the player: a black room over the whole page ---------- */
+body.gaming { overflow: hidden; }
+body.gaming .gl-grain { display: none; }
+.gm-play { --gm-btn: #3a3a40; --gm-btn-ink: #e9e9ee; --gm-btn-edge: #1c1c20; --gm-ab: #8f1f45; --gm-down: brightness(1.45);
+  position: fixed; inset: 0; z-index: 58; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "top" "screen" "keys";
+  background: #000; color: #e9e9ee; font: 14px/1.3 var(--ui); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; overscroll-behavior: none; }
+.gm-top { grid-area: top; display: flex; align-items: center; gap: 2px; min-width: 0; padding: calc(env(safe-area-inset-top, 0px) + 4px) calc(env(safe-area-inset-right, 0px) + 6px) 4px calc(env(safe-area-inset-left, 0px) + 6px); }
+.gm-tb { width: 40px; height: 36px; flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 4px; background: none; color: #d6d6dc; cursor: pointer; }
+.gm-tb:hover { background: rgba(255, 255, 255, .1); }
+.gm-tb:focus-visible { outline: 2px solid #7fa8ff; outline-offset: -2px; }
+.gm-tb .ic { width: 20px; height: 20px; }
+.gm-txt { font: 700 15px/1 var(--ui); letter-spacing: -.02em; }
+.gm-tb.on { background: #e9e9ee; color: #000; }
+.gm-tb.off { color: #6b6b74; text-decoration: line-through; }
+.gm-name { flex: 0 1 auto; min-width: 0; margin: 0 6px 0 4px; font: 600 14px/1.2 var(--ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gm-said { flex: 1 1 0; min-width: 0; font: 12px/1.2 var(--ui); color: #9a9aa4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gm-screen { grid-area: screen; position: relative; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.gm-canvas { display: block; flex: none; background: #000; image-rendering: pixelated; visibility: hidden; outline: none; }
+.gm-play.on .gm-canvas { visibility: visible; }
+.gm-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; color: #9a9aa4; }
+.gm-play.on .gm-wait { display: none; }
+.gm-play.failed .gm-wait { color: #e9e9ee; }
+.gm-keys { grid-area: keys; margin: 0; padding: 8px 14px calc(env(safe-area-inset-bottom, 0px) + 10px); text-align: center; font: 12px/1.5 var(--ui); color: #85858f; }
+.gm-keys b { color: #c9c9d2; font-weight: 600; }
+/* the buttons are for fingers only */
+.gm-btn, .gm-dpad, .gm-ab { display: none; }
+.gm-play.touch { grid-template-columns: 1fr 1fr; grid-template-rows: auto minmax(0, 1fr) auto auto auto; grid-template-areas: "top top" "screen screen" "l r" "dpad ab" "sel sta"; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); }
+.gm-play.touch .gm-keys { display: none; }
+@media (orientation: portrait) { .gm-play.touch .gm-screen { align-items: flex-start; } }
+.gm-play.touch .gm-btn { display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid var(--gm-btn-edge); background: var(--gm-btn); color: var(--gm-btn-ink); font: 700 13px/1 var(--ui); touch-action: none; }
+.gm-play.touch .gm-btn.down { filter: var(--gm-down); }
+.gm-sh { height: 38px; width: min(34vw, 150px); margin: 8px 14px 0; border-radius: 10px 10px 4px 4px; }
+.gm-l { grid-area: l; justify-self: start; }
+.gm-r { grid-area: r; justify-self: end; }
+.gm-play.gm-is-gb .gm-sh, .gm-play.gm-is-gbc .gm-sh { visibility: hidden; height: 6px; margin-top: 0; }
+.gm-play.touch .gm-dpad { grid-area: dpad; display: block; position: relative; justify-self: start; align-self: center; width: clamp(132px, 38vw, 176px); aspect-ratio: 1; margin: 10px 0 6px 18px; touch-action: none; }
+.gm-dpad span { position: absolute; background: var(--gm-btn); border: 1px solid var(--gm-btn-edge); box-sizing: border-box; }
+.gm-dp-u { left: 34%; right: 34%; top: 0; height: 36%; border-bottom: 0 !important; border-radius: 6px 6px 0 0; }
+.gm-dp-d { left: 34%; right: 34%; bottom: 0; height: 36%; border-top: 0 !important; border-radius: 0 0 6px 6px; }
+.gm-dp-l { top: 34%; bottom: 34%; left: 0; width: 36%; border-right: 0 !important; border-radius: 6px 0 0 6px; }
+.gm-dp-r { top: 34%; bottom: 34%; right: 0; width: 36%; border-left: 0 !important; border-radius: 0 6px 6px 0; }
+.gm-dp-c { left: 34%; right: 34%; top: 34%; bottom: 34%; border: 0 !important; }
+.gm-dp-c::after { content: ""; position: absolute; inset: 28%; border-radius: 50%; background: rgba(0, 0, 0, .28); }
+.gm-dpad.go-up .gm-dp-u, .gm-dpad.go-down .gm-dp-d, .gm-dpad.go-left .gm-dp-l, .gm-dpad.go-right .gm-dp-r { filter: var(--gm-down); }
+.gm-play.touch .gm-ab { grid-area: ab; display: block; position: relative; justify-self: end; align-self: center; width: clamp(140px, 40vw, 184px); aspect-ratio: 1.12; margin: 10px 14px 6px 0; }
+.gm-play.touch .gm-rnd { position: absolute; width: 46%; aspect-ratio: 1; border-radius: 50%; background: var(--gm-ab); border-color: rgba(0, 0, 0, .5); color: #fff; font-size: 17px; }
+.gm-ba { right: 0; top: 2%; }
+.gm-bb { left: 2%; bottom: 2%; }
+.gm-pill { height: 30px; min-width: 76px; padding: 0 14px !important; margin: 4px 7px 0; border-radius: 15px; font-size: 11px !important; letter-spacing: .06em; text-transform: uppercase; }
+.gm-sel { grid-area: sel; justify-self: end; }
+.gm-sta { grid-area: sta; justify-self: start; }
+/* held sideways: the screen in the middle, a hand on each side */
+@media (orientation: landscape) {
+  .gm-play.touch { grid-template-columns: minmax(150px, 23vw) minmax(0, 1fr) minmax(150px, 23vw); grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "top top top" "l screen r" "dpad screen ab" "sel screen sta"; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6px); }
+  .gm-play.touch .gm-sh { width: auto; justify-self: stretch; margin: 2px 14px 0; height: 34px; }
+  .gm-play.touch .gm-dpad { justify-self: center; width: clamp(120px, 17vw, 176px); margin: 6px calc(env(safe-area-inset-left, 0px) + 6px) 6px; }
+  .gm-play.touch .gm-ab { justify-self: center; width: clamp(126px, 18vw, 184px); margin: 6px calc(env(safe-area-inset-right, 0px) + 6px) 6px; }
+  .gm-play.touch .gm-pill { justify-self: center; margin: 0 0 2px; }
+  .gm-play.touch .gm-top { padding-top: calc(env(safe-area-inset-top, 0px) + 2px); padding-bottom: 0; }
+}
+@media print { .gm-play { display: none; } }
+
+/* ---------- Horizon: thin lines and soft shapes ---------- */
+:root[data-glass] .gm-cart { border-radius: 9px 9px 14px 14px; border-color: rgba(255, 255, 255, .16); box-shadow: 0 10px 24px rgba(0, 0, 0, .34); }
+:root[data-glass] .gm-cart.gm-gb { --gm-shell: #a9a9a6; }
+:root[data-glass] .gm-cart.gm-gba { --gm-shell: #3a3a44; border-radius: 8px 8px 18px 18px; }
+:root[data-glass] .gm-label { border-radius: 6px; }
+:root[data-glass] .gm-label b, :root[data-glass] .gm-title, :root[data-glass] .gm-now-title { font-family: var(--ui); }
+:root[data-glass] .gm-now-kicker { color: var(--soft); }
+:root[data-glass][data-light="night"] .gm-cart { filter: none; }
+html:root[data-glass] .gm-open:focus-visible .gm-cart, html:root[data-glass] .gm-now-cart:focus-visible .gm-cart { outline-color: var(--vv, #a98bff); }
+:root[data-glass] .gm-here { background: var(--vv, #a98bff); }
+:root[data-glass] .gm-play { --gm-btn: rgba(255, 255, 255, .07); --gm-btn-ink: rgba(255, 255, 255, .86); --gm-btn-edge: rgba(255, 255, 255, .26); --gm-ab: rgba(255, 255, 255, .07); --gm-down: none; }
+:root[data-glass] .gm-play .gm-tb { border-radius: 999px; width: 38px; }
+:root[data-glass] .gm-play.touch .gm-btn { font-weight: 500; }
+:root[data-glass] .gm-play.touch .gm-rnd { border-color: var(--gm-btn-edge); }
+:root[data-glass] .gm-play.touch .gm-btn.down, :root[data-glass] .gm-dpad.go-up .gm-dp-u, :root[data-glass] .gm-dpad.go-down .gm-dp-d, :root[data-glass] .gm-dpad.go-left .gm-dp-l, :root[data-glass] .gm-dpad.go-right .gm-dp-r { background: rgba(255, 255, 255, .3); }
+:root[data-glass] .gm-sh { border-radius: 16px 16px 8px 8px; }
+:root[data-glass] .gm-dp-u { border-radius: 12px 12px 0 0; }
+:root[data-glass] .gm-dp-d { border-radius: 0 0 12px 12px; }
+:root[data-glass] .gm-dp-l { border-radius: 12px 0 0 12px; }
+:root[data-glass] .gm-dp-r { border-radius: 0 12px 12px 0; }
+:root[data-glass] .gm-dp-c::after { background: rgba(255, 255, 255, .12); }
+html:root[data-glass] .gm-play .gm-tb:focus-visible { outline-color: var(--vv, #a98bff); }
