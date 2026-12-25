@@ -7,6 +7,9 @@ const query = new URLSearchParams(location.search);
 // (When trying the page on this computer, ?edge= can point it at a stand-in helper. Ignored on the real site.)
 const EDGE = (['localhost', '127.0.0.1'].includes(location.hostname) && query.get('edge')) || 'https://api.ibadhasan.com';
 const $ = (id) => document.getElementById(id);
+// The name at the top goes home. Someone who walked in from the Horizon homepage goes back to that look, even if they
+// were only trying it for one visit.
+try { if (new URL(document.referrer).origin === location.origin && /^\/horizon(\.html)?$/.test(new URL(document.referrer).pathname)) $('home').href = '/horizon'; } catch (e) { /* opened directly */ }
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const keep = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private window: not kept */ } };
 const recall = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };

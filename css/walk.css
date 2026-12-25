@@ -93,3 +93,11 @@ body.no-labels .wk-cap { display: none; }
   .wk-cap { font-size: 22px; }
 }
 @media (prefers-reduced-motion: reduce) { .wk-f img, .wk-list { transition: none; animation: none; } }
+
+/* arriving from the Horizon homepage and going back to it: a soft fade instead of a hard page swap (browsers that know it) */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: wk-vt-out .2s ease both; }
+::view-transition-new(root) { animation: wk-vt-in .36s ease both; }
+@keyframes wk-vt-out { to { opacity: 0; } }
+@keyframes wk-vt-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }

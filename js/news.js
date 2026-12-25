@@ -7,6 +7,7 @@
 // who: 'owner' for the owner's things only; area: one of photos/movies/music/documents/chat/files (or a list: any of them);
 // mouse: true for things only a computer has (not told to phones).
 const NEWS = [
+  { id: 'walk-live', date: '2026-12-25', who: 'owner', title: 'The gallery walk is on Horizon', text: 'On the Horizon homepage, Photos now opens the round room: your homepage photos on a curved wall to walk along. The name at the top comes back. Classic keeps My Pictures.', href: '/walk' },
   { id: 'google-home', date: '2026-12-25', who: 'owner', title: 'Google brought home', text: 'Control room › From Google: your Google Photos and Google Drive copied into the Gallery and the Vault, from the export Google hands over. Photos you already have are skipped. The steps are on the page.', go: 'control' },
   { id: 'labs', date: '2026-12-25', who: 'owner', title: 'Labs', text: 'Settings › Labs: try-outs with a switch each, Off, Only you or Everyone. The first two: the hall (your homepage photos as a gallery to walk through, linked from the homepage’s Photos once switched on) and Free films.', href: '/admin#labs' },
   { id: 'android-app', date: '2026-12-25', who: 'owner', title: 'The Lair as an Android app', text: 'Settings › Android app has the app to download onto an Android phone. Inside it: photo backup and drives that carry on in the background, music with the screen off, and files saved straight into the phone’s Downloads.', href: '/admin#app' },

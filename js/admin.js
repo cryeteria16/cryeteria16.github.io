@@ -626,7 +626,7 @@ async function loadKeys() {
 // each viewer only what is on for them. A new try-out needs a line here and its name in the helper's LABS. ----
 {
   const LABS = [
-    { id: 'walk', name: 'The hall', about: 'Your homepage photos as a gallery to walk through. Only you: a link in the homepage’s Photos window on devices signed in to The Lair. Everyone: visitors get that link too.', open: '/walk' },
+    { id: 'walk', name: 'The hall', about: 'Your homepage photos as a gallery to walk through. In Horizon, Photos opens it for everyone already. This switch is for Classic. Only you: a link in My Pictures on devices signed in to The Lair. Everyone: visitors get that link too.', open: '/walk' },
     { id: 'freefilms', name: 'Free films', about: 'Old films from the Internet Archive in Watchables › Explore, saved to your PC with one tap. Everyone: people who have Watchables can browse and save them as well.' },
   ];
   const STATES = [['off', 'Off'], ['me', 'Only you'], ['all', 'Everyone']];
