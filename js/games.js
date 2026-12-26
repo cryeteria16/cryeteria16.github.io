@@ -119,6 +119,7 @@ function paintShelf() {
   note.hidden = !pcOff && games.length > 0;
   note.textContent = pcOff ? (games.length ? 'Your PC is asleep. These are the games kept on this device.' : 'Your PC is asleep, and no game has been played on this device yet.')
     : 'No games yet. Press + to add game files you own: Game Boy, Color and Advance (.gb, .gbc, .gba), NES (.nes), Super Nintendo (.sfc, .smc), Mega Drive (.md, .gen), or an old DOS game as a .zip.';
+  if (pcOff) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn shelf-again'; b.dataset.act = 'retry'; b.textContent = 'Try again'; b.onclick = () => { b.disabled = true; loadShelf(); }; note.append(b); }
   const list = [...games].sort((x, y) => (meta[y.name]?.at || 0) - (meta[x.name]?.at || 0) || tidy(x.name).localeCompare(tidy(y.name)));
   const last = list.find((g) => meta[g.name]?.at);
   now.hidden = !last;

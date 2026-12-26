@@ -19,7 +19,7 @@ const here = () => D.current() === 'live' && !document.hidden;
 
 export function init(deps) {
   D = deps; root = D.$('live-body');
-  if (!document.querySelector('link[data-live-css]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('../css/live.css?v=1', import.meta.url).href; l.dataset.liveCss = '1'; document.head.appendChild(l); }
+  if (!document.querySelector('link[data-live-css]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('../css/live.css?v=2', import.meta.url).href; l.dataset.liveCss = '1'; document.head.appendChild(l); }
   root.addEventListener('click', onClick);
   root.addEventListener('submit', (e) => { e.preventDefault(); start(); });
   document.addEventListener('visibilitychange', () => { if (here()) watch(); });
@@ -46,7 +46,7 @@ function paintStart() {
     : last.state === 'kept' ? `The last broadcast was kept in Photos › Live as “${D.esc(last.file)}”.`
       : last.state === 'failed' ? `The film of “${D.esc(last.title)}” could not be put together. Its pieces stay on the PC for a day.` : '';
   root.innerHTML = `<div class="card pad lv-wrap"><form class="lv-start">
-    <label class="field"><span>What is it called?</span><input id="lv-title" maxlength="80" autocomplete="off" placeholder="Eid dinner, the school play…"></label>
+    <label class="field"><span>What is it called?</span><input type="text" id="lv-title" maxlength="80" autocomplete="off" placeholder="Eid dinner, the school play…"></label>
     <label class="lv-tick"><input type="checkbox" id="lv-keep"${keep ? ' checked' : ''}><span>Keep a copy<small>The whole broadcast as one video in Photos › Live when it ends.</small></span></label>
     <div class="lv-acts"><button class="btn btn-primary" type="submit"${ready ? '' : ' disabled'}>Start a broadcast</button></div>
     </form>

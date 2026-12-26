@@ -58,7 +58,9 @@ export async function show() {
   paint();
   try {
     const o = await D.edge('/chat/open');
-    S.me = o.me; S.people = o.people; S.voice = o.voice; S.unread = o.unread || {}; S.top = Math.max(S.top, o.top); S.days = o.days; S.max = o.voiceMax;
+    S.me = o.me; S.people = o.people; S.voice = o.voice; S.unread = o.unread || {};
+    if (o.top > S.top) for (const r of S.rooms.values()) r.loaded = false; // something was written while this page was closed: the chats are read again
+    S.top = Math.max(S.top, o.top); S.days = o.days; S.max = o.voiceMax;
     S.last = Object.fromEntries(o.last.map(m => [m.room, m]));
     D.store.set('lair.comms', { me: S.me, people: S.people, last: S.last });
     S.quietSince = Date.now();

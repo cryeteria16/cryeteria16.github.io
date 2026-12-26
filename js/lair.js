@@ -555,6 +555,7 @@ function openView(target, opt = {}) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === `view-${target}`));
   if (onOpen[target]) { const fn = onOpen[target]; delete onOpen[target]; fn(); }
   if (target === 'home') { pollStatus(); paintBooksTile(); paintStudyTile(); paintDrivesTile(); showResume(); widgetsMod?.shown(); }
+  if (target === 'videos' && from !== target && videos && !playing && (videosOffline || (videosAt && Date.now() - videosAt > 10 * 60_000))) loadVideos(true);
   if (target === 'radar') loadRadar();
   if (target === 'documents' && docsReady) { renderDates(); loadDocs(); if (datesErr) loadDates(); }
   if (target === 'music' && music) music.shown();
@@ -926,9 +927,9 @@ async function offerFaceId() {
     <button class="btn btn-primary btn-block" id="faceid-yes">Set up Face ID</button>`);
   $('sheet-cancel').textContent = 'Not now';
   body.querySelector('#faceid-yes').addEventListener('click', async (e) => {
-    e.currentTarget.disabled = true;
+    const b = e.currentTarget; b.disabled = true;
     try { await registerPasskey(session.get()); store.set(FACEID_KEY, true); closeSheet(); showToast('Face ID is ready. Use it next time you sign in.', 'success'); }
-    catch (err) { e.currentTarget.disabled = false; if (!err.cancelled) showToast(err.message, 'error'); }
+    catch (err) { b.disabled = false; if (!err.cancelled) showToast(err.message, 'error'); }
   });
 }
 $('btn-signout').addEventListener('click', async () => {
@@ -1216,7 +1217,7 @@ function initDrive() {
   $('drive-folder-input').addEventListener('change', (e) => { const list = [...e.target.files].map((f) => ({ file: f, rel: f.webkitRelativePath || f.name })); e.target.value = ''; queueFolder(list, drivePath); });
   $('drive-camera-input').addEventListener('change', (e) => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    const stamp = new Date().toISOString().slice(0, 19).replace('T', ' ').replace(/:/g, '.');
+    const stamp = new Date().toLocaleString('sv-SE', { timeZone: tz }).replace(/:/g, '.');
     const ext = (f.name.match(/\.[^.]+$/) || ['.jpg'])[0];
     const dir = (driveReadOnly ? '' : drivePath) || (isPerson() ? myFolder() : 'Photos');
     queueUploads([new File([f], `Camera ${stamp}${ext}`, { type: f.type, lastModified: f.lastModified })], dir);
@@ -1245,12 +1246,14 @@ async function newFolder() {
   try { await postJSON('/api/drive/mkdir', { path: drivePath, name }); loadDrive(); } catch (e) { showToast(e.message, 'error'); }
 }
 
+let driveAsk = 0; // only the newest folder asked for is shown, however late an earlier one answers
 async function loadDrive(path = drivePath) {
-  const list = $('drive-list');
+  const list = $('drive-list'); const me = ++driveAsk;
   if (path !== drivePath) { driveQuery = ''; $('drive-search').value = ''; driveWords = null; wordsSeq++; clearTimeout(wordsTimer); }
   if (!driveItems.length) list.innerHTML = shape(driveLayout === 'grid' ? 'grid' : 'rows');
   try {
     const data = await api(`/api/drive/list?path=${encodeURIComponent(path)}`);
+    if (me !== driveAsk) return;
     drivePath = data.path; store.set('lair.drivePath', drivePath);
     driveItems = data.items;
     driveCan = !isPerson() || !drivePath ? 'edit' : data.can || (data.readOnly === false ? 'edit' : 'look');
@@ -1258,6 +1261,7 @@ async function loadDrive(path = drivePath) {
     renderUsage(data.usage);
     renderDrive();
   } catch (e) {
+    if (me !== driveAsk) return;
     if (e.status === 404 && path) { drivePath = ''; return loadDrive(''); }
     driveItems = [];
     list.className = 'drive list';
@@ -1891,7 +1895,7 @@ async function uploadOne(u) {
   const saved = store.get(key);
   const id = saved?.id || newId();
   const name = safeName(u.file.name);
-  store.set(key, { id, dir: u.dir, name, size: u.file.size });
+  store.set(key, { id, dir: u.dir, name, size: u.file.size, at: Date.now() });
   u.state = 'sending'; u.error = ''; u.fatal = false; renderQueue();
   try {
     let tries = 0; let said = 0; let ask = !!saved; // ask the PC how much of this file it has before sending (again)
@@ -1906,7 +1910,8 @@ async function uploadOne(u) {
         // the PC itself saying "not now" (busy, or a file Windows is holding): tried a few more times, then left for "Try again"
         if (res.status >= 500 || res.status === 408 || res.status === 429) { if (++said > 4) throw Object.assign(new Error(data.error || plainStatus(res.status, true)), { said: true }); throw new TypeError('not now'); }
         if (!res.ok) throw Object.assign(new Error(data.error || plainStatus(res.status, true)), { fatal: true });
-        u.sent = data.received; tries = 0; u.state = 'sending'; renderQueue();
+        if (!data.done && !Number.isFinite(data.received)) throw new TypeError('cut off'); // the answer came in half: ask again
+        u.sent = data.done ? u.file.size : data.received; tries = 0; u.state = 'sending'; renderQueue();
         if (data.done) { u.duplicate = !!data.duplicate; u.path = data.path || ''; break; }
       } catch (e) {
         if (e.fatal || e.said || ++tries > 40) throw e;
@@ -1927,7 +1932,13 @@ async function uploadOne(u) {
 }
 function resumePendingUploads() {
   const pending = [];
-  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('lair.up.') && !k.startsWith('lair.up.Photos/Film camera')) pending.push(store.get(k)); } } catch {}
+  try {
+    for (const k of Object.keys(localStorage).filter((x) => x.startsWith('lair.up.'))) { // said for four days, then forgotten
+      const n = store.get(k); if (!n || (n.at && Date.now() - n.at > 4 * 864e5)) { store.del(k); continue; }
+      if (!n.at) store.set(k, { ...n, at: Date.now() });
+      if (!k.startsWith('lair.up.Photos/Film camera')) pending.push(n);
+    }
+  } catch {}
   if (pending.length) showToast(`${pending.length} upload${pending.length > 1 ? 's were' : ' was'} interrupted. Choose the same file${pending.length > 1 ? 's' : ''} again to carry on where ${pending.length > 1 ? 'they' : 'it'} stopped.`);
 }
 
@@ -1949,7 +1960,7 @@ let phItems = [];            // what's shown, in order
 let phNext = null; let phLoading = false; let phTotal = 0;
 let phCounts = null;         // { photos, videos } from the PC (older PCs send only the total)
 const ph = { kind: '', dir: '', hidden: false, zoom: 'all', cards: false }; // filter button, open folder, Hidden (js/gallery.js)
-const GALLERY_JS = './gallery.js?v=7'; let gal = null; let galReady = null;
+const GALLERY_JS = './gallery.js?v=8'; let gal = null; let galReady = null;
 const phQuery = () => { const q = new URLSearchParams({ view: ph.hidden ? 'hidden' : phSeg === 'favs' ? 'favs' : 'all' }); if (ph.dir) q.set('dir', ph.dir); if (ph.kind) q.set('kind', ph.kind); return q; };
 let phFrom = '';             // "2023-07" after Jump to: the Library starts at that month
 let selecting = false; const selected = new Set();
@@ -1972,7 +1983,8 @@ function initPhotos() {
   $('site-add').addEventListener('click', () => $('site-input').click());
   $('site-input').addEventListener('change', (e) => { uploadToSite([...e.target.files]); e.target.value = ''; });
   // Load more as you scroll near the bottom
-  new IntersectionObserver((es) => { if (es[0].isIntersecting && phNext && !phLoading && !ph.cards && current === 'photos' && phSeg !== 'site') loadPhotos(true); }, { rootMargin: '600px' }).observe($('photos-more'));
+  phMore = new IntersectionObserver((es) => { if (es.at(-1).isIntersecting && phNext && !phLoading && !ph.cards && current === 'photos' && phSeg !== 'site') loadPhotos(true); }, { rootMargin: '600px' });
+  phMore.observe($('photos-more'));
   galReady = import(GALLERY_JS).then((m) => {
     m.init({ $, api, edge, esc, icon, haptic, PC: TUNNEL_URL, pic: picUrl, openSheet, showToast, isPerson, ph, cancelSelect: () => { if (selecting) setSelecting(false); }, query: phQuery, from: () => phFrom, setFrom: (v) => { phFrom = v; },
       reload: () => loadPhotos(false), clear: () => { phToken++; phItems = []; phNext = null; $('photos-grid').innerHTML = ''; $('photos-sub').textContent = ''; paintPhotoFoot(); } });
@@ -2000,6 +2012,13 @@ function setSeg(seg) {
 }
 
 
+// The end of the list may still be in view once more photos are in (small pictures on a big screen), and then nothing says so:
+// it is looked at again after every load, and after a pause when one failed (26 Dec 2026)
+let phMore = null; let phFails = 0; let phAgain = 0;
+function moreAgain(failed) {
+  clearTimeout(phAgain); phFails = failed ? phFails + 1 : 0; if (!phNext) return;
+  phAgain = setTimeout(() => { const end = $('photos-more'); phMore?.unobserve(end); phMore?.observe(end); }, failed ? Math.min(60_000, 4000 * 2 ** (phFails - 1)) : 0);
+}
 let phToken = 0; // only the newest load paints (Search can start one while the first is still on its way)
 // The Library's first 120 as last shown are kept on the device (16 Dec 2026), so it
 // opens at once; the PC's answer replaces them. Forgotten on Lock (forgetDevice).
@@ -2019,7 +2038,7 @@ async function loadPhotos(more) {
       $('photos-sub').textContent = phTotal ? countText() : '';
     } else { kept = null; grid.innerHTML = shape('grid', 'Loading…', 'ph-empty'); }
   }
-  const me = more ? phToken : ++phToken;
+  const me = more ? phToken : ++phToken; let failed = false;
   phLoading = true;
   try {
     const data = await api(`/api/photos/list?${q}`);
@@ -2049,13 +2068,13 @@ async function loadPhotos(more) {
     paintPhotoFoot();
     if (!more) gal?.scrub(true);
   } catch (e) {
-    if (me !== phToken) return;
+    if (me !== phToken) return; failed = true;
     if (!more && !kept) grid.innerHTML = e.offline
       ? `<div class="ph-empty"><span class="tile-icon violet">${icon('moon')}</span><strong>Your PC is asleep</strong>Your photos live on it, so they come back when it's on.<br><button class="btn" id="ph-retry">Try again</button></div>`
       : `<p class="ph-empty">${esc(e.message)}</p>`;
     $('ph-retry')?.addEventListener('click', () => loadPhotos(false));
-    if (phSeg !== 'site') $('photos-sub').textContent = '';
-  } finally { phLoading = false; }
+    if (!more && phSeg !== 'site') $('photos-sub').textContent = '';
+  } finally { phLoading = false; if (me === phToken) moreAgain(failed); }
 }
 // "1,234 Photos, 56 Videos", as the iPhone's Photos app writes it under the Library (Dec 2026)
 const plural = (n, one) => `${n.toLocaleString()} ${one}${n === 1 ? '' : 's'}`;
@@ -2556,7 +2575,7 @@ function grabSchedule() {
 }
 async function grabPoll() {
   let d;
-  try { d = await api('/api/grab'); } catch (e) { if (grabOpen) grabPaint(null, e.message); return; }
+  try { d = await api('/api/grab'); } catch (e) { if (grabOpen) grabPaint(null, e.message); grabSchedule(); return; }
   const was = new Map(grabJobs.map(j => [j.id, j.status]));
   grabJobs = d.jobs || [];
   const fresh = grabJobs.filter(j => j.status === 'done' && was.has(j.id) && was.get(j.id) !== 'done');
@@ -3074,6 +3093,7 @@ async function saveOne(v) {
   let q = prev ? prev.q || 'orig' : dlQ(); let size = playSize(v); let src = playSrc(v);
   if (q !== 'orig') { const l = v.url ? await liteWait(v, q) : 0; if (l) { size = l; src = liteUrl(v, q); } else q = 'orig'; }
   if (vdl.active) vdl.active.prep = '';
+  if (vdl.stop) throw Object.assign(new Error('Stopped'), { stopped: true }); // taken back while the PC was still getting it ready
   if (prev && prev.size !== size) await Promise.all(Array.from({ length: prev.chunks || 0 }, (_, n) => cache.delete(`/_video/${id}/${n}`).catch(() => {}))); // the pieces of another size are no use
   const chunks = Math.max(1, Math.ceil(size / VCHUNK));
   const ext = (v.name.split('.').pop() || '').toLowerCase();
@@ -3129,8 +3149,8 @@ async function saveOne(v) {
 async function removeFromDevice(path, quiet = false) {
   const waiting = vdl.queue.some(q => q.path === path);
   vdl.queue = vdl.queue.filter(q => q.path !== path);
-  const m = kept.get(path); if (!m) { if (waiting && !quiet) renderVideos(); return; }
   if (vdl.active?.path === path) vdl.stop = true;
+  const m = kept.get(path); if (!m) { if (waiting && !quiet) renderVideos(); return; }
   const cache = await caches.open(VCACHE);
   await Promise.all([`/_video/${m.id}/meta`, ...Array.from({ length: m.chunks || 0 }, (_, n) => `/_video/${m.id}/${n}`)].map(k => cache.delete(k).catch(() => {})));
   kept.delete(path); keptIdsSave(); if (quiet) return;
@@ -3665,8 +3685,9 @@ function warmVideos() {
   if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500);
 }
 const SKELETON = `<div class="vsk" aria-hidden="true"><p class="empty">Loading…</p><div class="vsk-hero"></div>${'<div class="vsk-row"><i></i><i></i><i></i><i></i><i></i><i></i></div>'.repeat(2)}</div>`;
-async function loadVideos() {
-  const list = $('video-list');
+let videosAt = 0; let videosText = ''; // when the PC last gave the list, and what it said
+async function loadVideos(quiet) { // quiet === true: only looking again, the page stays as it is unless something changed
+  const list = $('video-list'); quiet = quiet === true && !!videos; const wasOff = videosOffline;
   let shown = ''; let read = false;
   if (!videos) {
     const had = store.get(vlistKey());
@@ -3679,11 +3700,13 @@ async function loadVideos() {
   loadMeta(); syncPos();
   try {
     const fresh = (await asked).items || []; videosOffline = false;
-    const text = vlistKeep(fresh);
+    const text = vlistKeep(fresh); const same = text === videosText; videosAt = Date.now(); videosText = text;
+    if (quiet && same && !wasOff) return;
     if (shown && text === shown) { $('videos-add').disabled = false; $('videos-link').disabled = false; return; } // nothing changed: leave the page as it is
     videos = fresh;
   }
   catch (e) {
+    if (quiet && (playing || !e.offline)) return;
     $('videos-add').disabled = !!e.offline; $('videos-link').disabled = !!e.offline;
     const mine = [...kept.values()].filter(m => m.done);
     if (e.offline && mine.length) { // PC asleep or no signal: what is saved here still plays
@@ -4636,7 +4659,7 @@ async function tvList() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=28';
+const MUSIC_JS = './music.js?v=29';
 let music = null; let musicReady = null;
 function initMusic() {
   if (musicReady) return musicReady; // already started from Home's Resume music
@@ -4650,7 +4673,7 @@ function initMusic() {
 }
 
 // ================= Calendar, Whiteboard, Wishlist (their own file, js/desk.js) =================
-const DESK_JS = './desk.js?v=11';
+const DESK_JS = './desk.js?v=12';
 let deskReady = null;
 // one picture or file straight to a folder on the PC, without the upload list
 async function sendFile(file, dir) {
@@ -4670,7 +4693,7 @@ function loadDesk() {
 }
 
 // ================= Books (their own file, js/books.js, loaded the first time Books is opened) =================
-const BOOKS_JS = './books.js?v=11';
+const BOOKS_JS = './books.js?v=12';
 let booksReady = null; let booksMod = null;
 function loadBooks() {
   booksReady ||= import(BOOKS_JS).then((m) => {
@@ -4726,7 +4749,7 @@ if (!TOUCHY && matchMedia('(any-hover: hover) and (any-pointer: fine)').matches)
 }).catch(() => {}), FRAMED ? 200 : 900);
 
 // Communication (15 Dec 2026): chat and the voice room, js/comms.js, loaded the first time it is opened
-const COMMS_JS = './comms.js?v=19';
+const COMMS_JS = './comms.js?v=20';
 let commsReady = null; let commsMod = null;
 function loadComms() {
   commsReady ||= import(COMMS_JS).then((m) => {
@@ -4762,7 +4785,7 @@ function loadHand() {
 }
 // Moodboard (24 Dec 2026): a free board of notes, links and pictures, owner only; js/mood.js, loaded the first time it is opened
 // Go live (js/golive.js): a live broadcast from this device and other phones, owner only
-const LIVE_JS = './golive.js?v=1';
+const LIVE_JS = './golive.js?v=2';
 let liveReady = null;
 function loadLive() {
   liveReady ||= import(LIVE_JS).then((m) => { m.init({ $, esc, icon, api, postJSON, showToast, showConfirm, haptic, PC: TUNNEL_URL, current: () => current }); return m; });
@@ -4770,7 +4793,7 @@ function loadLive() {
   return liveReady;
 }
 // Webcam (js/webcam.js, 25 Dec 2026): this phone's camera as a source in OBS on a computer, owner only
-const WEBCAM_JS = './webcam.js?v=3';
+const WEBCAM_JS = './webcam.js?v=4';
 let webcamReady = null;
 function loadWebcam() {
   webcamReady ||= import(WEBCAM_JS).then((m) => { m.init({ $, esc, edge, edgeJSON, newId, showToast, showConfirm, haptic, current: () => current }); return m; });
@@ -4778,7 +4801,7 @@ function loadWebcam() {
   return webcamReady;
 }
 // Film camera (js/filmcam.js, 26 Dec 2026): pictures that look like the owner's own roll of film, owner only
-const FILMCAM_JS = './filmcam.js?v=2';
+const FILMCAM_JS = './filmcam.js?v=3';
 let filmcamReady = null;
 function loadFilmcam() {
   filmcamReady ||= import(FILMCAM_JS).then((m) => { m.init({ esc, icon, api, postJSON, sendFile, picUrl, openLightbox, showToast, showConfirm, haptic, current: () => current }); return m; });
@@ -4795,7 +4818,7 @@ function loadMood() {
   return moodReady;
 }
 // Games (25 Dec 2026): a shelf of the owner's own game files (Game Boy to Mega Drive, and DOS) and a player, owner only; js/games.js, loaded the first time it is opened
-const GAMES_JS = './games.js?v=2';
+const GAMES_JS = './games.js?v=3';
 let gamesReady = null;
 function loadGames() {
   gamesReady ||= import(GAMES_JS).then((m) => { m.init({ esc, icon, ago, store, api, postJSON, fetchWithAuth, PC: TUNNEL_URL, sendFile, showToast, showConfirm, actionSheet, onSheetClose, current: () => current }); return m; });
@@ -4818,7 +4841,7 @@ function paintStudyTile() {
   sub.textContent = n <= 7 ? `${next.title} · ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`}` : 'Courses, assignments and exams';
   sub.classList.toggle('live', n <= 7);
 }
-const DRIVES_JS = './drives.js?v=6';
+const DRIVES_JS = './drives.js?v=7';
 let drivesReady = null; let drivesMod = null;
 function loadDrives() {
   drivesReady ||= import(DRIVES_JS).then((m) => {
@@ -4926,7 +4949,7 @@ const STUDY_KEEP = [new URL(STUDY_JS, import.meta.url).href, '/css/study.css?v=2
 if ('serviceWorker' in navigator && !FRAMED) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=1', import.meta.url).href, '/css/shelf.css?v=1', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MOOD_JS, import.meta.url).href, '/css/mood.css?v=1', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=1']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=1', import.meta.url).href, '/css/shelf.css?v=1', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MOOD_JS, import.meta.url).href, '/css/mood.css?v=1', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=2']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
   }).catch(() => {});
 }
 

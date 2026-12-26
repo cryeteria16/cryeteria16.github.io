@@ -285,7 +285,9 @@ async function sendOne(j) {
         res = null; // network: no answer at all
         if (BASE !== PC) { leaveLane(); continue; } // left home: carry on over the internet straight away
       }
+      if (res && res.ok && !data.done && !Number.isFinite(data.received)) res = null; // the answer came in half: the same as none
       if (res && res.ok) {
+        if (!Number.isFinite(data.received)) data.received = f.size;
         const ms = performance.now() - t0;
         if (size >= pieceSize / 2) { // tune the piece size: aim for about 8 seconds a piece
           if (ms < 3000) pieceSize = Math.min(PIECE_MAX, pieceSize * 2);

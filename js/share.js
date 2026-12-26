@@ -146,7 +146,8 @@
           const d = await r.json().catch(() => ({}));
           if (r.status === 409 && Number.isFinite(d.received)) { offset = d.received; continue; }
           if (!r.ok) throw new Error(d.error || (r.status === 413 || r.status === 507 ? 'No room left for this file.' : r.status === 404 ? 'This link has run out. Ask for a new one.' : 'Not sent: the computer could not take it just now. Choose this file again in a minute.'));
-          tries = 0; offset = d.received; fill.style.width = `${f.size ? (offset / f.size) * 100 : 100}%`;
+          if (!d.done && !Number.isFinite(d.received)) { if (++tries > 20) throw new Error('Not sent: the computer could not take it just now. Choose this file again in a minute.'); await new Promise((ok) => setTimeout(ok, 3000)); continue; } // the answer came in half
+          tries = 0; offset = d.done ? f.size : d.received; fill.style.width = `${f.size ? (offset / f.size) * 100 : 100}%`;
           if (d.done) break;
         }
         note.innerHTML = `${size(f.size)} · <span class="done">Sent ✓</span>`; fill.style.width = '100%';

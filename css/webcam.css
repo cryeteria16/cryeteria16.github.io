@@ -8,7 +8,7 @@
 .wc select { flex: 0 1 220px; width: auto; min-height: 36px; max-width: 100%; }
 .wc-obs { margin-top: 12px; }
 .wc-steps { margin: 0; padding-left: 20px; display: grid; gap: 5px; font-size: 13.5px; line-height: 1.45; }
-.wc-new { border: 0; background: none; padding: 0; color: var(--link); font: inherit; text-decoration: underline; cursor: pointer; }
+.wc-new { border: 0; background: none; padding: 8px 0; margin: -4px 0; color: var(--link); font: inherit; text-decoration: underline; cursor: pointer; }
 @media (orientation: portrait) and (max-width: 700px) { .wc-pic { aspect-ratio: 3 / 4; } }
 html[data-velvet] .wc-pic { border: 0; border-radius: 16px; }
 html[data-velvet] .wc-new { text-decoration: none; }

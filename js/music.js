@@ -720,7 +720,7 @@ function draw() {
 // ---------- where the music was (Dec 2026: a Resume music button on Home) ----------
 // Kept on this device per person (lair.music.last:<who>), so Home can show it before Music is loaded.
 const lastKey = () => `lair.music.last:${(L && L.who) || 'owner'}`;
-let lastWrite = 0; let lastTell = 0; let resumeAt = 0;
+let lastWrite = 0; let lastTell = 0; let resumeAt = null; /* { id, t }: where that song goes on */
 function nowState() {
   const t = current();
   return t ? { id: t.id, title: t.title, artist: artistOf(t), cover: coverUrl(t), playing: !audio.paused || (wantPlay && audio.readyState < 3), cur: audio.currentTime || 0, dur: (Number.isFinite(audio.duration) && audio.duration) || t.dur || 0 } : null;
@@ -972,7 +972,7 @@ audio.addEventListener('play', paintNow);
 audio.addEventListener('pause', paintNow);
 audio.addEventListener('timeupdate', paintTime);
 audio.addEventListener('timeupdate', heard);
-audio.addEventListener('loadedmetadata', () => { if (resumeAt && resumeAt < audio.duration - 5) audio.currentTime = resumeAt; resumeAt = 0; paintTime(); positionState(); });
+audio.addEventListener('loadedmetadata', () => { const r = resumeAt; resumeAt = null; if (r && r.id === current()?.id && r.t < audio.duration - 5) audio.currentTime = r.t; paintTime(); positionState(); });
 audio.addEventListener('play', () => rememberPlace(true));
 audio.addEventListener('pause', () => rememberPlace(true));
 audio.addEventListener('timeupdate', () => rememberPlace());
@@ -1672,7 +1672,7 @@ export async function resume(fresh = false) { // fresh: what another window was 
   if (!q.length) { L.showToast(S.pcOn === false ? asleepWords() : 'That song is not in the library any more.', 'error'); return false; }
   S.queue = q; S.source = [...q]; S.shuffle = !!last.shuffle;
   const pos = Math.max(0, q.indexOf(last.id));
-  resumeAt = q[pos] === last.id ? Number(last.t) || 0 : 0;
+  resumeAt = q[pos] === last.id && Number(last.t) ? { id: last.id, t: Number(last.t) } : null;
   await playAt(pos);
   return true;
 }

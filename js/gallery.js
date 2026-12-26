@@ -65,7 +65,7 @@ export async function scrub(show) {
   const q = D.query(); const key = q.toString();
   if (key !== scrubKey) {
     scrubKey = key;
-    try { months = (await D.api(`/api/photos/months?${q}`)).months || []; } catch { months = []; }
+    try { months = (await D.api(`/api/photos/months?${q}`)).months || []; } catch { if (key === scrubKey) { scrubKey = ''; months = []; s.hidden = true; } return; } // asked again next time
     if (key !== scrubKey) return;
     years = [...new Set(months.map((m) => m.ym.slice(0, 4)).filter((y) => /^\d{4}$/.test(y)))];
     s.innerHTML = years.map((y) => `<button type="button" class="pill-btn" data-y="${y}" aria-pressed="false">${y}</button>`).join('');

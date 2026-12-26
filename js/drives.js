@@ -440,11 +440,11 @@ async function driveSheet(id) {
     q('dr-gpx').addEventListener('click', () => save(`drive-${dubai(d.started, { year: 'numeric', month: '2-digit', day: '2-digit' }).split('/').reverse().join('-')}.gpx`, gpx(d, pts), 'application/gpx+xml'));
   } catch (e) { if (q('dr-one')) q('dr-one').hidden = true; q('dr-gpx').disabled = true; }
   q('dr-onesave').addEventListener('click', async (e) => {
-    e.currentTarget.disabled = true;
+    const b = e.currentTarget; b.disabled = true;
     try {
       await D.edgeJSON('PATCH', `/drives/${id}`, { car: q('dr-onecar').value, note: q('dr-onenote').value.trim() });
       await loadDrives(); D.closeSheet(); pathsFor = ''; paint(); paintMap(); D.showToast('Saved', 'success');
-    } catch (err) { e.currentTarget.disabled = false; D.showToast(err.message, 'error'); }
+    } catch (err) { b.disabled = false; D.showToast(err.message, 'error'); }
   });
   q('dr-onedel').addEventListener('click', async () => {
     if (!(await D.showConfirm('Delete this drive?', `${fmtKm(d.km)} km on ${dubai(d.started, { day: 'numeric', month: 'short' })}. It goes from all your devices and cannot be brought back.`, 'Delete'))) return;
@@ -492,11 +492,11 @@ function carSheet(existing) {
     const before = existing ? Math.round(odometer(existing) || existing.odo || 0) : 0;
     const car = { id: c.id || D.newId().slice(0, 10), name, plate: q('dr-cplate').value.trim(), colour,
       ...(odo > 0 ? (odo === before && existing?.odo ? { odo: existing.odo, odoAt: existing.odoAt } : { odo, odoAt: Date.now() }) : {}) };
-    e.currentTarget.disabled = true;
+    const b = e.currentTarget; b.disabled = true;
     try {
       await changeCars((d) => ({ ...d, cars: existing ? d.cars.map((x) => (x.id === car.id ? car : x)) : [...d.cars, car], last: d.last || car.id }));
       D.closeSheet(); paint(); pathsFor = ''; paintMap(); D.showToast('Saved', 'success');
-    } catch (err) { e.currentTarget.disabled = false; D.showToast(err.message, 'error'); }
+    } catch (err) { b.disabled = false; D.showToast(err.message, 'error'); }
   });
   q('dr-cdel')?.addEventListener('click', async () => {
     const n = drives.filter((d) => d.car === existing.id).length;
@@ -525,7 +525,7 @@ function downloadCsv() {
 }
 function gpx(d, pts) {
   const x = (s) => String(s).replace(/[<>&"]/g, (ch) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[ch]);
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="The Lair" xmlns="http://www.topografix.com/GPX/1/1">\n<trk><name>${x(`${carName(d.car)} ${new Date(d.started).toISOString().slice(0, 10)}`)}</name><trkseg>\n${pts.map(([a, b]) => `<trkpt lat="${a}" lon="${b}"/>`).join('\n')}\n</trkseg></trk>\n</gpx>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="The Lair" xmlns="http://www.topografix.com/GPX/1/1">\n<trk><name>${x(`${carName(d.car)} ${new Date(d.started).toLocaleDateString('sv-SE', { timeZone: 'Asia/Dubai' })}`)}</name><trkseg>\n${pts.map(([a, b]) => `<trkpt lat="${a}" lon="${b}"/>`).join('\n')}\n</trkseg></trk>\n</gpx>\n`;
 }
 
 // ---------- Overland: records in the background and sends the drive to the helper (12 Dec 2026) ----------

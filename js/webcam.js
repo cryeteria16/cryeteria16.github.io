@@ -13,7 +13,7 @@ const linked = () => [...ends.values()].filter((e) => e.pc.connectionState === '
 
 export function init(deps) {
   D = deps; root = D.$('webcam-body');
-  for (const [name, file] of [['live', 'live.css?v=1'], ['webcam', 'webcam.css?v=1']]) if (!document.querySelector(`link[data-${name}-css]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL(`../css/${file}`, import.meta.url).href; l.setAttribute(`data-${name}-css`, ''); document.head.appendChild(l); }
+  for (const [name, file] of [['live', 'live.css?v=2'], ['webcam', 'webcam.css?v=2']]) if (!document.querySelector(`link[data-${name}-css]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL(`../css/${file}`, import.meta.url).href; l.setAttribute(`data-${name}-css`, ''); document.head.appendChild(l); }
   root.addEventListener('click', onClick);
   root.addEventListener('change', (e) => { if (e.target.id === 'wc-size') { set.size = e.target.value; keep(); if (stream) open(true); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && stream) { awake(); if (!stream.getVideoTracks().some((t) => t.readyState === 'live' && !t.muted)) setTimeout(() => { if (stream && !document.hidden && !stream.getVideoTracks().some((t) => t.readyState === 'live' && !t.muted)) open(true); }, 900); } });

@@ -838,7 +838,8 @@ body.m-picking #view-music { padding-bottom: 120px; }
 .bk-state { margin-top: 3px; font-size: 12px; color: var(--soft); }
 .bk-prog { display: flex; align-items: center; gap: 6px; }
 .bk-prog .bar { width: 56px; height: 10px; flex: none; }
-.bk-new { font-weight: 700; color: var(--ok, #2d8a34); }
+.bk-new { font-weight: 700; color: #1b6e2a; }
+[data-light="night"] .bk-new { color: var(--ok); }
 .bk-done, .bk-kind { color: var(--soft); }
 .bk-more { width: 32px; height: 32px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; margin: -5px -6px 0 0; color: var(--soft); }
 .bk-more .ic { width: 18px; height: 18px; }
@@ -1490,7 +1491,7 @@ body.h-editing #view-home .home-main > [data-hk]:not([hidden])::before {
 .tx-top { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .tx-name { flex: 1; min-width: 0; font-weight: 600; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tx-state { flex-shrink: 0; font-size: 12.5px; color: var(--soft); }
-.tx-state.copying { color: var(--accent); font-weight: 600; }
+.tx-state.copying { color: var(--link); font-weight: 600; }
 .tx-state.stalled { color: var(--warn); font-weight: 600; }
 .tx-state.done { color: var(--ok); font-weight: 600; }
 .tx-fill.stalled { background: var(--warn); }
@@ -3026,7 +3027,7 @@ body.person #tile-vault { grid-column: 1 / -1; }
 }
 /* The news banner in Horizon was navy with blue links; that look is neutral grey since 19 Dec */
 :root[data-velvet] .nw-glass { background: rgba(24, 24, 27, .94); color: #f4f4f5; }
-:root[data-velvet] .nw-glass .nw-head { color: #a1a1aa; }
+:root[data-velvet] .nw-glass .nw-head { color: #a1a1aa; } :root[data-velvet]:not([data-light="night"]) .nw-glass .nw-head { color: #5f5f68; }
 :root[data-velvet] .nw-glass .nw-item span { color: #bcbcc4; }
 :root[data-velvet]:not([data-light="night"]) .nw-glass { background: rgba(255, 255, 255, .96); color: #18181b; box-shadow: 0 18px 40px rgba(0, 0, 0, .18); }
 :root[data-velvet]:not([data-light="night"]) .nw-glass .nw-item span { color: #5f5f68; }
@@ -3419,3 +3420,8 @@ html:root[data-velvet] .dw mark { background: rgba(169, 139, 255, .3); color: in
 :root[data-glass] #pw-on { appearance: none; -webkit-appearance: none; position: relative; width: 44px; height: 26px; border: 1px solid var(--line); border-radius: 99px; background: none; transition: background .2s; } :root[data-glass] #pw-on::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: currentColor; opacity: .75; transition: transform .2s; }
 :root[data-glass] #pw-on:checked { background: var(--vv, #a98bff); border-color: transparent; } :root[data-glass] #pw-on:checked::after { transform: translateX(18px); background: #fff; opacity: 1; }
 .pw-row label { color: var(--soft); } .pw-row:has(input[type="time"]) { justify-content: flex-start; } .pw-t { display: grid; gap: 2px; min-width: 0; } .pw-t b { color: var(--ink); font-weight: 600; font-size: 14.5px; } .pw-t small { font-size: 12.5px; } .pw-note { margin: 0; padding: 10px 14px 14px; font-size: 12.5px; line-height: 1.45; }
+
+/* small things from the look over everything (26 Dec 2026) */
+.shelf-again { display: block; margin: 12px auto 0; }
+[data-light="night"] .pm-new { color: #1d1400; }
+@media (pointer: coarse) { .sort select, .dr-carf, .hw-card textarea { font-size: 16px; } } /* under 16px an iPhone zooms the page */

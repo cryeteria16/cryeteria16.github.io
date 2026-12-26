@@ -19,7 +19,9 @@ const act = async (mode, fn) => { const d = await db(); return new Promise((ok, 
 // bytes, not a Blob: some iPhones lose Blobs kept this way
 const hold = async (s) => act('readwrite', (o) => o.put({ id: s.id, name: s.name, roll: s.roll, at: s.at, bytes: s.bytes }));
 const drop = (id) => act('readwrite', (o) => o.delete(id));
-async function waiting() { try { const list = await act('readonly', (o) => o.getAll()); note(list.length); return list.sort((a, b) => a.id.localeCompare(b.id)); } catch { return []; } }
+// the names only; the pictures are read one at a time, a full roll at once is too much for a phone
+async function waiting() { try { const ids = await act('readonly', (o) => o.getAllKeys()); note(ids.length); return ids.sort(); } catch { return []; } }
+const held = (id) => act('readonly', (o) => o.get(id));
 const note = (n) => { try { if (n) localStorage.setItem('lair.film.left', String(n)); else localStorage.removeItem('lair.film.left'); } catch { /* private mode */ } };
 
 async function folder(roll) {
@@ -33,7 +35,8 @@ export function send() {
     let went = 0;
     try {
       for (let list = await waiting(); list.length; list = await waiting()) {
-        const s = list[0]; if (!made.has(s.roll)) { await folder(s.roll); made.add(s.roll); }
+        const s = await held(list[0]); if (!s) continue; // thrown away meanwhile
+        if (!made.has(s.roll)) { await folder(s.roll); made.add(s.roll); }
         await D.sendFile(new File([s.bytes], s.name, { type: 'image/jpeg', lastModified: s.at }), `${TOP}/${rollName(s.roll)}`);
         await drop(s.id); went++; const mine = shots.find((x) => x.id === s.id); if (mine) mine.sent = true; mark();
       }
@@ -91,8 +94,8 @@ async function frame(source, at, extra) {
     return s;
   };
   if (set.date) burn(source, at); // before the film sees it, as in the camera
-  const s = await one(leak, base); shots.push({ ...s, no: set.n, bytes: null, url: URL.createObjectURL(new Blob([s.bytes], { type: 'image/jpeg' })) });
-  if (leak) await one(0, `${base} without the light`); // so a surprise never costs the picture
+  const s = await one(leak, base); const shot = { ...s, no: set.n, bytes: null, twin: leak ? { id: `${tag}-clean`, name: `${base} without the light.jpg` } : null, url: URL.createObjectURL(new Blob([s.bytes], { type: 'image/jpeg' })) }; shots.push(shot);
+  if (leak) { await one(0, `${base} without the light`); if (shot.gone) await drop(shot.twin.id).catch(() => {}); } // so a surprise never costs the picture
   while (shots.length > 40) { const old = shots.shift(); URL.revokeObjectURL(old.url); }
   return shots.at(-1);
 }
@@ -213,7 +216,12 @@ async function onCam(e) {
   else if (a === 'save') saveOut(shots.at(-1));
   else if (a === 'bin') {
     const s = shots.at(-1); if (!s || !await D.showConfirm('Throw this photo away?', s.sent ? 'It goes to the Recycle Bin in the Vault.' : 'It has not left this device, so it cannot be brought back.', 'Throw away')) return;
-    try { if (sending && !s.sent) await sending; if (s.sent) await D.postJSON('/api/drive/delete', { path: `${TOP}/${rollName(s.roll)}/${s.name}` }); else await drop(s.id); shots.splice(shots.indexOf(s), 1); URL.revokeObjectURL(s.url); known = false; if (cam) { if (shots.length) look(); else unlook(); } } catch (err) { D.showToast(err.message, 'error'); }
+    const bin = (name) => D.postJSON('/api/drive/delete', { path: `${TOP}/${rollName(s.roll)}/${name}` });
+    try {
+      if (sending && (!s.sent || s.twin)) await sending;
+      if (s.sent) await bin(s.name); else await drop(s.id);
+      if (s.twin) { s.gone = true; const here = await held(s.twin.id); await drop(s.twin.id); if (s.sent && !here) await bin(s.twin.name).catch((e) => { if (e.status !== 404) throw e; }); } // the same photo without the light goes too
+      shots.splice(shots.indexOf(s), 1); URL.revokeObjectURL(s.url); known = false; if (cam) { if (shots.length) look(); else unlook(); } } catch (err) { D.showToast(err.message, 'error'); }
   }
 }
 async function saveOut(s) {

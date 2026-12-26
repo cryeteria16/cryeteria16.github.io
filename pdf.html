@@ -21,7 +21,7 @@
       --navy:#0F2140; --navy-mid:#1B365D; --navy-lt:#2A4A7F;
       --accent:#E31837; --accent-lt:#FEE8EC;
       --bg:#F7F8FB; --bg-card:#FFFFFF; --border:#E4E8F0; --border-dk:#C8D0E0;
-      --text:#0F1824; --text-2:#3D4F6A; --text-3:#7A8CA8;
+      --text:#0F1824; --text-2:#3D4F6A; --text-3:#5F7190;
       --success:#0D6E3F; --success-bg:#E6F7EF; --danger:#991B1B; --danger-bg:#FEE2E2;
       --warn:#92400E; --warn-bg:#FEF3C7;
       --r:10px; --r-lg:16px;
@@ -119,6 +119,7 @@
     #view-pdfc .pc-name { display:flex; align-items:center; gap:6px; margin-bottom:12px; }
     #view-pdfc .pc-name label { font-size:11px; font-weight:700; color:var(--text-3); white-space:nowrap; }
     #view-pdfc .pc-name input { flex:1; min-width:0; background:var(--bg-card); color:var(--text); border:1px solid var(--border); border-radius:8px; font:inherit; font-size:13px; padding:7px 10px; }
+    @media (pointer:coarse) { #view-pdfc .pc-name input { font-size:16px; } } /* under 16px an iPhone zooms the page */
     #view-pdfc .pc-name span { font-size:13px; color:var(--text-3); }
     #view-pdfc .pc-name button { background:var(--bg); color:var(--text-2); border:1px solid var(--border); border-radius:8px; font-size:12px; padding:6px 9px; }
     #view-pdfc .pc-slots { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }

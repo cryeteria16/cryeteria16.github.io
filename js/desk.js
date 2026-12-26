@@ -174,13 +174,13 @@ function eventSheet(existing, day = today()) {
     if (!isDay(date) || +date.slice(0, 4) < 1900 || +date.slice(0, 4) > 2100) return D.showToast('Pick the date.', 'error');
     const ev = { id: it.id || D.newId().slice(0, 12), title, date, time: rep === 'bday' ? '' : q('ev-time').value || '', every: rep === 'bday' ? 'year' : rep, note: q('ev-note').value.trim() };
     if (rep === 'bday') ev.bday = 1;
-    e.currentTarget.disabled = true;
+    const b = e.currentTarget; b.disabled = true;
     try {
       await changeCal((list) => (existing ? list.map((x) => (x.id === ev.id ? ev : x)) : [...list, ev]));
       // show the day it lands on: for a birthday from years ago, this year's
       calSel = ev.every && date < today() ? calSel : date; calYm = calSel.slice(0, 7); paintCal();
       D.closeSheet(); D.showToast('Saved', 'success');
-    } catch (err) { e.currentTarget.disabled = false; D.showToast(err.message, 'error'); }
+    } catch (err) { b.disabled = false; D.showToast(err.message, 'error'); }
   });
   q('ev-del')?.addEventListener('click', async () => {
     if (!(await D.showConfirm(`Remove ${existing.title}?`, existing.every ? 'It goes from every day it repeats on.' : 'It goes from the calendar on all your devices.', 'Remove'))) return;
@@ -279,11 +279,11 @@ function wishSheet(existing) {
     const link = webLink(typed);
     if (typed && !link) return D.showToast("That link doesn't look right. Paste it again, or leave it empty.", 'error');
     const w = { id: it.id || D.newId().slice(0, 12), name, price: Math.round(price * 100) / 100, cur: q('wl-cur').value, link, note: q('wl-note').value.trim(), added: it.added || Date.now(), got: it.got || 0 };
-    e.currentTarget.disabled = true;
+    const b = e.currentTarget; b.disabled = true;
     try {
       await changeWish((list) => (existing ? list.map((x) => (x.id === w.id ? w : x)) : [...list, w]));
       if (!existing) window.lairDraft?.set('wish', ''); D.closeSheet(); D.showToast('Saved', 'success');
-    } catch (err) { e.currentTarget.disabled = false; D.showToast(err.message, 'error'); }
+    } catch (err) { b.disabled = false; D.showToast(err.message, 'error'); }
   });
   q('wl-del')?.addEventListener('click', async () => {
     if (!(await D.showConfirm(`Remove ${existing.name}?`, 'It goes from the wishlist on all your devices.', 'Remove'))) return;

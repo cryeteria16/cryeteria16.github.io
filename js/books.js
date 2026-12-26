@@ -133,6 +133,7 @@ function paintShelf() {
   note.hidden = !pcOff && books.length > 0;
   if (pcOff || !pcBooks) note.textContent = pcOff ? (books.length ? 'Your PC is asleep. These are the books kept on this device.' : 'Your PC is asleep, and no book has been opened on this device yet.') : 'No books yet. Press + to add EPUB or PDF files you own.';
   else note.innerHTML = 'No books yet. Press + to add books you own, or <button type="button" class="linkish" data-find>find a free one</button>.';
+  if (pcOff) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn shelf-again'; b.dataset.act = 'retry'; b.textContent = 'Try again'; b.onclick = () => { b.disabled = true; loadShelf(); }; note.append(b); }
   const sort = SORTS[D.store.get(SORT)] ? D.store.get(SORT) : 'recent';
   const titleOf = (x) => nameOf(x.name);
   const list = [...books].sort((x, y) => sort === 'title' ? titleOf(x).localeCompare(titleOf(y))

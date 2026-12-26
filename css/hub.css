@@ -44,7 +44,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 input { width: 100%; min-height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); color: var(--ink); font: 16px var(--ui); outline: none; -webkit-appearance: none; appearance: none; }
 input:focus { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 22px; border: 1px solid var(--line); border-radius: 999px; background: var(--field); color: var(--ink); font-weight: 600; text-decoration: none; }
-.btn.primary { width: 100%; margin-top: 6px; background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary { width: 100%; margin-top: 6px; background: #d63a1b; border-color: #d63a1b; color: #fff; }
 .btn:disabled { opacity: .55; cursor: default; }
 .error { min-height: 20px; margin-top: 12px; color: var(--err); font-size: 13.5px; text-align: center; }
 
