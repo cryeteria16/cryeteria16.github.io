@@ -10,7 +10,7 @@
 // Vault, Watchables and Music are kept on this device once seen ("lair-pics-v1"), so they show at once next time. Their links
 // change every day (the signed pass t=), so they are kept under the link without it. Lock or signing out deletes them.
 
-const SHELL = 'lair-os-v129';
+const SHELL = 'lair-os-v130';
 const VIDEOS = 'lair-videos-v1';
 const VIDEO_PATH = /^\/_video\/([a-f0-9]{32})\/play$/;
 // Fourth job (19 Dec 2026): the public pages too. The
@@ -84,7 +84,7 @@ self.addEventListener('message', (event) => {
   if (!Array.isArray(keep)) return;
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL);
-    // A script names the scripts it loads later ('./hand.js?v=2'): those are kept too, so a page that was never opened
+    // A script names the scripts it loads later ('./hand.js?v=3'): those are kept too, so a page that was never opened
     // on this device still opens with no signal (23 Dec 2026: Handwriting and the Control room did not).
     const todo = [...new Set(keep)]; const seen = new Set(todo);
     const follow = async (res, url) => {

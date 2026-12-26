@@ -62,7 +62,7 @@
 <title>The Lair</title>
 <script src="/js/light.js?v=42"></script>
 <script src="/js/xp.js?v=2"></script>
-<link rel="stylesheet" href="/css/lair.css?v=131">
+<link rel="stylesheet" href="/css/lair.css?v=132">
 </head>
 <body class="auth-pending signed-out">
 <!-- 15 Dec 2026 (a smooth opening): a remembered sign-in lays The Lair out, still invisible, before its script runs, so the dock does not grow and nothing jumps when it appears -->
@@ -870,7 +870,7 @@
   <div class="select-actions">
     <button class="round" id="sel-save" aria-label="Save to this device"><svg class="ic"><use href="#i-down"/></svg></button>
     <button class="round owner-only" id="sel-share" aria-label="Share as a link" title="Share as a link"><svg class="ic"><use href="#i-link"/></svg></button>
-    <button class="round owner-only" id="sel-fav" aria-label="Add to Favourites" title="Add to Favourites"><svg class="ic"><use href="#i-heart"/></svg></button>
+    <button class="round owner-only" id="sel-fav" aria-label="Add to Favourites" title="Add to Favourites"><svg class="ic"><use href="#i-heart"/><use class="hf" href="#i-heart"/></svg></button>
     <button class="round" id="sel-site" aria-label="Show on homepage"><svg class="ic"><use href="#i-star"/></svg></button>
     <button class="round danger" id="sel-delete" aria-label="Delete"><svg class="ic"><use href="#i-x"/></svg></button>
   </div>
@@ -945,7 +945,7 @@
     <span class="lb-zpct" id="lb-zpct">100%</span>
   </div>
   <div class="lb-actions">
-    <button class="lb-act fav-btn" id="lb-fav" aria-pressed="false" hidden><svg class="ic"><use href="#i-heart"/></svg><span>Favourite</span></button>
+    <button class="lb-act fav-btn" id="lb-fav" aria-pressed="false" hidden><svg class="ic"><use href="#i-heart"/><use class="hf" href="#i-heart"/></svg><span>Favourite</span></button>
     <button class="lb-act" id="lb-save" aria-label="Save to this device"><svg class="ic"><use href="#i-down"/></svg><span>Save</span></button>
     <button class="lb-act" id="lb-original"><svg class="ic"><use href="#i-image"/></svg><span>Original</span></button>
     <button class="lb-act" id="lb-exhibit" hidden><svg class="ic"><use href="#i-star"/></svg><span>Homepage</span></button>
@@ -953,6 +953,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=171"></script>
+<script type="module" src="/js/lair.js?v=172"></script>
 </body>
 </html>

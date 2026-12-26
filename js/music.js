@@ -206,7 +206,7 @@ function listFor() {
 }
 
 // ---------- the record shelf (js/music-shelf.js, 22 Dec 2026), Horizon only, loaded the first time Albums is opened ----------
-const SHELF_JS = './music-shelf.js?v=1'; let shelf = null; let shelfReady = null;
+const SHELF_JS = './music-shelf.js?v=2'; let shelf = null; let shelfReady = null;
 const albumIds = (key) => S.tracks.filter((t) => albumKey(t) === key).sort((a, b) => (a.disc || 0) - (b.disc || 0) || (a.no || 0) - (b.no || 0) || byText(a.title, b.title)).map((t) => t.id);
 const albumOn = () => { const t = current(); return t ? albumKey(t) : ''; };
 async function showShelf(albums) {
@@ -393,7 +393,7 @@ function markTiles() {
   for (const el of document.querySelectorAll('#music-body .m-tplay, #m-pin .m-tplay')) {
     const on = playing && S.from === `${el.dataset.tplay}:${el.dataset.key}`;
     if (el.classList.contains('on') === on) continue;
-    el.classList.toggle('on', on); el.innerHTML = on ? L.icon('pause') : L.icon('playf', 'fill'); el.title = on ? 'Pause' : 'Play';
+    el.classList.toggle('on', on); if (!window.lairPlay?.(el, on)) el.innerHTML = on ? L.icon('pause') : L.icon('playf', 'fill'); el.title = on ? 'Pause' : 'Play';
   }
 }
 // on Songs and Saved, show what the list is sorted by when the row does not already say it
@@ -1031,7 +1031,7 @@ function paintNow() {
   const after = S.queue.length - S.pos - 1;
   $('np-queue-text').textContent = after > 0 ? `Up next (${after})` : 'Up next';
   paintSleep(); if (queuePaint) queuePaint(); markTiles();
-  for (const id of ['pb-play', 'np-play']) { $(id).innerHTML = playing ? L.icon('pause') : L.icon('playf', 'fill'); $(id).setAttribute('aria-label', playing ? 'Pause' : 'Play'); }
+  for (const id of ['pb-play', 'np-play']) { if (!window.lairPlay?.($(id), playing)) $(id).innerHTML = playing ? L.icon('pause') : L.icon('playf', 'fill'); $(id).setAttribute('aria-label', playing ? 'Pause' : 'Play'); }
   $('np-shuffle').classList.toggle('on', S.shuffle); $('np-shuffle').setAttribute('aria-pressed', String(S.shuffle));
   $('np-repeat').classList.toggle('on', S.repeat); $('np-repeat').setAttribute('aria-pressed', String(S.repeat));
   $('np-count').textContent = `${S.pos + 1} of ${S.queue.length}`;

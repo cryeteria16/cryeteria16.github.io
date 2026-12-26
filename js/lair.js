@@ -136,6 +136,9 @@ function askText(title, value = '', okText = 'OK', placeholder = '') {
 // onSheetClose: things to do however a sheet goes away (Close, a tap outside, Escape, pulled down, or another sheet
 // taking its place). A closed sheet is emptied once it has faded, so nothing in it keeps moving (Dec 2026: the weather
 // sheet's icon went on playing after it closed).
+// The + whose menu or sheet is open: Horizon turns it into a cross (css/velvet.css)
+let plusAt = null; let plusT = -1e9;
+document.addEventListener('click', (e) => { const b = e.target.closest?.('.round'); if (b?.querySelector('use[href="#i-plus"]')) { b.classList.add('has-plus'); plusAt = b; plusT = performance.now(); } }, true);
 let sheetHooks = [];
 const onSheetClose = (fn) => sheetHooks.push(fn);
 const runSheetHooks = () => { const h = sheetHooks; sheetHooks = []; for (const fn of h) { try { fn(); } catch {} } };
@@ -144,10 +147,11 @@ function openSheet(title, html) {
   $('sheet-title').textContent = title;
   $('sheet-body').innerHTML = html;
   openOverlay($('sheet'));
+  if (plusAt && performance.now() - plusT < 700) plusAt.classList.add('plus-open');
   return $('sheet-body');
 }
 function closeSheet() {
-  runSheetHooks(); closeOverlay($('sheet'));
+  runSheetHooks(); closeOverlay($('sheet')); plusAt?.classList.remove('plus-open'); plusT = -1e9;
   setTimeout(() => { $('sheet-cancel').textContent = 'Close'; if (!$('sheet').classList.contains('active')) $('sheet-body').innerHTML = ''; }, 300);
 }
 $('sheet-cancel').addEventListener('click', closeSheet);
@@ -1838,7 +1842,7 @@ function showLightboxItem() {
   $('lb-save').querySelector('span').textContent = saveReady && saveReady.key === item.path ? 'Tap to save' : 'Save';
   $('lb-save').onclick = () => saveToDevice([item], $('lb-save'));
   lbFavPaint(item);
-  $('lb-fav').onclick = () => { const b = $('lb-fav'); if (!item.fav) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } setFavs([item], !item.fav); };
+  $('lb-fav').onclick = () => { const b = $('lb-fav'); b.classList.add('beat'); setTimeout(() => b.classList.remove('beat'), 700); if (!item.fav) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } setFavs([item], !item.fav); };
   lbNeighbours();
   // others: Delete only on a Vault folder they may change (a photo opened from Search may be the owner's; Dec 2026)
   $('lb-delete').hidden = lbSource === 'pc' || (isPerson() && (lbSource !== 'vault' || driveCan !== 'edit')); // nothing on the PC is deleted from My Computer
@@ -3424,7 +3428,7 @@ function showContinue() {
   $('cw-line').hidden = !(last && last.d);
   if (last && last.d) $('cw-fill').style.width = `${Math.min(100, (last.t / last.d) * 100)}%`;
   const on = !!cw && !el.paused;
-  $('upnext-play').innerHTML = on ? icon('pause') : PLAY_SVG;
+  if (!window.lairPlay?.($('upnext-play'), on)) $('upnext-play').innerHTML = on ? icon('pause') : PLAY_SVG;
   $('upnext-play').setAttribute('aria-label', on ? 'Pause' : last ? 'Play here' : 'Open Videos');
   $('cw-full').hidden = $('cw-close').hidden = !cw;
   $('tile-videos').classList.toggle('cw-on', !!cw);
@@ -3534,7 +3538,7 @@ function showResume() {
     art.innerHTML = icon('music');
     if (src) { const img = new Image(); img.alt = ''; img.className = 'm-art'; img.onload = () => art.prepend(img); img.src = src; }
   }
-  $('mc-play').innerHTML = on ? icon('pause') : PLAY_SVG;
+  if (!window.lairPlay?.($('mc-play'), on)) $('mc-play').innerHTML = on ? icon('pause') : PLAY_SVG;
   $('mc-play').setAttribute('aria-label', on ? 'Pause' : 'Resume music');
   $('mc-next').hidden = !mcState;
   showCarry();
@@ -3653,7 +3657,7 @@ function openStandby() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=89';
+const NEWS_JS = './news.js?v=90';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -4657,7 +4661,7 @@ async function loadSubs(v) {
 }
 // Called straight from a tap, so the phone lets it start playing (and go full screen on iPhone)
 // The cinema player (js/player.js): Horizon only, and not on iPhone, which always uses its own full-screen player
-const PLAYER_JS = './player.js?v=10';
+const PLAYER_JS = './player.js?v=11';
 let plMod = null; let pl = null;
 const cinemaFits = () => document.documentElement.hasAttribute('data-glass') && !/iPhone|iPod/.test(navigator.userAgent);
 async function cinemaOpen(v) {
@@ -4766,7 +4770,7 @@ async function tvList() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=29';
+const MUSIC_JS = './music.js?v=30';
 let music = null; let musicReady = null;
 function initMusic() {
   if (musicReady) return musicReady; // already started from Home's Resume music
@@ -4856,7 +4860,7 @@ if (!TOUCHY && matchMedia('(any-hover: hover) and (any-pointer: fine)').matches)
 }).catch(() => {}), FRAMED ? 200 : 900);
 
 // Communication (15 Dec 2026): chat and the voice room, js/comms.js, loaded the first time it is opened
-const COMMS_JS = './comms.js?v=20';
+const COMMS_JS = './comms.js?v=21';
 let commsReady = null; let commsMod = null;
 function loadComms() {
   commsReady ||= import(COMMS_JS).then((m) => {
@@ -4883,7 +4887,7 @@ async function checkComms() {
   try { const r = await edge('/chat/unread'); paintCommsTile(r.n, r.voice); } catch { /* next time */ }
 }
 // Handwriting (20 Dec 2026): type in the owner's own hand, owner only; js/hand.js, loaded the first time it is opened
-const HAND_JS = './hand.js?v=2';
+const HAND_JS = './hand.js?v=3';
 let handReady = null;
 function loadHand() {
   handReady ||= import(HAND_JS).then((m) => { m.init({ $, esc, icon, store, showToast, showConfirm }); return m; });
@@ -5056,7 +5060,7 @@ const STUDY_KEEP = [new URL(STUDY_JS, import.meta.url).href, '/css/study.css?v=2
 if ('serviceWorker' in navigator && !FRAMED) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=1', import.meta.url).href, '/css/shelf.css?v=1', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MOOD_JS, import.meta.url).href, '/css/mood.css?v=1', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=2']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=2', import.meta.url).href, '/css/shelf.css?v=1', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MOOD_JS, import.meta.url).href, '/css/mood.css?v=1', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=2']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
   }).catch(() => {});
 }
 

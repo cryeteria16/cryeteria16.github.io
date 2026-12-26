@@ -341,3 +341,42 @@ html:root[data-velvet][data-glass] .bn-row { border-color: var(--hair); }
 html:root[data-velvet][data-glass] .picking .picked .item-tick { background: var(--vv); border-color: var(--vv); } html:root[data-velvet][data-glass] .picking.grid .picked .thumb { outline-color: var(--vv); }
 @media (hover: hover) { html:root[data-velvet][data-glass] .dp-b:hover { border-color: var(--hair2); } }
 @supports (corner-shape: squircle) { html:root[data-velvet][data-glass] :is(.dp-b, .mv-list, #drive-list.grid .thumb) { corner-shape: squircle; } html:root[data-velvet][data-glass] .dp-b { border-radius: 24px; } }
+
+/* ---------- weight (26 Dec 2026): switches, sliders, buttons that change shape; js/glass.js part 10 ---------- */
+html:root[data-velvet][data-glass] :is(.switch, .cm-v-mode input, .rd-just input, .fc-dated input, .hw-tick input, .lv-tick input) {
+  --sww: 50px; --swh: 30px; --sw: 0; -webkit-appearance: none; appearance: none; position: relative; flex: none; width: var(--sww); height: var(--swh); min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 99px;
+  background: rgba(255, 255, 255, .2); box-shadow: none; cursor: pointer; touch-action: pan-y; transition: background-color .25s, opacity .2s .5s; -webkit-tap-highlight-color: transparent; }
+html:root[data-velvet][data-glass]:not([data-light="night"]) :is(.switch, .cm-v-mode input, .rd-just input, .fc-dated input, .hw-tick input, .lv-tick input) { background: rgba(26, 23, 20, .2); }
+html:root[data-velvet][data-glass] :is(.cm-v-mode input, .rd-just input, .fc-dated input, .hw-tick input, .lv-tick input) { --sww: 42px; --swh: 25px; }
+html:root[data-velvet][data-glass] :is(.switch, .cm-v-mode input, .rd-just input, .fc-dated input, .hw-tick input, .lv-tick input):checked { --sw: 1; background: var(--vv, #6a3fd6); }
+html:root[data-velvet][data-glass] :is(.switch, .cm-v-mode input, .rd-just input, .fc-dated input, .hw-tick input, .lv-tick input)::after {
+  --kw: calc(var(--swh) - 4px); content: ""; position: absolute; left: 2px; top: 2px; width: var(--kw); height: calc(var(--swh) - 4px); border: 0; border-radius: 99px; background: #fff; box-shadow: 0 2px 5px rgba(0, 0, 0, .28);
+  transform: translateX(calc(var(--sw) * (var(--sww) - 4px - var(--kw)))); transition: transform .42s var(--spring), width .22s ease-out; }
+html:root[data-velvet][data-glass] :is(.switch, .cm-v-mode input, .rd-just input, .fc-dated input, .hw-tick input, .lv-tick input):is(:active, .sw-drag):not(:disabled)::after { --kw: calc(var(--swh) + 3px); }
+html:root[data-velvet][data-glass] .sw-drag::after { transition: transform .05s linear, width .22s ease-out !important; }
+html:root[data-velvet][data-glass] :is(.switch, .cm-v-mode input, .rd-just input, .fc-dated input, .hw-tick input, .lv-tick input):disabled { opacity: .45; }
+/* sliders of our own: how loud someone is, the size of the writing, darker and brighter */
+html:root[data-velvet][data-glass] :is(.cm-v-vol input, #hw-size, .fc-ev input) { --track: rgba(255, 255, 255, .24); -webkit-appearance: none; appearance: none; height: 34px; background: transparent; cursor: pointer; }
+html:root[data-velvet][data-glass]:not([data-light="night"]) :is(.cm-v-vol input, #hw-size) { --track: rgba(26, 23, 20, .18); }
+html:root[data-velvet][data-glass] :is(.cm-v-vol input, #hw-size, .fc-ev input)::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--vv, #6a3fd6) var(--p, 0%), var(--track) 0); }
+html:root[data-velvet][data-glass] :is(.cm-v-vol input, #hw-size, .fc-ev input)::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--vv, #6a3fd6) var(--p, 0%), var(--track) 0); }
+html:root[data-velvet][data-glass] .fc-ev input::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--track) calc(50% - 1px), #fff 0 calc(50% + 1px), var(--track) 0); }
+html:root[data-velvet][data-glass] .fc-ev input::-moz-range-track { background: linear-gradient(to right, var(--track) calc(50% - 1px), #fff 0 calc(50% + 1px), var(--track) 0); }
+html:root[data-velvet][data-glass] :is(.cm-v-vol input, #hw-size, .fc-ev input)::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -8px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 5px rgba(0, 0, 0, .4); }
+html:root[data-velvet][data-glass] :is(.cm-v-vol input, #hw-size, .fc-ev input)::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 5px rgba(0, 0, 0, .4); }
+html:root[data-velvet][data-glass] :is(.cm-v-vol input, #hw-size, .fc-ev input, #np-seek, .ph-size)::-webkit-slider-thumb { transition: transform .32s var(--spring); }
+html:root[data-velvet][data-glass] :is(.cm-v-vol input, #hw-size, .fc-ev input, #np-seek, .ph-size)::-moz-range-thumb { transition: transform .32s var(--spring); }
+html:root[data-velvet][data-glass] :is(.cm-v-vol input, #hw-size, .fc-ev input, #np-seek, .ph-size).sl-held::-webkit-slider-thumb { transform: scale(calc(1.2 + var(--st, 0)), calc(1.2 - var(--st, 0) * .4)); transition-duration: .12s; }
+html:root[data-velvet][data-glass] :is(.cm-v-vol input, #hw-size, .fc-ev input, #np-seek, .ph-size).sl-held::-moz-range-thumb { transform: scale(calc(1.2 + var(--st, 0)), calc(1.2 - var(--st, 0) * .4)); transition-duration: .12s; }
+html:root[data-velvet][data-glass] input[type="range"] { border-radius: 99px; } html:root[data-velvet][data-glass] input[type="range"].sl-held { outline: none; }
+/* + turns into a cross while its menu is open; the heart fills from its middle; play and pause are one drawing */
+html:root[data-velvet][data-glass] .round > .ic { transition: transform .42s var(--spring); }
+html:root[data-velvet][data-glass] .round:is(.plus-open, .has-plus[aria-expanded="true"]) > .ic { transform: rotate(45deg); }
+html:root[data-velvet] .fav-btn.on .ic, html:root[data-velvet] .select-actions #sel-fav.on .ic { fill: none; }
+html:root[data-velvet] .hf { display: inline; fill: currentColor; stroke: none; transform: scale(0); transform-origin: 12px 12.4px; }
+html:root[data-velvet] .on .hf { transform: scale(1); }
+html:root[data-velvet] :is(.beat, #sel-fav) .hf { transition: transform .42s var(--spring); }
+html:root[data-velvet] .np-play .ic.lp { margin-left: 0; }
+/* a chat message on its way from the typing box to its place (js/comms.js) */
+.cm-fly { position: fixed; z-index: 60; margin: 0 !important; max-width: none !important; pointer-events: none; display: block; will-change: transform; } .cm-fly > div { will-change: transform; }
+@media (prefers-reduced-motion: reduce) { html:root[data-velvet][data-glass] :is(.switch, .cm-v-mode input, .rd-just input, .fc-dated input, .hw-tick input, .lv-tick input)::after, html:root[data-velvet][data-glass] .round > .ic, html:root[data-velvet] .hf { transition: none !important; } }

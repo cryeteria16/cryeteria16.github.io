@@ -154,7 +154,7 @@ function build() {
       <div class="card hw-card">
         <label class="hw-label" for="hw-text">Type here</label>
         <textarea id="hw-text" rows="7" spellcheck="true" placeholder="Dear…">${esc(st.text)}</textarea>
-        <div class="hw-row"><span class="hw-label">Size</span><input type="range" id="hw-size" min="12" max="60" step="1" value="${st.size}" aria-label="Size of the writing"><span class="hw-num" id="hw-size-n">${st.size} pt</span></div>
+        <div class="hw-row"><span class="hw-label">Size</span><input type="range" id="hw-size" min="12" max="60" step="1" value="${st.size}" style="--p:${((st.size - 12) / 48) * 100}%" aria-label="Size of the writing"><span class="hw-num" id="hw-size-n">${st.size} pt</span></div>
         <div class="hw-row"><span class="hw-label">Ink</span><div class="hw-inks" id="hw-inks" role="group" aria-label="Ink colour">${INKS.map(([c, n]) => `<button type="button" class="hw-ink${c === st.ink ? ' on' : ''}" data-ink="${c}" title="${n}" aria-label="${n}" aria-pressed="${c === st.ink}" style="--c:${c}"></button>`).join('')}</div></div>
         <div class="hw-row"><span class="hw-label">Paper</span><div class="chips" id="hw-papers" role="group" aria-label="Paper">${PAPERS.map(([k, n]) => `<button type="button" class="pill-btn${k === st.paper ? ' on' : ''}" data-paper="${k}">${n}</button>`).join('')}</div></div>
         <label class="hw-row hw-tick"><input type="checkbox" id="hw-wob"${st.wob ? ' checked' : ''}> <span>Natural: no two letters quite the same</span></label>

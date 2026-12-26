@@ -56,7 +56,7 @@ export function create({ icon, esc, play, open, playing, toast }) {
   }
   // the middle record slides out while its album plays; the glow behind takes the cover's own colours
   function tune() {
-    const a = list[shown]; if (!a) return; const on = playing(a.key); const b = q('[data-ms="play"]'); if (b.dataset.on !== String(on)) { b.dataset.on = on; b.innerHTML = on ? icon('pause') : '<svg class="ic fill" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>'; b.setAttribute('aria-label', on ? 'Pause' : 'Play this album'); }
+    const a = list[shown]; if (!a) return; const on = playing(a.key); const b = q('[data-ms="play"]'); if (b.dataset.on !== String(on)) { b.dataset.on = on; if (!window.lairPlay?.(b, on)) b.innerHTML = on ? icon('pause') : '<svg class="ic fill" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>'; b.setAttribute('aria-label', on ? 'Pause' : 'Play this album'); }
     const r = live.get(shown); const still = goal === null && !drag && !flip;
     if (on && still && r) { if (disc.parentNode !== r.d) { r.d.prepend(disc); disc.style.setProperty('--h', a.hue); disc.firstChild.style.backgroundImage = a.url ? `url("${a.url}")` : ''; } requestAnimationFrame(() => r.d.classList.add('out')); }
     for (const x of live.values()) if (x !== r || !on || !still) x.d.classList.remove('out');

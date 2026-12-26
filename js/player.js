@@ -72,7 +72,7 @@ export function attach({ card, video, onClose, onNext, onLounge, onQuality, onSu
   };
   const state = () => {
     const on = !video.paused && !video.ended;
-    ui.querySelectorAll('[data-a="play"]').forEach((b) => { b.innerHTML = on ? I.pause : I.play; });
+    ui.querySelectorAll('[data-a="play"]').forEach((b) => { if (!window.lairPlay?.(b, on)) b.innerHTML = on ? I.pause : I.play; });
     card.classList.toggle('pl-paused', !on);
     q('[data-a="mute"]').innerHTML = video.muted || !video.volume ? I.mute : I.vol; q('.pl-vol-in').value = video.muted ? 0 : video.volume;
     q('[data-a="full"]').innerHTML = isFull() ? I.small : I.full;

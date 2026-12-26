@@ -552,3 +552,76 @@ if (mouse.matches) {
     for (const o of laid) watch.observe(o, { attributes: true, attributeFilter: ['class'] });
   }
 }
+
+/* ---------------- 10. weight: play and pause, switches, sliders (26 Dec 2026) ---------------- */
+// window.lairPlay(button, playing): one drawing whose corners travel between the triangle and the two bars. False when the
+// page has another look; the caller then puts its own icon. Asked for the same thing again it does nothing.
+const PLAY = [7, 4, 13.5, 8, 13.5, 16, 7, 20, 13.5, 8, 20, 12, 20, 12, 13.5, 16];
+const PAUSE = [6.5, 4.5, 10.5, 4.5, 10.5, 19.5, 6.5, 19.5, 13.5, 4.5, 17.5, 4.5, 17.5, 19.5, 13.5, 19.5];
+const shapeAt = (t) => { const p = PLAY.map((v, i) => (v + (PAUSE[i] - v) * t).toFixed(2)); return `M${p.slice(0, 8).join(' ')}zM${p.slice(8).join(' ')}z`; };
+window.lairPlay = (el, on) => {
+  if (!el || !root.hasAttribute('data-velvet')) return false;
+  let m = el._lp; const to = on ? 1 : 0;
+  if (!m || m.svg.parentNode !== el) {
+    const was = el.innerHTML; const at = !was.trim() ? to : /i-pause|h4v15/.test(was) ? 1 : 0;
+    el.innerHTML = `<svg class="${el.matches('.pl-b, .pl-big') ? 'pl-i' : 'ic'} fill lp" viewBox="0 0 24 24" aria-hidden="true"><path d="${shapeAt(at)}"/></svg>`;
+    m = el._lp = { svg: el.firstChild, path: el.firstChild.firstChild, at, to: at, raf: 0 };
+  }
+  if (m.to === to) return true;
+  m.to = to; cancelAnimationFrame(m.raf);
+  if (calm || document.hidden || !el.getClientRects().length) { m.at = to; m.path.setAttribute('d', shapeAt(to)); return true; }
+  const from = m.at; const t0 = performance.now();
+  const step = (now) => {
+    const k = Math.min(1, Math.max(0, (now - t0) / 300)); const e = 1 - (1 - k) ** 3; // quick off the mark, soft at the end
+    m.at = from + (to - from) * e; m.path.setAttribute('d', shapeAt(m.at)); if (k < 1) m.raf = requestAnimationFrame(step);
+  };
+  m.raf = requestAnimationFrame(step); return true;
+};
+
+// A switch can be dragged: the knob follows the finger, a tick as it passes the middle, and letting go settles it.
+const SWITCH = '.switch, .cm-v-mode input, .rd-just input, .fc-dated input, .hw-tick input, .lv-tick input';
+let drag = null; let eatUntil = 0;
+addEventListener('pointerdown', (e) => {
+  if (!e.isPrimary || e.button || !root.hasAttribute('data-velvet') || !e.target.matches?.(SWITCH) || e.target.type !== 'checkbox' || e.target.disabled) return;
+  const r = e.target.getBoundingClientRect(); drag = { el: e.target, x: e.clientX, left: r.left, w: r.width, h: r.height, on: e.target.checked, moved: false };
+}, { passive: true, capture: true });
+addEventListener('pointermove', (e) => {
+  if (!drag || !e.isPrimary) return; const { el, w, h } = drag;
+  if (!drag.moved) { if (Math.abs(e.clientX - drag.x) < 5) return; drag.moved = true; el.classList.add('sw-drag'); try { el.setPointerCapture(e.pointerId); } catch {} }
+  const go = w - h; const k = Math.max(0, Math.min(1, (drag.on ? 1 : 0) + (e.clientX - drag.x) / go)); el.style.setProperty('--sw', k.toFixed(3));
+  const side = k > 0.5; if (side !== (drag.side ?? drag.on)) tick('pick'); drag.side = side;
+}, { passive: true, capture: true });
+const dropSwitch = (e) => {
+  if (!drag) return; const d = drag; drag = null; if (!d.moved) return;
+  d.el.classList.remove('sw-drag'); d.el.style.removeProperty('--sw');
+  const want = d.side ?? d.on; if (e.type === 'pointerup' && want !== d.el.checked) d.el.click(); // the page hears it like any press
+  eatUntil = e.type === 'pointerup' ? performance.now() + 60 : 0; // the browser's own click after a drag must not turn it back
+};
+addEventListener('pointerup', dropSwitch, true); addEventListener('pointercancel', dropSwitch, true);
+addEventListener('click', (e) => { if (e.isTrusted && performance.now() < eatUntil) { eatUntil = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+
+// A slider's knob stretches with the speed of the finger; it ticks at each step (or in the middle, when the steps are too
+// fine to feel) and bumps against its ends.
+let held = null; let rest = 0;
+const RANGE = 'input[type=range]:not(.ms-range)'; // the record shelf has its own
+addEventListener('pointerdown', (e) => {
+  if (!e.isPrimary || !root.hasAttribute('data-velvet') || !e.target.matches?.(RANGE)) return;
+  held = { el: e.target, x: e.clientX, t: e.timeStamp, v: Number(e.target.value) }; held.el.classList.add('sl-held');
+}, { passive: true, capture: true });
+addEventListener('pointermove', (e) => {
+  if (!held || calm || !e.isPrimary) return; const dt = e.timeStamp - held.t; if (dt < 12) return;
+  const speed = Math.abs(e.clientX - held.x) / dt; held.x = e.clientX; held.t = e.timeStamp;
+  held.el.style.setProperty('--st', Math.min(0.42, speed * 0.3).toFixed(2));
+  const { el } = held; clearTimeout(rest); rest = setTimeout(() => el.style.setProperty('--st', '0'), 60);
+}, { passive: true, capture: true });
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { if (!held) return; held.el.classList.remove('sl-held'); held.el.style.setProperty('--st', '0'); held = null; }, true);
+document.addEventListener('input', (e) => {
+  const el = e.target; if (!e.isTrusted || !root.hasAttribute('data-velvet') || !el.matches?.(RANGE)) return;
+  const min = Number(el.min || 0); const max = Number(el.max || 100); const v = Number(el.value); const step = Number(el.step) || 1;
+  el.style.setProperty('--p', `${((v - min) / (max - min || 1)) * 100}%`);
+  if (!held || held.el !== el) return; const was = held.v; held.v = v; if (v === was) return; // only under the hand, not from the keyboard
+  if (v <= min || v >= max) {
+    tick('edge'); if (!calm) el.animate([{ transform: 'none' }, { transform: `translateX(${v <= min ? -4 : 4}px)`, offset: 0.3 }, { transform: 'none' }], { duration: 300, easing: 'ease-out' });
+  } else if (min < 0 && max > 0 && (v === 0 || (was < 0) !== (v < 0))) tick('pick');
+  else if ((max - min) / step <= 24) tick('tap');
+}, true);

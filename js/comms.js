@@ -89,8 +89,8 @@ async function tick() {
 function take(m) {
   S.top = Math.max(S.top, m.id); S.last[m.room] = m;
   const r = room(m.room);
-  if (r.loaded && !r.msgs.some(x => x.id === m.id)) { const i = r.msgs.findIndex(x => x.pending && x.text === m.text && m.who === S.me.id); if (i >= 0) r.msgs.splice(i, 1); r.msgs.push(m); }
-  if (m.room === S.cur && S.open && !document.hidden) { addBubble(m); seen(m.room, m.id); }
+  if (r.loaded && !r.msgs.some(x => x.id === m.id)) { const i = r.msgs.findIndex(x => x.pending && x.text === m.text && m.who === S.me.id); if (i >= 0) { const [p] = r.msgs.splice(i, 1); swap(p, m); } r.msgs.push(m); }
+  if (m.room === S.cur && S.open && !document.hidden) { if (!m.el?.isConnected) addBubble(m); seen(m.room, m.id); }
   else if (m.who !== S.me.id) S.unread[m.room] = (S.unread[m.room] || 0) + 1;
 }
 const seen = (r, id) => { delete S.unread[r]; D.edgeJSON('POST', '/chat/seen', { room: r, id }).catch(() => {}); badge(); };
@@ -177,8 +177,32 @@ function bubble(m, prev) {
   else if (m.id && (mine || S.me.owner)) el.querySelector('.cm-bub').addEventListener('contextmenu', (e) => { e.preventDefault(); removeMsg(m, el); });
   return el;
 }
-function addBubble(m) {
-  const box = D.$('cm-msgs'); const st = room(S.cur);
+// In Horizon a message flies from the typing box to its place, the ones above make room, and one from someone else rises in.
+const lively = () => document.documentElement.hasAttribute('data-velvet') && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SOFT = 'cubic-bezier(.22, 1.12, .36, 1)';
+function fly(m, el, from) {
+  const bub = el.querySelector('.cm-bub'); const to = bub.getBoundingClientRect(); if (!to.width || to.height > innerHeight * 0.45) return false;
+  const g = document.createElement('div'); g.className = 'cm-fly cm-msg mine'; g.setAttribute('aria-hidden', 'true');
+  Object.assign(g.style, { left: `${to.left}px`, top: `${to.top}px`, width: `${to.width}px` });
+  const inner = document.createElement('div'); const copy = bub.cloneNode(true); inner.append(copy); g.append(inner); document.body.append(g);
+  const look = getComputedStyle(copy); const t = { duration: 400, fill: 'both' };
+  m.fly = { el }; el.style.visibility = 'hidden';
+  copy.animate([{ backgroundColor: 'transparent', color: from.ink }, { backgroundColor: look.backgroundColor, color: look.color, offset: 0.45 }, { backgroundColor: look.backgroundColor, color: look.color }], t);
+  copy.querySelector('.cm-at')?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.6 }, {}], t);
+  g.animate([{ transform: `translateX(${from.x - to.left - 13}px)` }, { transform: 'none' }], { ...t, easing: 'cubic-bezier(.3, .1, .2, 1)' });
+  const up = inner.animate([{ transform: `translateY(${from.y - to.top - 8}px)` }, { transform: 'none' }], { ...t, easing: SOFT });
+  const land = () => { g.remove(); if (!m.fly) return; m.fly.el.style.visibility = ''; m.fly = null; window.lairHaptic?.('tap'); };
+  up.onfinish = land; up.oncancel = land; return true;
+}
+// the message as the helper keeps it takes the place of the one on its way, without a jump
+function swap(p, m) {
+  if (!p?.el?.isConnected || S.cur !== m.room) return false;
+  const el = bubble(m, null); el.classList.toggle('joined', p.el.classList.contains('joined')); if (p.fly) { el.style.visibility = 'hidden'; p.fly.el = el; }
+  p.el.replaceWith(el); m.el = el; return true;
+}
+function addBubble(m, from) {
+  const box = D.$('cm-msgs'); const st = room(S.cur); const live = lively();
+  const olds = live ? [...box.children].slice(-16).map((x) => [x, x.getBoundingClientRect().top]) : [];
   box.querySelector('.cm-first')?.remove();
   const near = box.scrollHeight - box.scrollTop - box.clientHeight < 160;
   const before = st.msgs[st.msgs.indexOf(m) - 1];
@@ -186,6 +210,10 @@ function addBubble(m) {
   box.querySelectorAll('.cm-msg.pending').forEach(p => { if (!st.msgs.some(x => x.pending && x.el === p)) p.remove(); });
   const el = bubble(m, before && dayOf(before.at) === dayOf(m.at) ? before : null); m.el = el; box.appendChild(el);
   if (near || m.who === S.me.id) box.scrollTop = box.scrollHeight;
+  if (!live) return;
+  for (const [x, y] of olds) { const d = x.isConnected ? y - x.getBoundingClientRect().top : 0; if (Math.abs(d) > 1 && Math.abs(d) < 600) x.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 400, easing: SOFT }); }
+  if ((from && fly(m, el, from)) || !(near || m.who === S.me.id)) return;
+  el.style.transformOrigin = m.who === S.me.id ? '100% 100%' : '0 100%'; el.animate([{ opacity: 0, transform: 'translateY(14px) scale(.94)' }, { opacity: 1, offset: 0.5 }, { transform: 'none' }], { duration: 400, easing: SOFT });
 }
 async function picture(id, blob) {
   if (blob) return URL.createObjectURL(blob);
@@ -202,11 +230,12 @@ function removeMsg(m, el) {
 // ---------------- sending ----------------
 function send() {
   const ta = D.$('cm-text'); const text = ta.value.trim(); if (!text || !S.cur) return;
-  ta.value = ''; ta.style.height = 'auto'; window.lairDraft?.set(`chat:${S.cur}`, ''); post(S.cur, text);
+  const r = ta.getBoundingClientRect(); const cs = getComputedStyle(ta); const from = { x: r.left + parseFloat(cs.paddingLeft), y: r.top + parseFloat(cs.paddingTop), ink: cs.color };
+  ta.value = ''; ta.style.height = 'auto'; window.lairDraft?.set(`chat:${S.cur}`, ''); post(S.cur, text, null, from);
 }
-async function post(r, text, file) {
+async function post(r, text, file, from) {
   const st = room(r); const m = { room: r, who: S.me.id, name: S.me.name, at: Date.now(), text, pending: true, ...(file ? { photo: 'new', blob: file, file } : {}) };
-  st.msgs.push(m); if (S.cur === r) addBubble(m);
+  st.msgs.push(m); if (S.cur === r) addBubble(m, from);
   try {
     let photo;
     if (file) { const up = await D.authFetch(`${D.EDGE}/chat/photo?room=${encodeURIComponent(r)}`, { method: 'POST', headers: { 'Content-Type': file.type }, body: file }); const j = await up.json().catch(() => ({})); if (!up.ok) throw new Error(j.error || 'The picture could not be sent.'); photo = j.id; pics.set(photo, URL.createObjectURL(file)); }
@@ -214,11 +243,11 @@ async function post(r, text, file) {
     const i = st.msgs.indexOf(m); if (i >= 0) st.msgs.splice(i, 1);
     if (!st.msgs.some(x => x.id === msg.id)) st.msgs.push(msg);
     S.top = Math.max(S.top, msg.id); S.last[r] = msg; S.quietSince = Date.now();
-    if (S.cur === r) { m.el?.remove(); if (!D.$('cm-msgs').querySelector(`[data-id="${msg.id}"]`)) addBubble(msg); }
+    if (S.cur === r && !swap(m, msg)) { m.el?.remove(); if (!D.$('cm-msgs').querySelector(`[data-id="${msg.id}"]`)) addBubble(msg); }
     paintList(); loop();
   } catch (e) {
     m.pending = false; m.failed = true;
-    if (S.cur === r && m.el) { const fresh = bubble(m, null); m.el.replaceWith(fresh); m.el = fresh; }
+    if (S.cur === r && m.el) { const fresh = bubble(m, null); if (m.fly) { fresh.style.visibility = 'hidden'; m.fly.el = fresh; } m.el.replaceWith(fresh); m.el = fresh; }
     D.showToast(e.offline || e instanceof TypeError ? 'No internet connection. The message was not sent.' : e.message, 'error');
   }
 }
@@ -272,8 +301,8 @@ async function onClick(e) {
   if (what === 'leave') voice.leave();
   if (what === 'mute') voice.mute();
   if (what === 'share') voice.share();
-  if (what === 'pttmode') voice.setPtt(b.checked);
-  if (what === 'gate') voice.setGate(b.checked);
+  if (what === 'pttmode') setTimeout(() => voice.setPtt(b.checked), lively() ? 300 : 0); // the panel is drawn afresh: once the knob has arrived
+  if (what === 'gate') setTimeout(() => voice.setGate(b.checked), lively() ? 300 : 0);
   if (what === 'yt') { voice.ytAsk = !voice.ytAsk; paintVoice(); if (voice.ytAsk) D.$('cm-yt-link')?.focus(); }
   if (what === 'ytopen') voice.ytOpen();
   if (what === 'ytadd') { const val = D.$('cm-yt-link')?.value; if (ytLink(val)) voice.ytAdd(val); else voice.ytFind(val); }
@@ -302,7 +331,7 @@ function paintVoice() {
     ${inIt && voice.ytAsk ? `<form class="cm-v-ytf"><input id="cm-yt-link" type="text" autocomplete="off" enterkeyhint="search" placeholder="Search YouTube, or paste a link" aria-label="Search YouTube, or paste a link" value="${esc(voice.ytWords || '')}"><button class="btn btn-primary" type="submit">Search or play</button>${voice.yt ? '<button class="btn" type="button" data-cm="ytadd">Add to queue</button>' : ''}</form>` : ''}
     ${inIt && voice.ytAsk && (voice.ytBusy || voice.ytHits || voice.ytErr) ? `<div class="cm-v-hits" aria-live="polite">${voice.ytBusy ? '<p class="soft cm-v-hn">Searching YouTube…</p>' : voice.ytErr ? `<p class="soft cm-v-hn">${esc(voice.ytErr)}</p>` : !voice.ytHits.length ? '<p class="soft cm-v-hn">Nothing found for that.</p>' : `<div class="cm-v-hh"><span class="soft">From YouTube</span><button type="button" class="cm-v-qx" data-cm="hitshut" aria-label="Close the results" title="Close the results">${D.icon('x')}</button></div>` + voice.ytHits.map(h => `<div class="cm-v-hit"><span class="cm-v-hp"><img src="https://i.ytimg.com/vi/${esc(h.id)}/mqdefault.jpg" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">${h.secs ? `<span class="cm-v-hd">${ytClock(h.secs)}</span>` : ''}</span><span class="cm-v-ht"><b>${esc(h.title)}</b><span class="soft">${esc(h.by)}</span></span><span class="cm-v-hb"><button type="button" class="btn btn-primary" data-cm="hitplay" data-q="${esc(h.id)}">Play</button>${voice.yt ? `<button type="button" class="btn" data-cm="hitq" data-q="${esc(h.id)}">Queue</button>` : ''}${D.canWatch?.() && D.saveLink ? `<button type="button" class="btn" data-cm="hitsave" data-q="${esc(h.id)}">Save</button>` : ''}</span></div>`).join('')}</div>` : ''}
     ${inIt && voice.yt && (voice.ytP || voice.ytWho.size) ? `<div class="cm-v-watch"><div class="cm-v-w">${D.icon('play')}<span class="cm-v-wt">YouTube in the Lounge: <b>${esc(voice.yt.title || 'a video')}</b></span>${voice.ytP ? '<span class="soft cm-v-wy">On your screen</span>' : '<button class="btn cm-v-wj" data-cm="ytopen">Open</button>'}</div>${voice.ytQ.length ? `<div class="cm-v-q"><div class="cm-v-qh"><span class="soft">Up next · ${voice.ytQ.length}</span><button class="btn cm-v-wj" data-cm="ytnext">Play next now</button></div>${voice.ytQ.map((q, i) => `<div class="cm-v-qi"><span class="cm-v-qn">${i + 1}.</span><span class="cm-v-qt">${esc(q.title || `youtu.be/${q.id}`)}</span><span class="soft cm-v-qb">${esc(q.by)}</span><button type="button" class="cm-v-qx" data-cm="ytdrop" data-q="${esc(q.id)}" aria-label="Take out of the queue" title="Take out of the queue">${D.icon('x')}</button></div>`).join('')}</div>` : ''}</div>` : ''}
-    ${others.length && voice.canVol() ? `<div class="cm-v-vols"><span class="soft">How loud each person is for you</span>${others.map(p => { const n = voice.vol(p.name); return `<label class="cm-v-vol"><span class="cm-v-vn">${esc(p.name)}</span><input type="range" min="0" max="100" step="5" value="${n}" data-vol="${esc(p.peer)}" aria-label="How loud ${esc(p.name)} is"><span class="cm-v-vp">${n}%</span></label>`; }).join('')}</div>` : ''}
+    ${others.length && voice.canVol() ? `<div class="cm-v-vols"><span class="soft">How loud each person is for you</span>${others.map(p => { const n = voice.vol(p.name); return `<label class="cm-v-vol"><span class="cm-v-vn">${esc(p.name)}</span><input type="range" min="0" max="100" step="5" value="${n}" style="--p:${n}%" data-vol="${esc(p.peer)}" aria-label="How loud ${esc(p.name)} is"><span class="cm-v-vp">${n}%</span></label>`; }).join('')}</div>` : ''}
     <label class="cm-v-mode"><input type="checkbox" data-cm="pttmode"${voice.ptt ? ' checked' : ''}> <span><b>Walkie-talkie</b> <span class="soft">hold a button to talk, let go to stop</span></span></label>
     <label class="cm-v-mode cm-v-gate"><input type="checkbox" data-cm="gate"${voice.gate ? ' checked' : ''}> <span><b>Cut background noise</b> <span class="soft">your microphone opens only while you speak</span></span></label>
     ${inIt ? `<p class="soft cm-v-note">${esc(voice.note || (voice.scr ? 'You are sharing your screen with everyone in the Lounge. Tap the screen button to stop.' : voice.ptt ? 'Hold to talk here or on the Lounge strip. Keep The Lair open on screen: a locked phone usually cuts the sound.' : voice.muted ? 'You are in, with your microphone off. Tap the microphone to talk.' : 'You are in. Keep The Lair open on screen: a locked phone usually cuts the sound.'))}</p>` : ''}`;
