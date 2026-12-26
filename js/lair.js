@@ -109,7 +109,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.shiftKey && i === 0) { e.preventDefault(); list[list.length - 1].focus(); }
 });
 // Esc also closes the What's new note and ends Select in the Gallery (neither listened for it)
-document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || topModal()) return; const x = document.querySelector('.nw .nw-x'); if (x) { x.click(); return; } if (!$('select-bar').hidden) setSelecting(false); }, true); // capture: asked before a window closes on the same press, so one Esc never does both
+document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || topModal()) return; const x = document.querySelector('.nw .nw-x'); if (x) { x.click(); return; } if (!$('select-bar').hidden) setSelecting(false); if (!$('drive-bar').hidden) drivePick(false); }, true); // capture: asked before a window closes on the same press, so one Esc never does both
 
 function showConfirm(title, msg, okText = 'Confirm') {
   return new Promise((resolve) => {
@@ -460,7 +460,11 @@ async function checkWho() {
   if (Array.isArray(d.labs)) { labs = d.labs.map(String); store.set(LABS_KEY, labs); }
   const next = d.role === 'person' && d.person ? { role: 'person', username: d.person.username, name: d.person.name, areas: d.person.areas || [], folders: d.person.folders || [], extras: d.person.extras || [], ...(d.person.letter ? { letter: String(d.person.letter) } : {}) } : { role: 'owner' };
   const changed = JSON.stringify(next) !== JSON.stringify(who);
-  who = next; store.set(WHO_KEY, who); applyWho(); showLetter();
+  const wasHome = vaultHome(); who = next; store.set(WHO_KEY, who); applyWho(); showLetter();
+  if (vaultHome() !== wasHome) { // the page took them for somebody else until now: the Vault starts again in their own folder
+    driveKept.clear(); drivePlaces = null; driveShown = null; store.del('lair.drivePath'); drivePath = '';
+    if (current === 'vault') loadDrive();
+  }
   if (changed && booted) location.reload(); // what they may see changed: start again with the right parts
   return true;
 }
@@ -549,6 +553,8 @@ function openView(target, opt = {}) {
   current = target;
   document.body.dataset.view = target;
   if (FRAMED) SHELL?.viewed(window, target);
+  if (target !== 'vault' && drivePicking) drivePick(false);
+  if (target === 'vault' && from !== target && driveAt) driveStale();
   if (target !== 'home' && cw) $('cw-video').pause(); // the Home tile's video stops when Home is left
   if (target !== 'home') window.dispatchEvent(new Event('lair-view')); // ends Edit Home
   document.querySelectorAll('.tab[data-target]').forEach(t => { const on = t.dataset.target === target || (t.dataset.also || '').split(' ').includes(target); t.classList.toggle('active', on); if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
@@ -642,7 +648,7 @@ function placeBack(v) {
     if (Date.now() - t0 < 1500) setTimeout(go, 80);
   })();
 }
-document.querySelectorAll('.tab[data-target]').forEach(t => t.addEventListener('click', () => openView(t.dataset.target, { bar: true })));
+document.querySelectorAll('.tab[data-target]').forEach(t => t.addEventListener('click', () => { if (t.dataset.target === 'vault' && current === 'vault' && driveShown && !winMode() && !wm?.split() && drivePath !== vaultHome()) loadDrive(vaultHome()); openView(t.dataset.target, { bar: true }); })); // pressed again inside a folder: the Vault's front page
 // Settings and Phone backup are pages of their own; in Classic on a computer they open in a window too
 document.addEventListener('click', (e) => {
   const a = e.target.closest?.('a[href="/admin"], a[href="/backup"]'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey || !winMode()) return;
@@ -782,7 +788,7 @@ function goBack() {
   const b = document.body;
   if (b.classList.contains('signed-out')) return false;
   if (b.classList.contains('filming') && !topModal()) { filmcamReady?.then((m) => m.back()).catch(() => {}); return true; }
-  if (topModal() || /\b(theatre|standby-on|tv-on|h-editing|ms-on)\b/.test(b.className) || document.querySelector('.nw .nw-x, .vpk') || !$('select-bar').hidden) {
+  if (topModal() || /\b(theatre|standby-on|tv-on|h-editing|ms-on)\b/.test(b.className) || document.querySelector('.nw .nw-x, .vpk') || !$('select-bar').hidden || !$('drive-bar').hidden) {
     (document.activeElement || b).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); return true;
   }
   const view = document.querySelector('.view.active');
@@ -823,7 +829,7 @@ if (TOUCHY) {
     home: () => [{ label: 'Search everything', icon: 'search', run: () => openSearch() }, { label: 'StandBy clock', icon: 'moon', run: openStandby }, { label: 'Lock The Lair', icon: 'lock', run: () => $('btn-signout').click() }],
     photos: () => [{ label: 'Library', icon: 'photos', run: () => toSeg('all') }, ...(isPerson() ? [] : [{ label: 'Favourites', icon: 'heart', run: () => toSeg('favs') }]), { label: 'Folders', icon: 'folder', run: () => toSeg('folders') }, ...(isPerson() ? [] : [{ label: 'Homepage photos', icon: 'star', run: () => toSeg('site') }])],
     videos: () => [{ label: 'Downloads', icon: 'down', run: () => toCat('mine') }, { label: 'Youtubed', icon: 'link', run: () => toCat('links') }, { label: 'Explore', icon: 'globe', run: () => toCat('explore') }],
-    vault: () => [...(isPerson() ? [] : [{ label: 'Shared links', icon: 'link', run: () => { openView('vault'); sharesSheet(); } }]), { label: 'Search everything', icon: 'search', run: () => openSearch() }],
+    vault: () => [...(isPerson() ? [] : [{ label: 'Shared links', icon: 'link', run: () => { openView('vault'); sharesSheet(); } }, { label: 'Recently deleted', icon: 'undo', run: () => { openView('vault'); vaultMore((m) => m.bin()); } }]), { label: 'Search everything', icon: 'search', run: () => openSearch() }],
   };
   document.querySelectorAll('.tab[data-target]').forEach((t) => { const mk = SHORT[t.dataset.target]; if (mk) holdFor(t, () => actionSheet(t.textContent.trim(), mk())); });
 }
@@ -1077,8 +1083,8 @@ function renderUsage(u) {
   paintRing(u, pct);
   window.dispatchEvent(new Event('lair-usage'));
   if (!isPerson()) {
-    $('tile-vault-big').textContent = fmtBytes(u.used);
-    $('tile-vault-label').textContent = `Vault · of ${fmtBytes(u.quota)}`;
+    $('tile-vault-big').textContent = 'Vault';
+    $('tile-vault-label').textContent = `Your files · ${fmtBytes(u.used)}`;
   }
   $('drive-usage-text').textContent = `${fmtBytes(u.used)} of ${fmtBytes(u.quota)}${u.counting ? ' (counting…)' : ''}`;
 }
@@ -1140,10 +1146,33 @@ let driveItems = [];
 let driveSort = store.get('lair.driveSort') || 'name';
 let driveLayout = store.get('lair.driveLayout') || 'list';
 let driveQuery = '';
+let driveShown = null; let driveAt = 0; // the folder on the screen, and when the PC was last asked about it
 let driveReadOnly = false; // a person looking in one of the owner's areas
 let driveCan = 'edit'; // what a person may do here: look, add (new things only) or edit (Settings › People)
 const CAN_WORD = { look: 'Look only', add: 'Can add', edit: 'Can change' };
 const myFolder = () => (isPerson() ? `People/${who.username}` : '');
+// The Vault opens on the owner's own files (a person: on their own folder). The PC's other folders are the row of places above them.
+const vaultHome = () => myFolder() || 'Files';
+const PLACE_NAMES = { Movies: 'Videos', Backups: 'Phone backups' };
+const PLACE_ICONS = { Photos: 'photos', Movies: 'film', Music: 'music', Backups: 'phone', People: 'face', Files: 'folder' };
+// where a path is, in the words of the page: [{ name, path }], nothing for the Vault's own front page
+function driveTrail(path) {
+  const home = vaultHome(); const parts = path ? path.split('/') : [];
+  if (path === home) return [];
+  const own = path.startsWith(`${home}/`); const skip = own ? home.split('/').length : 0;
+  return parts.slice(skip).map((name, i) => ({ name: !own && !i ? PLACE_NAMES[name] || name : name, path: parts.slice(0, skip + i + 1).join('/') }));
+}
+// the short form of a folder (lair-server vault.js) made into the items the page works with; an older PC sends them whole
+function driveUnpack(d) {
+  if (d.v !== 2) return d.items;
+  return d.items.map((i) => {
+    const path = `${d.path}/${i.n}`; if (i.d) return { name: i.n, path, type: 'folder', modified: i.m, count: i.c, look: i.look };
+    const q = `p=${encodeURIComponent(path)}&v=${i.m}&t=${i.t ? `f1.${d.exp}.${i.t}` : ''}`;
+    const it = { name: i.n, path, type: 'file', modified: i.m, size: i.s, kind: i.k, url: `/api/drive/file?${q}`, download: `/api/drive/file?${q}&dl=1` };
+    if (i.p) { it.thumb = `/api/drive/preview?${q}&size=thumb`; it.preview = `/api/drive/preview?${q}&size=preview`; }
+    return it;
+  });
+}
 const KIND_ICON = { image: 'image', video: 'film', audio: 'music', pdf: 'doc', text: 'doc', other: 'box' };
 
 // Words inside documents (25 Dec 2026): the PC reads PDFs, Word, PowerPoint, Excel and text files. A moment after the
@@ -1156,11 +1185,12 @@ function wordsLook() {
   if (driveWords && driveWords.q !== q) driveWords = null;
   if (q.length < 3) return;
   wordsTimer = setTimeout(async () => {
-    const me = ++wordsSeq; let d;
-    try { d = await api(`/api/words?q=${encodeURIComponent(q)}${at ? `&in=${encodeURIComponent(at)}` : ''}&limit=30`); } catch { return; }
-    if (me !== wordsSeq || q !== driveQuery || at !== drivePath) return;
-    driveWords = { q, items: d.items || [], pending: d.pending || 0 };
-    renderDrive();
+    const me = ++wordsSeq; const front = at === vaultHome(); const got = { q, items: [], names: [], pending: 0 };
+    const show = () => { if (me !== wordsSeq || q !== driveQuery || at !== drivePath) return; driveWords = got; renderDrive(); };
+    // names in the other folders: from the front page anywhere in the Vault, else in the folders inside this one
+    api(`/api/search?q=${encodeURIComponent(q)}&limit=${front ? 40 : 80}`).then((d) => { got.names = (d.items || []).filter((i) => i.path && i.path.split('/').slice(0, -1).join('/') !== at && i.path.includes('/') && (front || i.path.startsWith(`${at}/`))).slice(0, 25); if (got.names.length) show(); }, () => {});
+    let d; try { d = await api(`/api/words?q=${encodeURIComponent(q)}${at && !front ? `&in=${encodeURIComponent(at)}` : ''}&limit=30`); } catch { return; }
+    got.items = d.items || []; got.pending = d.pending || 0; show();
   }, 380);
 }
 const markWords = (text, q) => {
@@ -1170,23 +1200,23 @@ const markWords = (text, q) => {
 };
 function wordsBlock(list) {
   let box = $('drive-words');
-  const found = driveWords && driveWords.q === driveQuery ? driveWords.items : [];
-  if (!found.length) { box?.remove(); return 0; }
+  const now = driveWords && driveWords.q === driveQuery ? driveWords : null;
+  const found = now?.items || []; const names = now?.names || [];
+  if (!found.length && !names.length) { box?.remove(); return 0; }
   if (!box) { box = document.createElement('div'); box.id = 'drive-words'; box.className = 'drive list dw'; list.after(box); }
-  const mine = myFolder();
-  box.innerHTML = '<p class="dw-h">Inside documents</p>';
-  for (const it of found) {
-    let parts = it.path.split('/').slice(0, -1);
-    if (mine && (parts.join('/') === mine || parts.join('/').startsWith(`${mine}/`))) parts = ['My folder', ...parts.slice(2)];
-    const meta = [parts.join(' › '), it.page ? `page ${it.page}${it.pages ? ` of ${it.pages}` : ''}` : ''].filter(Boolean).join(' · ');
+  box.innerHTML = '';
+  const add = (it, meta, more = '') => {
     const el = document.createElement('div'); el.className = 'item dw-row';
-    el.innerHTML = `<button class="item-main" title="${esc(it.name)}"><span class="thumb k-${esc(it.kind || 'other')}">${icon(KIND_ICON[it.kind] || 'doc')}</span><span class="item-text"><span class="item-name">${esc(it.name)}</span><span class="item-meta">${esc(meta)}</span><span class="item-snip">${markWords(it.snippet, driveWords.q)}</span></span></button><button class="item-more" aria-label="Show ${esc(it.name)} in its folder" title="Show in its folder">${icon('folder')}</button>`;
-    el.querySelector('.item-main').addEventListener('click', () => (it.page && /\.pdf$/i.test(it.name) ? window.open(`${TUNNEL_URL}${it.url}#page=${it.page}`, '_blank', 'noopener') : openItem(it)));
+    el.innerHTML = `<button class="item-main" title="${esc(it.name)}">${it.type === 'folder' ? folderArt(it) : it.thumb ? `<span class="thumb"><img src="${esc(picUrl(it.thumb))}" alt="" loading="lazy" decoding="async"></span>` : `<span class="thumb k-${esc(it.kind || 'other')}">${icon(KIND_ICON[it.kind] || 'doc')}</span>`}<span class="item-text"><span class="item-name">${esc(it.name)}</span><span class="item-meta">${esc(meta)}</span>${more}</span></button><button class="item-more" aria-label="Show ${esc(it.name)} in its folder" title="Show in its folder">${icon('folder')}</button>`;
+    el.querySelector('.item-main').addEventListener('click', () => (it.page && /\.pdf$/i.test(it.name) ? window.open(`${TUNNEL_URL}${it.url}#page=${it.page}`, '_blank', 'noopener') : it.preview || it.kind === 'video' ? (it.kind === 'video' && it.path.startsWith('Movies/') ? playVideo(it) : openLightbox(it, names.includes(it) ? names : [it])) : openItem(it)));
     el.querySelector('.item-more').addEventListener('click', () => loadDrive(it.path.split('/').slice(0, -1).join('/')));
     box.appendChild(el);
-  }
-  if (driveWords.pending) box.insertAdjacentHTML('beforeend', `<p class="dw-note">The PC is still reading ${driveWords.pending} ${driveWords.pending === 1 ? 'document' : 'documents'}, so more may turn up.</p>`);
-  return found.length;
+  };
+  const where = (it) => driveTrail(it.path.split('/').slice(0, -1).join('/')).map((c) => c.name).join(' › ') || (isPerson() ? 'My folder' : 'Vault');
+  if (names.length) { box.insertAdjacentHTML('beforeend', '<p class="dw-h">In other folders</p>'); for (const it of names) add(it, where(it)); }
+  if (found.length) { box.insertAdjacentHTML('beforeend', '<p class="dw-h">Inside documents</p>'); for (const it of found) add(it, [where(it), it.page ? `page ${it.page}${it.pages ? ` of ${it.pages}` : ''}` : ''].filter(Boolean).join(' · '), `<span class="item-snip">${markWords(it.snippet, driveWords.q)}</span>`); }
+  if (now.pending) box.insertAdjacentHTML('beforeend', `<p class="dw-note">The PC is still reading ${now.pending} ${now.pending === 1 ? 'document' : 'documents'}, so more may turn up.</p>`);
+  return found.length + names.length;
 }
 
 function initDrive() {
@@ -1194,18 +1224,18 @@ function initDrive() {
   $('drive-sort').addEventListener('change', (e) => { driveSort = e.target.value; store.set('lair.driveSort', driveSort); renderDrive(); });
   $('drive-search').addEventListener('input', (e) => { driveQuery = e.target.value.trim().toLowerCase(); wordsLook(); renderDrive(); });
   $('drive-view-toggle').addEventListener('click', () => { driveLayout = driveLayout === 'list' ? 'grid' : 'list'; store.set('lair.driveLayout', driveLayout); renderDrive(); });
-  $('drive-back').addEventListener('click', () => loadDrive(drivePath === myFolder() ? '' : drivePath.split('/').slice(0, -1).join('/')));
+  $('drive-back').addEventListener('click', () => loadDrive(driveUp()));
+  $('drive-crumbs').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (b) loadDrive(b.dataset.p); });
+  $('drive-select').addEventListener('click', () => drivePick(!drivePicking));
+  $('drive-places').addEventListener('click', (e) => { const b = e.target.closest('[data-p], [data-do]'); if (!b) return; if (b.dataset.p) return loadDrive(b.dataset.p); if (b.dataset.do === 'links') sharesSheet(); else vaultMore((m) => m.bin()); });
+  $('dsel-all').addEventListener('click', () => { const all = sortedItems(); const every = all.length && all.every((i) => drivePicked.has(i.path)); drivePicked.clear(); if (!every) all.forEach((i) => drivePicked.add(i.path)); drivePaintPick(); });
+  $('dsel-move').addEventListener('click', () => { const l = drivePickItems(); if (l.length) vaultMore((m) => m.move(l)); });
+  $('dsel-del').addEventListener('click', () => { const l = drivePickItems(); if (l.length) vaultMore((m) => m.remove(l)); });
+  $('dsel-end').addEventListener('click', () => drivePick(false));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && current === 'vault') driveStale(); }); // links to pictures run out after a day or two
   $('drive-add').addEventListener('click', () => {
-    if (!drivePath && isPerson()) return loadDrive(myFolder());
-    if (!drivePath) {
-      return actionSheet('Add to the Vault', [
-        { label: 'Take a photo or video', icon: 'camera', run: () => $('drive-camera-input').click() },
-        { label: 'Open Files to upload', icon: 'folder', run: () => loadDrive('Files') },
-        { label: 'Open Photos to upload', icon: 'image', run: () => loadDrive('Photos') },
-      ]);
-    }
-    const here = { type: 'folder', path: drivePath, name: drivePath.split('/').pop() };
-    actionSheet(`Add to ${here.name}`, [
+    const trail = driveTrail(drivePath); const here = { type: 'folder', path: drivePath, name: trail.length ? trail[trail.length - 1].name : isPerson() ? 'My folder' : 'Files' };
+    actionSheet(`Add to ${trail.length ? here.name : 'the Vault'}`, [
       { label: 'Upload files', icon: 'upload', run: () => $('drive-file-input').click() },
       ...(canPickFolder ? [{ label: 'Upload a whole folder', icon: 'folder', run: () => $('drive-folder-input').click() }] : []),
       { label: 'Take a photo or video', icon: 'camera', run: () => $('drive-camera-input').click() },
@@ -1247,84 +1277,159 @@ async function newFolder() {
 }
 
 let driveAsk = 0; // only the newest folder asked for is shown, however late an earlier one answers
+const driveKept = new Map(); // folders seen this visit: shown at once when opened again, while the PC is asked what changed
+let drivePlaces = null; let drivePlacesAt = 0;
+const driveSig = (l) => l.map((i) => `${i.name}|${i.modified}|${i.size ?? i.count ?? ''}|${i.look?.c || ''}${i.look?.i || ''}`).join('\n');
+async function placesList(fresh) {
+  if (!drivePlaces || fresh || Date.now() - drivePlacesAt > 5 * 60_000) { const d = await api('/api/drive/list?path='); drivePlaces = d.items; drivePlacesAt = Date.now(); renderUsage(d.usage); }
+  return drivePlaces.map((i) => (i.path === vaultHome() ? { ...i, name: isPerson() ? 'My folder' : 'Files' } : { ...i, name: PLACE_NAMES[i.path] || i.name }));
+}
+const driveUp = () => (drivePlaces?.some((i) => i.path === drivePath) || !drivePath.includes('/') ? vaultHome() : drivePath.split('/').slice(0, -1).join('/'));
+const driveStale = () => { if (driveAt && Date.now() - driveAt > 5 * 60_000 && !drivePicking) loadDrive(); };
+let driveSoonT = 0; const driveSoon = () => { clearTimeout(driveSoonT); driveSoonT = setTimeout(() => { if (current === 'vault') loadDrive(); else driveAt = driveAt && 1; }, 600); }; // after an upload: once for a whole batch
+function driveTake(rec) {
+  driveItems = rec.items; driveCan = rec.can; driveReadOnly = driveCan === 'look'; driveShown = drivePath;
+}
 async function loadDrive(path = drivePath) {
-  const list = $('drive-list'); const me = ++driveAsk;
-  if (path !== drivePath) { driveQuery = ''; $('drive-search').value = ''; driveWords = null; wordsSeq++; clearTimeout(wordsTimer); }
-  if (!driveItems.length) list.innerHTML = shape(driveLayout === 'grid' ? 'grid' : 'rows');
+  path ||= vaultHome();
+  const list = $('drive-list'); const me = ++driveAsk; let slow = 0;
+  if (path !== driveShown) { // another folder: its name is there with the tap, and its things from last time if it was open before
+    if (drivePicking) drivePick(false);
+    driveQuery = ''; $('drive-search').value = ''; driveWords = null; wordsSeq++; clearTimeout(wordsTimer);
+    drivePath = path; driveDrawn = 0;
+    const kept = driveKept.get(path);
+    if (kept) { driveTake(kept); renderDrive(); if (current === 'vault') window.scrollTo(0, 0); }
+    else {
+      driveShown = null; driveItems = []; driveReadOnly = isPerson(); driveHead(); $('drive-count').textContent = ''; $('drive-words')?.remove(); list.classList.add('going');
+      slow = setTimeout(() => { if (me !== driveAsk) return; list.className = `drive ${driveLayout === 'grid' ? 'grid' : 'list'}`; list.innerHTML = shape(driveLayout === 'grid' ? 'grid' : 'rows'); }, list.children.length ? 260 : 0);
+    }
+  }
   try {
-    const data = await api(`/api/drive/list?path=${encodeURIComponent(path)}`);
+    const data = await api(`/api/drive/list?v=2&path=${encodeURIComponent(path)}`);
     if (me !== driveAsk) return;
-    drivePath = data.path; store.set('lair.drivePath', drivePath);
-    driveItems = data.items;
-    driveCan = !isPerson() || !drivePath ? 'edit' : data.can || (data.readOnly === false ? 'edit' : 'look');
-    driveReadOnly = driveCan === 'look';
-    renderUsage(data.usage);
-    renderDrive();
+    const first = driveShown !== path; const was = first ? '' : driveSig(driveItems) + driveCan;
+    drivePath = path; store.set('lair.drivePath', path === vaultHome() ? '' : path); driveAt = Date.now();
+    const rec = { items: driveUnpack(data), can: !isPerson() ? 'edit' : data.can || (data.readOnly === false ? 'edit' : 'look') };
+    driveKept.delete(path); driveKept.set(path, rec); if (driveKept.size > 40) driveKept.delete(driveKept.keys().next().value);
+    driveTake(rec); renderUsage(data.usage);
+    if (first || !list.querySelector('.item') || was !== driveSig(rec.items) + rec.can) renderDrive(); // nothing new: nothing moves
+    if (path === vaultHome()) placesList().then(() => { if (me === driveAsk) drivePaintPlaces(); }, () => {});
+    else if (!drivePlaces && isPerson()) placesList().then(() => {}, () => {});
   } catch (e) {
     if (me !== driveAsk) return;
-    if (e.status === 404 && path) { drivePath = ''; return loadDrive(''); }
-    driveItems = [];
-    list.className = 'drive list';
+    if ((e.status === 404 || e.status === 403) && path !== vaultHome()) { driveKept.delete(path); showToast('That folder is not there any more.'); return loadDrive(vaultHome()); }
+    if (!e.offline && driveShown === path && driveItems.length) { showToast(e.message, 'error'); return; } // the list stays
+    driveItems = []; driveShown = null; driveKept.clear(); if (drivePicking) drivePick(false);
+    list.className = 'drive list'; $('drive-words')?.remove(); $('drive-count').textContent = ''; $('drive-select').hidden = true;
     $('drive-add').disabled = !!e.offline;
-    if (e.offline) { $('drive-title').textContent = 'Vault'; $('drive-crumbs').textContent = ''; $('drive-back').hidden = true; $('drive-usage-text').textContent = 'PC asleep'; }
+    if (e.offline) { $('drive-usage-text').textContent = 'PC asleep'; $('drive-places').hidden = true; }
     list.innerHTML = e.offline
       ? `<div class="offline"><span class="tile-icon violet">${icon('moon')}</span><strong>Your PC is asleep</strong><p>Your files live on it, so they come back when it's on. Settings still work.</p><button class="btn" id="btn-retry-vault">Try again</button></div>`
-      : `<p class="empty">${esc(e.message)}</p>`;
-    $('btn-retry-vault')?.addEventListener('click', () => loadDrive(path));
-  }
+      : `<div class="offline"><p>${esc(e.message)}</p><button class="btn" id="btn-retry-vault">Try again</button></div>`;
+    $('btn-retry-vault').addEventListener('click', () => loadDrive(path));
+  } finally { clearTimeout(slow); if (me === driveAsk) list.classList.remove('going'); }
 }
 
+const driveOrder = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+let driveSorted = { of: null, by: '', list: [] }; // sorted once per list, not on every letter typed
 function sortedItems() {
-  let items = [...driveItems];
-  if (driveQuery) items = items.filter(i => i.name.toLowerCase().includes(driveQuery));
-  if (!drivePath) return items; // top level stays Files, Photos, Movies
-  const cmp = { name: (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }), new: (a, b) => b.modified - a.modified, size: (a, b) => (b.size || 0) - (a.size || 0) }[driveSort];
-  return items.sort((a, b) => (a.type === b.type ? cmp(a, b) : a.type === 'folder' ? -1 : 1));
+  if (driveSorted.of !== driveItems || driveSorted.by !== driveSort) {
+    const cmp = { name: (a, b) => driveOrder.compare(a.name, b.name), new: (a, b) => b.modified - a.modified, size: (a, b) => (b.size || 0) - (a.size || 0) || driveOrder.compare(a.name, b.name) }[driveSort] || (() => 0);
+    driveSorted = { of: driveItems, by: driveSort, list: [...driveItems].sort((a, b) => (a.type === b.type ? cmp(a, b) : a.type === 'folder' ? -1 : 1)) };
+  }
+  return driveQuery ? driveSorted.list.filter((i) => i.name.toLowerCase().includes(driveQuery)) : driveSorted.list;
 }
 
+// The top of the page: name, the way back (each folder in it can be tapped), and on the front page the storage and the places
+function driveHead() {
+  const trail = driveTrail(drivePath); const front = !trail.length;
+  $('view-vault').classList.toggle('front', front);
+  $('drive-title').textContent = front ? 'Vault' : trail[trail.length - 1].name;
+  $('drive-crumbs').hidden = front;
+  $('drive-crumbs').innerHTML = front ? '' : [{ name: 'Vault', path: vaultHome() }, ...trail.slice(0, -1)].map((c) => `<button type="button" data-p="${esc(c.path)}">${esc(c.name)}</button>`).join('<i aria-hidden="true">›</i>') + (isPerson() && driveCan !== 'edit' ? `<span class="lookonly">${icon('eye')}${CAN_WORD[driveCan]}</span>` : '');
+  $('drive-back').hidden = front; $('drive-usage').hidden = !front;
+  $('drive-add').disabled = false; $('drive-add').hidden = driveReadOnly;
+  $('drive-search').placeholder = front ? 'Search all your files' : 'Search this folder';
+  drivePaintPlaces();
+}
+function drivePaintPlaces() {
+  const box = $('drive-places'); const front = drivePath === vaultHome();
+  if (!front || !drivePlaces || driveQuery) { box.hidden = true; return; }
+  const tile = (attr, ic, name, sub) => `<button type="button" class="dp-b" ${attr}><span class="dp-ic">${icon(ic)}</span><span class="dp-t"><b>${esc(name)}</b><span>${esc(sub)}</span></span></button>`;
+  const html = drivePlaces.filter((i) => i.path !== vaultHome()).map((i) => tile(`data-p="${esc(i.path)}"`, PLACE_ICONS[i.path] || 'folder', PLACE_NAMES[i.path] || i.name, i.shared ? `Shared with you · ${CAN_WORD[i.can].toLowerCase()}` : i.used != null ? fmtBytes(i.used) : 'Look only')).join('')
+    + (isPerson() ? '' : tile('data-do="links"', 'link', 'Shared links', 'Links you sent') + tile('data-do="bin"', 'undo', 'Recently deleted', 'Kept 30 days'));
+  box.hidden = !html; if (box._html !== html) { box._html = html; box.innerHTML = html; }
+}
+
+let driveDrawn = 0; let driveEnd = null; // how many rows are on the page; the rest follow as the end comes near
+const extOf = (n) => { const m = /\.([a-z0-9]{1,4})$/i.exec(n); return m ? m[1].toUpperCase() : ''; };
+function driveRow(item) {
+  const el = document.createElement('div'); el.className = 'item'; el._it = item;
+  const folder = item.type === 'folder'; const ext = folder || item.thumb ? '' : extOf(item.name);
+  const thumb = item.thumb
+    ? `<span class="thumb${item.kind === 'video' ? ' k-video' : ''}">${item.kind === 'video' ? icon('film') : ''}<img src="${esc(picUrl(item.thumb))}" alt="" loading="lazy" decoding="async"></span>`
+    : folder ? folderArt(item) : `<span class="thumb k-${esc(item.kind || 'other')}${ext ? ' has-ext' : ''}">${icon(KIND_ICON[item.kind] || 'box')}${ext ? `<b class="ext">${esc(ext)}</b>` : ''}</span>`;
+  const meta = folder ? (item.used != null ? fmtBytes(item.used) : item.count != null ? (item.count === 0 ? 'Empty' : `${item.count.toLocaleString()} item${item.count === 1 ? '' : 's'}`) : 'Folder') : [fmtBytes(item.size), item.modified ? whenLabel(item.modified) : ''].filter(Boolean).join(' · ');
+  el.innerHTML = `<button class="item-main" title="${esc(item.name)}">${thumb}<span class="item-text"><span class="item-name">${esc(item.name)}</span><span class="item-meta">${esc(meta)}</span></span></button><button class="item-more" aria-label="More for ${esc(item.name)}">${icon('more')}</button><span class="item-tick" aria-hidden="true">${icon('check')}</span>`;
+  el.querySelector('.item-main').addEventListener('click', (e) => { if (drivePicking) driveToggle(item, el, e.shiftKey); else openItem(item); });
+  el.querySelector('.item-more').addEventListener('click', () => showActions(item));
+  el.querySelector('img')?.addEventListener('error', (e) => { e.target.parentElement.className = `thumb k-${item.kind || 'image'}`; e.target.replaceWith(Object.assign(document.createElement('span'), { innerHTML: icon('image') }).firstChild); });
+  if (TOUCHY) holdFor(el.querySelector('.item-main'), () => { if (drivePicking) driveToggle(item, el); else showActions(item); });
+  if (drivePicking) driveMark(el);
+  return el;
+}
+function driveFill(items, upTo) {
+  const list = $('drive-list'); const frag = document.createDocumentFragment();
+  for (const it of items.slice(driveDrawn, upTo)) frag.appendChild(driveRow(it));
+  driveDrawn = Math.min(items.length, upTo); list.appendChild(frag);
+}
 function renderDrive() {
-  let parts = drivePath ? drivePath.split('/') : [];
-  const mine = myFolder();
-  if (mine && (drivePath === mine || drivePath.startsWith(`${mine}/`))) parts = ['My folder', ...parts.slice(2)]; // a person's own space
-  $('drive-title').textContent = parts.length ? parts[parts.length - 1] : 'Vault';
-  $('drive-crumbs').innerHTML = esc(parts.length > 1 ? `Vault › ${parts.slice(0, -1).join(' › ')}` : parts.length ? 'Vault' : '') + (isPerson() && drivePath && driveCan !== 'edit' ? `<span class="lookonly">${icon('eye')}${CAN_WORD[driveCan]}</span>` : '');
-  $('drive-back').hidden = !parts.length;
-  $('drive-add').disabled = false;
-  $('drive-add').hidden = driveReadOnly;
-  const grid = driveLayout === 'grid';
+  driveHead();
+  const grid = driveLayout === 'grid'; const list = $('drive-list'); const items = sortedItems(); const inside = wordsBlock(list);
   $('drive-view-toggle').innerHTML = icon(grid ? 'list' : 'grid');
   $('drive-view-toggle').setAttribute('aria-label', grid ? 'Show as list' : 'Show as grid');
-
-  const list = $('drive-list');
-  list.className = `drive ${grid ? 'grid' : 'list'}`;
-  list.innerHTML = '';
-  const items = sortedItems();
-  const inside = wordsBlock(list);
-  if (!items.length) { list.innerHTML = inside ? '' : `<p class="empty">${driveQuery ? 'Nothing matches that search.' : driveReadOnly ? 'This folder is empty.' : 'This folder is empty. Tap + to add something.'}</p>`; return; }
-  const frag = document.createDocumentFragment();
-  items.forEach(item => {
-    const el = document.createElement('div'); el.className = 'item'; el._it = item;
-    const folder = item.type === 'folder';
-    const thumb = item.thumb
-      ? `<span class="thumb${item.kind === 'video' ? ' k-video' : ''}">${item.kind === 'video' ? icon('film') : ''}<img src="${esc(picUrl(item.thumb))}" alt="" loading="lazy" decoding="async"></span>`
-      : folder ? folderArt(item) : `<span class="thumb k-${esc(item.kind || 'other')}">${icon(KIND_ICON[item.kind] || 'box')}</span>`;
-    const meta = item.shared ? ['Shared with you', item.where ? `in ${item.where}` : '', CAN_WORD[item.can].toLowerCase()].filter(Boolean).join(' · ') : folder ? (item.used != null ? fmtBytes(item.used) : item.count != null ? `${item.count} items` : 'Folder') : [fmtBytes(item.size), item.modified ? whenLabel(item.modified) : ''].filter(Boolean).join(' · ');
-    el.innerHTML = `
-      <button class="item-main" title="${esc(item.name)}">${thumb}<span class="item-text"><span class="item-name">${esc(item.name)}</span><span class="item-meta">${esc(meta)}</span></span></button>
-      ${!drivePath ? (grid ? '' : `<span class="item-more" aria-hidden="true">${icon('chev', 'chev')}</span>`) : `<button class="item-more" aria-label="More for ${esc(item.name)}">${icon('more')}</button>`}`;
-    el.querySelector('.item-main').addEventListener('click', () => openItem(item));
-    if (drivePath) el.querySelector('button.item-more').addEventListener('click', () => showActions(item));
-    el.querySelector('img')?.addEventListener('error', (e) => { e.target.parentElement.className = `thumb k-${item.kind || 'image'}`; e.target.replaceWith(Object.assign(document.createElement('span'), { innerHTML: icon('image') }).firstChild); });
-    frag.appendChild(el);
-  });
-  if (!drivePath && !isPerson() && !driveQuery) {
-    const el = document.createElement('div'); el.className = 'item';
-    el.innerHTML = `<button class="item-main"><span class="thumb k-other">${icon('link')}</span><span class="item-text"><span class="item-name">Shared links</span><span class="item-meta">Links you sent, and drop boxes</span></span></button>${grid ? '' : `<span class="item-more" aria-hidden="true">${icon('chev', 'chev')}</span>`}`;
-    el.querySelector('.item-main').addEventListener('click', sharesSheet);
-    frag.appendChild(el);
-  }
-  list.appendChild(frag);
+  const front = drivePath === vaultHome(); const n = items.length;
+  $('drive-count').textContent = driveQuery ? `${n.toLocaleString()} found here` : front ? (isPerson() ? 'My folder' : 'My files') : `${n.toLocaleString()} item${n === 1 ? '' : 's'}`;
+  $('drive-select').hidden = driveCan !== 'edit' || !driveItems.length;
+  driveEnd?.disconnect(); driveEnd = null;
+  const keep = Math.max(60, driveQuery ? 0 : driveDrawn); driveDrawn = 0; // a repaint keeps as much on the page as there was
+  list.className = `drive ${grid ? 'grid' : 'list'}${drivePicking ? ' picking' : ''}`; list.innerHTML = '';
+  if (!n) { list.innerHTML = inside ? '' : `<div class="empty">${driveQuery ? 'Nothing matches that search.' : driveReadOnly ? 'This folder is empty.' : `<strong>${front ? 'Your files go here' : 'This folder is empty'}</strong><span>${matchMedia('(pointer: fine)').matches ? 'Drop files on this page, or press the button.' : 'Send anything from this phone.'}</span><button type="button" class="btn" id="drive-empty-add">${icon('upload')}Upload files</button>`}</div>`; list.querySelector('#drive-empty-add')?.addEventListener('click', () => $('drive-file-input').click()); return; }
+  driveFill(items, keep);
   arriveIn(list, `drive|${drivePath}|${driveLayout}`, '.item', 18);
+  if (driveDrawn < n) {
+    const end = document.createElement('div'); end.className = 'drive-end'; list.appendChild(end);
+    driveEnd = new IntersectionObserver((es) => { if (!es.some((x) => x.isIntersecting) || !end.isConnected) return; end.remove(); driveFill(items, driveDrawn + 120); if (driveDrawn < items.length) { list.appendChild(end); driveEnd.unobserve(end); driveEnd.observe(end); } }, { rootMargin: '1400px 0px' });
+    driveEnd.observe(end);
+  }
+}
+
+// ---- several at once: Select, then Move or Delete ----
+let drivePicking = false; const drivePicked = new Set(); let driveLastPick = '';
+const drivePickItems = () => driveItems.filter((i) => drivePicked.has(i.path));
+function driveMark(el) { const on = drivePicked.has(el._it.path); el.classList.toggle('picked', on); el.querySelector('.item-main').setAttribute('aria-pressed', String(on)); }
+function drivePaintPick() {
+  document.querySelectorAll('#drive-list .item').forEach(driveMark); const n = drivePicked.size;
+  $('dsel-count').textContent = n ? `${n.toLocaleString()} selected` : 'Tap what you want'; $('dsel-move').disabled = $('dsel-del').disabled = !n;
+}
+function drivePick(on, item) {
+  drivePicking = on; drivePicked.clear(); driveLastPick = ''; if (item) { drivePicked.add(item.path); driveLastPick = item.path; }
+  $('drive-list').classList.toggle('picking', on); $('drive-bar').hidden = !on; document.body.classList.toggle('selecting-photos', on); $('drive-select').textContent = on ? 'Done' : 'Select';
+  if (on) drivePaintPick(); else document.querySelectorAll('#drive-list .item').forEach((el) => { el.classList.remove('picked'); el.querySelector('.item-main')?.removeAttribute('aria-pressed'); });
+}
+function driveToggle(item, el, range) {
+  if (range && driveLastPick) { const l = sortedItems(); const a = l.findIndex((i) => i.path === driveLastPick); const b = l.indexOf(item); if (a >= 0 && b >= 0) l.slice(Math.min(a, b), Math.max(a, b) + 1).forEach((i) => drivePicked.add(i.path)); }
+  else if (drivePicked.has(item.path)) drivePicked.delete(item.path); else drivePicked.add(item.path);
+  driveLastPick = item.path; haptic('pick'); drivePaintPick();
+}
+// Moving, Recently deleted, deleting several (js/vaultmore.js)
+function vaultMore(run) {
+  import('./vaultmore.js?v=1').then((m) => {
+    m.init({ $, esc, icon, api, postJSON, openSheet, closeSheet, askText, showConfirm, showToast, fmtBytes, folderArt, unpack: driveUnpack, places: placesList, home: vaultHome, isPerson,
+      title: (p) => { const t = driveTrail(p); return t.length || !p ? t : [{ name: isPerson() ? 'My folder' : 'Files', path: p }]; },
+      changed: () => { driveKept.clear(); drivePlacesAt = 0; if (drivePicking) drivePick(false); loadDrive(); } });
+    run(m);
+  }).catch(() => showToast('Could not open that. Check your connection.', 'error'));
 }
 
 // A folder can have its own colour and a small picture (26 Dec 2026, js/folderlook.js chooses them, the PC keeps them)
@@ -1335,7 +1440,7 @@ function folderArt(item) {
   return `<span class="thumb folder${c}${i ? ' fl-has' : ''}">${icon('folder')}${i ? icon(i, 'fl-ic') : ''}</span>`;
 }
 function lookOf(item) {
-  import('./folderlook.js?v=1').then((m) => m.choose(item, { openSheet, closeSheet, esc, icon, art: folderArt, postJSON, showToast, after: () => loadDrive(), COLOURS: FOLDER_COLOURS, ICONS: FOLDER_ICONS })).catch(() => showToast('Could not open that. Check your connection.', 'error'));
+  import('./folderlook.js?v=1').then((m) => m.choose(item, { openSheet, closeSheet, esc, icon, art: folderArt, postJSON, showToast, after: () => { driveKept.delete(drivePath); loadDrive(); }, COLOURS: FOLDER_COLOURS, ICONS: FOLDER_ICONS })).catch(() => showToast('Could not open that. Check your connection.', 'error'));
 }
 
 function openItem(item) {
@@ -1361,6 +1466,8 @@ function showActions(item) {
     if (item.type === 'folder') acts.push({ label: 'Drop-box link (others send files here)', icon: 'cloudup', run: () => makeShare(item, 'drop') });
   }
   if (driveCan === 'edit') {
+    acts.push({ label: 'Move to…', icon: 'folder', run: () => vaultMore((m) => m.move([item])) });
+    if (!drivePicking) acts.push({ label: 'Select', icon: 'check', run: () => drivePick(true, item) });
     acts.push({ label: 'Rename', icon: 'doc', run: () => renameItem(item) });
     if (item.type === 'folder' && !isPerson()) acts.push({ label: 'Colour and picture', icon: 'mood', run: () => lookOf(item) });
     acts.push({ label: 'Delete', icon: 'x', danger: true, run: () => deleteItem(item) });
@@ -1374,8 +1481,8 @@ async function renameItem(item) {
 }
 async function deleteItem(item, after = () => loadDrive()) {
   const what = item.type === 'folder' ? 'this folder and everything in it' : 'this file';
-  if (!(await showConfirm(`Delete ${item.name}?`, `This moves ${what} to the recycle bin on your PC. It is emptied after 30 days.`, 'Delete'))) return false;
-  try { await postJSON('/api/drive/delete', { path: item.path }); showToast('Moved to the recycle bin', 'success'); after(); return true; }
+  if (!(await showConfirm(`Delete ${item.name}?`, `This moves ${what} to Recently deleted. ${isPerson() ? 'It is gone for good after 30 days.' : 'You can put it back from the Vault for 30 days.'}`, 'Delete'))) return false;
+  try { await postJSON('/api/drive/delete', { path: item.path }); showToast('Deleted', 'success'); driveKept.clear(); after(); return true; }
   catch (e) { showToast(e.message, 'error'); return false; }
 }
 
@@ -1882,11 +1989,11 @@ async function runUploads() {
     await uploadOne(next);
     if (next.state === 'error' && !next.fatal) for (const u of uploads) if (u.state === 'waiting') { u.state = 'error'; u.error = next.error; u.fatal = false; } // the line or the PC is gone: the rest wait for "Try again"
     renderQueue();
-    if (next.state === 'done' && next.dir === drivePath) loadDrive();
+    if (next.state === 'done') { driveKept.delete(next.dir); if (next.dir === drivePath) driveSoon(); }
     if (next.state === 'done' && next.dir === 'Movies' && videos) loadVideos();
   }
   uploading = false; upAwake(false);
-  if (uploads.some(u => u.folder && u.state === 'done') && current === 'vault') loadDrive(drivePath); // a folder went up: show it
+  if (uploads.some(u => u.folder && u.state === 'done') && current === 'vault') { driveKept.clear(); loadDrive(drivePath); } // a folder went up: show it
   backupFinished();
   setTimeout(renderQueue, 4200);
 }
@@ -3546,7 +3653,7 @@ function openStandby() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=88';
+const NEWS_JS = './news.js?v=89';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -4739,7 +4846,7 @@ const lbActs = () => {
 const vaultActs = () => [
   ...(drivePath && !driveReadOnly ? [{ label: 'New folder', run: newFolder }, { label: 'Upload files', run: () => $('drive-file-input').click() }, ...(canPickFolder ? [{ label: 'Upload a whole folder', run: () => $('drive-folder-input').click() }] : []), { sep: true }] : []),
   ...(drivePath ? [['name', 'Sort by name'], ['new', 'Newest first'], ['size', 'Largest first']].map(([k, label]) => ({ label, on: driveSort === k, run: () => { $('drive-sort').value = k; $('drive-sort').dispatchEvent(new Event('change')); } })).concat({ sep: true }) : []),
-  { label: driveLayout === 'grid' ? 'Show as a list' : 'Show as pictures', run: () => $('drive-view-toggle').click() }, { label: 'Refresh', run: () => loadDrive() },
+  { label: driveLayout === 'grid' ? 'Show as a list' : 'Show as pictures', run: () => $('drive-view-toggle').click() }, ...(driveCan === 'edit' && driveItems.length ? [{ label: 'Select', run: () => drivePick(true) }] : []), ...(isPerson() ? [] : [{ label: 'Recently deleted', run: () => vaultMore((m) => m.bin()) }]), { label: 'Refresh', run: () => { driveKept.clear(); loadDrive(); } },
 ];
 if (!TOUCHY && matchMedia('(any-hover: hover) and (any-pointer: fine)').matches) setTimeout(() => import(MOUSE_JS).then((m) => {
   m.init({ $, esc, icon, api, postJSON, showToast, showConfirm, PC: TUNNEL_URL, isPerson, topModal, openFolder, current: () => current, photoActs: (it, b) => photoActs(it, b, true), lightboxActs: lbActs, vaultActs,

@@ -329,3 +329,15 @@ html:root[data-velvet][data-glass][data-light="day"] .overlay { background: radi
 html:root[data-velvet] .signin-head { flex-direction: column; align-items: flex-start; gap: 4px; }
 html:root[data-velvet] .signin-mark { display: block; width: 104px; height: 86px; border: 0; border-radius: 0; background: var(--ink); -webkit-mask: url(/img/mark.png?v=1) left center / contain no-repeat; mask: url(/img/mark.png?v=1) left center / contain no-repeat; }
 html:root[data-velvet] .signin-mark::after { content: none; }
+
+/* ---------- the Vault, made simpler (26 Dec 2026): thin tiles for the places, folders and files ---------- */
+html:root[data-velvet][data-glass] .dp-b { background: var(--flat); border: 1px solid var(--hair); border-radius: 18px; }
+html:root[data-velvet][data-glass] .dp-ic { color: var(--ink); } html:root[data-velvet][data-glass] .dp-ic .ic { stroke-width: 1.5; }
+html:root[data-velvet][data-glass] #drive-list.grid .thumb:not(:has(img)) { background: var(--flat); border: 1px solid var(--hair); border-radius: 16px; }
+html:root[data-velvet][data-glass] #drive-list .thumb.has-ext { border-radius: 10px; } html:root[data-velvet][data-glass] #drive-list.grid .thumb.has-ext { border-radius: 16px; }
+html:root[data-velvet][data-glass] #drive-list.grid .item-more { background: none; color: var(--soft); }
+html:root[data-velvet][data-glass] .mv-list { background: none; border-color: var(--hair); border-radius: 16px; } html:root[data-velvet][data-glass] .mv-row .thumb { width: 32px; height: 32px; }
+html:root[data-velvet][data-glass] .bn-row { border-color: var(--hair); }
+html:root[data-velvet][data-glass] .picking .picked .item-tick { background: var(--vv); border-color: var(--vv); } html:root[data-velvet][data-glass] .picking.grid .picked .thumb { outline-color: var(--vv); }
+@media (hover: hover) { html:root[data-velvet][data-glass] .dp-b:hover { border-color: var(--hair2); } }
+@supports (corner-shape: squircle) { html:root[data-velvet][data-glass] :is(.dp-b, .mv-list, #drive-list.grid .thumb) { corner-shape: squircle; } html:root[data-velvet][data-glass] .dp-b { border-radius: 24px; } }

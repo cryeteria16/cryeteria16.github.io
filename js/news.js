@@ -7,6 +7,7 @@
 // who: 'owner' for the owner's things only; area: one of photos/movies/music/documents/chat/files (or a list: any of them);
 // mouse: true for things only a computer has (not told to phones).
 const NEWS = [
+  { id: 'vault-simpler', date: '2026-12-26', who: 'owner', title: 'A simpler Vault', text: 'It opens on your own files now, with photos, videos, music and phone backups in a row above them. Select moves or deletes several things at once, and Recently deleted puts back what you did not mean to delete. Its search box looks through every folder.', go: 'vault' },
   { id: 'app-logos', date: '2026-12-26', who: 'owner', title: 'Your own logos for the iPhone’s apps', text: 'Settings › iPhone › Your own logos for the apps: more than 60, drawn with the pen of your mark, in four colours. Tick the apps you have and put them on the Home Screen in one go.', href: '/admin?open=logos#iphone' },
   { id: 'pc-power', date: '2026-12-26', who: 'owner', title: 'What the PC costs, and low power at night', text: 'Control room › Electricity: today, this month and each day in dirhams. From 01:00 to 07:00 the PC now goes on low power while The Lair stays up, and back to normal the moment someone uses it. The hours and the switch are there.', go: 'control' },
   { id: 'folder-looks', date: '2026-12-26', who: 'owner', title: 'Folders with their own colour and picture', text: 'In the Vault, ••• on a folder › Colour and picture.', go: 'vault' },

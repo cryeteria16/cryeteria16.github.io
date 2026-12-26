@@ -62,7 +62,7 @@
 <title>The Lair</title>
 <script src="/js/light.js?v=42"></script>
 <script src="/js/xp.js?v=2"></script>
-<link rel="stylesheet" href="/css/lair.css?v=130">
+<link rel="stylesheet" href="/css/lair.css?v=131">
 </head>
 <body class="auth-pending signed-out">
 <!-- 15 Dec 2026 (a smooth opening): a remembered sign-in lays The Lair out, still invisible, before its script runs, so the dock does not grow and nothing jumps when it appears -->
@@ -427,23 +427,24 @@
         <h1 class="page-title" id="drive-title">Vault</h1>
       </div>
       <div class="head-actions">
-        <button class="round" id="drive-view-toggle" aria-label="Show as grid"><svg class="ic"><use href="#i-grid"/></svg></button>
         <button class="round accent" id="drive-add" aria-label="Add"><svg class="ic"><use href="#i-plus"/></svg></button>
       </div>
     </div>
-    <p class="crumbs" id="drive-crumbs"></p>
+    <nav class="crumbs drive-crumbs" id="drive-crumbs" aria-label="Where this folder is" hidden></nav>
+    <div class="usage" id="drive-usage">
+      <div class="bar"><div class="bar-fill" id="drive-usage-fill"></div></div>
+      <span class="tile-label soft" id="drive-usage-text">--</span>
+    </div>
 
     <label class="search card">
       <svg class="ic"><use href="#i-search"/></svg>
-      <span class="sr">Search this folder, names and inside documents</span>
-      <input type="search" id="drive-search" placeholder="Search names and inside documents" autocomplete="off">
+      <span class="sr">Search names and inside documents</span>
+      <input type="search" id="drive-search" placeholder="Search all your files" autocomplete="off">
     </label>
+    <div class="dp" id="drive-places" aria-label="Places" hidden></div>
 
-    <div class="toolbar">
-      <div class="usage">
-        <div class="bar"><div class="bar-fill" id="drive-usage-fill"></div></div>
-        <span class="tile-label soft" id="drive-usage-text">--</span>
-      </div>
+    <div class="toolbar drive-tools">
+      <h2 class="section-title tight" id="drive-count" aria-live="polite"></h2>
       <label class="sort">
         <span class="sr">Sort</span>
         <select id="drive-sort">
@@ -452,6 +453,8 @@
           <option value="size">Largest</option>
         </select>
       </label>
+      <button class="round" id="drive-view-toggle" aria-label="Show as grid"><svg class="ic"><use href="#i-grid"/></svg></button>
+      <button type="button" class="btn" id="drive-select" hidden>Select</button>
     </div>
 
     <input type="file" id="drive-file-input" multiple hidden>
@@ -816,9 +819,9 @@
   <a class="start" href="/" aria-label="Back to the desktop"><svg aria-hidden="true"><use href="#i-bulb"/></svg>start</a>
   <div class="tabs app-only">
     <button class="tab active" data-target="home" id="tab-home"><svg class="ic"><use href="#i-home"/></svg><span>Home</span></button>
+    <button class="tab" data-target="vault" id="tab-vault"><svg class="ic"><use href="#i-folder"/></svg><span>Vault</span></button>
     <button class="tab need-photos" data-target="photos" id="tab-photos"><svg class="ic"><use href="#i-photos"/></svg><span>Gallery</span></button>
     <button class="tab need-movies" data-target="videos" id="tab-videos"><svg class="ic"><use href="#i-film"/></svg><span>Watchables</span></button>
-    <button class="tab" data-target="vault" id="tab-vault"><svg class="ic"><use href="#i-folder"/></svg><span>Vault</span></button>
     <button type="button" class="tab tab-more" id="tab-more" aria-label="More"><svg class="ic"><use href="#i-more"/></svg><span>More</span></button>
     <a class="tab owner-only" href="/admin" id="tab-settings"><svg class="ic"><use href="#i-settings"/></svg><span>Settings</span></a>
   </div>
@@ -870,6 +873,17 @@
     <button class="round owner-only" id="sel-fav" aria-label="Add to Favourites" title="Add to Favourites"><svg class="ic"><use href="#i-heart"/></svg></button>
     <button class="round" id="sel-site" aria-label="Show on homepage"><svg class="ic"><use href="#i-star"/></svg></button>
     <button class="round danger" id="sel-delete" aria-label="Delete"><svg class="ic"><use href="#i-x"/></svg></button>
+  </div>
+</div>
+
+<!-- The Vault: several things at once -->
+<div id="drive-bar" class="select-bar dsel app-only" hidden>
+  <span id="dsel-count" aria-live="polite">Tap what you want</span>
+  <div class="select-actions">
+    <button type="button" id="dsel-all">All</button>
+    <button type="button" id="dsel-move"><svg class="ic"><use href="#i-folder"/></svg>Move</button>
+    <button type="button" id="dsel-del" class="danger"><svg class="ic"><use href="#i-x"/></svg>Delete</button>
+    <button type="button" id="dsel-end">Done</button>
   </div>
 </div>
 
@@ -939,6 +953,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=170"></script>
+<script type="module" src="/js/lair.js?v=171"></script>
 </body>
 </html>
