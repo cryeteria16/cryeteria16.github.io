@@ -10,7 +10,7 @@
 // Vault, Watchables and Music are kept on this device once seen ("lair-pics-v1"), so they show at once next time. Their links
 // change every day (the signed pass t=), so they are kept under the link without it. Lock or signing out deletes them.
 
-const SHELL = 'lair-os-v125';
+const SHELL = 'lair-os-v126';
 const VIDEOS = 'lair-videos-v1';
 const VIDEO_PATH = /^\/_video\/([a-f0-9]{32})\/play$/;
 // Fourth job (19 Dec 2026): the public pages too. The

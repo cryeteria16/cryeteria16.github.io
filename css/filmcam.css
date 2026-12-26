@@ -1,0 +1,89 @@
+/* The Lair > Film camera (js/filmcam.js). Classic first: a silver early-2000s camera body; the modern look at the end. */
+body.filming { overflow: hidden; }
+.fc-cam { --fc-body: var(--face); --fc-ink: var(--ink); --fc-line: var(--line); --fc-on: var(--sel); --fc-onink: var(--seltext); position: fixed; inset: 0; z-index: 58; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto auto; background: var(--fc-body); color: var(--fc-ink); font: 13px/1.3 var(--ui); outline: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; touch-action: manipulation; }
+.fc-cam [hidden] { display: none !important; }
+.fc-cam button { color: inherit; font: inherit; cursor: pointer; }
+.fc-cam button:focus-visible, .fc-pickfilm button:focus-visible, .fc-sheet button:focus-visible { outline: 2px solid var(--fc-on, var(--blue)); outline-offset: 2px; }
+.fc-cam .ic { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.fc-top { display: flex; align-items: center; gap: 6px; padding: calc(env(safe-area-inset-top, 0px) + 5px) calc(env(safe-area-inset-right, 0px) + 8px) 5px calc(env(safe-area-inset-left, 0px) + 8px); }
+.fc-top button { position: relative; flex: none; width: 44px; height: 40px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid transparent; border-radius: 3px; background: none; }
+.fc-tools { margin-left: auto; display: flex; gap: 2px; }
+.fc-tools button[aria-pressed="true"] { background: var(--fc-on); color: var(--fc-onink); }
+.fc-tools i { position: absolute; right: 4px; bottom: 2px; font: 700 10px/1 var(--ui); }
+.fc-count { min-width: 0; white-space: pre; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.fc-view { position: relative; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; background: #000; overflow: hidden; }
+.fc-frame { position: relative; overflow: hidden; background: #000; }
+.fc-view video { position: absolute; left: 0; top: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
+.fc-frame canvas { display: block; width: 100%; height: 100%; opacity: 0; }
+.fc-cam.live .fc-frame canvas { opacity: 1; }
+.fc-frame.mine canvas { transform: scaleX(-1); }
+.fc-black { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+.fc-cam.shut .fc-black { animation: fc-shut .19s linear; }
+@keyframes fc-shut { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
+.fc-tick { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font: 300 96px/1 var(--ui); text-shadow: 0 0 18px rgba(0, 0, 0, .55); pointer-events: none; }
+.fc-say { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; padding: 28px; text-align: center; color: #d2d2d6; font-size: 14px; line-height: 1.45; pointer-events: none; }
+.fc-cam.lit::after { content: ""; position: absolute; inset: 0; z-index: 3; background: #fff8ee; }
+.fc-ev { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 9px 16px 2px; font-size: 12px; }
+.fc-ev input { flex: 0 1 230px; min-width: 0; height: 28px; accent-color: var(--fc-on); touch-action: none; }
+.fc-films { display: flex; justify-content: center; gap: 6px; padding: 5px 10px; flex-wrap: wrap; }
+.fc-films button { min-height: 36px; padding: 0 13px; border: 1px solid var(--btnedge, var(--fc-line)); border-radius: 3px; background: var(--paper); }
+.fc-films button[aria-checked="true"] { background: var(--fc-on); color: var(--fc-onink); }
+.fc-keys { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 8px calc(env(safe-area-inset-right, 0px) + 26px) calc(env(safe-area-inset-bottom, 0px) + 14px) calc(env(safe-area-inset-left, 0px) + 26px); }
+.fc-last { justify-self: start; width: 52px; height: 52px; padding: 0; border: 1px solid var(--fc-line); border-radius: 3px; background: #111 center / cover no-repeat; }
+.fc-last:disabled { opacity: .35; cursor: default; }
+.fc-shoot { width: 72px; height: 72px; padding: 0; border: 1px solid #77776f; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fff, #d4d4cf 48%, #9a9a93); box-shadow: 0 0 0 5px var(--fc-body), 0 0 0 6px #8b8b84, inset 0 -3px 5px rgba(0, 0, 0, .18); }
+.fc-shoot:active { filter: brightness(.86); }
+.fc-shoot:disabled { opacity: .4; cursor: default; }
+.fc-flip { justify-self: end; width: 48px; height: 48px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid transparent; border-radius: 3px; background: none; }
+.fc-look { position: absolute; inset: 0; z-index: 2; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--fc-body); }
+.fc-pic { min-height: 0; display: flex; align-items: center; justify-content: center; background: #000; }
+.fc-pic img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; -webkit-touch-callout: default; }
+.fc-acts { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; padding: 12px 14px calc(env(safe-area-inset-bottom, 0px) + 14px); }
+.fc-acts button { min-height: 44px; padding: 0 18px; border: 1px solid var(--btnedge, var(--fc-line)); border-radius: 3px; background: var(--paper); }
+@media (hover: hover) { .fc-top button:hover, .fc-flip:hover { border-color: var(--fc-line); } }
+@media (orientation: landscape) and (max-height: 560px) {
+  .fc-cam { grid-template-columns: minmax(0, 1fr) 210px; grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  .fc-view { grid-column: 1; grid-row: 1 / -1; }
+  .fc-cam > .fc-top { grid-column: 2; flex-wrap: wrap; padding-left: 8px; } .fc-cam > .fc-top .fc-tools { margin: 0; }
+  .fc-ev { grid-column: 2; padding: 4px 12px; } .fc-ev span { display: none; } .fc-films { grid-column: 2; align-content: center; } .fc-films button { min-height: 34px; padding: 0 10px; }
+  .fc-keys { grid-column: 2; padding: 6px calc(env(safe-area-inset-right, 0px) + 10px) calc(env(safe-area-inset-bottom, 0px) + 10px) 10px; } .fc-shoot { width: 60px; height: 60px; } .fc-last { width: 44px; height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .fc-cam.shut .fc-black { animation: none; } }
+
+/* ---------- the page: rolls as contact sheets ---------- */
+.fc-start { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.fc-pickfilm { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.fc-pickfilm button { display: grid; gap: 2px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 3px; background: var(--paper); color: var(--ink); text-align: left; font: 13px/1.35 var(--ui); cursor: pointer; }
+.fc-pickfilm b { font-size: 14px; } .fc-pickfilm span { color: var(--soft); }
+.fc-pickfilm button[aria-checked="true"] { border-color: var(--sel); box-shadow: inset 0 0 0 1px var(--sel); }
+.fc-note { margin: 0 0 12px; color: var(--soft); font-size: 13px; } .fc-note:empty { display: none; }
+.fc-empty { margin: 18px 0; color: var(--soft); }
+.fc-rolls section { margin-bottom: 22px; }
+.fc-rolls h2 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 8px; font: 700 15px/1.3 var(--head); color: var(--headink); } .fc-rolls h2 small { font: 12.5px/1.3 var(--ui); color: var(--soft); }
+.fc-sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); row-gap: 8px; }
+.fc-sheet button { display: block; min-width: 0; padding: 15px 4px; border: 0; color: #d99a4e; text-align: left; cursor: pointer; position: relative;
+  background: #0d0c0b; }
+.fc-sheet button::before, .fc-sheet button::after { content: ""; position: absolute; left: 0; right: 0; height: 6px; background: repeating-linear-gradient(90deg, transparent 0 5px, #e9e7e0 5px 12px, transparent 12px 15px); opacity: .85; }
+.fc-sheet button::before { top: 4px; } .fc-sheet button::after { bottom: 4px; }
+.fc-sheet span { display: block; aspect-ratio: 3 / 2; background: #1a1816; overflow: hidden; } .fc-sheet img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.fc-sheet i { position: absolute; left: 9px; bottom: 17px; font: 700 10px/1 var(--ui); font-style: normal; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+.fc-sheet button:active img { opacity: .8; }
+@media (max-width: 480px) { .fc-sheet { grid-template-columns: repeat(3, minmax(0, 1fr)); } .fc-pickfilm { grid-template-columns: 1fr; } .fc-start .btn { flex: 1 1 auto; } }
+
+/* ---------- the modern look: black, thin lines, nothing but the picture ---------- */
+:root[data-glass] .fc-cam { --fc-body: #000; --fc-ink: rgba(255, 255, 255, .88); --fc-line: rgba(255, 255, 255, .2); --fc-on: #b7a2ff; --fc-onink: #000; }
+:root[data-glass] .fc-cam .ic { stroke-width: 1.4; }
+:root[data-glass] .fc-top button { border-radius: 99px; }
+:root[data-glass] .fc-tools button[aria-pressed="true"] { background: none; color: var(--fc-on); }
+:root[data-glass] .fc-count, :root[data-glass] .fc-ev { color: rgba(255, 255, 255, .6); }
+:root[data-glass] .fc-frame { border-radius: 6px; }
+:root[data-glass] .fc-films button, :root[data-glass] .fc-acts button { border: 1px solid transparent; border-radius: 99px; background: none; color: rgba(255, 255, 255, .62); }
+:root[data-glass] .fc-films button[aria-checked="true"] { border-color: rgba(255, 255, 255, .34); color: #fff; }
+:root[data-glass] .fc-acts button { border-color: rgba(255, 255, 255, .24); color: #fff; }
+:root[data-glass] .fc-shoot { width: 70px; height: 70px; border: 0; background: #fff; box-shadow: 0 0 0 4px #000, 0 0 0 5.5px rgba(255, 255, 255, .85); transition: transform .12s; }
+:root[data-glass] .fc-shoot:active { transform: scale(.92); filter: none; }
+:root[data-glass] .fc-last { border-radius: 10px; }
+:root[data-glass] .fc-flip { border-radius: 50%; }
+:root[data-glass] .fc-pickfilm button { border-radius: 14px; background: none; }
+:root[data-glass] .fc-pickfilm button[aria-checked="true"] { border-color: var(--vv, #a98bff); box-shadow: none; }
+:root[data-glass] .fc-rolls h2 { font: 600 16px/1.3 var(--ui); color: var(--ink); }

@@ -169,6 +169,7 @@ function places() {
     { label: 'Start a drive', words: 'start drive record driving trip car', icon: 'car', run: () => L.openView('drives#start'), ok: !p },
     { label: 'Android app', words: 'android app samsung phone apk install download backup photos drives background', icon: 'phone', run: () => { location.href = '/admin#app'; }, ok: !p },
     { label: 'Labs', words: 'labs lab try out tryout experiment switch hall walk free films unfinished', icon: 'settings', run: () => { location.href = '/admin#labs'; }, ok: !p },
+    { label: 'Film camera', words: 'film camera photo picture take analog analogue 35mm roll kleve grain filter emulation develop black and white light leak selfie', icon: 'aperture', go: 'filmcam', ok: !p },
     { label: 'Webcam', words: 'webcam camera obs phone microphone mic virtual camera zoom teams meet call stream', icon: 'camera', go: 'webcam', ok: !p },
     { label: 'Notifications', words: 'notifications notification alerts alert push quiet do not disturb tell me iphone pc off back disk full reminder', icon: 'phone', run: () => { location.href = '/admin#alerts'; }, ok: !p },
     { label: 'iPhone Shortcuts and widget', words: 'iphone shortcut shortcuts share sheet send widget home screen key overland scriptable background car bluetooth lock screen action button control centre center back tap', icon: 'phone', run: () => { location.href = '/admin#iphone'; }, ok: !p },

@@ -97,6 +97,7 @@
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
     <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
     <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></symbol>
+    <symbol id="i-aperture" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M14.3 8l5.7 9.9M9.7 8h11.4M7.4 12l5.7-9.9M9.7 16L4 6.1M14.3 16H2.9M16.6 12l-5.7 9.9"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
     <symbol id="i-face" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9v1.5M15 9v1.5M12 9v4h-1M9.5 16a3.5 3.5 0 0 0 5 0"/></symbol>
     <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-9-9.2C1.7 7.3 4 4 7.4 4c2 0 3.6 1.2 4.6 2.8C13 5.2 14.6 4 16.6 4 20 4 22.3 7.3 21 10.8 19 15.6 12 20 12 20z"/></symbol>
@@ -312,6 +313,10 @@
       <button class="app owner-only" data-go="live" data-hk="live">
         <span class="tile-icon rose"><svg class="ic"><use href="#i-camera"/></svg></span>
         <span class="app-name">Go live</span><span class="app-sub">Broadcast from your phone</span>
+      </button>
+      <button class="app owner-only" data-go="filmcam" data-hk="filmcam">
+        <span class="tile-icon amber"><svg class="ic"><use href="#i-aperture"/></svg></span>
+        <span class="app-name">Film camera</span><span class="app-sub">Photos that look like your roll</span>
       </button>
       <button class="app owner-only" data-go="webcam" data-hk="webcam">
         <span class="tile-icon teal"><svg class="ic"><use href="#i-camera"/></svg></span>
@@ -607,6 +612,14 @@
       <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Webcam</h1></div>
     </div>
     <div id="webcam-body"></div>
+  </section>
+
+  <!-- ================= FILM CAMERA (js/filmcam.js, owner only) ================= -->
+  <section id="view-filmcam" class="view" aria-label="Film camera">
+    <div class="page-head">
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Film camera</h1></div>
+    </div>
+    <div id="filmcam-body"></div>
   </section>
 
   <section id="view-mood" class="view" aria-label="Moodboard">
@@ -925,6 +938,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=167"></script>
+<script type="module" src="/js/lair.js?v=168"></script>
 </body>
 </html>
