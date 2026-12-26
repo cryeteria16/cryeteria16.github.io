@@ -43,10 +43,15 @@ function paint() {
     <ol class="wc-steps">
       <li>In OBS, under <b>Sources</b>, press <b>+</b> and pick <b>Browser</b>. Name it Phone.</li>
       <li>Paste the link into <b>URL</b>. Width <b>1920</b>, height <b>1080</b> (swap them to hold the phone upright).</li>
-      <li>Tick <b>Control audio via OBS</b> if you want the phone’s microphone in a recording or stream.</li>
-      <li>For Zoom, Teams or Meet: press <b>Start Virtual Camera</b> in OBS, then pick <b>OBS Virtual Camera</b> as the camera there.</li>
+      <li>Tick <b>Control audio via OBS</b>, for the phone’s microphone.</li>
     </ol>
-    <p class="lv-note">A call gets the picture this way, not the sound: Windows needs a virtual audio cable for a microphone, so keep the computer’s own microphone or a headset for calls. Whoever has the link can see the camera while it is on. <button class="wc-new" data-act="new">Make a new link</button></p>
+    <h2 class="lv-sub">For calls</h2>
+    <ol class="wc-steps">
+      <li>Once, for the sound: in OBS open <b>Settings › Audio</b> and set <b>Monitoring Device</b> to <b>CABLE Input</b>. Then <b>Edit › Advanced Audio Properties</b>, and set <b>Phone</b> to <b>Monitor and Output</b>.</li>
+      <li>Each time: press <b>Start Virtual Camera</b> in OBS.</li>
+      <li>In Zoom, Teams or Meet, pick <b>OBS Virtual Camera</b> as the camera and <b>CABLE Output</b> as the microphone. Leave the speakers as they are.</li>
+    </ol>
+    <p class="lv-note">The sound part needs VB-CABLE on the computer (free, already on the home PC). Whoever has the link can see the camera while it is on. <button class="wc-new" data-act="new">Make a new link</button></p>
   </div>`;
   D.$('wc-size').value = set.size; tellState();
 }
