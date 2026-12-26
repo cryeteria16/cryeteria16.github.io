@@ -422,7 +422,7 @@ const may = (area) => !isPerson() || (who.areas || []).includes(area) || (area =
 const VIEW_AREA = { photos: 'photos', videos: 'movies', documents: 'documents', music: 'music', comms: 'chat' };
 const DESK_VIEWS = ['calendar', 'board', 'wishlist']; // the owner's own desk things (js/desk.js), owner only
 const BOOK_VIEWS = ['books', 'reader']; // the owner's ebooks (js/books.js), owner only
-const viewAllowed = (v) => (v === 'radar' || v === 'hand' || v === 'study' || v === 'mood' || v === 'live' || v === 'webcam' || v === 'filmcam' || v === 'games' || v === 'drives' || v === 'control' || v === 'pc' || DESK_VIEWS.includes(v) || BOOK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
+const viewAllowed = (v) => (v === 'radar' || v === 'hand' || v === 'study' || v === 'mood' || v === 'mail' || v === 'live' || v === 'webcam' || v === 'filmcam' || v === 'games' || v === 'drives' || v === 'control' || v === 'pc' || DESK_VIEWS.includes(v) || BOOK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
 function applyWho() {
   document.body.classList.toggle('person', isPerson()); pcWordsOn(isPerson());
   for (const a of ['photos', 'files', 'movies', 'documents', 'music', 'chat']) document.body.classList.toggle(`no-${a}`, !may(a));
@@ -474,7 +474,7 @@ async function checkWho() {
 }
 
 // ================= navigation =================
-const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', 'search', 'drives', 'hand', 'study', 'mood', 'live', 'webcam', 'filmcam', 'games', 'control', 'pc', 'comms', ...DESK_VIEWS, ...BOOK_VIEWS];
+const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', 'search', 'drives', 'hand', 'study', 'mood', 'mail', 'live', 'webcam', 'filmcam', 'games', 'control', 'pc', 'comms', ...DESK_VIEWS, ...BOOK_VIEWS];
 const onOpen = {}; // view -> run once when first shown
 let current = 'home';
 // ---- pages in windows, and two pages side by side (js/windows.js, 22 Dec 2026) ----
@@ -499,7 +499,7 @@ function loadWm() {
 const inWindow = (v, cmd, opt) => loadWm().then((m) => m.open(v, cmd, opt)).catch(() => openView(v, { plain: true }));
 // What a window can be asked to do once it is up; the same things Search and Home ask of The Lair itself
 const CMDS = {
-  view: (v) => openView(v), search: (q) => openSearch(q), folder: (p) => openFolder(p), month: (m) => photosFrom(m), favs: () => openFavs(), desk: (v, d) => openDesk(v, d), drive: () => openView('drives#start'),
+  mail: (id) => openMailAt(id), view: (v) => openView(v), search: (q) => openSearch(q), folder: (p) => openFolder(p), month: (m) => photosFrom(m), favs: () => openFavs(), desk: (v, d) => openDesk(v, d), drive: () => openView('drives#start'),
   music: () => { if (!musicReady) initMusic(); return musicReady.then((m) => m.resume(true)); },
   show: (s) => { openView('videos'); whenVideos(() => openShow(s)); }, play: (p) => { openView('videos'); whenVideos(() => { const v = videos.find((x) => x.path === p); if (v) playVideo(v); }); },
 };
@@ -547,6 +547,7 @@ function openView(target, opt = {}) {
   if (!VIEWS.includes(target) || !viewAllowed(target)) target = 'home';
   if (current === 'reader' && target !== 'reader') booksMod?.leave(); // keep the place in the book
   if (current === 'study' && target !== 'study') studyReady?.then((m) => m.leave()).catch(() => {}); // a paper under way stops keeping the screen on
+  if (current === 'mail' && target !== 'mail') mailReady?.then((m) => m.leave()).catch(() => {}); // what is being written is kept
   if (current === 'mood' && target !== 'mood') moodReady?.then((m) => m.leave()).catch(() => {}); // what is still unsent goes up now
   if (current === 'games' && target !== 'games') gamesReady?.then((m) => m.leave()).catch(() => {}); // a game being played closes, its save kept first
   if (current === 'filmcam' && target !== 'filmcam') filmcamReady?.then((m) => m.leave()).catch(() => {}); // the camera goes off
@@ -578,6 +579,7 @@ function openView(target, opt = {}) {
   if (target === 'live') loadLive().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Go live. Check your connection.', 'error'));
   if (target === 'webcam') loadWebcam().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Webcam. Check your connection.', 'error'));
   if (target === 'filmcam') loadFilmcam().then((m) => { if (current === target) m.show(from !== target); }).catch(() => showToast('Could not open the Film camera. Check your connection.', 'error'));
+  if (target === 'mail') { const id = mailWant; mailWant = ''; loadMail().then((m) => { if (current === target) m.show(id); }).catch(() => showToast('Could not open Mail. Check your connection.', 'error')); }
   if (target === 'mood') loadMood().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open the Moodboard. Check your connection.', 'error'));
   if (target === 'games') loadGames().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Games. Check your connection.', 'error'));
   if (target === 'drives') loadDrives().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Drives. Check your connection.', 'error'));
@@ -819,7 +821,7 @@ if (TOUCHY) {
   const arm = () => { if (FRAMED) return; try { history.replaceState({ lair: 1 }, ''); history.pushState({ lair: 1 }, '', location.href); sessionStorage.setItem('lair.trap', String(history.length)); } catch {} };
   try { const n = Number(sessionStorage.getItem('lair.trap')); if (!n || history.length < n || performance.getEntriesByType('navigation')[0]?.type === 'navigate') arm(); } catch {} // come to afresh (from the homepage, say): that step is not there yet
   // (an address changed from outside, by a tapped notification or a Shortcut, also arrives here, without our mark: not Back)
-  if (!FRAMED) addEventListener('popstate', (e) => { const h = location.hash.slice(1); if (booted && !e.state && (VIEWS.includes(h) || h.startsWith('drive-'))) return; if (booted && (wm?.split() ? wm.back() : goBack())) arm(); else { try { sessionStorage.removeItem('lair.trap'); } catch {} history.back(); } });
+  if (!FRAMED) addEventListener('popstate', (e) => { const h = location.hash.slice(1); if (booted && !e.state && (VIEWS.includes(h) || mailHash(h) || h.startsWith('drive-'))) return; if (booted && (wm?.split() ? wm.back() : goBack())) arm(); else { try { sessionStorage.removeItem('lair.trap'); } catch {} history.back(); } });
   // our own swipe, for a Home Screen app on an iPhone, which has no Back of its own: start at the left edge, drag right
   let x0 = null; let y0 = 0; let dx = 0; let chip = null;
   const busy = (t) => $('photo-lightbox').classList.contains('active') || ['board', 'reader'].includes(current) || document.body.classList.contains('standby-on') || !t.closest || t.closest('canvas, .leaflet-container, input[type="range"], .sb, .mb-stage, .gm-play, .fc-cam');
@@ -858,7 +860,7 @@ function draftSet(k, t) { const all = store.get(DRAFT) || {}; const key = `${who
 window.lairDraft = { get: draftGet, set: draftSet };
 function forgetDevice() {
   try { navigator.serviceWorker?.controller?.postMessage({ forget: 'pics' }); caches.delete('lair-pics-v1'); } catch {} // the kept small pictures (sw.js)
-  for (const k of ['lair.clip', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars', 'lair.comms', 'lair.docdates', 'lair.music.pass', 'lair.hand', 'lair.mood', 'lair.games', 'lair.games.shelf', 'lair.study', 'lair.study.dates', 'lair.study.run', 'lair.study.used', LABS_KEY, WHERE_KEY, DRAFT]) store.del(k);
+  for (const k of ['lair.clip', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars', 'lair.comms', 'lair.docdates', 'lair.music.pass', 'lair.hand', 'lair.mail', 'lair.mail.draft', 'lair.mail.pics', 'lair.mood', 'lair.games', 'lair.games.shelf', 'lair.study', 'lair.study.dates', 'lair.study.run', 'lair.study.used', LABS_KEY, WHERE_KEY, DRAFT]) store.del(k);
   try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('lair.music.last') || k.startsWith('lair.videoList') || k.startsWith('lair.gal.first'))) localStorage.removeItem(k); } } catch {}
 }
 function signedOut(message = '') {
@@ -983,6 +985,7 @@ function boot() {
   if (params.get('share') === 'true') { history.replaceState({}, '', location.pathname); openView('vault'); }
   else if (driveFromHash()) { /* started or stopped a drive */ }
   else if (want === 'standby') { history.replaceState(null, '', location.pathname); openStandby(); }
+  else if (mailHash(want) && !FRAMED) fromNoteSoon(want);
   else if (VIEWS.includes(want)) { if (!FRAMED && restoreShell()) { if (winMode()) openView(want); } else { openView(want); whereBack(want); } }
   else if (FRAMED !== 'win' && !want) { if (FRAMED || !restoreShell()) whereBack(); }
   else if (FRAMED === 'win') openView('home');
@@ -1004,7 +1007,7 @@ const pcHist = []; // CPU and RAM each time Home asked (every 30 s on Home), for
 async function pollStatus() {
   clearTimeout(statusTimer);
   if (!booted || document.visibilityState !== 'visible') return;
-  checkComms();
+  checkComms(); checkMail();
   try {
     const r = await edge('/pc/status');
     lastStatus = r;
@@ -3675,7 +3678,7 @@ function openStandby() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=91';
+const NEWS_JS = './news.js?v=92';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -4939,6 +4942,20 @@ function loadFilmcam() {
 }
 // photos taken while the PC was off are still on this device: they go up once it answers
 function sendFilm() { if (FRAMED || isPerson()) return; try { if (localStorage.getItem('lair.film.left')) loadFilmcam().then((m) => m.send()).catch(() => {}); } catch { /* private mode */ } }
+// Mail (js/mail.js, 27 Dec 2026): the owner's e-mail at ibadhasan.com, owner only
+const MAIL_JS = './mail.js?v=1';
+let mailReady = null; let mailWant = ''; let mailAsked = 0;
+function loadMail() {
+  mailReady ||= import(MAIL_JS).then((m) => { m.init({ esc, icon, store, newId, edge, edgeJSON, fetchWithAuth, EDGE, PC: TUNNEL_URL, showToast, showConfirm, askText, actionSheet, openSheet, onSheetClose, openFolder, shape, arriveIn, failHtml, haptic, onUnread: paintMailTile, current: () => current }); return m; });
+  mailReady.catch(() => { mailReady = null; });
+  return mailReady;
+}
+// one e-mail, from a notification: #mail=<id>
+function openMailAt(id) { if (isPerson()) return; if (current === 'mail') loadMail().then((m) => m.show(id)).catch(() => {}); else { mailWant = id; openView('mail'); } }
+const mailHash = (h) => (/^mail=([\w-]{8,40})$/.exec(h) || [])[1] || '';
+function paintMailTile(n) { const b = $('ml-badge'); b.hidden = !n; b.textContent = n > 99 ? '99+' : String(n || ''); const s = $('ml-sub'); s.textContent = n ? `${n} not read` : 'Your e-mail at ibadhasan.com'; s.classList.toggle('live', !!n); }
+// the count on Home: one small question when Home opens and with its own check, at most once a minute
+async function checkMail() { if (isPerson() || current !== 'home' || Date.now() - mailAsked < 55_000) return; mailAsked = Date.now(); try { paintMailTile((await edge('/mail/unread')).n); } catch { /* next time */ } }
 const MOOD_JS = './mood.js?v=1';
 let moodReady = null;
 function loadMood() {
@@ -5005,13 +5022,14 @@ function driveFromHash() {
 }
 window.addEventListener('hashchange', () => { if (booted && !driveFromHash()) fromNote(location.hash.slice(1)); });
 // A notification was tapped while The Lair is already open: go to its page (sw.js says which; an iPhone changes the address)
-function fromNote(v) { if (!booted || FRAMED || !VIEWS.includes(v) || !viewAllowed(v)) return; if (location.hash) history.replaceState(null, '', location.pathname + location.search); if (v !== current || winMode()) openView(v); }
+const fromNoteSoon = (v) => { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => fromNote(v), 0); };
+function fromNote(v) { const mid = mailHash(v); if (mid && booted && !FRAMED && !isPerson()) { if (location.hash) history.replaceState(null, '', location.pathname + location.search); if (winMode()) openView('mail', { cmd: ['mail', mid] }); else openMailAt(mid); return; } if (!booted || FRAMED || !VIEWS.includes(v) || !viewAllowed(v)) return; if (location.hash) history.replaceState(null, '', location.pathname + location.search); if (v !== current || winMode()) openView(v); }
 if (!FRAMED) navigator.serviceWorker?.addEventListener('message', (e) => { if (typeof e.data?.open === 'string') fromNote(e.data.open); });
 // this device has notifications on: keep its address current (js/notify.js)
 if (!FRAMED) setTimeout(() => { try { if (localStorage.getItem('lair.push') && session.get() && !isPerson()) import('./notify.js?v=1').then((m) => m.refresh(edge)).catch(() => {}); } catch { /* private mode */ } }, 9000);
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=29';
+const SEARCH_JS = './search.js?v=30';
 let searchReady = null; let searchWant;
 function loadSearch() {
   searchReady ||= import(SEARCH_JS).then((m) => {
@@ -5078,7 +5096,7 @@ const STUDY_KEEP = [new URL(STUDY_JS, import.meta.url).href, '/css/study.css?v=2
 if ('serviceWorker' in navigator && !FRAMED) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=2', import.meta.url).href, '/css/shelf.css?v=1', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MOOD_JS, import.meta.url).href, '/css/mood.css?v=1', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=2']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=2', import.meta.url).href, '/css/shelf.css?v=1', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MOOD_JS, import.meta.url).href, '/css/mood.css?v=1', new URL(MAIL_JS, import.meta.url).href, '/css/mail.css?v=1', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=2']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
   }).catch(() => {});
 }
 

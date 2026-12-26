@@ -156,6 +156,7 @@ function places() {
     { label: 'Scan a document', words: 'scan camera document pdf new', icon: 'camera', run: () => { L.openView('documents'); setTimeout(() => L.$('docs-scan')?.click(), 250); }, ok: !p },
     { label: 'Books', words: 'books ebooks read reader epub', icon: 'book', go: 'books', ok: !p },
     { label: 'Go live', words: 'go live broadcast stream streaming camera cameras film event family watch link director', icon: 'camera', go: 'live', ok: !p },
+    { label: 'Mail', words: 'mail email e-mail emails inbox post letters write send addresses address alias junk spam', icon: 'mail', go: 'mail', ok: !p },
     { label: 'Moodboard', words: 'moodboard create mood board boards inspiration ideas links pictures notes pin canvas freeform reels instagram references', icon: 'mood', go: 'mood', ok: !p },
     { label: 'Games', words: 'games game play gameboy game boy color advance gba gbc nes nintendo super snes sega mega drive genesis dos cartridge emulator arcade saves controller', icon: 'pad', go: 'games', ok: !p },
     { label: 'Study', words: 'study courses course university college engineering assignments exams labs formula sheet revision heat transfer', icon: 'cap', go: 'study', ok: !p },

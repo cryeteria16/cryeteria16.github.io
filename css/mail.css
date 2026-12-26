@@ -1,0 +1,117 @@
+/* Mail (js/mail.js): the list on the left, the e-mail on the right; on a phone one after the other. Classic first; Horizon's own look at the end. */
+@media (min-width: 1000px) { body[data-view="mail"] main { max-width: 1440px; } }
+.ml-grid { display: block; }
+#view-mail .search { margin-bottom: 10px; }
+.ml-side { min-width: 0; }
+.ml-pane { min-width: 0; }
+#view-mail[data-pane=""] .ml-pane { display: none; }
+@media (max-width: 999px) { #view-mail:not([data-pane=""]) :is(.page-head, .ml-side) { display: none; } }
+@media (min-width: 1000px) {
+  .ml-grid { display: grid; grid-template-columns: minmax(330px, 400px) minmax(0, 1fr); gap: 22px; align-items: start; }
+  #view-mail[data-pane=""] .ml-pane { display: block; }
+}
+.ml-n { font-variant-numeric: tabular-nums; font-weight: 700; }
+.ml-only, .ml-tip, .ml-pics { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; font-size: 13.5px; color: var(--soft); }
+.ml-only[hidden], .ml-draft[hidden], .ml-undo[hidden] { display: none; }
+.ml-only span, .ml-tip span, .ml-pics span { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.ml-none p + p { margin-top: 8px; }
+
+/* a line of the list */
+.drive.list .ml-row { padding: 0 4px 0 14px; align-items: flex-start; }
+.drive.list .ml-row + .ml-row::before { left: 14px; }
+.ml-open { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; padding: 10px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ml-l1 { display: flex; align-items: baseline; gap: 7px; }
+.ml-who { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; font-size: 15px; }
+.ml-c { flex: none; font-size: 12px; color: var(--soft); }
+.ml-t { flex: none; margin-left: auto; font-size: 12.5px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.ml-l2, .ml-l3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.ml-l3, .ml-f { color: var(--soft); font-size: 13px; }
+.ml-to { margin-right: 6px; color: var(--link); }
+.ml-row.fresh .ml-who, .ml-row.fresh .ml-l2 { font-weight: 700; }
+.ml-row.fresh::after { content: ""; position: absolute; left: 4px; top: 18px; width: 6px; height: 6px; border-radius: 50%; background: var(--link); }
+.ml-row.on { background: var(--hover); }
+.ml-star { flex: none; width: 40px; height: 44px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; background: none; color: var(--soft); opacity: .55; cursor: pointer; }
+.ml-star .ic { width: 18px; height: 18px; }
+.ml-star.on { color: var(--orange); opacity: 1; } .ml-star.on .ic { fill: currentColor; }
+.ml-open:focus-visible, .ml-star:focus-visible, .ml-mhead:focus-visible, .ml-file:focus-visible, .ml-link:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+#ml-list > .btn { margin-top: 12px; }
+
+/* the right side */
+.ml-blank { display: grid; justify-items: center; gap: 12px; padding: 22vh 20px 40px; color: var(--soft); text-align: center; }
+.ml-blank > .ic { width: 46px; height: 46px; opacity: .45; }
+.ml-phead { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.ml-phead h2 { flex: 1; min-width: 0; font: 700 19px/1.3 var(--head); color: var(--headink); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ml-pacts { display: flex; gap: 4px; flex: none; }
+.ml-via, .ml-p { margin: 0 1px 12px; font-size: 13.5px; color: var(--soft); overflow-wrap: anywhere; }
+.ml-link { min-height: 32px; padding: 0 2px; border: 0; background: none; color: var(--link); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.ml-mail { margin-bottom: 10px; overflow: hidden; }
+.ml-mhead { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 56px; padding: 9px 14px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ml-face { flex: none; width: 34px; height: 34px; border-radius: 3px; display: grid; place-items: center; background: hsl(var(--h) 42% 44%); color: #fff; font: 700 15px/1 var(--ui); }
+.ml-mwho { flex: 1; min-width: 0; display: grid; }
+.ml-mwho b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ml-mwho small { font-size: 12.5px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ml-mail.on .ml-mwho small { white-space: normal; overflow-wrap: anywhere; }
+.ml-mail.on .ml-mhead { align-items: flex-start; }
+.ml-body { padding: 4px 14px 14px; }
+.ml-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.55; -webkit-user-select: text; user-select: text; }
+.ml-text a { color: var(--link); }
+.ml-quote summary { padding: 8px 0; font-size: 13px; color: var(--soft); cursor: pointer; }
+.ml-quote .ml-text { color: var(--soft); }
+.ml-frame { display: block; width: 100%; height: 120px; border: 0; border-radius: 2px; background: #fff; }
+.ml-frame.plain { background: transparent; }
+.ml-warn { margin: 0 14px 12px; padding: 9px 12px; border: 1px solid var(--tipedge); border-radius: 2px; background: var(--tip); color: var(--tipink); font-size: 13.5px; }
+.ml-pane > .ml-warn, .ml-set .ml-warn { margin: 0 0 12px; }
+.ml-files { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px 14px; }
+.ml-file { display: flex; align-items: center; gap: 9px; max-width: 100%; min-height: 44px; padding: 6px 12px; border: 1px solid var(--btnedge); border-radius: 3px; background: var(--btn); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.ml-file .ic { flex: none; width: 19px; height: 19px; }
+.ml-file span { min-width: 0; display: grid; } .ml-file b { font-weight: 400; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ml-file small { font-size: 12px; color: var(--soft); }
+.ml-answer { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.ml-look { display: block; max-width: 100%; max-height: 66vh; margin: 0 auto 12px; }
+
+@media (max-width: 600px) { .ml-mail.on .ml-mhead { flex-wrap: wrap; row-gap: 1px; } .ml-mail.on .ml-mwho { flex: 1 1 calc(100% - 50px); } .ml-mail.on .ml-mhead > :last-child:not(.ml-mwho) { margin-left: 45px; } }
+
+/* writing */
+.ml-form { display: grid; gap: 9px; }
+.ml-line { display: flex; align-items: center; gap: 10px; }
+.ml-line > span { flex: none; width: 82px; font-size: 13.5px; color: var(--soft); }
+.ml-line :is(input, select) { flex: 1; min-width: 0; width: 100%; }
+.ml-cc { justify-self: start; margin-left: 92px; font-size: 13.5px; }
+.ml-form textarea { width: 100%; min-height: max(240px, 42vh); padding: 12px; line-height: 1.55; font-size: 16px; resize: vertical; }
+.ml-form .ml-files { padding: 0; } .ml-form .ml-files:empty { display: none; }
+.ml-form .ml-answer { margin: 2px 0 14px; }
+.ml-draft { width: 100%; margin-bottom: 10px; }
+.ml-undo { position: fixed; z-index: 60; left: 50%; bottom: calc(var(--safe-b) + var(--tb) + 18px); transform: translateX(-50%); display: flex; align-items: center; gap: 14px; max-width: calc(100% - 28px); padding: 7px 8px 7px 16px; border: 1px solid var(--tipedge); border-radius: 3px; background: var(--tip); color: var(--tipink); box-shadow: var(--shade); font-size: 14px; white-space: nowrap; }
+
+/* addresses and settings */
+.ml-make { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+.ml-make input { flex: 1 1 150px; min-width: 0; width: auto; } .ml-make span { color: var(--soft); }
+.ml-addr { padding: 0 14px !important; } .drive.list .ml-addr + .ml-addr::before { left: 14px; }
+.ml-addr b { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; } .ml-addr i, .ml-at i { font-style: normal; font-weight: 400; color: var(--soft); }
+.ml-addr .ml-l3 { white-space: normal; }
+.ml-addr.off b { text-decoration: line-through; opacity: .6; }
+.ml-sw { flex: none; width: 22px; height: 22px; accent-color: var(--sel); }
+.ml-set { max-width: 600px; padding: 16px; }
+.ml-set > h3:first-child { margin-top: 0; }
+.ml-set h3 { margin: 22px 0 5px; font: 700 15px/1.3 var(--head); color: var(--headink); }
+.ml-set p.soft { margin-bottom: 10px; font-size: 13.5px; color: var(--soft); }
+.ml-set input:not([type="checkbox"]) { width: 100%; }
+.field .ml-at { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; } .ml-at input { flex: 1; min-width: 0; }
+.ml-check { display: flex; align-items: flex-start; gap: 11px; margin: 8px 0 12px; font-size: 15px; } .ml-check small { display: block; color: var(--soft); font-size: 13px; }
+.ml-chips { display: flex; flex-wrap: wrap; gap: 6px; } .ml-chips .ic { width: 13px; height: 13px; margin-left: 6px; }
+
+/* Horizon */
+:root[data-glass] .ml-face { border-radius: 50%; background: hsl(var(--h) 16% 40%); font-weight: 600; }
+:root[data-glass] .ml-phead h2 { font: 600 21px/1.3 var(--ui); color: var(--ink); letter-spacing: -.01em; }
+:root[data-glass] .ml-set h3 { font: 600 15px/1.3 var(--ui); color: var(--ink); }
+:root[data-glass] .ml-frame { border-radius: 14px; } :root[data-glass] .ml-frame.plain { border-radius: 0; }
+:root[data-glass] .ml-body { padding: 4px 18px 18px; } :root[data-glass] .ml-mhead { padding: 12px 18px; } :root[data-glass] .ml-files { padding: 0 18px 18px; } :root[data-glass] .ml-form .ml-files { padding: 0; }
+:root[data-glass] .ml-file { border: 0; border-radius: 14px; background: var(--q-wash); }
+:root[data-glass] .ml-warn { margin: 0 18px 14px; border: 0; border-radius: 14px; background: var(--q-wash); color: var(--ink); }
+:root[data-glass] .ml-row.on { background: var(--q-wash); }
+:root[data-glass] .ml-row.fresh::after { background: var(--vv-soft, var(--link)); }
+:root[data-glass] .ml-star.on { color: var(--vv-soft, var(--ink)); }
+:root[data-glass] .ml-link { text-decoration: none; }
+:root[data-glass] .ml-undo { border: 1px solid var(--hair, transparent); border-radius: 999px; background: #1c1c21; color: #f4f4f5; }
+:root[data-glass]:not([data-light="night"]) .ml-undo { background: #fff; color: #17171b; }
+:root[data-glass] .ml-form textarea { border-radius: 18px; padding: 16px; }
+@media (hover: hover) { :root[data-glass] .ml-row:hover { background: var(--q-wash); } :root[data-glass] .ml-file:hover { background: var(--q-wash2); } .ml-row:hover .ml-star { opacity: 1; } }

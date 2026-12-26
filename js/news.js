@@ -7,6 +7,7 @@
 // who: 'owner' for the owner's things only; area: one of photos/movies/music/documents/chat/files (or a list: any of them);
 // mouse: true for things only a computer has (not told to phones).
 const NEWS = [
+  { id: 'mail', date: '2026-12-27', who: 'owner', title: 'Mail', text: 'Your own address, me@ibadhasan.com, read and answered here. Give every website an address of its own and switch one off when it starts sending rubbish. Attachments land in the Vault.', go: 'mail' },
   { id: 'tidier', date: '2026-12-27', who: 'owner', title: 'A tidier Lair', text: 'Fewer apps on Home: Camera and Create each hold three, Backup is in the Vault under +, and Visitors and the Google Hub are in Settings › Website. Search still finds everything by name.' },
   { id: 'feel-weight', date: '2026-12-26', title: 'More to feel', text: 'In Horizon, switches can be dragged and sliders have weight, play melts into pause, a + turns into a cross while its choices are open, and a message flies from where you typed it to its place.' },
   { id: 'vault-simpler', date: '2026-12-26', who: 'owner', title: 'A simpler Vault', text: 'It opens on your own files now, with photos, videos, music and phone backups in a row above them. Select moves or deletes several things at once, and Recently deleted puts back what you did not mean to delete. Its search box looks through every folder.', go: 'vault' },
