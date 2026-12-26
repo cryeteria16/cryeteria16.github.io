@@ -7,7 +7,7 @@
 import { size } from './transfers.js?v=5';
 
 let C; let on = false; let timer = null;
-let inc = null; let jobs = null; let net = null; let speed = null; let gg = null; let ggHtml = '';
+let inc = null; let jobs = null; let net = null; let speed = null; let gg = null; let ggHtml = ''; let scr = null;
 
 const n = (x) => Number(x || 0).toLocaleString('en-GB');
 const plural = (x, w) => `${n(x)} ${w}${x === 1 ? '' : 's'}`;
@@ -17,6 +17,7 @@ export function init(deps) {
   C.$('ct-in').addEventListener('click', onIncoming);
   C.$('ct-gg').addEventListener('click', onGoogle);
   C.$('ct-jobs').addEventListener('click', onJob);
+  C.$('ct-scr').addEventListener('click', onScreen);
   C.$('ct-net').addEventListener('click', onNet);
   C.$('ct-net-again').addEventListener('click', () => loadNet(true));
   C.$('ct-net-speed').addEventListener('click', testSpeed);
@@ -30,7 +31,8 @@ const busy = () => (inc?.items || []).some((i) => i.state === 'sorting' || i.sta
 async function tick() {
   clearTimeout(timer);
   if (!on || C.current() !== 'control') return;
-  const [a, b, g] = await Promise.allSettled([C.api('/api/incoming'), C.api('/api/jobs'), C.api('/api/takeout')]);
+  const [a, b, g, s] = await Promise.allSettled([C.api('/api/incoming'), C.api('/api/jobs'), C.api('/api/takeout'), C.api('/api/screen')]);
+  scr = s.status === 'fulfilled' && s.value?.installed ? s.value : null; paintScreen();
   inc = a.status === 'fulfilled' ? a.value : null; jobs = b.status === 'fulfilled' ? b.value : null; gg = g.status === 'fulfilled' && Array.isArray(g.value?.items) ? g.value : null;
   paintIncoming(); paintGoogle(); paintJobs();
   if (on && document.visibilityState === 'visible') timer = setTimeout(tick, busy() ? 3000 : 20000);
@@ -139,6 +141,19 @@ async function onGoogle(e) {
       gg = await C.postJSON('/api/takeout/remove', {}); paintGoogle(); C.showToast('Removed from the PC', 'success');
     }
   } catch (err) { C.showToast(err.message, 'error'); tick(); }
+}
+
+// ---------- The iPhone's screen in a window on the PC (26 Dec 2026; PC side screen.js, the free uxplay-windows) ----------
+function paintScreen() {
+  const b = C.$('ct-scr'); b.hidden = !scr; if (!scr) return;
+  b.setAttribute('aria-pressed', String(!!scr.on));
+  C.$('ct-scr-sub').textContent = scr.on ? `Ready. On the iPhone: Control Centre, Screen Mirroring, ${scr.name}. Press here to switch it off` : 'Off. Press to get the PC ready, on your home Wi-Fi';
+}
+async function onScreen() {
+  const b = C.$('ct-scr'); if (b.disabled) return; b.disabled = true;
+  try { scr = await C.postJSON('/api/screen', { on: !scr.on }); paintScreen(); }
+  catch (e) { C.showToast(e.message, 'error'); }
+  finally { b.disabled = false; }
 }
 
 // ---------- Jobs board ----------

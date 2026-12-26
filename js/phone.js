@@ -110,13 +110,35 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
       <p>Have the widget already? Open <b>The Lair</b> in Scriptable, select everything, and paste the new script over it. The buttons need the newest Scriptable, so update it in the App Store if they don't show.</p>
       <p>The script holds your key. A new key means pasting the script again.</p>`;
 
+    // The Lock Screen, the Action Button, Control Centre and Back Tap (26 Dec 2026): the same script does all of it
+    const lockHtml = `${need}<p>Small widgets under the clock, and a line above it: what is next in your Calendar, km this month, and whether the PC is on. They use the same script as the Home Screen widget, so copy that one first (above).</p>
+      <ol>
+        <li>Press and hold the Lock Screen › <b>Customise</b> › <b>Lock Screen</b>. Tap the space under the clock, or the date above it.</li>
+        <li>Pick <b>Scriptable</b>: the round one, the wide one, or the line. Then tap the widget and choose Script: <b>The Lair</b>.</li>
+        <li>Left as it is, the round one says whether the PC is on and the others show what is next. For something else, type one of these words in its <b>Parameter</b>:</li>
+      </ol>
+      <section class="group">${copyRow('Km this month', 'km')}${copyRow('Storage used (round one)', 'storage')}${copyRow('PC and km, no Calendar', 'pc')}</section>
+      <p>The Lock Screen can be read by anyone who picks up the phone. If that matters for your Calendar, use <b>pc</b> or <b>km</b>. iOS refreshes these when it likes, about every half hour.</p>`;
+
+    const buttons = `${need}<p>One press for something in The Lair, without opening anything. Copy the script first (Home Screen widget, above). Then each button is a Shortcut with two steps.</p>
+      <ol>
+        <li>Shortcuts › <b>+</b>. Add Scriptable’s <b>Run Script</b>. Script: <b>The Lair</b>. Parameter: one of the words below. If it shows <b>Run In App</b>, switch that off.</li>
+        <li>Add <b>Show Notification</b>, with the result of Run Script as its text. Give the Shortcut a name, such as Quiet.</li>
+        <li><b>Action Button</b>: iPhone Settings › Action Button › swipe to <b>Shortcut</b> › choose it.<br><b>Control Centre</b> (iOS 18 or newer): open it, press and hold an empty spot › <b>Add a Control</b> › <b>Shortcut</b> › choose it.<br><b>Back Tap</b>: iPhone Settings › Accessibility › Touch › <b>Back Tap</b> › Double Tap › choose it.</li>
+      </ol>
+      <section class="group">${copyRow('Notifications quiet, or on again', 'Quiet')}${copyRow('File what is waiting into the Gallery', 'Sort Incoming')}${copyRow('Get the PC ready for this iPhone’s screen', 'Screen')}${copyRow('PC, km and what is next, in one line', 'Status')}${names.map((c) => copyRow(`The next drive is with ${c.name}`, c.name)).join('')}</section>
+      <p><b>One button for all of them:</b> in a new Shortcut add <b>List</b> with the words you want, then <b>Choose from List</b>, then <b>Run Script</b> with <i>Chosen Item</i> as the Parameter, then <b>Show Notification</b>.</p>
+      <p><b>To start a drive:</b> Run Script with the car’s name, then Overland’s <b>Start Trip</b> (mode Car). Another one with <b>End Trip</b>.</p>`;
+
     el.innerHTML = `${keyBox}
       ${sec('overland', 'Record drives in the background', overland)}
       ${sec('cars', 'The right car by itself', carsHtml)}
       ${sec('share', 'Share to The Lair', share)}
       ${sec('grab', 'Save a video or song from a link', grab)}
       ${sec('backup', 'Back up photos by itself', backup)}
-      ${sec('widget', 'Home Screen widget', widget)}`;
+      ${sec('widget', 'Home Screen widget', widget)}
+      ${sec('lock', 'Lock Screen widgets', lockHtml)}
+      ${sec('buttons', 'Action Button, Control Centre and Back Tap', buttons)}`;
   };
   // How the automatic backup is doing, from the PC (only asked when that part is opened)
   const fmtWhen = (t) => { const d = new Date(`${t}+04:00`); return isNaN(d) ? t : d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric', hour: 'numeric', minute: '2-digit' }); };
@@ -172,12 +194,15 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
 
 // The widget, for Scriptable (plain JavaScript that runs on the iPhone). The key is put in when copied.
 function widgetScript(key) {
-  return `// The Lair: a Home Screen widget (Scriptable). Made in The Lair › Settings › iPhone.
+  return `// The Lair: Home Screen and Lock Screen widgets, and what the Shortcuts buttons run (Scriptable). Made in The Lair › Settings › iPhone.
 // Km driven this month, what is next in your Calendar, whether the PC is on, and buttons that work in place.
 const KEY = ${JSON.stringify(key || '')};
 const API = "${API}/phone/widget";
 const PC = "${VAULT}/api/phone/do";
 const fm = FileManager.local();
+// from a Shortcut (Action Button, Control Centre, Back Tap): one word says what to do. From a widget: which one to show
+const ASKED = String((typeof args !== "undefined" && args.shortcutParameter) || "").trim();
+const SHOW = String((typeof args !== "undefined" && args.widgetParameter) || "").trim().toLowerCase();
 const CACHE = fm.joinPath(fm.documentsDirectory(), "lair-widget.json");
 const ASK = fm.joinPath(fm.documentsDirectory(), "lair-widget-ask.json");
 let d = null, stale = false, say = "", sure = false;
@@ -194,8 +219,11 @@ async function send(url, body, okSay, offSay) {
   } catch (e) { say = offSay; }
 }
 // a button was tapped
-const tap = (typeof args !== "undefined" && args.widgetAction) || null;
+let tap = (typeof args !== "undefined" && args.widgetAction) || null;
+const word = ASKED.toLowerCase();
+if (ASKED) tap = { id: /incoming/.test(word) ? "incoming" : /restart/.test(word) ? "restart" : /screen/.test(word) ? "screen" : /quiet|status/.test(word) ? "" : "car:" + ASKED };
 if (tap && tap.id === "quiet") await send("${API}/phone/do", { quiet: !!tap.isOn }, tap.isOn ? "Notifications are quiet" : "Notifications are on", "No connection, nothing changed");
+else if (tap && tap.id === "screen") await send(PC, { do: "screen" }, "Now swipe to Control Centre, tap Screen Mirroring, pick Lair", "Your PC is not answering");
 else if (tap && tap.id === "incoming") await send(PC, { do: "incoming" }, "Sorting Incoming", "Your PC is not answering");
 else if (tap && String(tap.id).indexOf("car:") === 0) await send("${API}/phone/car", { car: String(tap.id).slice(4) }, "Next drive: " + String(tap.id).slice(4), "No connection, nothing changed");
 else if (tap && tap.id === "restart") {
@@ -213,6 +241,11 @@ try {
 } catch (e) {
   d = fm.fileExists(CACHE) ? JSON.parse(fm.readString(CACHE)) : null;
   stale = true;
+}
+if (/quiet/.test(word)) {
+  const on = !(d && d.quiet);
+  if (!d || stale) say = "No connection, nothing changed";
+  else await send("${API}/phone/do", { quiet: on }, on ? "Notifications are quiet" : "Notifications are on", "No connection, nothing changed");
 }
 const dark = Device.isUsingDarkAppearance();
 const C = {
@@ -239,6 +272,29 @@ function whenOf(n) {
   return c ? day + " " + c : day;
 }
 const kms = (n) => (n >= 10000 ? (n / 1000).toFixed(1) + "k" : String(Math.round(n)));
+const pc = !d || stale ? "PC ?" : d.pc.online ? "PC on" : "PC off";
+const first = d && (d.next || [])[0];
+if (/status/.test(word)) say = d ? pc + ". " + kms(d.drives.monthKm) + " km this month. " + (first ? "Next: " + whenOf(first) + ", " + first.title + "." : "Nothing coming up.") : "Couldn't reach The Lair";
+// the Lock Screen: one colour, very little room
+function lock() {
+  w.setPadding(0, 0, 0, 0);
+  const put = (s, size, weight) => { const t = w.addText(s); t.font = weight ? Font.boldSystemFont(size) : Font.systemFont(size); t.lineLimit = 1; t.minimumScaleFactor = 0.6; return t; };
+  const km = d ? kms(d.drives.monthKm) + " km" : "";
+  if (fam === "accessoryInline") { put(!d ? "The Lair ?" : SHOW === "km" ? km + " this month" : SHOW === "pc" || !first ? pc + " \\u00B7 " + km : whenOf(first) + " " + first.title, 12); return; }
+  if (fam === "accessoryCircular") {
+    w.addAccessoryWidgetBackground = true;
+    const mid = (t) => t.centerAlignText();
+    if (SHOW === "km") { mid(put(d ? kms(d.drives.monthKm) : "?", 18, true)); mid(put("km", 10)); return; }
+    if (SHOW === "storage") { mid(put(d && d.pc.quota ? Math.round((d.pc.used / d.pc.quota) * 100) + "%" : "?", 17, true)); mid(put("full", 10)); return; }
+    const sym = SFSymbol.named(d && !stale && d.pc.online ? "desktopcomputer" : "moon.zzz"); sym.applyFont(Font.systemFont(20));
+    const img = w.addImage(sym.image); img.imageSize = new Size(24, 22); img.centerAlignImage();
+    mid(put(!d || stale ? "?" : d.pc.online ? "On" : "Off", 11, true)); return;
+  }
+  if (!d) { put("Couldn't reach The Lair", 13, true); put("Check the key in the script", 11); return; }
+  if (SHOW === "km" || SHOW === "pc" || !first) { put(km, 17, true); put("this month \\u00B7 " + d.drives.month + (d.drives.month === 1 ? " drive" : " drives"), 12); put(pc, 12); return; }
+  put(first.title, 14, true); put(whenOf(first), 12); put(pc + " \\u00B7 " + km, 12);
+}
+if (ASKED) { Script.setShortcutOutput(say); } else if (/^accessory/.test(fam)) { lock(); Script.setWidget(w); } else {
 const head = w.addStack();
 head.centerAlignContent();
 line(head, "THE LAIR", 11, C.blue, "bold");
@@ -285,6 +341,7 @@ if (config.runsInWidget) Script.setWidget(w);
 else if (fam === "small") await w.presentSmall();
 else if (fam === "large") await w.presentLarge();
 else await w.presentMedium();
+}
 Script.complete();
 `;
 }
