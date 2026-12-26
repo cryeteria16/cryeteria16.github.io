@@ -3,7 +3,7 @@
 // from anywhere: Restart Lair, Restart tunnel, Close a heavy app. No remote restart, sleep or shut down of the PC itself
 // (13 Dec 2026): it cannot be switched back on from outside.
 // It asks the PC again every 15 seconds, only while this page is open and on screen.
-import * as more from './pcmore.js?v=4';
+import * as more from './pcmore.js?v=5';
 import * as care from './pccare.js?v=1';
 import * as power from './pcpower.js?v=1';
 import { render as txRender, wire as txWire, busy as txBusy } from './transfers.js?v=5';
@@ -41,7 +41,25 @@ export function init(deps) {
   C.$('ct-apps').addEventListener('click', (e) => { const b = e.target.closest('[data-close]'); if (b) closeApp(b.dataset.close); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && C.current() === 'control') { load(); loadXfer(); more.show(); care.show(); power.show(); } });
 }
-export function show() { paintFromHelper(); load(); loadXfer(); more.show(); care.show(); power.show(); }
+export function show() {
+  try { if (sessionStorage.getItem('lair.ct.more')) { sessionStorage.removeItem('lair.ct.more'); C.$('ct-fold').open = true; } } catch { /* private mode */ } // Search › Electricity and the like are in there
+  foldWatch(); paintFromHelper(); load(); loadXfer(); more.show(); care.show(); power.show(); }
+
+// More (27 Dec 2026): the parts needed now and then are folded away. What needs a look is still said, on the line under
+// More: a drive that is not healthy, a job or a program update that failed, the tunnel not running.
+let foldT = null; let foldOn = false;
+function foldWatch() {
+  if (foldOn) return; foldOn = true;
+  new MutationObserver(() => { foldT ||= setTimeout(foldSay, 150); }).observe(C.$('ct-fold'), { childList: true, subtree: true });
+}
+function foldSay() {
+  foldT = null; const box = C.$('ct-fold'); const sub = C.$('ct-fold-sub');
+  const names = [...box.querySelectorAll('.pcc-disk:is(.watch, .fail) b, .pm-job.failed b, .pcc-prog.failed:not(.pcc-was) b')].map((b) => b.textContent);
+  if (data && data.tunnel.state !== 'Running') names.unshift('the tunnel');
+  const text = names.length ? `Needs a look: ${names.slice(0, 2).join(', ')}${names.length > 2 ? ` and ${names.length - 2} more` : ''}` : 'Restarts, open apps, electricity, disks, updates, Wi-Fi';
+  if (sub.textContent !== text) sub.textContent = text; // only when it differs: writing it is itself a change here
+  box.classList.toggle('look', names.length > 0);
+}
 
 async function loadXfer() {
   clearTimeout(xTimer);
@@ -54,7 +72,9 @@ async function loadXfer() {
 function paintXfer(force = false) {
   const box = C.$('ct-xfer');
   if (!force && box.querySelector('.tx-size:not([hidden])')) return;
-  C.$('ct-xfer-wrap').hidden = !xfer;
+  const wrap = C.$('ct-xfer-wrap'); wrap.hidden = !xfer;
+  const home = xfer && !(xfer.items.length || xfer.jobs.length) ? C.$('ct-xfer-idle') : C.$('ct-body'); // nothing arriving: the how-to waits under More
+  if (wrap.parentElement !== home) home.prepend(wrap);
   box.innerHTML = txRender(xfer, C.esc, true);
 }
 

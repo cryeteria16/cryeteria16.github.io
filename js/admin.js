@@ -42,11 +42,19 @@ window.lairToast = toast; window.lairAsk = ask;
 
 // Sections (19 Dec 2026): Settings is a set of pages with a list to pick from (down the side on a computer, a row of
 // buttons on a phone) instead of one long scroll. /admin#people etc. open one; the last one is remembered for the visit.
-const PANES = ['look', 'homepage', 'people', 'signin', 'device', 'alerts', 'iphone', 'app', 'labs', 'links'];
+// 27 Dec 2026 (fewer sections): five to pick from; a section with more than one page has a second, smaller row for them.
+// The pages keep their old names (/admin#alerts), so every link still lands where it did.
+const SECTIONS = [['Website', ['look', 'homepage', 'links']], ['This device', ['device', 'alerts']], ['People', ['people', 'signin']], ['Phones', ['iphone', 'app']], ['Labs', ['labs']]];
+const PANES = SECTIONS.flatMap(([, ids]) => ids);
+const lastIn = {}; // section -> the page last open in it, for this visit
 function showPane(id, quiet) {
   if (!PANES.includes(id) || !$('pane-' + id)) id = 'look';
   document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === 'pane-' + id));
-  document.querySelectorAll('#set-nav button').forEach((b) => { const on = b.dataset.pane === id; b.classList.toggle('on', on); if (on) { b.setAttribute('aria-current', 'page'); const row = b.parentElement; const mid = () => { row.scrollLeft = b.offsetLeft - (row.clientWidth - b.offsetWidth) / 2; }; mid(); requestAnimationFrame(mid); } else b.removeAttribute('aria-current'); });
+  const sec = SECTIONS.find(([, ids]) => ids.includes(id)); lastIn[sec[0]] = id;
+  const sub = $('set-sub'); sub.hidden = sec[1].length < 2;
+  if (sub.dataset.sec !== sec[0]) { sub.dataset.sec = sec[0]; sub.innerHTML = sec[1].map((p) => '<button type="button" data-pane="' + p + '">' + $('pane-' + p).dataset.name + '</button>').join(''); }
+  sub.querySelectorAll('button').forEach((b) => { const on = b.dataset.pane === id; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  document.querySelectorAll('#set-nav button').forEach((b) => { const on = b.dataset.sec === sec[0]; b.classList.toggle('on', on); if (on) { b.setAttribute('aria-current', 'page'); const row = b.parentElement; const mid = () => { row.scrollLeft = b.offsetLeft - (row.clientWidth - b.offsetWidth) / 2; }; mid(); requestAnimationFrame(mid); } else b.removeAttribute('aria-current'); });
   try { sessionStorage.setItem('admin.pane', id); } catch { /* private mode */ }
   if (id === 'iphone') { const d = $('iphone'); if (d && !d.open) d.open = true; }
   document.dispatchEvent(new CustomEvent('set-pane', { detail: id }));
@@ -55,8 +63,11 @@ function showPane(id, quiet) {
 {
   const nav = $('set-nav');
   if (nav) {
-    nav.innerHTML = PANES.map((id) => { const p = $('pane-' + id); return p ? '<button type="button" data-pane="' + id + '">' + p.dataset.name + '</button>' : ''; }).join('');
-    nav.addEventListener('click', (e) => { const b = e.target.closest('[data-pane]'); if (b) showPane(b.dataset.pane); });
+    nav.innerHTML = SECTIONS.map(([name]) => '<button type="button" data-sec="' + name + '">' + name + '</button>').join('');
+    nav.addEventListener('click', (e) => { const b = e.target.closest('[data-sec]'); if (b) showPane(lastIn[b.dataset.sec] || SECTIONS.find((s) => s[0] === b.dataset.sec)[1][0]); });
+    $('set-sub').addEventListener('click', (e) => { const b = e.target.closest('[data-pane]'); if (b) showPane(b.dataset.pane); });
+    // a page of The Lair opened from here: in its own window when Settings itself is in one
+    document.addEventListener('click', (e) => { const a = e.target.closest('a[data-lair]'); if (!a || window.parent === window || !window.parent.__lairWM) return; e.preventDefault(); location.href = '/lair?f=1#' + a.dataset.lair; });
     document.documentElement.classList.add('set-js');
     const fromHash = () => location.hash.slice(1);
     let first = fromHash(); if (!PANES.includes(first)) { try { first = sessionStorage.getItem('admin.pane') || 'look'; } catch { first = 'look'; } }

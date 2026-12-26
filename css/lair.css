@@ -3472,3 +3472,22 @@ html:root[data-velvet] .dw mark { background: rgba(169, 139, 255, .3); color: in
 .bn-row { display: flex; align-items: center; gap: 12px; padding: 10px 2px; border-top: 1px solid var(--rule); } .bn-row:first-child { border-top: 0; } .bn-ic { display: grid; color: var(--soft); } .bn-ic .ic { width: 22px; height: 22px; } .bn-text { flex: 1; min-width: 0; display: flex; flex-direction: column; } .bn-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .bn-text .soft { font-size: 12.5px; color: var(--soft); } .bn-row .btn { flex-shrink: 0; min-height: 36px; }
 #tile-vault-big { font-size: 26px; } #tile-vault .ring-pct { font-size: 15px; }
 .hf { display: none; } /* the heart that fills, Horizon only (css/velvet.css) */
+
+/* ---------- Fewer apps, a calmer Control room (27 Dec 2026) ---------- */
+body:not(.person) .person-only { display: none !important; }
+/* the title of a page that shares its app with others opens the list of them */
+.title-sw { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-height: 40px; padding: 0 4px 0 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.title-sw .ic { flex: none; width: 17px; height: 17px; opacity: .6; transform: rotate(90deg); transition: transform .2s, opacity .2s; }
+.title-sw:hover .ic, .title-sw[aria-expanded="true"] .ic { opacity: 1; }
+.title-sw[aria-expanded="true"] .ic { transform: rotate(-90deg); }
+.title-sw:focus-visible { outline: 2px solid var(--ring, currentColor); outline-offset: 2px; border-radius: 6px; }
+#radar-today { white-space: nowrap; font-size: 14px; }
+.ct-fold { margin: 16px 0 0; }
+.ct-fold > summary { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 10px 14px; cursor: pointer; list-style: none; }
+.ct-fold > summary::-webkit-details-marker { display: none; }
+.ct-fold > summary .ic { flex: none; width: 18px; height: 18px; opacity: .6; transform: rotate(90deg); transition: transform .2s; }
+.ct-fold[open] > summary .ic { transform: rotate(-90deg); }
+.ct-fold > summary:focus-visible { outline: 2px solid var(--ring, currentColor); outline-offset: 2px; }
+.ct-fold.look > summary small { color: var(--warn); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .title-sw .ic, .ct-fold > summary .ic { transition: none; } }
+@media (max-width: 480px) { :root[data-glass] .title-sw { font-size: 25px; } }

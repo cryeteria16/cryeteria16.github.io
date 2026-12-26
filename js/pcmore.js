@@ -101,6 +101,7 @@ function ggSum(l) {
 }
 function paintGoogle() {
   const wrap = C.$('ct-gg-wrap'); wrap.hidden = !gg; if (!gg) return;
+  if (ggGoing() !== (wrap.parentElement === C.$('ct-body'))) { if (ggGoing()) C.$('ct-in-wrap').after(wrap); else C.$('ct-net-wrap').after(wrap); }
   const esc = C.esc; const j = gg.job; const zips = gg.items.filter((i) => i.state !== 'other');
   const ready = zips.filter((i) => i.state === 'ready'); const coming = zips.filter((i) => i.state === 'arriving'); const brought = zips.filter((i) => i.state === 'brought');
   let sub; let extra = ''; let btn = '';

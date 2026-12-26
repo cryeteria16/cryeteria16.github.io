@@ -62,7 +62,7 @@
 <title>The Lair</title>
 <script src="/js/light.js?v=42"></script>
 <script src="/js/xp.js?v=2"></script>
-<link rel="stylesheet" href="/css/lair.css?v=132">
+<link rel="stylesheet" href="/css/lair.css?v=133">
 </head>
 <body class="auth-pending signed-out">
 <!-- 15 Dec 2026 (a smooth opening): a remembered sign-in lays The Lair out, still invisible, before its script runs, so the dock does not grow and nothing jumps when it appears -->
@@ -302,29 +302,18 @@
         <span class="cal-leaf" aria-hidden="true"><b id="leaf-mon"></b><span id="leaf-day"></span></span>
         <span class="app-name">Calendar</span><span class="app-sub" id="cal-sub">Dates and reminders</span>
       </button>
-      <button class="app owner-only" data-go="board" data-hk="board">
+      <!-- 27 Dec 2026 (fewer apps): two apps hold three pages each; a tap lets the owner choose (GROUPS in js/lair.js) -->
+      <button class="app owner-only" data-group="create" data-hk="create" aria-haspopup="menu">
         <span class="tile-icon teal"><svg class="ic"><use href="#i-edit"/></svg></span>
-        <span class="app-name">Whiteboard</span><span class="app-sub">Sketch and save</span>
+        <span class="app-name">Create</span><span class="app-sub">Whiteboard, Moodboard, Handwriting</span>
       </button>
       <button class="app owner-only" data-go="wishlist" data-hk="wishlist">
         <span class="tile-icon rose"><svg class="ic"><use href="#i-gift"/></svg></span>
         <span class="app-name">Wishlist</span><span class="app-sub" id="wl-sub">Things to buy</span>
       </button>
-      <button class="app owner-only" data-go="live" data-hk="live">
-        <span class="tile-icon rose"><svg class="ic"><use href="#i-camera"/></svg></span>
-        <span class="app-name">Go live</span><span class="app-sub">Broadcast from your phone</span>
-      </button>
-      <button class="app owner-only" data-go="filmcam" data-hk="filmcam">
-        <span class="tile-icon amber"><svg class="ic"><use href="#i-aperture"/></svg></span>
-        <span class="app-name">Film camera</span><span class="app-sub">Photos that look like your roll</span>
-      </button>
-      <button class="app owner-only" data-go="webcam" data-hk="webcam">
-        <span class="tile-icon teal"><svg class="ic"><use href="#i-camera"/></svg></span>
-        <span class="app-name">Webcam</span><span class="app-sub">Your phone as the PC’s camera</span>
-      </button>
-      <button class="app owner-only" data-go="mood" data-hk="mood">
-        <span class="tile-icon violet"><svg class="ic"><use href="#i-mood"/></svg></span>
-        <span class="app-name">Moodboard</span><span class="app-sub">Links, pictures and notes</span>
+      <button class="app owner-only" data-group="camera" data-hk="camera" aria-haspopup="menu">
+        <span class="tile-icon amber"><svg class="ic"><use href="#i-camera"/></svg></span>
+        <span class="app-name">Camera</span><span class="app-sub">Film camera, Webcam, Go live</span>
       </button>
       <button class="app owner-only" data-go="games" data-hk="games">
         <span class="tile-icon rose"><svg class="ic"><use href="#i-pad"/></svg></span>
@@ -334,23 +323,11 @@
         <span class="tile-icon blue"><svg class="ic"><use href="#i-car"/></svg></span>
         <span class="app-name">Drives</span><span class="app-sub" id="dr-sub">Kilometres and routes</span>
       </button>
-      <button class="app owner-only" data-go="hand" data-hk="hand">
-        <span class="tile-icon violet"><svg class="ic"><use href="#i-edit"/></svg></span>
-        <span class="app-name">Handwriting</span><span class="app-sub">Type in your own hand</span>
-      </button>
-      <a class="app" href="/backup" id="tile-backup" data-hk="backup">
+      <!-- the owner finds this in the Vault, under + (27 Dec 2026); for the others it is one of the few things they have -->
+      <a class="app person-only" href="/backup" id="tile-backup" data-hk="backup">
         <span class="tile-icon teal"><svg class="ic"><use href="#i-cloudup"/></svg></span>
         <span class="app-name">Backup</span><span class="app-sub tile-label">Send photos, videos and files to the PC</span>
       </a>
-      <!-- 17 Dec 2026: the Google Hub's own link (the same one js/hub.js offers), owner only, new tab -->
-      <a class="app owner-only" href="https://script.google.com/macros/s/AKfycbzDN2HIu0VYA1UJBJ_1YKBCj8MSAF0sUC-WGwuRYzAQ6vlJIWVU3-307tbiemi9KIMRiQ/exec" target="_blank" rel="noopener" id="tile-ghub" data-hk="ghub">
-        <span class="tile-icon amber"><svg class="ic"><use href="#i-grid"/></svg></span>
-        <span class="app-name">Google Hub</span><span class="app-sub">Opens in a new tab</span>
-      </a>
-      <button class="app owner-only" data-go="radar" id="tile-radar" data-hk="radar">
-        <span class="tile-icon violet"><svg class="ic"><use href="#i-radar"/></svg></span>
-        <span class="app-name">Visitors</span><span class="app-sub" id="radar-today">Loading…</span>
-      </button>
       <button type="button" class="apps-more" id="apps-more" aria-expanded="false" hidden><span id="apps-more-text">All apps</span><svg class="ic"><use href="#i-chev"/></svg></button>
     </nav>
 
@@ -522,8 +499,8 @@
   </section>
 
   <!-- ================= RADAR ================= -->
-  <section id="view-radar" class="view" aria-label="Radar">
-    <div class="page-head"><div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Radar</h1></div></div>
+  <section id="view-radar" class="view" aria-label="Visitors">
+    <div class="page-head"><div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Visitors</h1></div><span class="soft" id="radar-today" aria-live="polite"></span></div>
     <p class="soft page-sub">Who visited ibadhasan.com. City and country only.</p>
     <div class="card group" id="radar-feed"><p class="soft pad">Loading…</p></div>
   </section>
@@ -604,7 +581,7 @@
   <!-- ================= MOODBOARD (js/mood.js, owner only) ================= -->
   <section id="view-live" class="view" aria-label="Go live">
     <div class="page-head">
-      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Go live</h1></div>
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title"><button type="button" class="title-sw" data-group="camera" aria-haspopup="menu" title="Film camera, Webcam or Go live">Go live<svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button></h1></div>
     </div>
     <div id="live-body"></div>
   </section>
@@ -612,7 +589,7 @@
   <!-- ================= WEBCAM (js/webcam.js, owner only) ================= -->
   <section id="view-webcam" class="view" aria-label="Webcam">
     <div class="page-head">
-      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Webcam</h1></div>
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title"><button type="button" class="title-sw" data-group="camera" aria-haspopup="menu" title="Film camera, Webcam or Go live">Webcam<svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button></h1></div>
     </div>
     <div id="webcam-body"></div>
   </section>
@@ -620,14 +597,14 @@
   <!-- ================= FILM CAMERA (js/filmcam.js, owner only) ================= -->
   <section id="view-filmcam" class="view" aria-label="Film camera">
     <div class="page-head">
-      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Film camera</h1></div>
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title"><button type="button" class="title-sw" data-group="camera" aria-haspopup="menu" title="Film camera, Webcam or Go live">Film camera<svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button></h1></div>
     </div>
     <div id="filmcam-body"></div>
   </section>
 
   <section id="view-mood" class="view" aria-label="Moodboard">
     <div class="page-head">
-      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Moodboard</h1></div>
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title"><button type="button" class="title-sw" data-group="create" aria-haspopup="menu" title="Whiteboard, Moodboard or Handwriting">Moodboard<svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button></h1></div>
       <div class="head-actions">
         <button class="pill-btn" id="mb-board" aria-haspopup="menu" title="Boards">Board</button>
         <button class="round accent" id="mb-add" aria-label="Add to the board" aria-haspopup="menu"><svg class="ic"><use href="#i-plus"/></svg></button>
@@ -671,7 +648,7 @@
   <!-- ================= HANDWRITING (js/hand.js, owner only) ================= -->
   <section id="view-hand" class="view" aria-label="Handwriting">
     <div class="page-head">
-      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Handwriting</h1></div>
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title"><button type="button" class="title-sw" data-group="create" aria-haspopup="menu" title="Whiteboard, Moodboard or Handwriting">Handwriting<svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button></h1></div>
     </div>
     <div class="hw-wrap" id="hw-body"></div>
   </section>
@@ -724,7 +701,6 @@
     <div id="ct-body">
       <div id="ct-xfer-wrap" hidden><h2 class="section-title">Arriving on the PC</h2><div class="card ct-list tx-list" id="ct-xfer"></div></div>
       <div id="ct-in-wrap" hidden><h2 class="section-title">Incoming</h2><div class="card ct-list tx-list" id="ct-in"></div></div>
-      <div id="ct-gg-wrap" hidden><h2 class="section-title">From Google</h2><div class="card ct-list tx-list" id="ct-gg"></div></div>
       <!-- 15 Dec 2026 (tidy Home): My Computer and Remote PC moved here from Home -->
       <div class="card ct-list ct-actions ct-quick">
         <button class="ct-act" data-go="pc"><span class="tile-icon amber"><svg class="ic"><use href="#i-drive"/></svg></span><span class="ct-app-text"><b>My Computer</b><small>Look through the PC and take files</small></span></button>
@@ -732,22 +708,24 @@
         <button class="ct-act" id="ct-scr" aria-pressed="false" hidden><span class="tile-icon teal"><svg class="ic"><use href="#i-phone"/></svg></span><span class="ct-app-text"><b>iPhone’s screen on the PC</b><small id="ct-scr-sub"></small></span></button>
       </div>
       <div class="ct-gauges" id="ct-gauges"></div>
-      <div id="ct-pw-wrap" hidden><h2 class="section-title">Electricity</h2><div class="card ct-list" id="ct-pw"></div></div>
+      <h2 class="section-title">Health</h2>
+      <div class="card ct-list" id="ct-health"></div>
+      <!-- 27 Dec 2026 (calmer Control room): everything that is only needed now and then is folded away here. The line under
+           More says so when something inside needs a look (js/control.js) -->
+      <details class="ct-fold" id="ct-fold"><summary class="card"><span class="ct-app-text"><b>More</b><small id="ct-fold-sub">Restarts, open apps, electricity, disks, updates, Wi-Fi</small></span><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></summary>
       <div class="ct-cols">
         <div>
-          <h2 class="section-title">Health</h2>
-          <div class="card ct-list" id="ct-health"></div>
           <h2 class="section-title">Fix things</h2>
           <div class="card ct-list ct-actions">
             <button class="ct-act" id="ct-lair"><span class="tile-icon blue"><svg class="ic"><use href="#i-repeat"/></svg></span><span class="ct-app-text"><b>Restart Lair</b><small>If music, videos or files stop answering</small></span></button>
             <button class="ct-act" id="ct-tunnel"><span class="tile-icon teal"><svg class="ic"><use href="#i-globe"/></svg></span><span class="ct-app-text"><b>Restart tunnel</b><small id="ct-tunnel-sub">If The Lair is slow or keeps dropping from outside</small></span></button>
           </div>
+          <div id="ct-pw-wrap" hidden><h2 class="section-title">Electricity</h2><div class="card ct-list" id="ct-pw"></div></div>
         </div>
         <div>
           <h2 class="section-title">Heavy apps</h2>
           <div class="card ct-list" id="ct-apps"></div>
           <div id="ct-jobs-wrap" hidden><h2 class="section-title">Jobs</h2><div class="card ct-list" id="ct-jobs"></div></div>
-          <details class="ct-more"><summary>Recent Lair updates</summary><div class="log" id="ct-log"></div></details>
         </div>
       </div>
       <div id="ct-net-wrap" hidden>
@@ -755,6 +733,10 @@
         <p class="soft pm-sum" id="ct-net-sum"></p>
         <div class="card ct-list pm-net" id="ct-net"></div>
       </div>
+      <div id="ct-gg-wrap" hidden><h2 class="section-title">From Google</h2><div class="card ct-list tx-list" id="ct-gg"></div></div>
+      <div id="ct-xfer-idle"></div>
+      <details class="ct-more"><summary>Recent Lair updates</summary><div class="log" id="ct-log"></div></details>
+      </details>
       <p class="soft ct-updated" id="ct-updated"></p>
     </div>
   </section>
@@ -762,7 +744,7 @@
   <!-- ================= WHITEBOARD ================= -->
   <section id="view-board" class="view" aria-label="Whiteboard">
     <div class="page-head">
-      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Whiteboard</h1></div>
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title"><button type="button" class="title-sw" data-group="create" aria-haspopup="menu" title="Whiteboard, Moodboard or Handwriting">Whiteboard<svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button></h1></div>
       <div class="head-actions">
         <button class="pill-btn" id="wb-new">New</button>
         <button class="round accent" id="wb-save" aria-label="Save this drawing"><svg class="ic"><use href="#i-save"/></svg></button>
@@ -953,6 +935,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=172"></script>
+<script type="module" src="/js/lair.js?v=173"></script>
 </body>
 </html>

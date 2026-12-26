@@ -14,7 +14,7 @@
 <title>Settings · The Lair</title>
 <script src="/js/light.js?v=42"></script>
 <script src="/js/xp.js?v=2"></script>
-<link rel="stylesheet" href="/css/admin.css?v=20">
+<link rel="stylesheet" href="/css/admin.css?v=21">
 </head>
 <body>
 <div class="wallpaper" aria-hidden="true"></div>
@@ -33,7 +33,8 @@
   <div class="set-wrap">
   <nav class="set-nav" id="set-nav" aria-label="Settings sections"></nav>
   <div class="set-body">
-  <section class="pane" id="pane-look" data-name="Website">
+  <nav class="set-sub" id="set-sub" aria-label="In this section" hidden></nav>
+  <section class="pane" id="pane-look" data-name="Look">
   <h2 class="group-title">Desktop wallpaper</h2>
   <p class="note">What ibadhasan.com shows behind the icons. Tap one to use it; it changes within a minute.</p>
   <div class="wall-grid" id="wall-grid" role="radiogroup" aria-label="Desktop wallpaper"></div>
@@ -68,7 +69,7 @@
   <input type="file" id="icon-input" accept="image/*" hidden>
 
   </section>
-  <section class="pane" id="pane-device" data-name="This device">
+  <section class="pane" id="pane-device" data-name="The Lair">
   <h2 class="group-title">The Lair on this device</h2>
   <p class="note">Only changes this phone or computer, nobody else's.</p>
   <section class="group">
@@ -184,9 +185,14 @@
   <p class="note">To change your password, update the <b>LAIR_PASSWORD</b> secret in the <b>lair-edge</b> repository on GitHub (Settings › Secrets and variables › Actions), then run <b>Actions › Deploy › Run workflow</b>. It signs out every device. Face ID set up above keeps working until you remove it there.</p>
 
   </section>
-  <section class="pane" id="pane-links" data-name="Links">
+  <section class="pane" id="pane-links" data-name="Visitors and links">
+  <h2 class="group-title">Visitors</h2>
+  <section class="group">
+    <a class="row link-row" href="/lair#radar" data-lair="radar"><span>Who visited ibadhasan.com <small>city and country only</small></span><span class="go">Open</span></a>
+  </section>
   <h2 class="group-title">Links</h2>
   <section class="group">
+    <a class="row link-row" href="https://script.google.com/macros/s/AKfycbzDN2HIu0VYA1UJBJ_1YKBCj8MSAF0sUC-WGwuRYzAQ6vlJIWVU3-307tbiemi9KIMRiQ/exec" target="_blank" rel="noopener"><span>Google Hub <small>opens in a new tab</small></span><span class="go">Open</span></a>
     <a class="row link-row" href="https://github.com/cryeteria16" target="_blank" rel="noopener"><span>GitHub <small>the code behind the site and The Lair</small></span><span class="go">Open</span></a>
     <a class="row link-row" href="https://dash.cloudflare.com/" target="_blank" rel="noopener"><span>Cloudflare <small>the helper, the tunnel and the voice relay</small></span><span class="go">Open</span></a>
     <a class="row link-row" href="/" target="_blank" rel="noopener"><span>ibadhasan.com <small>the homepage</small></span><span class="go">Open</span></a>
@@ -198,7 +204,7 @@
   <p class="note">Try-outs that are not finished. Each has its own switch: off, only you, or everyone. Nobody else sees one until you pick Everyone.</p>
   <section class="group" id="labs-list"><p class="note">Loading…</p></section>
   </section>
-  <section class="pane" id="pane-app" data-name="Android app">
+  <section class="pane" id="pane-app" data-name="Android">
   <h2 class="group-title">The Lair for Android</h2>
   <div id="app-box"></div>
   </section>
@@ -222,6 +228,6 @@
 </main>
 <div class="a-toasts" id="a-toasts" aria-live="polite"></div>
 
-<script type="module" src="/js/admin.js?v=44"></script>
+<script type="module" src="/js/admin.js?v=45"></script>
 </body>
 </html>

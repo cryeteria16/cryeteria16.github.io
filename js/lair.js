@@ -611,6 +611,7 @@ const grow = (() => {
   const small = (r) => { const s = Math.max(0.06, r.width / innerWidth); return `translate3d(${(r.left + r.width / 2 - innerWidth / 2).toFixed(1)}px, ${(r.top + r.height / 2 - innerHeight / 2).toFixed(1)}px, 0) scale(${s.toFixed(4)})`; };
   const from = (el) => { const r = el.getBoundingClientRect(); return `${(innerWidth / 2 - r.left).toFixed(1)}px ${(innerHeight / 2 - r.top).toFixed(1)}px`; };
   return {
+    from(el) { tap = { el: el.querySelector('.tile-icon') || el, at: Date.now() }; }, // chosen from a menu at this app
     before(was, to) { // asked just before the page changes
       end?.(); if (was === to || !can()) return null;
       if (was === 'home' && to !== 'reader' && tap && Date.now() - tap.at < 900) { const r = seat(tap.el); if (!r) return null; seeds.set(to, tap.el); tap = null; return { out: true, r, undo: ghost($('view-home'), true) }; }
@@ -670,6 +671,17 @@ $('tab-more')?.addEventListener('click', () => actionSheet('More', [
   { label: 'Back to the homepage', icon: 'globe', run: () => { (FRAMED ? window.parent : window).location.href = '/'; } },
 ]));
 document.querySelectorAll('[data-go]').forEach(el => el.addEventListener('click', () => openView(el.dataset.go)));
+// Fewer apps on Home (27 Dec 2026): Camera and Create hold three pages each. A tap on the app, or on the page's title, lets
+// the owner choose, in a small menu at the button. 'was' are the apps they took the place of: their place on Home and
+// how often they were opened carry over.
+const GROUPS = {
+  camera: { title: 'Camera', was: ['filmcam', 'live', 'webcam'], of: [['filmcam', 'Film camera', 'aperture'], ['webcam', 'Webcam', 'pc'], ['live', 'Go live', 'mic']] },
+  create: { title: 'Create', was: ['board', 'mood', 'hand'], of: [['board', 'Whiteboard', 'edit'], ['mood', 'Moodboard', 'mood'], ['hand', 'Handwriting', 'doc']] },
+};
+document.querySelectorAll('[data-group]').forEach(el => el.addEventListener('click', () => {
+  const g = GROUPS[el.dataset.group]; const app = el.classList.contains('app');
+  actionSheet(g.title, g.of.map(([view, label, ic]) => ({ label, icon: ic, on: !app && view === current, run: () => { if (app) grow.from(el); openView(view); } })), el);
+}));
 
 // ================= sign in (owner only, through the helper) =================
 $('signin-form').addEventListener('submit', async (e) => {
@@ -950,7 +962,6 @@ $('btn-signout').addEventListener('click', async () => {
 });
 
 function boot() {
-  if (!isPerson()) loadRadar();
   pollStatus();
   if (may('movies')) { bindContinue(); showContinue(); }
   showResume();
@@ -1244,6 +1255,7 @@ function initDrive() {
       ...(canPickFolder ? [{ label: 'Upload a whole folder', icon: 'folder', run: () => $('drive-folder-input').click() }] : []),
       { label: 'Take a photo or video', icon: 'camera', run: () => $('drive-camera-input').click() },
       { label: 'New folder', icon: 'newfolder', run: newFolder },
+      { label: 'Back up a phone', icon: 'cloudup', run: () => { if (winMode()) inWindow('backup'); else location.href = '/backup'; } }, // was an app on Home until 27 Dec 2026
       ...(isPerson() ? [] : [{ label: 'Drop-box link: let someone send files here', icon: 'cloudup', run: () => makeShare(here, 'drop') }]),
     ]);
   });
@@ -3598,6 +3610,7 @@ function applyHomeOrder(order = store.get(homeKey())) {
     const box = document.querySelector(sel); const list = order[k];
     if (!box || !Array.isArray(list)) continue;
     const kids = [...box.children].filter(c => c.dataset.hk);
+    for (const [g, { was }] of k === 'apps' ? Object.entries(GROUPS) : []) if (!list.includes(g)) { const i = list.findIndex((x) => was.includes(x)); if (i >= 0) list.splice(i, 0, g); } // the group takes the first one's place
     const rank = (c) => { const i = list.indexOf(c.dataset.hk); return i < 0 ? 1000 + kids.indexOf(c) : i; }; // new ones go last
     const end = box.querySelector(':scope > .home-end, :scope > .apps-more');
     kids.sort((a, b) => rank(a) - rank(b)).forEach(c => box.insertBefore(c, end));
@@ -3609,6 +3622,11 @@ function applyHomeOrder(order = store.get(homeKey())) {
 // the owner looks at it, so nothing jumps. Edit Home shows them all.
 const APPS_SHOWN = 8;
 const appsUseKey = () => `lair.apps.use:${whoKey()}`;
+function appsUse() {
+  const use = store.get(appsUseKey()) || {};
+  for (const [g, { was }] of Object.entries(GROUPS)) { const l = use[g] ? [] : was.map((k) => use[k]).filter(Boolean); if (l.length) use[g] = { n: l.reduce((a, u) => a + u.n, 0), at: Math.max(...l.map((u) => u.at || 0)) }; }
+  return use;
+}
 function fitApps() {
   const box = document.querySelector('#view-home .apps'); const more = $('apps-more'); if (!box || !more) return;
   const kids = [...box.children].filter(c => c.dataset.hk);
@@ -3616,7 +3634,7 @@ function fitApps() {
   const shown = kids.filter(c => !c.hidden && getComputedStyle(c).display !== 'none');
   const extra = shown.length - APPS_SHOWN;
   if (extra < 2) { more.hidden = true; showAllApps(false); return; } // one more app is not worth a button
-  const use = store.get(appsUseKey()) || {}; const now = Date.now();
+  const use = appsUse(); const now = Date.now();
   const score = (c) => { const u = use[c.dataset.hk]; return u ? u.n * 0.5 ** ((now - u.at) / 2592e6) : 0; };
   const top = new Set(shown.map((c, i) => ({ c, i, s: score(c) })).sort((a, b) => b.s - a.s || a.i - b.i).slice(0, APPS_SHOWN).map(x => x.c));
   shown.forEach(c => c.classList.toggle('drawer', !top.has(c)));
@@ -3630,7 +3648,7 @@ function showAllApps(on) {
 $('apps-more').addEventListener('click', () => showAllApps(!$('apps-more').classList.contains('open')));
 document.querySelector('#view-home .apps')?.addEventListener('click', (e) => {
   const a = e.target.closest('.apps > [data-hk]'); if (!a || document.body.classList.contains('h-editing')) return;
-  const use = store.get(appsUseKey()) || {}; const u = use[a.dataset.hk] || { n: 0, at: 0 };
+  const use = appsUse(); const u = use[a.dataset.hk] || { n: 0, at: 0 };
   const now = Date.now(); use[a.dataset.hk] = { n: u.n * 0.5 ** ((now - (u.at || now)) / 2592e6) + 1, at: now };
   store.set(appsUseKey(), use);
 });
@@ -3657,7 +3675,7 @@ function openStandby() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=90';
+const NEWS_JS = './news.js?v=91';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -4816,7 +4834,7 @@ function loadBooks() {
 }
 // ================= Drives (their own file, js/drives.js, loaded the first time Drives is opened) =================
 // ================= Control room (its own file, js/control.js, loaded the first time it is opened) =================
-const CONTROL_JS = './control.js?v=11';
+const CONTROL_JS = './control.js?v=12';
 let controlReady = null;
 function loadControl() {
   controlReady ||= import(CONTROL_JS).then((m) => {
@@ -4993,7 +5011,7 @@ if (!FRAMED) navigator.serviceWorker?.addEventListener('message', (e) => { if (t
 if (!FRAMED) setTimeout(() => { try { if (localStorage.getItem('lair.push') && session.get() && !isPerson()) import('./notify.js?v=1').then((m) => m.refresh(edge)).catch(() => {}); } catch { /* private mode */ } }, 9000);
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=28';
+const SEARCH_JS = './search.js?v=29';
 let searchReady = null; let searchWant;
 function loadSearch() {
   searchReady ||= import(SEARCH_JS).then((m) => {

@@ -244,3 +244,15 @@ input::placeholder, textarea::placeholder { color: var(--soft); opacity: .8; }
 :root[data-glass] .lab-pick { border: 0; border-radius: 99px; gap: 2px; }
 :root[data-glass] .lab-pick button { border: 0; border-radius: 99px; background: none; color: var(--soft); }
 :root[data-glass] .lab-pick button[aria-checked="true"] { background: rgba(127, 127, 140, .22); color: var(--ink); }
+
+/* The pages inside a section (27 Dec 2026): a second, smaller row under the five sections */
+.set-sub { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 12px 0 0; }
+.set-sub[hidden] { display: none; }
+.set-sub button { min-height: 38px; padding: 0 1px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--link, var(--ink)); font: inherit; font-size: 14px; cursor: pointer; }
+.set-sub button.on { color: var(--ink); font-weight: 700; border-bottom-color: var(--accent); }
+.set-sub button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+:root[data-glass] .set-sub button { color: var(--soft); }
+:root[data-glass] .set-sub button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--vv-soft, currentColor); }
+@media (hover: hover) { .set-sub button:hover { color: var(--ink); } }
+@media (max-width: 480px) { html:root[data-velvet][data-glass] .set-nav { gap: 17px; } } /* the five on one line on a phone */
+@media (max-width: 480px) { :root:not([data-glass]) .set-nav button { padding: 0 8px; } }
