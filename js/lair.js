@@ -1303,7 +1303,7 @@ function renderDrive() {
     const folder = item.type === 'folder';
     const thumb = item.thumb
       ? `<span class="thumb${item.kind === 'video' ? ' k-video' : ''}">${item.kind === 'video' ? icon('film') : ''}<img src="${esc(picUrl(item.thumb))}" alt="" loading="lazy" decoding="async"></span>`
-      : `<span class="thumb ${folder ? 'folder' : `k-${esc(item.kind || 'other')}`}">${icon(folder ? 'folder' : KIND_ICON[item.kind] || 'box')}</span>`;
+      : folder ? folderArt(item) : `<span class="thumb k-${esc(item.kind || 'other')}">${icon(KIND_ICON[item.kind] || 'box')}</span>`;
     const meta = item.shared ? ['Shared with you', item.where ? `in ${item.where}` : '', CAN_WORD[item.can].toLowerCase()].filter(Boolean).join(' · ') : folder ? (item.used != null ? fmtBytes(item.used) : item.count != null ? `${item.count} items` : 'Folder') : [fmtBytes(item.size), item.modified ? whenLabel(item.modified) : ''].filter(Boolean).join(' · ');
     el.innerHTML = `
       <button class="item-main" title="${esc(item.name)}">${thumb}<span class="item-text"><span class="item-name">${esc(item.name)}</span><span class="item-meta">${esc(meta)}</span></span></button>
@@ -1321,6 +1321,17 @@ function renderDrive() {
   }
   list.appendChild(frag);
   arriveIn(list, `drive|${drivePath}|${driveLayout}`, '.item', 18);
+}
+
+// A folder can have its own colour and a small picture (26 Dec 2026, js/folderlook.js chooses them, the PC keeps them)
+const FOLDER_COLOURS = ['red', 'orange', 'green', 'teal', 'blue', 'violet', 'pink', 'grey'];
+const FOLDER_ICONS = ['heart', 'star', 'camera', 'image', 'film', 'play', 'music', 'mic', 'book', 'doc', 'cap', 'bulb', 'cal', 'car', 'home', 'globe', 'phone', 'pc', 'pad', 'gift', 'mood', 'chat', 'moon', 'lock', 'save', 'edit'];
+function folderArt(item) {
+  const c = FOLDER_COLOURS.includes(item.look?.c) ? ` fl-${item.look.c}` : ''; const i = FOLDER_ICONS.includes(item.look?.i) ? item.look.i : '';
+  return `<span class="thumb folder${c}${i ? ' fl-has' : ''}">${icon('folder')}${i ? icon(i, 'fl-ic') : ''}</span>`;
+}
+function lookOf(item) {
+  import('./folderlook.js?v=1').then((m) => m.choose(item, { openSheet, closeSheet, esc, icon, art: folderArt, postJSON, showToast, after: () => loadDrive(), COLOURS: FOLDER_COLOURS, ICONS: FOLDER_ICONS })).catch(() => showToast('Could not open that. Check your connection.', 'error'));
 }
 
 function openItem(item) {
@@ -1347,6 +1358,7 @@ function showActions(item) {
   }
   if (driveCan === 'edit') {
     acts.push({ label: 'Rename', icon: 'doc', run: () => renameItem(item) });
+    if (item.type === 'folder' && !isPerson()) acts.push({ label: 'Colour and picture', icon: 'mood', run: () => lookOf(item) });
     acts.push({ label: 'Delete', icon: 'x', danger: true, run: () => deleteItem(item) });
   }
   actionSheet(item.name, acts);
@@ -3514,7 +3526,7 @@ function openStandby() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=87';
+const NEWS_JS = './news.js?v=88';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -4670,7 +4682,7 @@ function loadBooks() {
 }
 // ================= Drives (their own file, js/drives.js, loaded the first time Drives is opened) =================
 // ================= Control room (its own file, js/control.js, loaded the first time it is opened) =================
-const CONTROL_JS = './control.js?v=10';
+const CONTROL_JS = './control.js?v=11';
 let controlReady = null;
 function loadControl() {
   controlReady ||= import(CONTROL_JS).then((m) => {
@@ -4766,7 +4778,7 @@ function loadWebcam() {
   return webcamReady;
 }
 // Film camera (js/filmcam.js, 26 Dec 2026): pictures that look like the owner's own roll of film, owner only
-const FILMCAM_JS = './filmcam.js?v=1';
+const FILMCAM_JS = './filmcam.js?v=2';
 let filmcamReady = null;
 function loadFilmcam() {
   filmcamReady ||= import(FILMCAM_JS).then((m) => { m.init({ esc, icon, api, postJSON, sendFile, picUrl, openLightbox, showToast, showConfirm, haptic, current: () => current }); return m; });
@@ -4847,7 +4859,7 @@ if (!FRAMED) navigator.serviceWorker?.addEventListener('message', (e) => { if (t
 if (!FRAMED) setTimeout(() => { try { if (localStorage.getItem('lair.push') && session.get() && !isPerson()) import('./notify.js?v=1').then((m) => m.refresh(edge)).catch(() => {}); } catch { /* private mode */ } }, 9000);
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=27';
+const SEARCH_JS = './search.js?v=28';
 let searchReady = null; let searchWant;
 function loadSearch() {
   searchReady ||= import(SEARCH_JS).then((m) => {

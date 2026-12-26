@@ -5,7 +5,7 @@
 import { FILMS, LONG, lab } from './filmlook.js?v=1';
 let D = null; let root = null; let cam = null; let shots = []; let known = false; let sending = null; const urls = new Map();
 const TOP = 'Photos/Film camera'; const ROLL = 36; const KEEP = 'lair.filmcam';
-let set = { film: 'kleve', leaks: true, flash: false, timer: 0, face: 'environment', roll: 1, n: 0, sound: true };
+let set = { film: 'kleve', leaks: true, flash: false, date: false, timer: 0, face: 'environment', roll: 1, n: 0, sound: true };
 try { set = { ...set, ...JSON.parse(localStorage.getItem(KEEP) || '{}') }; } catch { /* first time */ }
 if (!FILMS[set.film]) set.film = 'kleve';
 const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(set)); } catch { /* private mode */ } };
@@ -59,6 +59,18 @@ async function dateIn(file) { // when a chosen photo was taken
   try { const s = new TextDecoder('latin1').decode(await file.slice(0, 262144).arrayBuffer()); const all = [...s.matchAll(/((?:19|20)\d\d):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/g)].map((m) => +new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6])).filter((x) => x > 0 && x <= Date.now() + 864e5); if (all.length) return Math.min(...all); } catch { /* no date inside */ }
   return file.lastModified || Date.now();
 }
+// The orange date a 1990s camera burned into the corner: seven little bars a figure, year first, as on the prints
+const BARS = { a: 'M1.6 0H8.4', b: 'M10 1.6V7.4', c: 'M10 10.6V16.4', d: 'M1.6 18H8.4', e: 'M0 10.6V16.4', f: 'M0 1.6V7.4', g: 'M1.6 9H8.4' };
+const LIT = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abfgcd'];
+function dateMark(at, w, h) { // -> the strokes and where they go in a picture of w by h
+  const t = new Date(at); let x = 6; let d = 'M0 -1V3.4'; const text = `${two(t.getFullYear() % 100)} ${String(t.getMonth() + 1).padStart(2)} ${String(t.getDate()).padStart(2)}`;
+  for (const ch of text) { if (ch !== ' ') { for (const b of LIT[+ch]) d += BARS[b].replace(/^M([\d.]+)/, (_, n) => `M${+n + x}`).replace(/H([\d.]+)/, (_, n) => `H${+n + x}`); } x += ch === ' ' ? 12 : 15; }
+  const s = Math.min(w, h); const u = s * .034 / 18; return { d, m: [u, 0, -.09 * u, u, w - s * .07 - (x - 5) * u, h - s * .065 - 18 * u] };
+}
+function burn(canvas, at) {
+  const k = dateMark(at, canvas.width, canvas.height); const x = canvas.getContext('2d'); const p = new Path2D(k.d); x.save(); x.setTransform(...k.m); x.lineCap = 'round';
+  x.shadowColor = '#ff3c00'; x.shadowBlur = 7 * k.m[0]; x.strokeStyle = '#ff5a10'; x.lineWidth = 2.7; x.stroke(p); x.shadowBlur = 0; x.strokeStyle = '#ff9a3c'; x.lineWidth = 1.5; x.stroke(p); x.restore();
+}
 let bench = null; // one hidden darkroom for the finished photos
 async function print(source, opt) {
   bench ||= { canvas: document.createElement('canvas') }; bench.lab ||= lab(bench.canvas);
@@ -78,6 +90,7 @@ async function frame(source, at, extra) {
     try { await hold(s); note(1); } catch { D.showToast('No room to keep this photo on the device. Save it from the picture at the bottom.', 'error'); }
     return s;
   };
+  if (set.date) burn(source, at); // before the film sees it, as in the camera
   const s = await one(leak, base); shots.push({ ...s, no: set.n, bytes: null, url: URL.createObjectURL(new Blob([s.bytes], { type: 'image/jpeg' })) });
   if (leak) await one(0, `${base} without the light`); // so a surprise never costs the picture
   while (shots.length > 40) { const old = shots.shift(); URL.revokeObjectURL(old.url); }
@@ -96,14 +109,14 @@ function click() { // a shutter: two short ticks of noise
   } catch { /* silent then */ }
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const sprite = (id) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${{ x: '<path d="M6 6l12 12M18 6L6 18"/>', flash: '<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>', timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 2.5h5"/>', leak: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>', turn: '<rect x="4" y="8" width="16" height="10.7" rx="1"/><path d="M8 4.5h8M14 2.5l2 2-2 2"/>', flip: '<path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.7M20 4v4.7h-4.7M20 12a8 8 0 0 1-13.7 5.6L4 15.3M4 20v-4.7h4.7"/>', back: '<path d="M15 5l-7 7 7 7"/>' }[id]}</svg>`;
+const sprite = (id) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${{ x: '<path d="M6 6l12 12M18 6L6 18"/>', flash: '<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>', timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 2.5h5"/>', date: '<path d="M5.5 7h5v10h-5M6.5 12h4M16.5 7v10"/>', leak: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>', turn: '<rect x="4" y="8" width="16" height="10.7" rx="1"/><path d="M8 4.5h8M14 2.5l2 2-2 2"/>', flip: '<path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.7M20 4v4.7h-4.7M20 12a8 8 0 0 1-13.7 5.6L4 15.3M4 20v-4.7h4.7"/>', back: '<path d="M15 5l-7 7 7 7"/>' }[id]}</svg>`;
 
 async function open() {
   if (cam) return;
   const el = document.createElement('div'); el.className = 'fc-cam'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Film camera'); el.tabIndex = -1;
   el.innerHTML = `<div class="fc-top"><button data-act="close" aria-label="Close the camera">${sprite('x')}</button><span class="fc-count" aria-live="polite"></span>
-      <span class="fc-tools"><button data-act="flash" aria-label="Flash">${sprite('flash')}</button><button data-act="timer" aria-label="Timer">${sprite('timer')}<i></i></button><button data-act="leaks" aria-label="Light leaks">${sprite('leak')}</button><button data-act="turn" aria-label="Turn the frame">${sprite('turn')}</button></span></div>
-    <div class="fc-view"><div class="fc-frame"><canvas></canvas><div class="fc-black"></div><b class="fc-tick" hidden></b></div><p class="fc-say">Starting the camera…</p></div>
+      <span class="fc-tools"><button data-act="flash" aria-label="Flash">${sprite('flash')}</button><button data-act="timer" aria-label="Timer">${sprite('timer')}<i></i></button><button data-act="date" aria-label="Date in the corner">${sprite('date')}</button><button data-act="leaks" aria-label="Light leaks">${sprite('leak')}</button><button data-act="turn" aria-label="Turn the frame">${sprite('turn')}</button></span></div>
+    <div class="fc-view"><div class="fc-frame"><canvas></canvas><svg class="fc-date" aria-hidden="true" hidden><path/><path/></svg><div class="fc-black"></div><b class="fc-tick" hidden></b></div><p class="fc-say">Starting the camera…</p></div>
     <label class="fc-ev"><span>Darker</span><input type="range" min="-1.5" max="1.5" step="0.1" value="0" aria-label="Brightness"><span>Brighter</span></label>
     <div class="fc-films" role="radiogroup" aria-label="Film">${Object.entries(FILMS).map(([id, f]) => `<button role="radio" data-film="${id}" title="${D.esc(f.about)}">${D.esc(f.name)}</button>`).join('')}</div>
     <div class="fc-keys"><button class="fc-last" data-act="last" aria-label="The last photo" disabled></button><button class="fc-shoot" data-act="shoot" aria-label="Take a photo" disabled></button><button class="fc-flip" data-act="flip" aria-label="Other camera">${sprite('flip')}</button></div>
@@ -145,7 +158,12 @@ function cut() {
 function fit() {
   if (!cam) return; const k = cut(); if (!k) return; const box = cam.el.querySelector('.fc-view'); const f = cam.el.querySelector('.fc-frame');
   const w = Math.min(box.clientWidth, box.clientHeight * k.r); f.style.width = `${Math.floor(w)}px`; f.style.height = `${Math.floor(w / k.r)}px`; cam.ratio = k.r;
-  const dpr = Math.min(devicePixelRatio || 1, 2, 1500 / Math.max(w, w / k.r)); cam.pw = Math.max(2, Math.round(w * dpr)); cam.ph = Math.max(2, Math.round(w / k.r * dpr));
+  const dpr = Math.min(devicePixelRatio || 1, 2, 1500 / Math.max(w, w / k.r)); cam.pw = Math.max(2, Math.round(w * dpr)); cam.ph = Math.max(2, Math.round(w / k.r * dpr)); paintDate();
+}
+function paintDate() {
+  const s = cam?.el.querySelector('.fc-date'); if (!s) return; s.toggleAttribute('hidden', !set.date || !cam.ratio); if (!set.date || !cam.ratio) return;
+  const w = 1000 * Math.max(1, cam.ratio); const h = w / cam.ratio; const k = dateMark(Date.now(), w, h); s.setAttribute('viewBox', `0 0 ${w} ${h}`); s.classList.toggle('mono', !!FILMS[set.film].mono);
+  s.querySelectorAll('path').forEach((p) => { p.setAttribute('d', k.d); p.setAttribute('transform', `matrix(${k.m.join(' ')})`); });
 }
 function loop(run) {
   const c = cam; let last = 0;
@@ -162,7 +180,7 @@ function paintCam() {
   const tog = (a, on, text) => { const b = q(`[data-act="${a}"]`); b.setAttribute('aria-pressed', String(!!on)); b.title = text; };
   q('[data-act="flash"]').hidden = !(cam.torch || cam.mine); tog('flash', set.flash, set.flash ? 'Flash on' : 'Flash off');
   tog('timer', set.timer, set.timer ? `Timer: ${set.timer} seconds` : 'Timer off'); q('[data-act="timer"] i').textContent = set.timer || '';
-  tog('leaks', set.leaks, set.leaks ? 'Light leaks now and then' : 'No light leaks'); tog('turn', cam.turned, 'Turn the frame');
+  tog('date', set.date, set.date ? 'The date goes in the corner' : 'No date in the corner'); paintDate(); tog('leaks', set.leaks, set.leaks ? 'Light leaks now and then' : 'No light leaks'); tog('turn', cam.turned, 'Turn the frame');
   cam.el.querySelectorAll('[data-film]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.film === set.film)));
   const s = shots.at(-1); const l = q('.fc-last'); l.disabled = !s; l.style.backgroundImage = s ? `url("${s.url}")` : '';
 }
@@ -190,7 +208,7 @@ async function onCam(e) {
   else if (a === 'shoot') { if (cam.busy && cam.counting) { cam.counting = false; cam.el.querySelector('.fc-tick').hidden = true; } else shoot(); }
   else if (a === 'flip') { if (cam.busy) return; set.face = set.face === 'user' ? 'environment' : 'user'; keep(); start(); }
   else if (a === 'turn') { cam.turned = !cam.turned; fit(); paintCam(); }
-  else if (a === 'flash' || a === 'leaks') { set[a] = !set[a]; keep(); paintCam(); D.showToast(cam.el.querySelector(`[data-act="${a}"]`).title); }
+  else if (a === 'flash' || a === 'leaks' || a === 'date') { set[a] = !set[a]; keep(); paintCam(); D.showToast(cam.el.querySelector(`[data-act="${a}"]`).title); }
   else if (a === 'timer') { set.timer = { 0: 3, 3: 10, 10: 0 }[set.timer] ?? 0; keep(); paintCam(); }
   else if (a === 'save') saveOut(shots.at(-1));
   else if (a === 'bin') {
@@ -214,9 +232,9 @@ function close() {
 // ---------- the page: the rolls as contact sheets ----------
 export function init(deps) {
   D = deps; root = document.getElementById('filmcam-body');
-  if (!document.querySelector('link[data-filmcam-css]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('../css/filmcam.css?v=1', import.meta.url).href; l.setAttribute('data-filmcam-css', ''); document.head.append(l); }
+  if (!document.querySelector('link[data-filmcam-css]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('../css/filmcam.css?v=2', import.meta.url).href; l.setAttribute('data-filmcam-css', ''); document.head.append(l); }
   root.addEventListener('click', onPage);
-  root.addEventListener('change', (e) => { if (e.target.matches('input[type=file]')) { const f = [...e.target.files]; e.target.value = ''; developAll(f); } });
+  root.addEventListener('change', (e) => { if (e.target.matches('input[type=file]')) { const f = [...e.target.files]; e.target.value = ''; developAll(f); } else if (e.target.matches('[data-date]')) { set.date = e.target.checked; keep(); } });
   addEventListener('online', () => send());
 }
 let rolls = [];
@@ -225,6 +243,7 @@ function paint() {
   if (!root) return;
   root.innerHTML = `<div class="fc-page"><div class="fc-start"><button class="btn btn-primary" data-act="open">${D.icon('camera')}Open the camera</button><button class="btn" data-act="pick">${D.icon('image')}Develop photos you have</button><input type="file" accept="image/*" multiple hidden></div>
     <div class="fc-pickfilm" role="radiogroup" aria-label="Film">${Object.entries(FILMS).map(([id, f]) => `<button role="radio" data-film="${id}" aria-checked="${id === set.film}"><b>${D.esc(f.name)}</b><span>${D.esc(f.about)}</span></button>`).join('')}</div>
+    <label class="fc-dated"><input type="checkbox" data-date${set.date ? ' checked' : ''}><span>The orange date in the corner, as cameras did in the 90s. A photo you already have gets the day it was taken.</span></label>
     <p class="fc-note" role="status"></p><div class="fc-rolls"></div></div>`;
   tellPage(); paintRolls();
 }

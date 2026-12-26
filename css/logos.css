@@ -1,0 +1,21 @@
+/* Settings > iPhone > Your own logos (js/logos.js, 26 Dec 2026) */
+.lg-ground { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+.lg-ground button { display: grid; justify-items: center; gap: 6px; padding: 8px 10px; border: 1px solid transparent; border-radius: 3px; background: none; color: inherit; font: 13px/1.2 var(--ui, inherit); cursor: pointer; }
+.lg-ground canvas, .lg-app canvas, .lg-draw canvas { display: block; border-radius: 23%; box-shadow: 0 0 0 1px rgba(128, 128, 128, .35); }
+.lg-ground canvas { width: 56px; height: 56px; }
+.lg-ground button[aria-checked="true"], .lg-draw button[aria-checked="true"] { border-color: currentColor; }
+.lg-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.lg-head button { min-height: 36px; padding: 0 10px; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.lg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px 4px; margin-bottom: 14px; }
+.lg-app { position: relative; display: grid; justify-items: center; gap: 6px; min-width: 0; padding: 8px 2px; border: 0; border-radius: 3px; background: none; color: inherit; font: 12px/1.25 var(--ui, inherit); cursor: pointer; }
+.lg-app canvas { width: 60px; height: 60px; transition: opacity .15s; }
+.lg-app span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg-app[aria-checked="false"] canvas { opacity: .32; }
+.lg-app[aria-checked="true"]::after { content: "\2713"; position: absolute; top: 3px; right: calc(50% - 38px); width: 20px; height: 20px; border-radius: 50%; background: #1f7a3d; color: #fff; font: 700 12px/20px sans-serif; text-align: center; box-shadow: 0 0 0 2px var(--paper, #fff); }
+.lg-app:focus-visible, .lg-ground button:focus-visible, .lg-draw button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.lg-own { display: grid; gap: 10px; padding: 8px 0; justify-items: start; } .lg-own label { display: grid; gap: 4px; width: 100%; max-width: 360px; } .lg-own input { width: 100%; box-sizing: border-box; }
+.lg-draw { display: flex; flex-wrap: wrap; gap: 4px; } .lg-draw button { padding: 4px; border: 1px solid transparent; border-radius: 3px; background: none; color: inherit; cursor: pointer; } .lg-draw canvas { width: 44px; height: 44px; }
+.lg-row { flex-wrap: wrap; } .lg-row .meta { flex: 0 0 104px; } .lg-row input { flex: 1 1 150px; min-width: 0; font-size: 16px; }
+.lg-go { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
+@media (max-width: 420px) { .lg-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .lg-app canvas { transition: none; } }

@@ -694,7 +694,7 @@ async function loadKeys() {
   const draw = async () => {
     if (drawn) return; drawn = true;
     try {
-      const [mod, carsDoc] = await Promise.all([import('./phone.js?v=10'), getValue('cars').catch(() => ({}))]);
+      const [mod, carsDoc] = await Promise.all([import('./phone.js?v=11'), getValue('cars').catch(() => ({}))]);
       await mod.mount($('iphone-box'), { edge, pc, esc, ago }, { cars: Array.isArray(carsDoc.cars) ? carsDoc.cars : [], section: new URLSearchParams(location.search).get('open') || '' });
     } catch (e) { drawn = false; $('iphone-box').innerHTML = '<p class="note">Could not load. Check your connection and open this again.</p>'; }
   };

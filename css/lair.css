@@ -3392,3 +3392,30 @@ html:root[data-velvet] .dw mark { background: rgba(169, 139, 255, .3); color: in
 .gg-how summary { width: fit-content; cursor: pointer; color: var(--link); }
 .gg-how ol { display: grid; gap: 5px; margin: 8px 0 2px; padding-left: 20px; line-height: 1.45; }
 .gg-how a { color: var(--link); }
+
+/* A Vault folder's own colour and picture (26 Dec 2026) */
+.fl-red { --folder: #f1938a; --folderedge: #8f2a21; } .fl-orange { --folder: #f7ad66; --folderedge: #8a4a00; } .fl-green { --folder: #a5d08a; --folderedge: #38651d; } .fl-teal { --folder: #86cfc5; --folderedge: #1a5d55; }
+.fl-blue { --folder: #97c2f3; --folderedge: #1d4f8f; } .fl-violet { --folder: #c5aff0; --folderedge: #54359a; } .fl-pink { --folder: #f4aeca; --folderedge: #8f2f62; } .fl-grey { --folder: #c8ccd2; --folderedge: #4c525b; }
+.fl-plain { --folder: #f7d774; --folderedge: #a87400; }
+.thumb.folder[class*="fl-"] { background: color-mix(in srgb, var(--folder) 16%, transparent) !important; }
+.thumb.folder.fl-has > .ic { width: 34px; height: 34px; } .drive.grid .thumb.folder.fl-has > .ic { width: 58px; height: 58px; }
+.thumb.folder.fl-has > .ic.fl-ic, .drive.grid .thumb.folder.fl-has > .ic.fl-ic { position: absolute; left: 50%; top: 56%; width: 15px; height: 15px; transform: translate(-50%, -50%); fill: none; stroke: var(--folderedge); stroke-width: 2.4; }
+.drive.grid .thumb.folder.fl-has > .ic.fl-ic { width: 25px; height: 25px; stroke-width: 2; }
+:root[data-glass] .thumb.folder[class*="fl-"] > .ic, :root[data-glass] .thumb.folder[class*="fl-"] > .ic.fl-ic { fill: none !important; stroke: var(--folder) !important; }
+:root[data-glass]:not([data-light="night"]) .thumb.folder[class*="fl-"] > .ic, :root[data-glass]:not([data-light="night"]) .thumb.folder[class*="fl-"] > .ic.fl-ic { stroke: var(--folderedge) !important; }
+.fl-sheet { display: grid; gap: 14px; } .fl-show .item-main { flex: 1; display: flex; align-items: center; gap: 12px; padding: 8px 0; }
+.fl-cols { display: flex; flex-wrap: wrap; gap: 6px; } .fl-cols button { width: 44px; height: 44px; padding: 7px; border: 1px solid transparent; border-radius: 3px; background: none; cursor: pointer; } .fl-cols i { display: block; height: 100%; border-radius: 50%; background: var(--folder); border: 1.5px solid var(--folderedge); }
+.fl-ics { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; } .fl-ics button { min-height: 44px; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid transparent; border-radius: 3px; background: none; color: inherit; font: 12.5px/1 var(--ui); cursor: pointer; }
+.fl-cols button[aria-checked="true"], .fl-ics button[aria-checked="true"] { border-color: currentColor; } .fl-cols button:hover, .fl-ics button:hover { background: var(--hover); }
+
+/* Control room: electricity (js/pcpower.js, 26 Dec 2026) */
+.pw-sums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 14px 14px 4px; } .pw-sums > div { display: grid; gap: 5px; min-width: 0; align-content: start; } .pw-sums .ct-big { font-size: 21px; white-space: normal; }
+.pw-bars { display: flex; align-items: stretch; height: 96px; margin: 10px 14px 0; border-bottom: 1px solid var(--line); }
+.pw-bars button { flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0 1px; border: 0; border-radius: 0; background: none; cursor: default; } .pw-bars i { display: block; width: 100%; max-width: 18px; border-radius: 4px 4px 0 0; background: var(--blue); }
+.pw-bars button:hover, .pw-bars button:focus-visible { background: var(--hover); outline: none; } .pw-bars:hover button:not(:hover) i { opacity: .55; }
+.pw-axis { display: flex; justify-content: space-between; gap: 8px; margin: 5px 14px 0; font-size: 12px; color: var(--soft); } .pw-day { margin: 6px 14px 10px; font-size: 13px; color: var(--soft); min-height: 1.4em; }
+#ct-pw .kv { border-top: 1px solid var(--rule); } .pw-row { align-items: center; } .pw-row input[type="text"], .pw-row input[type="time"] { width: 104px; flex: none; min-height: 36px; font-size: 16px; } .pw-row input[type="text"] { text-align: right; }
+#ct-pw .kv > span:first-child:not(.pw-t) { flex: none; max-width: 60%; } #pw-on { flex: none; width: 20px; height: 20px; accent-color: var(--sel); cursor: pointer; }
+:root[data-glass] #pw-on { appearance: none; -webkit-appearance: none; position: relative; width: 44px; height: 26px; border: 1px solid var(--line); border-radius: 99px; background: none; transition: background .2s; } :root[data-glass] #pw-on::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: currentColor; opacity: .75; transition: transform .2s; }
+:root[data-glass] #pw-on:checked { background: var(--vv, #a98bff); border-color: transparent; } :root[data-glass] #pw-on:checked::after { transform: translateX(18px); background: #fff; opacity: 1; }
+.pw-row label { color: var(--soft); } .pw-row:has(input[type="time"]) { justify-content: flex-start; } .pw-t { display: grid; gap: 2px; min-width: 0; } .pw-t b { color: var(--ink); font-weight: 600; font-size: 14.5px; } .pw-t small { font-size: 12.5px; } .pw-note { margin: 0; padding: 10px 14px 14px; font-size: 12.5px; line-height: 1.45; }

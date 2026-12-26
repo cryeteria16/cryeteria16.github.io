@@ -138,7 +138,8 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
       ${sec('backup', 'Back up photos by itself', backup)}
       ${sec('widget', 'Home Screen widget', widget)}
       ${sec('lock', 'Lock Screen widgets', lockHtml)}
-      ${sec('buttons', 'Action Button, Control Centre and Back Tap', buttons)}`;
+      ${sec('buttons', 'Action Button, Control Centre and Back Tap', buttons)}
+      ${sec('logos', 'Your own logos for the apps', '<div id="ph-logos"><p class="note">Loading…</p></div>')}`;
   };
   // How the automatic backup is doing, from the PC (only asked when that part is opened)
   const fmtWhen = (t) => { const d = new Date(`${t}+04:00`); return isNaN(d) ? t : d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric', hour: 'numeric', minute: '2-digit' }); };
@@ -160,9 +161,12 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
     if (lost.length) rows.push(`<div class="row"><span class="meta"><span>Not sent: ${files(lost.length)}</span><small>Too big for the internet, or the run was cut short. Send ${lost.length === 1 ? 'it' : 'them'} with <a href="/backup">Phone backup</a>: ${names(lost)}.</small></span><button class="edit" type="button" id="ab-clear">Clear</button></div>`);
     box.innerHTML = `<section class="group">${rows.join('')}</section>`;
   }
+  // Your own logos for the apps (js/logos.js, 26 Dec 2026): drawn here, turned into icons by the PC; no key needed
+  const drawLogos = () => { const box = el.querySelector('#ph-logos'); if (!box || box.dataset.on) return; box.dataset.on = '1'; import('./logos.js?v=1').then((m) => m.mount(box, { pc: D.pc, esc, vault: VAULT })).catch(() => { delete box.dataset.on; box.innerHTML = '<p class="note">Could not load. Close this part and open it again.</p>'; }); };
   paint();
+  if (openSec === 'logos') drawLogos();
   if (openSec === 'backup') autoStatus();
-  el.addEventListener('toggle', (e) => { const d = e.target.closest?.('.ph-sec'); if (d?.open) { openSec = d.dataset.sec; if (d.dataset.sec === 'backup') autoStatus(); } }, true);
+  el.addEventListener('toggle', (e) => { const d = e.target.closest?.('.ph-sec'); if (d?.open) { openSec = d.dataset.sec; if (d.dataset.sec === 'backup') autoStatus(); if (d.dataset.sec === 'logos') drawLogos(); } }, true);
   const copy = async (text, btn, done = 'Copied') => {
     try { await navigator.clipboard.writeText(text); const was = btn.textContent; btn.textContent = done; setTimeout(() => { btn.textContent = was; }, 1500); }
     catch { (window.lairToast || alert)('This browser did not allow copying.'); }
@@ -183,7 +187,7 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
     if (s) return copy(widgetScript(k.token), s, 'Copied. Paste it in Scriptable.');
     if (e.target.closest('#ph-new')) {
       if (k.on && !await (window.lairAsk || ((m) => Promise.resolve(confirm(m))))('Make a new key? The old key stops working: Overland, the Shortcuts and the widget all need the new one.')) return;
-      try { const fresh = await D.edge('/drives/key', { method: 'POST', body: '{}' }); k = { on: true, token: fresh.token, used: 0 }; paint(); if (openSec === 'backup') autoStatus(); } catch (err) { (window.lairToast || alert)(err.message); }
+      try { const fresh = await D.edge('/drives/key', { method: 'POST', body: '{}' }); k = { on: true, token: fresh.token, used: 0 }; paint(); if (openSec === 'backup') autoStatus(); if (openSec === 'logos') drawLogos(); } catch (err) { (window.lairToast || alert)(err.message); }
     }
     if (e.target.closest('#ph-off')) {
       if (!await (window.lairAsk || ((m) => Promise.resolve(confirm(m))))('Switch off the key? Overland, the Shortcuts and the widget stop working until you make a new key.')) return;

@@ -5,6 +5,7 @@
 // It asks the PC again every 15 seconds, only while this page is open and on screen.
 import * as more from './pcmore.js?v=4';
 import * as care from './pccare.js?v=1';
+import * as power from './pcpower.js?v=1';
 import { render as txRender, wire as txWire, busy as txBusy } from './transfers.js?v=5';
 
 let C; // what lair.js hands over
@@ -35,12 +36,12 @@ export function init(deps) {
   C.$('ct-tunnel').addEventListener('click', restartTunnel);
   C.$('ct-remote').addEventListener('click', () => C.openRemote());
   C.$('ct-remote-asleep').addEventListener('click', () => C.openRemote());
-  more.init(C); care.init(C);
+  more.init(C); care.init(C); power.init(C);
   txWire(C.$('ct-xfer'), { postJSON: C.postJSON, showToast: C.showToast, onData: (d) => { xfer = d; paintXfer(true); } });
   C.$('ct-apps').addEventListener('click', (e) => { const b = e.target.closest('[data-close]'); if (b) closeApp(b.dataset.close); });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && C.current() === 'control') { load(); loadXfer(); more.show(); care.show(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && C.current() === 'control') { load(); loadXfer(); more.show(); care.show(); power.show(); } });
 }
-export function show() { paintFromHelper(); load(); loadXfer(); more.show(); care.show(); }
+export function show() { paintFromHelper(); load(); loadXfer(); more.show(); care.show(); power.show(); }
 
 async function loadXfer() {
   clearTimeout(xTimer);

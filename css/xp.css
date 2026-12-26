@@ -38,3 +38,4 @@
 .xpc-blue { border-color: #0b4fd0; } .xpc-blue i { background: linear-gradient(180deg, #4b97f7, #0f55d0 55%, #083c9e); }
 .xpc-olive { border-color: #7d8d4e; } .xpc-olive i { background: linear-gradient(180deg, #b9c78f, #7a8a4a 55%, #586730); }
 .xpc-silver { border-color: #7e809b; background: #eeedf3; } .xpc-silver i { background: linear-gradient(180deg, #c9cada, #767893 55%, #55566e); }
+.xpc-p { display: flex; align-items: center; gap: 8px; width: fit-content; margin-top: 10px; font: 13px/1.3 var(--ui); cursor: pointer; }
