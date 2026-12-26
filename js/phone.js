@@ -75,6 +75,17 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
       <section class="group">${copyRow('Save URL', `${VAULT}/api/phone/grab`)}${copyRow('Authorization', auth)}</section>
       <p>One video or song per share; a playlist link saves only the one video it points at.</p>`;
 
+    // Throw to the PC (27 Dec 2026): what was copied opens on the PC, or waits on its clipboard; an NFC tag can start it
+    const toss = `${need}<p>Copy something on your iPhone, touch the tag by your PC, and it is there: a link opens in the PC's browser, words are ready to paste (Ctrl+V). Needs the PC on. For pictures and files use <b>Share to The Lair</b> above.</p>
+      <ol>
+        <li>Shortcuts › <b>+</b>, name it <b>Throw to PC</b>. Add <b>Get Clipboard</b>.</li>
+        <li>Add <b>Get Contents of URL</b> with the Throw URL below. Tap <b>›</b>: Method <b>POST</b>, Header <b>Authorization</b> = the value below, Request Body <b>JSON</b>, a <b>Text</b> field named <b>text</b> = <b>Clipboard</b>.</li>
+        <li>Add <b>Show Notification</b> with <b>Contents of URL</b>, so it says "Opened on your PC."</li>
+        <li>The tag: Shortcuts › <b>Automation</b> › <b>+</b> › <b>NFC</b> › <b>Scan</b>, hold the top of the phone to the tag, name it. <b>Run Immediately</b> › <b>Next</b> › <b>Run Shortcut</b> › <b>Throw to PC</b>. Any empty tag works, nothing is written on it.</li>
+      </ol>
+      <section class="group">${copyRow('Throw URL', `${VAULT}/api/phone/throw`)}${copyRow('Authorization', auth)}</section>
+      <p>No tag yet? Run it from the Action Button, Control Centre or Back Tap. The first run asks to allow the clipboard and the address: choose <b>Always Allow</b>. The phone has to be unlocked, and a tag does not read through a metal desk or case.</p>`;
+
     const backup = `${need}<p>New photos and videos go to your PC by themselves, into Photos › iPhone › their month, at full quality: whenever you plug in to charge and whenever you close the Camera, on Wi-Fi only. Your PC remembers where it got to, so if it was off, the next time catches up. Ones already there are skipped.</p>
       <div id="ab-status" class="ab-status"></div>
       <p><b>1. The Shortcut</b></p>
@@ -126,7 +137,7 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
         <li>Add <b>Show Notification</b>, with the result of Run Script as its text. Give the Shortcut a name, such as Quiet.</li>
         <li><b>Action Button</b>: iPhone Settings › Action Button › swipe to <b>Shortcut</b> › choose it.<br><b>Control Centre</b> (iOS 18 or newer): open it, press and hold an empty spot › <b>Add a Control</b> › <b>Shortcut</b> › choose it.<br><b>Back Tap</b>: iPhone Settings › Accessibility › Touch › <b>Back Tap</b> › Double Tap › choose it.</li>
       </ol>
-      <section class="group">${copyRow('Notifications quiet, or on again', 'Quiet')}${copyRow('File what is waiting into the Gallery', 'Sort Incoming')}${copyRow('Get the PC ready for this iPhone’s screen', 'Screen')}${copyRow('PC, km and what is next, in one line', 'Status')}${names.map((c) => copyRow(`The next drive is with ${c.name}`, c.name)).join('')}</section>
+      <section class="group">${copyRow('Notifications quiet, or on again', 'Quiet')}${copyRow('File what is waiting into the Gallery', 'Sort Incoming')}${copyRow('Get the PC ready for this iPhone’s screen', 'Screen')}${copyRow('Switch the PC’s monitor off', 'Monitor off')}${copyRow('Switch the monitor on', 'Monitor on')}${copyRow('PC, km and what is next, in one line', 'Status')}${names.map((c) => copyRow(`The next drive is with ${c.name}`, c.name)).join('')}</section>
       <p><b>One button for all of them:</b> in a new Shortcut add <b>List</b> with the words you want, then <b>Choose from List</b>, then <b>Run Script</b> with <i>Chosen Item</i> as the Parameter, then <b>Show Notification</b>.</p>
       <p><b>To start a drive:</b> Run Script with the car’s name, then Overland’s <b>Start Trip</b> (mode Car). Another one with <b>End Trip</b>.</p>`;
 
@@ -135,6 +146,7 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
       ${sec('cars', 'The right car by itself', carsHtml)}
       ${sec('share', 'Share to The Lair', share)}
       ${sec('grab', 'Save a video or song from a link', grab)}
+      ${sec('throw', 'Throw to the PC', toss)}
       ${sec('backup', 'Back up photos by itself', backup)}
       ${sec('widget', 'Home Screen widget', widget)}
       ${sec('lock', 'Lock Screen widgets', lockHtml)}
@@ -225,9 +237,10 @@ async function send(url, body, okSay, offSay) {
 // a button was tapped
 let tap = (typeof args !== "undefined" && args.widgetAction) || null;
 const word = ASKED.toLowerCase();
-if (ASKED) tap = { id: /incoming/.test(word) ? "incoming" : /restart/.test(word) ? "restart" : /screen/.test(word) ? "screen" : /quiet|status/.test(word) ? "" : "car:" + ASKED };
+if (ASKED) tap = { id: /incoming/.test(word) ? "incoming" : /restart/.test(word) ? "restart" : /monitor/.test(word) ? (/off/.test(word) ? "monitor-off" : "monitor-on") : /screen/.test(word) ? "screen" : /quiet|status/.test(word) ? "" : "car:" + ASKED };
 if (tap && tap.id === "quiet") await send("${API}/phone/do", { quiet: !!tap.isOn }, tap.isOn ? "Notifications are quiet" : "Notifications are on", "No connection, nothing changed");
 else if (tap && tap.id === "screen") await send(PC, { do: "screen" }, "Now swipe to Control Centre, tap Screen Mirroring, pick Lair", "Your PC is not answering");
+else if (tap && (tap.id === "monitor-off" || tap.id === "monitor-on")) await send(PC, { do: tap.id }, tap.id === "monitor-on" ? "The monitor is on" : "The monitor is off", "Your PC is not answering");
 else if (tap && tap.id === "incoming") await send(PC, { do: "incoming" }, "Sorting Incoming", "Your PC is not answering");
 else if (tap && String(tap.id).indexOf("car:") === 0) await send("${API}/phone/car", { car: String(tap.id).slice(4) }, "Next drive: " + String(tap.id).slice(4), "No connection, nothing changed");
 else if (tap && tap.id === "restart") {

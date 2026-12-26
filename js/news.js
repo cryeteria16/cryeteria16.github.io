@@ -7,6 +7,8 @@
 // who: 'owner' for the owner's things only; area: one of photos/movies/music/documents/chat/files (or a list: any of them);
 // mouse: true for things only a computer has (not told to phones).
 const NEWS = [
+  { id: 'trackpad', date: '2026-12-27', who: 'owner', title: 'Your phone runs the PC', text: 'Control room: Trackpad makes this phone or iPad the PC’s trackpad and keyboard, and Monitor switches the screen off and on and dims it. Settings › iPhone › Throw to the PC sends what you copied, with a tap on an NFC tag if you like.', go: 'control' },
+  { id: 'listen', date: '2026-12-27', area: 'movies', title: 'A film in your headphones', text: 'Playing a film on the PC? Press the headphones in the player, then open The Lair on your phone: the film’s sound plays there, in step with the picture.', go: 'videos' },
   { id: 'mail', date: '2026-12-27', who: 'owner', title: 'Mail', text: 'Your own address, me@ibadhasan.com, read and answered here. Give every website an address of its own and switch one off when it starts sending rubbish. Attachments land in the Vault.', go: 'mail' },
   { id: 'tidier', date: '2026-12-27', who: 'owner', title: 'A tidier Lair', text: 'Fewer apps on Home: Camera and Create each hold three, Backup is in the Vault under +, and Visitors and the Google Hub are in Settings › Website. Search still finds everything by name.' },
   { id: 'feel-weight', date: '2026-12-26', title: 'More to feel', text: 'In Horizon, switches can be dragged and sliders have weight, play melts into pause, a + turns into a cross while its choices are open, and a message flies from where you typed it to its place.' },

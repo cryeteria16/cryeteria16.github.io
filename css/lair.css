@@ -3491,3 +3491,11 @@ body:not(.person) .person-only { display: none !important; }
 .ct-fold.look > summary small { color: var(--warn); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .title-sw .ic, .ct-fold > summary .ic { transition: none; } }
 @media (max-width: 480px) { :root[data-glass] .title-sw { font-size: 25px; } }
+
+/* Control room › Monitor, and Listen here on Home and Watchables (27 Dec 2026) */
+.ct-quick .ct-act:nth-child(n + 3) { border-top: 1px solid var(--rule); } @media (min-width: 600px) { .ct-quick .ct-act:nth-child(odd) { border-left: 0; } }
+.ct-mon { margin: 0 0 10px; } .mon-top, .mon-b { display: flex; align-items: center; gap: 12px; padding: 10px 14px; } .mon-top .pill-btn { flex: 0 0 auto; }
+.mon-top .ct-app-text small { white-space: normal; } .mon-b { padding-top: 2px; font-size: 14px; } .mon-b[hidden] { display: none; } .mon-b input { flex: 1; min-width: 0; height: 32px; accent-color: var(--vv, var(--sel)); } .mon-b b { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.listen-card { width: 100%; font: inherit; text-align: left; color: inherit; } .listen-card[hidden] { display: none; } .listen-card > .ic { width: 18px; height: 18px; flex: 0 0 auto; opacity: .6; } #video-ear.on, .pl-ear.on { color: var(--vv-soft, var(--sel)); }
+@media (min-width: 600px) { .ct-quick .ct-act:nth-child(3):has(+ [hidden]) { grid-column: 1 / -1; } }
+@media (max-width: 600px) { #video-ear { display: none; } } /* a phone is the one that listens */

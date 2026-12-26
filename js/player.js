@@ -20,6 +20,7 @@ const I = {
   small: '<svg viewBox="0 0 24 24" class="pl-i"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
   pip: '<svg viewBox="0 0 24 24" class="pl-i"><rect x="3" y="5" width="18" height="14" rx="2.5"/><rect x="12" y="11.5" width="6.5" height="5" rx="1" class="fill"/></svg>',
 };
+I.ear = '<svg viewBox="0 0 24 24" class="pl-i"><path d="M4.5 17v-4.5a7.5 7.5 0 0 1 15 0V17"/><rect x="3.5" y="14" width="4" height="6" rx="1.6"/><rect x="16.5" y="14" width="4" height="6" rx="1.6"/></svg>';
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const clock = (s) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
 
@@ -28,7 +29,7 @@ export const fits = () => document.documentElement.hasAttribute('data-glass') &&
 
 let P = null; // the one player
 
-export function attach({ card, video, onClose, onNext, onLounge, onQuality, onSubs, onSpeed, esc }) {
+export function attach({ card, video, onClose, onNext, onLounge, onQuality, onSubs, onSpeed, onEar, esc }) {
   if (P) return P;
   const ui = document.createElement('div'); ui.className = 'pl'; ui.innerHTML = `
     <div class="pl-top"><button class="pl-b pl-back" data-a="close" aria-label="Back to Watchables">${I.back}</button><div class="pl-names"><b class="pl-title"></b><span class="pl-sub"></span></div><button class="pl-pill pl-lounge" data-a="lounge" hidden><svg viewBox="0 0 24 24" class="pl-i"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg>Sit in the Lounge</button></div>
@@ -47,6 +48,7 @@ export function attach({ card, video, onClose, onNext, onLounge, onQuality, onSu
         <span class="pl-gap"></span>
         <button class="pl-b pl-nextb" data-a="next" aria-label="Next episode" hidden>${I.next}</button>
         <button class="pl-b pl-ccb" data-a="subs" aria-label="Subtitles" title="Subtitles" hidden>${I.cc}</button>
+        <button class="pl-b pl-ear" data-a="ear" aria-label="Hear it on your phone" title="Hear it on your phone"${onEar ? '' : ' hidden'}>${I.ear}</button>
         <button class="pl-b pl-speed pl-q" data-a="quality" aria-label="Quality" title="Quality">Auto</button>
         <button class="pl-b pl-speed" data-a="speed" aria-label="Speed">1×</button>
         <button class="pl-b pl-pipb" data-a="pip" aria-label="Picture in picture" title="Picture in picture (P)"${document.pictureInPictureEnabled ? '' : ' hidden'}>${I.pip}</button>
@@ -94,6 +96,7 @@ export function attach({ card, video, onClose, onNext, onLounge, onQuality, onSu
     play: toggle, rew: () => seek(-10), fwd: () => seek(10),
     lounge: () => onLounge?.(),
     quality: () => onQuality?.(),
+    ear: () => onEar?.(),
     subs: () => (onSubs ? onSubs() : cc()),
     mute: () => { video.muted = !video.muted; if (!video.muted && !video.volume) video.volume = 0.6; state(); },
     cc, speed, full,
@@ -195,6 +198,7 @@ export function attach({ card, video, onClose, onNext, onLounge, onQuality, onSu
     },
     line(gone) { cutOff = gone; q('.pl-wait').hidden = !gone; if (gone) card.classList.add('pl-show'); },
     lounge(show) { q('.pl-lounge').hidden = !show; },
+    ear(on) { q('.pl-ear').classList.toggle('on', on); }, // the phone has the sound, or may come for it
     quality(label) { q('.pl-q').textContent = label; }, // what the quality button says
     subs() { state(); }, // subtitles were switched from outside: light the button
     hold(on) { held = !!on; show(); }, // keep the buttons up while a menu is open on one of them

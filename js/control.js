@@ -6,6 +6,7 @@
 import * as more from './pcmore.js?v=5';
 import * as care from './pccare.js?v=1';
 import * as power from './pcpower.js?v=1';
+import * as screen from './pcscreen.js?v=1';
 import { render as txRender, wire as txWire, busy as txBusy } from './transfers.js?v=5';
 
 let C; // what lair.js hands over
@@ -36,14 +37,14 @@ export function init(deps) {
   C.$('ct-tunnel').addEventListener('click', restartTunnel);
   C.$('ct-remote').addEventListener('click', () => C.openRemote());
   C.$('ct-remote-asleep').addEventListener('click', () => C.openRemote());
-  more.init(C); care.init(C); power.init(C);
+  more.init(C); care.init(C); power.init(C); screen.init(C);
   txWire(C.$('ct-xfer'), { postJSON: C.postJSON, showToast: C.showToast, onData: (d) => { xfer = d; paintXfer(true); } });
   C.$('ct-apps').addEventListener('click', (e) => { const b = e.target.closest('[data-close]'); if (b) closeApp(b.dataset.close); });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && C.current() === 'control') { load(); loadXfer(); more.show(); care.show(); power.show(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && C.current() === 'control') { load(); loadXfer(); more.show(); care.show(); power.show(); screen.show(); } });
 }
 export function show() {
   try { if (sessionStorage.getItem('lair.ct.more')) { sessionStorage.removeItem('lair.ct.more'); C.$('ct-fold').open = true; } } catch { /* private mode */ } // Search › Electricity and the like are in there
-  foldWatch(); paintFromHelper(); load(); loadXfer(); more.show(); care.show(); power.show(); }
+  foldWatch(); paintFromHelper(); load(); loadXfer(); more.show(); care.show(); power.show(); screen.show(); }
 
 // More (27 Dec 2026): the parts needed now and then are folded away. What needs a look is still said, on the line under
 // More: a drive that is not healthy, a job or a program update that failed, the tunnel not running.

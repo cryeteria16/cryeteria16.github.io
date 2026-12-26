@@ -62,7 +62,7 @@
 <title>The Lair</title>
 <script src="/js/light.js?v=42"></script>
 <script src="/js/xp.js?v=2"></script>
-<link rel="stylesheet" href="/css/lair.css?v=133">
+<link rel="stylesheet" href="/css/lair.css?v=134">
 </head>
 <body class="auth-pending signed-out">
 <!-- 15 Dec 2026 (a smooth opening): a remembered sign-in lays The Lair out, still invisible, before its script runs, so the dock does not grow and nothing jumps when it appears -->
@@ -128,6 +128,9 @@
     <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
     <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/></symbol>
     <symbol id="i-cap" viewBox="0 0 24 24"><path d="m2 9 10-5 10 5-10 5z"/><path d="M6 11.2V16c0 1.6 2.7 3 6 3s6-1.4 6-3v-4.8M22 9v6"/></symbol>
+    <symbol id="i-mouse" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 15h16M12 15v5"/></symbol>
+    <symbol id="i-ear" viewBox="0 0 24 24"><path d="M4.5 17v-4.5a7.5 7.5 0 0 1 15 0V17"/><rect x="3.5" y="14" width="4" height="6" rx="1.6"/><rect x="16.5" y="14" width="4" height="6" rx="1.6"/></symbol>
+    <symbol id="i-keys" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M9 10h.01M12 10h.01M15 10h.01M18 10h.01M8 14h8"/></symbol>
     <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6.5L20 7"/></symbol>
     <symbol id="i-bin" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></symbol>
     <symbol id="i-mood" viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="10" rx="1.5"/><rect x="3" y="14" width="8" height="6" rx="1.5"/><rect x="14" y="17" width="7" height="3" rx="1.2"/></symbol>
@@ -209,6 +212,7 @@
       <svg class="ic"><use href="#i-search"/></svg><span class="home-search-text">Search everything</span><kbd class="key-hint">Ctrl K</kbd>
     </button>
 
+    <button class="card notice listen-card" hidden><span class="tile-icon violet"><svg class="ic"><use href="#i-ear"/></svg></span><span class="notice-text"><strong>Listen here</strong><span></span></span><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
     <div id="connect-pc-card" class="card notice" hidden>
       <div class="notice-text">
         <strong>Connect your PC</strong>
@@ -460,6 +464,7 @@
       </label>
       <div class="head-actions"><button class="round wt-split" data-split aria-label="Two pages side by side" title="Two pages side by side"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/></svg></button><button class="round tv-open" id="videos-tv" aria-label="TV" title="TV mode, or connect a TV"><svg class="ic"><use href="#i-tv"/></svg></button><button class="round" id="videos-link" aria-label="Save from link" title="Save from link"><svg class="ic"><use href="#i-link"/></svg></button><button class="round accent owner-only" id="videos-add" aria-label="Add videos"><svg class="ic"><use href="#i-plus"/></svg></button></div>
     </div>
+    <button class="card notice listen-card" hidden><span class="tile-icon violet"><svg class="ic"><use href="#i-ear"/></svg></span><span class="notice-text"><strong>Listen here</strong><span></span></span><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
     <div class="card player-card" id="video-card" hidden>
       <video id="video-el" class="video-el" controls preload="metadata"></video>
       <div class="vchat-list" id="vchat-list" aria-live="polite"></div>
@@ -471,6 +476,7 @@
         <button class="round" id="video-msg" aria-label="Message the Lounge" title="Message the Lounge: shows over the film for everyone there" hidden><svg class="ic"><use href="#i-chat"/></svg></button>
         <button class="btn video-q" id="video-q" aria-label="Quality" title="Quality: the original, or a lighter copy for mobile data"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="10" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>Auto</span></button>
         <button class="round" id="video-cc" aria-label="Subtitles" title="Subtitles"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M10.5 10.6a2.2 2.2 0 1 0 0 2.8M17 10.6a2.2 2.2 0 1 0 0 2.8"/></svg></button>
+        <button class="round" id="video-ear" aria-label="Hear it on your phone" title="Hear it on your phone" hidden><svg class="ic"><use href="#i-ear"/></svg></button>
         <button class="round" id="video-pip" aria-label="Picture in picture" title="Picture in picture: keep watching in a small floating window" hidden><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11.5" width="6.5" height="5" rx="1" fill="currentColor"/></svg></button>
         <button class="round" id="video-close" aria-label="Close the player"><svg class="ic"><use href="#i-x"/></svg></button>
       </div>
@@ -630,6 +636,17 @@
     <input type="file" id="mb-file" accept="image/*" multiple hidden>
   </section>
 
+  <!-- ================= TRACKPAD (js/pad.js, owner only) ================= -->
+  <section id="view-pad" class="view" aria-label="Trackpad">
+    <div class="pad-top"><button class="round" data-go="control" aria-label="Back to the Control room"><svg class="ic"><use href="#i-back"/></svg></button><div class="pad-names"><h1>Trackpad</h1><span class="pad-say" id="pad-say" role="status"></span></div><button class="round" id="pad-more" aria-label="More" aria-haspopup="menu"><svg class="ic"><use href="#i-more"/></svg></button></div>
+    <div class="pad-area" id="pad-area"><span class="pad-hint">Move with one finger, tap to click. Two fingers scroll.</span></div>
+    <div class="pad-type">
+      <div id="pad-keys"><button data-k="esc">Esc</button><button data-k="tab">Tab</button><button data-hold="ctrl" aria-pressed="false">Ctrl</button><button data-hold="alt" aria-pressed="false">Alt</button><button data-hold="shift" aria-pressed="false">Shift</button><button data-hold="win" aria-pressed="false">Win</button><button data-k="left" aria-label="Left">←</button><button data-k="up" aria-label="Up">↑</button><button data-k="down" aria-label="Down">↓</button><button data-k="right" aria-label="Right">→</button><button data-k="enter">Enter</button><button data-k="del">Del</button><button data-k="voldown" aria-label="Quieter">Vol −</button><button data-k="volup" aria-label="Louder">Vol +</button><button data-k="playpause" aria-label="Play or pause">Play</button></div>
+      <textarea id="pad-text" rows="1" aria-label="Type on the PC" autocomplete="off" enterkeyhint="enter"></textarea>
+    </div>
+    <div class="pad-btns"><button class="pad-b" id="pad-l">Left</button><button class="pad-b" id="pad-kb" aria-label="Keyboard" aria-expanded="false"><svg class="ic"><use href="#i-keys"/></svg></button><button class="pad-b" id="pad-r">Right</button></div>
+  </section>
+
   <!-- ================= MAIL (js/mail.js, owner only) ================= -->
   <section id="view-mail" class="view" aria-label="Mail" data-pane="">
     <div class="page-head">
@@ -736,8 +753,10 @@
       <div class="card ct-list ct-actions ct-quick">
         <button class="ct-act" data-go="pc"><span class="tile-icon amber"><svg class="ic"><use href="#i-drive"/></svg></span><span class="ct-app-text"><b>My Computer</b><small>Look through the PC and take files</small></span></button>
         <button class="ct-act" id="ct-remote"><span class="tile-icon violet"><svg class="ic"><use href="#i-pc"/></svg></span><span class="ct-app-text"><b>Remote PC</b><small>Use the PC itself, in Chrome Remote Desktop</small></span></button>
+        <button class="ct-act" data-go="pad"><span class="tile-icon blue"><svg class="ic"><use href="#i-mouse"/></svg></span><span class="ct-app-text"><b>Trackpad</b><small>This phone or iPad as the PC’s trackpad and keyboard</small></span></button>
         <button class="ct-act" id="ct-scr" aria-pressed="false" hidden><span class="tile-icon teal"><svg class="ic"><use href="#i-phone"/></svg></span><span class="ct-app-text"><b>iPhone’s screen on the PC</b><small id="ct-scr-sub"></small></span></button>
       </div>
+      <div class="card ct-list ct-mon" id="ct-mon" hidden></div>
       <div class="ct-gauges" id="ct-gauges"></div>
       <h2 class="section-title">Health</h2>
       <div class="card ct-list" id="ct-health"></div>
@@ -966,6 +985,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=174"></script>
+<script type="module" src="/js/lair.js?v=175"></script>
 </body>
 </html>

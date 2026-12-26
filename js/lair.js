@@ -422,7 +422,7 @@ const may = (area) => !isPerson() || (who.areas || []).includes(area) || (area =
 const VIEW_AREA = { photos: 'photos', videos: 'movies', documents: 'documents', music: 'music', comms: 'chat' };
 const DESK_VIEWS = ['calendar', 'board', 'wishlist']; // the owner's own desk things (js/desk.js), owner only
 const BOOK_VIEWS = ['books', 'reader']; // the owner's ebooks (js/books.js), owner only
-const viewAllowed = (v) => (v === 'radar' || v === 'hand' || v === 'study' || v === 'mood' || v === 'mail' || v === 'live' || v === 'webcam' || v === 'filmcam' || v === 'games' || v === 'drives' || v === 'control' || v === 'pc' || DESK_VIEWS.includes(v) || BOOK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
+const viewAllowed = (v) => (v === 'radar' || v === 'hand' || v === 'study' || v === 'mood' || v === 'mail' || v === 'live' || v === 'webcam' || v === 'filmcam' || v === 'games' || v === 'drives' || v === 'control' || v === 'pc' || v === 'pad' || DESK_VIEWS.includes(v) || BOOK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
 function applyWho() {
   document.body.classList.toggle('person', isPerson()); pcWordsOn(isPerson());
   for (const a of ['photos', 'files', 'movies', 'documents', 'music', 'chat']) document.body.classList.toggle(`no-${a}`, !may(a));
@@ -474,7 +474,7 @@ async function checkWho() {
 }
 
 // ================= navigation =================
-const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', 'search', 'drives', 'hand', 'study', 'mood', 'mail', 'live', 'webcam', 'filmcam', 'games', 'control', 'pc', 'comms', ...DESK_VIEWS, ...BOOK_VIEWS];
+const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', 'search', 'drives', 'hand', 'study', 'mood', 'mail', 'live', 'webcam', 'filmcam', 'games', 'control', 'pc', 'pad', 'comms', ...DESK_VIEWS, ...BOOK_VIEWS];
 const onOpen = {}; // view -> run once when first shown
 let current = 'home';
 // ---- pages in windows, and two pages side by side (js/windows.js, 22 Dec 2026) ----
@@ -548,6 +548,7 @@ function openView(target, opt = {}) {
   if (current === 'reader' && target !== 'reader') booksMod?.leave(); // keep the place in the book
   if (current === 'study' && target !== 'study') studyReady?.then((m) => m.leave()).catch(() => {}); // a paper under way stops keeping the screen on
   if (current === 'mail' && target !== 'mail') mailReady?.then((m) => m.leave()).catch(() => {}); // what is being written is kept
+  if (current === 'pad' && target !== 'pad') padReady?.then((m) => m.leave()).catch(() => {}); // the line to the PC closes
   if (current === 'mood' && target !== 'mood') moodReady?.then((m) => m.leave()).catch(() => {}); // what is still unsent goes up now
   if (current === 'games' && target !== 'games') gamesReady?.then((m) => m.leave()).catch(() => {}); // a game being played closes, its save kept first
   if (current === 'filmcam' && target !== 'filmcam') filmcamReady?.then((m) => m.leave()).catch(() => {}); // the camera goes off
@@ -572,6 +573,8 @@ function openView(target, opt = {}) {
   if (target === 'music' && music) music.shown();
   if (DESK_VIEWS.includes(target)) loadDesk().then((m) => { if (current === target) m.show(target); }).catch(() => showToast('Could not open that. Check your connection.', 'error'));
   if (target === 'control') loadControl().then((m) => { if (current === 'control') m.show(); }).catch(() => showToast('Could not open the Control room. Check your connection.', 'error'));
+  if (target === 'pad') loadPad().then((m) => { if (current === 'pad') m.show(); }).catch(() => showToast('Could not open the trackpad. Check your connection.', 'error'));
+  if (target === 'home' || target === 'videos') askListen();
   if (target === 'pc') loadPc().then((m) => { if (current === 'pc') m.show(); }).catch(() => showToast('Could not open My Computer. Check your connection.', 'error'));
   if (target === 'comms') loadComms().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Communication. Check your connection.', 'error'));
   if (target === 'hand') loadHand().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Handwriting. Check your connection.', 'error'));
@@ -1007,7 +1010,7 @@ const pcHist = []; // CPU and RAM each time Home asked (every 30 s on Home), for
 async function pollStatus() {
   clearTimeout(statusTimer);
   if (!booted || document.visibilityState !== 'visible') return;
-  checkComms(); checkMail();
+  checkComms(); checkMail(); if (current === 'home') askListen();
   try {
     const r = await edge('/pc/status');
     lastStatus = r;
@@ -3678,7 +3681,7 @@ function openStandby() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=92';
+const NEWS_JS = './news.js?v=93';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -3765,6 +3768,7 @@ function initVideos() {
   $('video-pip').addEventListener('click', () => togglePip());
   $('video-q').addEventListener('click', qualitySheet);
   $('video-cc').addEventListener('click', subsSheet);
+  $('video-ear').addEventListener('click', earSheet);
   if (pipOk) {
     try { el.autoPictureInPicture = true; } catch { /* not this browser */ }
     try { navigator.mediaSession?.setActionHandler?.('enterpictureinpicture', () => { if (playing && !el.paused) el.requestPictureInPicture().catch(() => {}); }); } catch { /* not this browser */ }
@@ -4682,7 +4686,7 @@ async function loadSubs(v) {
 }
 // Called straight from a tap, so the phone lets it start playing (and go full screen on iPhone)
 // The cinema player (js/player.js): Horizon only, and not on iPhone, which always uses its own full-screen player
-const PLAYER_JS = './player.js?v=11';
+const PLAYER_JS = './player.js?v=12';
 let plMod = null; let pl = null;
 const cinemaFits = () => document.documentElement.hasAttribute('data-glass') && !/iPhone|iPod/.test(navigator.userAgent);
 async function cinemaOpen(v) {
@@ -4690,11 +4694,11 @@ async function cinemaOpen(v) {
   document.body.classList.add('theatre'); // at once, so the page does not jump under the film
   try { plMod ||= await import(PLAYER_JS); } catch { document.body.classList.remove('theatre'); return; }
   if (!playing || playing.path !== v.path) { if (!playing) document.body.classList.remove('theatre'); return; }
-  pl ||= plMod.attach({ card: $('video-card'), video: $('video-el'), onClose: closeVideo, onNext: (n) => playVideo(n.v), onLounge: sitInLounge, onQuality: qualitySheet, onSubs: subsSheet, esc,
+  pl ||= plMod.attach({ card: $('video-card'), video: $('video-el'), onClose: closeVideo, onNext: (n) => playVideo(n.v), onLounge: sitInLounge, onQuality: qualitySheet, onSubs: subsSheet, onEar: earSheet, esc,
     onSpeed: (rates, now, set) => popMenu($('video-card').querySelector('.pl-speed:not(.pl-q)'), 'Speed', rates.map((r) => ({ label: r === 1 ? 'Normal' : `${r}×`, icon: r === now ? 'check' : 'film', run: () => set(r) }))) });
   const nice = niceOf(v); const n = nextEpisode(v.path);
   pl.open({ title: nice.title, sub: nice.sub !== nice.title ? nice.sub : '', next: n ? { v: n, label: `${niceOf(n).title} · ${niceOf(n).sub}` } : null });
-  loungeBtn(); loadStrip(v); qPaint();
+  loungeBtn(); loadStrip(v); qPaint(); paintEar();
 }
 // Preview pictures on the player's line (19 Dec 2026): the PC makes one sheet of small pictures per film the
 // first time it is played (lair-server strips.js, about half a minute), so the page asks again a few times, then stops.
@@ -4743,13 +4747,14 @@ function playVideo(v, autoplay = true) {
   cinemaOpen(v);
   qPaint();
   loungeBtn(); loungeShare(v);
+  $('video-ear').hidden = !v.url; if (listenMod?.filming() && listenMod.filmPath() !== v.path) { if (v.url) listenMod.filmStart(v.path, el, false); else listenMod.filmStop(); } // the phone comes along to the next one
   renderVideos();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 function closeVideo() {
   popClose();
   const el = $('video-el');
-  clearTimeout(liteTimer); clearTimeout(autoTimer); clearTimeout(enTimer); tgLeave(); el.pause(); savePlaying(); pl?.close(); document.body.classList.remove('theatre');
+  clearTimeout(liteTimer); clearTimeout(autoTimer); clearTimeout(enTimer); tgLeave(); el.pause(); savePlaying(); listenMod?.filmStop(); pl?.close(); document.body.classList.remove('theatre');
   playing = null; clearSubs(); if (el.src.startsWith('blob:')) URL.revokeObjectURL(el.src); el.removeAttribute('src'); el.load();
   $('video-card').hidden = true;
   renderVideos(); showContinue();
@@ -4837,7 +4842,7 @@ function loadBooks() {
 }
 // ================= Drives (their own file, js/drives.js, loaded the first time Drives is opened) =================
 // ================= Control room (its own file, js/control.js, loaded the first time it is opened) =================
-const CONTROL_JS = './control.js?v=12';
+const CONTROL_JS = './control.js?v=13';
 let controlReady = null;
 function loadControl() {
   controlReady ||= import(CONTROL_JS).then((m) => {
@@ -4847,6 +4852,40 @@ function loadControl() {
   controlReady.catch(() => { controlReady = null; });
   return controlReady;
 }
+
+// ================= Trackpad (js/pad.js, 27 Dec 2026): this phone or iPad as the PC's trackpad and keyboard =================
+const PAD_JS = './pad.js?v=1';
+let padReady = null;
+function loadPad() {
+  padReady ||= import(PAD_JS).then((m) => { m.init({ store, postJSON, showToast, actionSheet, openSheet, haptic, HOME_LANE, TUNNEL_URL, current: () => current }); return m; });
+  padReady.catch(() => { padReady = null; });
+  return padReady;
+}
+// ================= A film's sound on the phone (js/listen.js, 27 Dec 2026) =================
+const LISTEN_JS = './listen.js?v=1';
+let listenReady = null; let listenMod = null; let listenAt = 0;
+function loadListen() {
+  listenReady ||= import(LISTEN_JS).then((m) => { m.init({ store, api, postJSON, showToast, haptic, icon, lane: async () => { await picLane(); return picBase; }, nameOf: (p) => { const v = (videos || []).find((x) => x.path === p); return v ? niceOf(v).full : ''; }, onFilm: paintEar, onEar: () => askListen(true) }); listenMod = m; return m; });
+  listenReady.catch(() => { listenReady = null; });
+  return listenReady;
+}
+function paintEar() { const on = !!listenMod?.filming(); $('video-ear').classList.toggle('on', on); pl?.ear(on); }
+function earSheet() {
+  if (!playing) return; const p = playing.path; const st = listenMod?.filmState();
+  if (!st) { loadListen().then((m) => { if (playing?.path === p) return m.filmStart(p, $('video-el')); }).catch(() => showToast('Could not start that. Check your connection.', 'error')); return; }
+  actionSheet(st.ears ? 'Your phone has the sound' : 'Waiting for your phone', [
+    { label: st.muted ? 'Sound here too' : 'No sound here', icon: 'mic', run: () => listenMod.filmHere(st.muted) },
+    { label: 'Stop sending the sound', icon: 'x', run: () => listenMod.filmStop() },
+  ], popAt('.pl-ear', 'video-ear'));
+}
+// Is one of his films playing on another screen? Asked when Home or Watchables opens or the phone is picked up, at most every 5 s
+async function askListen(now) {
+  if (FRAMED || !may('movies') || pcOnline === false || listenMod?.filming() || listenMod?.listening() || (!now && Date.now() - listenAt < 5000)) return;
+  listenAt = Date.now(); let r = null; try { r = await api('/api/listen'); } catch { /* asleep, or an older PC */ }
+  document.querySelectorAll('.listen-card').forEach((c) => { c.hidden = !r?.id || !!playing; c._room = r; if (r?.id) { const v = (videos || []).find((x) => x.path === r.path); c.querySelector('span span').textContent = v ? niceOf(v).full : r.name; } });
+}
+document.addEventListener('click', (e) => { const c = e.target.closest('.listen-card'); if (!c?._room?.id) return; document.querySelectorAll('.listen-card').forEach((x) => { x.hidden = true; }); loadListen().then((m) => m.earOpen(c._room)).catch(() => showToast('Could not open that. Check your connection.', 'error')); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && booted && (current === 'home' || current === 'videos')) askListen(); });
 
 // ================= My Computer, Grab from PC (its own file, js/pcfiles.js, loaded the first time it is opened) =================
 const PC_JS = './pcfiles.js?v=2';
@@ -5029,7 +5068,7 @@ if (!FRAMED) navigator.serviceWorker?.addEventListener('message', (e) => { if (t
 if (!FRAMED) setTimeout(() => { try { if (localStorage.getItem('lair.push') && session.get() && !isPerson()) import('./notify.js?v=1').then((m) => m.refresh(edge)).catch(() => {}); } catch { /* private mode */ } }, 9000);
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=30';
+const SEARCH_JS = './search.js?v=31';
 let searchReady = null; let searchWant;
 function loadSearch() {
   searchReady ||= import(SEARCH_JS).then((m) => {

@@ -163,6 +163,8 @@ function places() {
     { label: 'Calendar', words: 'calendar dates events birthdays reminders', icon: 'cal', go: 'calendar', ok: !p },
     { label: 'From Google', words: 'google photos drive takeout export import bring home account gallery vault', icon: 'pc', run: () => { try { sessionStorage.setItem('lair.ct.more', '1'); } catch { /* private mode */ } L.openView('control'); }, ok: !p },
     { label: 'Electricity and low power at night', words: 'electricity power cost price dirhams aed watts kwh dewa bill low power night saver energy', icon: 'bulb', run: () => { try { sessionStorage.setItem('lair.ct.more', '1'); } catch { /* private mode */ } L.openView('control'); }, ok: !p },
+    { label: 'Trackpad', words: 'trackpad touchpad mouse keyboard remote control pc type pointer cursor', icon: 'mouse', go: 'pad', ok: !p },
+    { label: 'Monitor', words: 'monitor screen display off on brightness dim bright pc', icon: 'tv', go: 'control', ok: !p },
     { label: 'Control room', words: 'control room iphone screen mirroring airplay pc computer health restart tunnel lair apps memory ram cpu disk drive temperature gpu', icon: 'pc', go: 'control', ok: !p },
     { label: 'My Computer', words: 'my computer pc files grab desktop downloads drive c: d: explorer copy from pc', icon: 'drive', go: 'pc', ok: !p },
     { label: 'Whiteboard', words: 'whiteboard create draw sketch board', icon: 'edit', go: 'board', ok: !p },
