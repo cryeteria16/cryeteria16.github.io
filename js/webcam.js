@@ -47,7 +47,7 @@ function paint() {
     </ol>
     <h2 class="lv-sub">For calls</h2>
     <ol class="wc-steps">
-      <li>Once, for the sound: in OBS open <b>Settings › Audio</b> and set <b>Monitoring Device</b> to <b>CABLE Input</b>. Then <b>Edit › Advanced Audio Properties</b>, and set <b>Phone</b> to <b>Monitor and Output</b>.</li>
+      <li>Once, for the sound: in OBS open <b>Settings › Audio</b> and set <b>Monitoring Device</b> to <b>CABLE Input</b>. Then <b>Edit › Advanced Audio Properties</b>, and set <b>Audio Monitoring</b> for Phone to <b>Monitoring Enabled</b>.</li>
       <li>Each time: press <b>Start Virtual Camera</b> in OBS.</li>
       <li>In Zoom, Teams or Meet, pick <b>OBS Virtual Camera</b> as the camera and <b>CABLE Output</b> as the microphone. Leave the speakers as they are.</li>
     </ol>

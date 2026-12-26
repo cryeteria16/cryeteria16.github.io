@@ -4755,7 +4755,7 @@ function loadLive() {
   return liveReady;
 }
 // Webcam (js/webcam.js, 25 Dec 2026): this phone's camera as a source in OBS on a computer, owner only
-const WEBCAM_JS = './webcam.js?v=2';
+const WEBCAM_JS = './webcam.js?v=3';
 let webcamReady = null;
 function loadWebcam() {
   webcamReady ||= import(WEBCAM_JS).then((m) => { m.init({ $, esc, edge, edgeJSON, newId, showToast, showConfirm, haptic, current: () => current }); return m; });
