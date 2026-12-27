@@ -1,7 +1,8 @@
 // Pages of The Lair in windows, and two pages side by side (22 Dec 2026).
 // Loaded by js/lair.js only when one of them is used.
-//   Windows: Classic look on a computer. Home stays put like a desktop; every other page opens in its own XP window that can
-//   be moved, resized, overlapped, minimised, maximised and pushed to an edge to fill half the screen. Two at once = two halves.
+//   Windows: Classic look on a computer. The small pages (SMALL in js/lair.js: Search, Chat, Calendar, Settings and so on) open
+//   in an XP window over the page on screen, which can be moved, resized, overlapped, minimised, maximised and pushed to an
+//   edge to fill half the screen. The big pages (Gallery, Watchables, Vault and so on) fill The Lair itself (27 Dec 2026).
 //   Side by side: iPads and computers, both looks. Two pages with a bar between them to drag.
 // Each window or side is The Lair itself in a frame, so a page works exactly as it does on its own. js/light.js marks the
 // framed copy <html data-framed="win|pane">; js/lair.js gives it window.__lair (what this file may ask of it) and it talks
@@ -60,6 +61,7 @@ async function mayClose(f) { const w = busyWords(f); return !w || D.showConfirm(
 window.__lairWM = {
   ready(w) { const f = byWin(w); if (!f) return; f.ready = true; const a = ask(f); if (f.hid) a.vis(false); for (const c of f.cmds.splice(0)) a.cmd(c); changed(f); },
   viewed(w, view) { const f = byWin(w); if (!f) return; f.view = view; f.el.title = nameOf(view); changed(f); },
+  page(w, view, cmd) { const f = byWin(w); if (!f || f.kind !== 'win' || D.small(view)) return false; D.toPage(view, cmd); return true; }, // a big page asked for in a window
   close(w) { const f = byWin(w); const x = f && wins.find((y) => y.f === f); if (x) closeWin(x); },
   playing(w) { const f = byWin(w); if (f) hushOthers(f); },
   music(w, detail) { const f = byWin(w); if (!f) return; if (detail) { music = f; D.setMusic(detail); } else if (music === f) { music = null; D.setMusic(null); } },
@@ -147,8 +149,8 @@ async function closeWin(x) {
 function tasks() {
   if (!layer) return;
   const mine = new Map(); const rest = [];
-  for (const x of wins) { const t = x.f.view === 'settings' ? 'tab-settings' : ['photos', 'videos', 'vault'].includes(x.f.view) ? `tab-${x.f.view}` : ''; if (t && !mine.has(t)) mine.set(t, x); else rest.push(x); }
-  document.querySelectorAll('.tabbar .tab').forEach((t) => { const x = mine.get(t.id); t.classList.toggle('open', !!x); t.classList.toggle('active', x ? x === front : t.id === 'tab-home' && !front); });
+  for (const x of wins) { const t = x.f.view === 'settings' ? 'tab-settings' : ''; if (t && !mine.has(t)) mine.set(t, x); else rest.push(x); }
+  document.querySelectorAll('.tabbar .tab').forEach((t) => { const x = mine.get(t.id); t.classList.toggle('open', !!x); t.classList.toggle('active', x ? x === front : !front && !!t.dataset.target && (t.dataset.target === D.here() || (t.dataset.also || '').split(' ').includes(D.here()))); });
   const box = document.querySelector('.lw-tasks'); const had = new Map([...box.children].map((b) => [b._x, b]));
   for (const [x, b] of had) if (!rest.includes(x)) b.remove();
   for (const x of rest) {
@@ -165,7 +167,8 @@ export function desk() {
   if (up.length) { downed = up; for (const x of up) { x.min = true; place(x); } focus(null); }
   else { for (const x of downed.filter((y) => wins.includes(y)).sort((a, b) => a.z - b.z)) { x.min = false; place(x); focus(x); } downed = []; }
 }
-export function down() { for (const x of wins) if (!x.min) { x.min = true; place(x); } focus(null); }
+export function down() { const were = wins.filter((x) => !x.min); if (were.length) downed = were; for (const x of wins) if (!x.min) { x.min = true; place(x); } focus(null); }
+export const up = () => wins.some((x) => !x.min);
 export const count = () => wins.length;
 let saveT = 0;
 function saveWins() {
@@ -177,7 +180,7 @@ function saveWins() {
 // after a reload, the windows that were open come back where they were
 export function restore() {
   const list = keep.get('lair.wins'); if (!Array.isArray(list) || !list.length) return;
-  makeLayer(); for (const w of list) if (has(w.v) && D.allowed(w.v)) { const x = build(w.v, [], w); if (x.min) place(x); else { x.z = ++z; x.el.style.zIndex = x.z; } }
+  makeLayer(); for (const w of list) if (has(w.v) && D.small(w.v) && D.allowed(w.v)) { const x = build(w.v, [], w); if (x.min) place(x); else { x.z = ++z; x.el.style.zIndex = x.z; } }
   focusTop();
 }
 function drag(x) {
@@ -202,10 +205,6 @@ function drag(x) {
   head.addEventListener('dblclick', (e) => { if (!e.target.closest('.tb')) { x.max = !x.max; x.half = ''; place(x); saveWins(); } });
   x.el.querySelectorAll('.lw-h').forEach((h) => h.addEventListener('pointerdown', (e) => { if (!e.button && !x.max) start(e, h.dataset.h); }));
   x.el.addEventListener('pointermove', move); x.el.addEventListener('pointerup', end); x.el.addEventListener('pointercancel', end);
-}
-function tile(a, b, cmdA) {
-  const l = open(a, cmdA); const r = open(b);
-  for (const [x, s] of [[l, 'l'], [r, 'r']]) { x.max = false; x.min = false; x.half = s; place(x); } focus(r); focus(l); saveWins();
 }
 
 // ================================================= side by side =================================================
@@ -261,12 +260,12 @@ export function restoreSplit() { const s = keep.get('lair.split'); if (!s || !ha
 
 // ---------- the button: which two pages ----------
 const PAIR = 'lair.pair';
-export function choose(now, cmd, windows) {
-  const list = Object.keys(PAGES).filter((v) => D.allowed(v) && !(windows && v === 'home'));
-  let first = now && now !== 'home' && now !== 'reader' ? now : front && windows ? front.f.view : ''; if (first === 'reader') first = 'books'; const given = !!first;
+export function choose(now, cmd) {
+  const list = Object.keys(PAGES).filter((v) => D.allowed(v));
+  let first = now && now !== 'home' ? now : ''; if (first === 'reader') first = 'books'; const given = !!first;
   const last = D.store.get(PAIR); const again = Array.isArray(last) && last.length === 2 && last.every((v) => list.includes(v)) && (!given || last[0] === first) ? last : null;
   const body = D.openSheet('Two pages side by side', '<p class="sheet-note" id="sp-ask"></p><div class="sp-list" id="sp-list"></div>');
-  const go = (a, b) => { D.closeSheet(); D.store.set(PAIR, [a, b]); if (windows) tile(a, b, given ? cmd : null); else enter(a, b, 0.5, given ? cmd : null); };
+  const go = (a, b) => { D.closeSheet(); D.store.set(PAIR, [a, b]); enter(a, b, 0.5, given ? cmd : null); };
   const draw = () => {
     body.querySelector('#sp-ask').textContent = first ? `${nameOf(first)} goes on the left. What goes on the right?` : 'What goes on the left?';
     const box = body.querySelector('#sp-list');

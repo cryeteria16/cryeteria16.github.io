@@ -7,6 +7,7 @@
 // who: 'owner' for the owner's things only; area: one of photos/movies/music/documents/chat/files (or a list: any of them);
 // mouse: true for things only a computer has (not told to phones).
 const NEWS = [
+  { id: 'full-pages', date: '2026-12-27', mouse: true, title: 'Big pages, no window', text: 'In the Classic look on a computer, the Gallery, Watchables, the Vault and the other big pages now fill the screen. Small ones like Search, Chat and Calendar still open in a window on top.', go: 'videos' },
   { id: 'wide', date: '2026-12-27', mouse: true, title: 'The whole screen', text: 'On a computer, every page now runs to the edges: more photos in a row in the Gallery, a taller Calendar, room for long messages in Chat and Mail.', go: 'photos' },
   { id: 'apple-keys', date: '2026-12-27', who: 'owner', mouse: true, title: 'Your Magic Keyboard’s own keys', text: 'On the PC, its brightness keys now change both monitors together, and the play and sound keys work. The switch is in the Control room, under Monitor.', go: 'control' },
   { id: 'cable', date: '2026-12-27', who: 'owner', title: 'Plug in, and it’s saved', text: 'Plug your iPhone into the PC and unlock it: new photos and videos copy themselves, each one is checked, and a notification says when they are safe. How it went is in Settings › iPhone.', go: 'photos' },
@@ -74,7 +75,7 @@ const NEWS = [
   { id: 'record-shelf', date: '2026-12-22', area: 'music', title: 'A record shelf in Music', text: 'In Horizon, Music › Albums has a shelf of your records: swipe to flip through, tap the middle one to play it. Turn your phone sideways and it fills the screen.', go: 'music' },
   { id: 'places', date: '2026-12-22', title: 'New places behind Horizon', text: 'Swap the grid for dunes, a sea at night or a sky of stars: Search › Choose the place behind, or More on a phone.', go: 'home' },
   { id: 'side-by-side', date: '2026-12-22', title: 'Two pages side by side', text: 'On an iPad or a computer, tap the two-pages button at the top: a film next to Chat, or the Vault next to the Gallery. Drag the bar between them.', go: 'home' },
-  { id: 'windows', date: '2026-12-22', mouse: true, title: 'Real windows in Classic', text: 'On a computer in the Classic look, every page opens in its own window. Move them, resize them, or push one to the edge for half the screen.', go: 'home' },
+  { id: 'windows', date: '2026-12-22', mouse: true, title: 'Real windows in Classic', text: 'On a computer in the Classic look, small pages like Search and Chat open in their own window. Move them, resize them, or push one to the edge for half the screen.', go: 'home' },
   { id: 'comfort-3', date: '2026-12-22', title: 'Small comforts', text: 'A half-typed message, Clipboard line or Wishlist thing is still there when you come back. Closing a photo leaves the Gallery on the one you finished on.', go: 'home' },
   { id: 'keeps-place', date: '2026-12-22', title: 'Pages keep their place', text: 'Go to another page and back, and you are where you left off, not at the top. Music and the Gallery open on the section you used last.', go: 'home' },
   { id: 'phone-gestures-2', date: '2026-12-22', title: 'More for phones', text: 'Swipe from the left edge to go back. Pull Now Playing down to close it. Press and hold a photo, or a button in the bottom bar, for shortcuts.', go: 'home' },

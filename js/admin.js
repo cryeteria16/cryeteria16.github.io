@@ -66,8 +66,8 @@ function showPane(id, quiet) {
     nav.innerHTML = SECTIONS.map(([name]) => '<button type="button" data-sec="' + name + '">' + name + '</button>').join('');
     nav.addEventListener('click', (e) => { const b = e.target.closest('[data-sec]'); if (b) showPane(lastIn[b.dataset.sec] || SECTIONS.find((s) => s[0] === b.dataset.sec)[1][0]); });
     $('set-sub').addEventListener('click', (e) => { const b = e.target.closest('[data-pane]'); if (b) showPane(b.dataset.pane); });
-    // a page of The Lair opened from here: in its own window when Settings itself is in one
-    document.addEventListener('click', (e) => { const a = e.target.closest('a[data-lair]'); if (!a || window.parent === window || !window.parent.__lairWM) return; e.preventDefault(); location.href = '/lair?f=1#' + a.dataset.lair; });
+    // a page of The Lair opened from herewhile Settings is in a window: a big page opens in The Lair behind it
+    document.addEventListener('click', (e) => { const a = e.target.closest('a[data-lair]'); if (!a || window.parent === window || !window.parent.__lairWM) return; e.preventDefault(); if (!window.parent.__lairWM.page(window, a.dataset.lair)) location.href = '/lair?f=1#' + a.dataset.lair; });
     document.documentElement.classList.add('set-js');
     const fromHash = () => location.hash.slice(1);
     let first = fromHash(); if (!PANES.includes(first)) { try { first = sessionStorage.getItem('admin.pane') || 'look'; } catch { first = 'look'; } }

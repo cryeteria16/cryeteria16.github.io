@@ -153,7 +153,7 @@ function places() {
     { label: 'Watchables', words: 'watchables videos movies films shows watch series episodes', icon: 'play', go: 'videos', ok: may('movies') },
     { label: 'Music', words: 'music songs playlists albums listen', icon: 'music', go: 'music', ok: may('music') },
     { label: 'Documents', words: 'documents docs scans pdf important dates passport emirates id visa', icon: 'doc', go: 'documents', ok: may('documents') },
-    { label: 'Scan a document', words: 'scan camera document pdf new', icon: 'camera', run: () => { L.openView('documents'); setTimeout(() => L.$('docs-scan')?.click(), 250); }, ok: !p },
+    { label: 'Scan a document', words: 'scan camera document pdf new', icon: 'camera', run: () => { L.openView('documents'); setTimeout(() => (L.main$ || L.$)('docs-scan')?.click(), 250); }, ok: !p },
     { label: 'Books', words: 'books ebooks read reader epub', icon: 'book', go: 'books', ok: !p },
     { label: 'Go live', words: 'go live broadcast stream streaming camera cameras film event family watch link director', icon: 'camera', go: 'live', ok: !p },
     { label: 'Mail', words: 'mail email e-mail emails inbox post letters write send addresses address alias junk spam', icon: 'mail', go: 'mail', ok: !p },

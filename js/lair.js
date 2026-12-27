@@ -478,18 +478,22 @@ const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music
 const onOpen = {}; // view -> run once when first shown
 let current = 'home';
 // ---- pages in windows, and two pages side by side (js/windows.js, 22 Dec 2026) ----
-// Windows: Classic on a computer, unless switched off in Settings (this device). Home stays; every other page opens in a
-// window of its own. If the file cannot be loaded the page simply opens as before.
-const WINDOWS_JS = './windows.js?v=7';
+// Windows: Classic on a computer, unless switched off in Settings (this device). Only the small pages (SMALL) open in a
+// window, over whatever is on screen; the big ones (Gallery, Watchables, Vault, Music and so on) always fill the page
+// (27 Dec 2026). If the file cannot be loaded the page simply opens as before.
+const WINDOWS_JS = './windows.js?v=8';
+const SMALL = new Set(['search', 'comms', 'calendar', 'wishlist', 'radar', 'settings', 'backup']);
 let wm = null; let wmReady = null;
 const bigMouse = matchMedia('(hover: hover) and (pointer: fine) and (min-width: 1000px) and (min-height: 560px)');
 const winMode = () => !FRAMED && document.documentElement.dataset.look !== 'horizon' && bigMouse.matches && localStorage.getItem('lair.winmode') !== '0';
+const inWin = (v) => winMode() && SMALL.has(v);
+const handOver = (v, cmd) => FRAMED === 'win' && !!SHELL?.page(window, v, cmd); // a big page asked for inside a small window opens in The Lair itself
 const paintMode = () => document.body.classList.toggle('lw-on', winMode());
 paintMode(); bigMouse.addEventListener('change', paintMode);
 function loadWm() {
   wmReady ||= import(WINDOWS_JS).then((m) => {
     m.init({ $, icon, store, actionSheet, openSheet, closeSheet, showConfirm, allowed: (v) => (v === 'settings' ? !isPerson() : v === 'backup' || (VIEWS.includes(v) && viewAllowed(v))),
-      openPlain: (v, cmd) => { openView(v, { plain: true }); if (cmd) runCmd(cmd); }, vis: setShown, hush: hushMe, setMusic: (d) => { mcState = d; if (current === 'home') showResume(); },
+      small: (v) => SMALL.has(v), here: () => current, toPage: (v, cmd) => { if (cmd) runCmd(cmd); else openView(v); }, openPlain: (v, cmd) => { openView(v, { plain: true }); if (cmd) runCmd(cmd); }, vis: setShown, hush: hushMe, setMusic: (d) => { mcState = d; if (current === 'home') showResume(); },
       ownMusic: async () => { if (!musicReady) initMusic(); return musicReady.catch(() => null); }, putAwayMusic: () => (music ? music.putAway() : false), leaveVoice: () => { if (commsMod?.inVoice()) commsMod.leaveVoice(); } });
     wm = m; return m;
   });
@@ -534,14 +538,14 @@ function arriveIn(box, key, sel, max = 18, fromEnd = false) {
 }
 function openView(target, opt = {}) {
   if (FRAMED === 'win' && target === 'home') { SHELL?.close(window); return; } // Back from a window's page: the window goes
+  if (FRAMED === 'win' && !SMALL.has(target) && handOver(target, opt.cmd)) return;
   if (!FRAMED && !opt.plain) {
     const v = target === 'drives#start' ? 'drives' : target; const cmd = opt.cmd || (target === 'drives#start' ? ['drive'] : undefined);
     if (wm?.split()) { wm.inPane(v, cmd); return; }
-    if (winMode() && VIEWS.includes(v) && viewAllowed(v)) {
-      if (v !== 'home') { if (location.hash) history.replaceState(null, '', location.pathname); inWindow(v, cmd, opt); return; }
-      if (opt.bar && current === 'home') { wm?.desk(); return; }
-    }
-    if (v !== 'home') wm?.down();
+    if (inWin(v) && VIEWS.includes(v) && viewAllowed(v)) { history.replaceState(null, '', current === 'home' ? location.pathname : `#${current}`); inWindow(v, cmd, opt); return; }
+    if (opt.bar && v === 'home' && current === 'home' && winMode()) { wm?.desk(); return; }
+    if (opt.bar && v === current && wm?.up()) { wm.down(); return; } // its button brings the page out from under the windows, as it was
+    if (v !== 'home' || opt.bar) wm?.down();
   }
   if (target === 'drives#start') { openView('drives'); driveCommand('start'); return; } // Search › Start a drive
   if (!VIEWS.includes(target) || !viewAllowed(target)) target = 'home';
@@ -658,13 +662,13 @@ function placeBack(v) {
     if (Date.now() - t0 < 1500) setTimeout(go, 80);
   })();
 }
-document.querySelectorAll('.tab[data-target]').forEach(t => t.addEventListener('click', () => { if (t.dataset.target === 'vault' && current === 'vault' && driveShown && !winMode() && !wm?.split() && drivePath !== vaultHome()) loadDrive(vaultHome()); openView(t.dataset.target, { bar: true }); })); // pressed again inside a folder: the Vault's front page
+document.querySelectorAll('.tab[data-target]').forEach(t => t.addEventListener('click', () => { if (t.dataset.target === 'vault' && current === 'vault' && driveShown && !wm?.up() && !wm?.split() && drivePath !== vaultHome()) loadDrive(vaultHome()); openView(t.dataset.target, { bar: true }); })); // pressed again inside a folder: the Vault's front page
 // Settings and Phone backup are pages of their own; in Classic on a computer they open in a window too
 document.addEventListener('click', (e) => {
   const a = e.target.closest?.('a[href="/admin"], a[href="/backup"]'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey || !winMode()) return;
   e.preventDefault(); inWindow(a.getAttribute('href') === '/admin' ? 'settings' : 'backup', undefined, { bar: a.id === 'tab-settings' });
 });
-for (const b of document.querySelectorAll('[data-split]')) b.addEventListener('click', () => loadWm().then((m) => m.choose(current, whereNow(), winMode())).catch(() => showToast('Could not open that. Check your connection.', 'error')));
+for (const b of document.querySelectorAll('[data-split]')) b.addEventListener('click', () => loadWm().then((m) => m.choose(current, whereNow())).catch(() => showToast('Could not open that. Check your connection.', 'error')));
 // The phone dock in Horizon (20 Dec 2026): the four pages and one More button;
 // Settings, the light, the look and the way back to the homepage sit behind it (their own buttons are only hidden).
 $('tab-more')?.addEventListener('click', () => actionSheet('More', [
@@ -993,17 +997,17 @@ function boot() {
   else if (want === 'wall' && !FRAMED) { history.replaceState(null, '', location.pathname); openWall(); }
   else if (want === 'standby') { history.replaceState(null, '', location.pathname); openStandby(); }
   else if (mailHash(want) && !FRAMED) fromNoteSoon(want);
-  else if (VIEWS.includes(want)) { if (!FRAMED && restoreShell()) { if (winMode()) openView(want); } else { openView(want); whereBack(want); } }
-  else if (FRAMED !== 'win' && !want) { if (!FRAMED && wallKept()) openWall(); else if (FRAMED || !restoreShell()) whereBack(); }
+  else if (VIEWS.includes(want)) { if (FRAMED || restoreShell() !== 'split') { openView(want); whereBack(want); } }
+  else if (FRAMED !== 'win' && !want) { if (!FRAMED && wallKept()) openWall(); else if (FRAMED || restoreShell() !== 'split') whereBack(); }
   else if (FRAMED === 'win') openView('home');
   if (FRAMED) SHELL?.ready(window);
 }
 // After a reload: the two pages, or the windows, that were open
 function restoreShell() {
-  let s = null; let w = null; try { s = sessionStorage.getItem('lair.split'); w = sessionStorage.getItem('lair.wins'); } catch { return false; }
-  if (s && innerWidth >= 740) { loadWm().then((m) => m.restoreSplit()).catch(() => {}); return true; }
-  if (w && w !== '[]' && winMode()) { loadWm().then((m) => { if (!m.count()) m.restore(); }).catch(() => {}); return true; }
-  return false;
+  let s = null; let w = null; try { s = sessionStorage.getItem('lair.split'); w = sessionStorage.getItem('lair.wins'); } catch { return ''; }
+  if (s && innerWidth >= 740) { loadWm().then((m) => m.restoreSplit()).catch(() => {}); return 'split'; }
+  if (w && w !== '[]' && winMode()) { loadWm().then((m) => { if (!m.count()) m.restore(); }).catch(() => {}); return 'windows'; }
+  return '';
 }
 
 // ================= PC status (only while Home is on screen) =================
@@ -3746,7 +3750,7 @@ function openWall() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=95';
+const NEWS_JS = './news.js?v=96';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -5194,18 +5198,26 @@ function albumFromHash() {
 window.addEventListener('hashchange', () => { if (booted && !driveFromHash() && !albumFromHash()) fromNote(location.hash.slice(1)); });
 // A notification was tapped while The Lair is already open: go to its page (sw.js says which; an iPhone changes the address)
 const fromNoteSoon = (v) => { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => fromNote(v), 0); };
-function fromNote(v) { const mid = mailHash(v); if (mid && booted && !FRAMED && !isPerson()) { if (location.hash) history.replaceState(null, '', location.pathname + location.search); if (winMode()) openView('mail', { cmd: ['mail', mid] }); else openMailAt(mid); return; } if (!booted || FRAMED || !VIEWS.includes(v) || !viewAllowed(v)) return; if (location.hash) history.replaceState(null, '', location.pathname + location.search); if (v !== current || winMode()) openView(v); }
+function fromNote(v) { const mid = mailHash(v); if (mid && booted && !FRAMED && !isPerson()) { if (location.hash) history.replaceState(null, '', location.pathname + location.search); wm?.down(); openMailAt(mid); return; } if (!booted || FRAMED || !VIEWS.includes(v) || !viewAllowed(v)) return; if (location.hash) history.replaceState(null, '', location.pathname + location.search); if (v !== current || winMode()) openView(v); }
 if (!FRAMED) navigator.serviceWorker?.addEventListener('message', (e) => { if (typeof e.data?.open === 'string') fromNote(e.data.open); });
 // this device has notifications on: keep its address current (js/notify.js)
 if (!FRAMED) setTimeout(() => { try { if (localStorage.getItem('lair.push') && session.get() && !isPerson()) import('./notify.js?v=1').then((m) => m.refresh(edge)).catch(() => {}); } catch { /* private mode */ } }, 9000);
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=33';
+const SEARCH_JS = './search.js?v=34';
+// Search in a window of its own (Classic on a computer): films, photos, songs and the full-screen things it finds open in
+// The Lair behind it, not inside the small window, which goes down to the taskbar with its results still in it
+if (!FRAMED) {
+  const show = (fn) => (...a) => { wm?.down(); return fn(...a); };
+  window.__lairDo = { playSongs, playVideo: show(playVideo), openItem: show(openItem), openLightbox: show(openLightbox), openRemote: show(openRemote), openStandby: show(openStandby), openWall: show(openWall), openNews: show(openNews), openPlaces: show(openPlaces), clipSheet: show(clipSheet),
+    openBook: show((it) => loadBooks().then((b) => b.openFile(it))), main$: $ };
+}
+function fromWindow() { if (FRAMED !== 'win') return {}; const all = { ...window.parent.__lairDo }; if (!hasPlaces()) delete all.openPlaces; return all; }
 let searchReady = null; let searchWant;
 function loadSearch() {
   searchReady ||= import(SEARCH_JS).then((m) => {
     m.init({ $, esc, icon, fmtBytes, ago, dayKey, store, api, edge, PC: TUNNEL_URL, showToast, openView, isPerson, may, clipSheet, openRemote, openStandby, openWall, openNews, openFavs, openPlaces: hasPlaces() ? openPlaces : null, openXp, openFolder, photosFrom, openLightbox, playVideo, openItem, videoTitle, openDesk, playSongs,
-      openBook: (it) => loadBooks().then((b) => b.openFile(it)) });
+      openBook: (it) => loadBooks().then((b) => b.openFile(it)), ...fromWindow() });
     return m;
   });
   searchReady.catch(() => { searchReady = null; });
@@ -5223,7 +5235,8 @@ document.addEventListener('keydown', (e) => {
 });
 // What Search opens
 function openFolder(path) {
-  if (winMode() || wm?.split()) { openView('vault', { cmd: ['folder', path] }); return; }
+  if (handOver('vault', ['folder', path])) return;
+  if (wm?.split()) { openView('vault', { cmd: ['folder', path] }); return; }
   drivePath = path;
   if (onOpen.vault) openView('vault'); // the first time, the Vault opens at drivePath by itself
   else { openView('vault'); loadDrive(path); }
@@ -5232,11 +5245,13 @@ document.querySelectorAll('#videos-seg .seg[data-seg]').forEach(b => b.addEventL
   openView('photos'); if (phSeg !== b.dataset.seg) setSeg(b.dataset.seg);
 }));
 function openFavs() {
-  if (winMode() || wm?.split()) { openView('photos', { cmd: ['favs'] }); return; }
+  if (handOver('photos', ['favs'])) return;
+  if (wm?.split()) { openView('photos', { cmd: ['favs'] }); return; }
   openView('photos'); setSeg('favs'); window.scrollTo(0, 0);
 }
 function photosFrom(ym) {
-  if (winMode() || wm?.split()) { openView('photos', { cmd: ['month', ym] }); return; }
+  if (handOver('photos', ['month', ym])) return;
+  if (wm?.split()) { openView('photos', { cmd: ['month', ym] }); return; }
   openView('photos');
   if (phSeg !== 'all') setSeg('all');
   phFrom = ym; loadPhotos(false); window.scrollTo(0, 0);
@@ -5247,7 +5262,7 @@ async function playSongs(ids, startId) {
   catch { showToast('Could not play that. Check your connection.', 'error'); }
 }
 async function openDesk(view, day) {
-  if (winMode() || wm?.split()) { openView(view, { cmd: ['desk', view, day] }); return; }
+  if (inWin(view) || wm?.split()) { openView(view, { cmd: ['desk', view, day] }); return; }
   try { const m = await loadDesk(); m.wantDay(view, day); openView(view); }
   catch { showToast('Could not open that. Check your connection.', 'error'); }
 }
