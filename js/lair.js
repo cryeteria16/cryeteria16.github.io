@@ -1249,7 +1249,7 @@ function initDrive() {
   $('drive-sort').addEventListener('change', (e) => { driveSort = e.target.value; store.set('lair.driveSort', driveSort); renderDrive(); });
   $('drive-search').addEventListener('input', (e) => { driveQuery = e.target.value.trim().toLowerCase(); wordsLook(); renderDrive(); });
   $('drive-view-toggle').addEventListener('click', () => { driveLayout = driveLayout === 'list' ? 'grid' : 'list'; store.set('lair.driveLayout', driveLayout); renderDrive(); });
-  $('drive-back').addEventListener('click', () => loadDrive(driveUp()));
+  $('drive-back').addEventListener('click', () => (drivePath === vaultHome() ? openView('home') : loadDrive(driveUp()))); // the front page goes Home, a folder one up
   $('drive-crumbs').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (b) loadDrive(b.dataset.p); });
   $('drive-select').addEventListener('click', () => drivePick(!drivePicking));
   $('drive-places').addEventListener('click', (e) => { const b = e.target.closest('[data-p], [data-do]'); if (!b) return; if (b.dataset.p) return loadDrive(b.dataset.p); if (b.dataset.do === 'links') sharesSheet(); else vaultMore((m) => m.bin()); });
@@ -1373,7 +1373,7 @@ function driveHead() {
   $('drive-title').textContent = front ? 'Vault' : trail[trail.length - 1].name;
   $('drive-crumbs').hidden = front;
   $('drive-crumbs').innerHTML = front ? '' : [{ name: 'Vault', path: vaultHome() }, ...trail.slice(0, -1)].map((c) => `<button type="button" data-p="${esc(c.path)}">${esc(c.name)}</button>`).join('<i aria-hidden="true">›</i>') + (isPerson() && driveCan !== 'edit' ? `<span class="lookonly">${icon('eye')}${CAN_WORD[driveCan]}</span>` : '');
-  $('drive-back').hidden = front; $('drive-usage').hidden = !front;
+  $('drive-back').classList.toggle('to-home', front); $('drive-back').setAttribute('aria-label', front ? 'Back to Home' : 'Back'); $('drive-usage').hidden = !front;
   $('drive-add').disabled = false; $('drive-add').hidden = driveReadOnly;
   $('drive-search').placeholder = front ? 'Search all your files' : 'Search this folder';
   drivePaintPlaces();
@@ -2156,6 +2156,9 @@ function initPhotos() {
   const was = store.get('lair.gal.seg'); const wb = was && document.querySelector(`#photos-seg .seg[data-seg="${was}"]`);
   setSeg(wb && (!isPerson() || !['site', 'favs'].includes(was)) ? was : 'all');
 }
+
+// one arrow at the top: out of an open folder first (its own Back, js/gallery.js), else Home
+$('photos-back').addEventListener('click', () => { const up = phSeg === 'folders' && $('photos-folders').querySelector('#pf-back'); if (up) up.click(); else openView('home'); });
 
 function setSeg(seg) {
   phSeg = seg; phFrom = ''; ph.dir = ''; ph.hidden = false; store.set('lair.gal.seg', seg);

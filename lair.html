@@ -62,7 +62,7 @@
 <title>The Lair</title>
 <script src="/js/light.js?v=43"></script>
 <script src="/js/xp.js?v=2"></script>
-<link rel="stylesheet" href="/css/lair.css?v=136">
+<link rel="stylesheet" href="/css/lair.css?v=137">
 </head>
 <body class="auth-pending signed-out">
 <!-- 15 Dec 2026 (a smooth opening): a remembered sign-in lays The Lair out, still invisible, before its script runs, so the dock does not grow and nothing jumps when it appears -->
@@ -373,6 +373,7 @@
   <section id="view-photos" class="view" aria-label="Gallery">
     <div class="page-head">
       <div class="page-title-wrap">
+        <button class="round" id="photos-back" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg></button>
         <h1 class="page-title" id="photos-title">Gallery</h1>
       </div>
       <div class="head-actions">
@@ -410,7 +411,7 @@
   <section id="view-vault" class="view" aria-label="Vault">
     <div class="page-head">
       <div class="page-title-wrap">
-        <button class="round" id="drive-back" aria-label="Back" hidden><svg class="ic"><use href="#i-back"/></svg></button>
+        <button class="round to-home" id="drive-back" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button>
         <h1 class="page-title" id="drive-title">Vault</h1>
       </div>
       <div class="head-actions">
@@ -985,6 +986,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=177"></script>
+<script type="module" src="/js/lair.js?v=178"></script>
 </body>
 </html>

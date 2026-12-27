@@ -2912,7 +2912,8 @@ html { overscroll-behavior-y: contain; }
 :root[data-framed] :is(#btn-split, .start) { display: none; }
 :root[data-framed="win"] { --tb: 0px; }
 :root[data-framed="win"] :is(.topbar, .tabbar) { display: none !important; }
-:root[data-framed="win"] [data-go="home"] { display: none; }
+:root[data-framed="win"] :is([data-go="home"], .to-home, #photos-back) { display: none; }
+:root:not([data-framed="win"]) #photos-folders #pf-back { display: none; } /* the arrow beside the page's name does it */
 :root[data-framed="pane"][data-glass] { background: transparent; }
 /* Classic on a computer: the taskbar keeps the page names short of a third, the rest is for open windows */
 body.lw-on .tabs { flex: 0 0 auto; }
