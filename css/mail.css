@@ -1,5 +1,4 @@
 /* Mail (js/mail.js): the list on the left, the e-mail on the right; on a phone one after the other. Classic first; Horizon's own look at the end. */
-@media (min-width: 1000px) { body[data-view="mail"] main { max-width: 1440px; } }
 .ml-grid { display: block; }
 #view-mail .search { margin-bottom: 10px; }
 .ml-side { min-width: 0; }
@@ -10,6 +9,7 @@
   .ml-grid { display: grid; grid-template-columns: minmax(330px, 400px) minmax(0, 1fr); gap: 22px; align-items: start; }
   #view-mail[data-pane=""] .ml-pane { display: block; }
 }
+@media (min-width: 1500px) { .ml-grid { grid-template-columns: 460px minmax(0, 1fr); } }
 .ml-n { font-variant-numeric: tabular-nums; font-weight: 700; }
 .ml-only, .ml-tip, .ml-pics { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; font-size: 13.5px; color: var(--soft); }
 .ml-only[hidden], .ml-draft[hidden], .ml-undo[hidden] { display: none; }

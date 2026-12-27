@@ -19,7 +19,7 @@ const here = () => D.current() === 'live' && !document.hidden;
 
 export function init(deps) {
   D = deps; root = D.$('live-body');
-  if (!document.querySelector('link[data-live-css]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('../css/live.css?v=2', import.meta.url).href; l.dataset.liveCss = '1'; document.head.appendChild(l); }
+  if (!document.querySelector('link[data-live-css]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('../css/live.css?v=3', import.meta.url).href; l.dataset.liveCss = '1'; document.head.appendChild(l); }
   root.addEventListener('click', onClick);
   root.addEventListener('submit', (e) => { e.preventDefault(); start(); });
   document.addEventListener('visibilitychange', () => { if (here()) watch(); });

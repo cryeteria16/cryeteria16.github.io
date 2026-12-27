@@ -3743,7 +3743,7 @@ function openWall() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=94';
+const NEWS_JS = './news.js?v=95';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -4965,7 +4965,7 @@ function loadBooks() {
 }
 // ================= Drives (their own file, js/drives.js, loaded the first time Drives is opened) =================
 // ================= Control room (its own file, js/control.js, loaded the first time it is opened) =================
-const CONTROL_JS = './control.js?v=14';
+const CONTROL_JS = './control.js?v=15';
 let controlReady = null;
 function loadControl() {
   controlReady ||= import(CONTROL_JS).then((m) => {
@@ -5079,7 +5079,7 @@ function loadHand() {
 }
 // Moodboard (24 Dec 2026): a free board of notes, links and pictures, owner only; js/mood.js, loaded the first time it is opened
 // Go live (js/golive.js): a live broadcast from this device and other phones, owner only
-const LIVE_JS = './golive.js?v=2';
+const LIVE_JS = './golive.js?v=3';
 let liveReady = null;
 function loadLive() {
   liveReady ||= import(LIVE_JS).then((m) => { m.init({ $, esc, icon, api, postJSON, showToast, showConfirm, haptic, PC: TUNNEL_URL, current: () => current }); return m; });
@@ -5087,7 +5087,7 @@ function loadLive() {
   return liveReady;
 }
 // Webcam (js/webcam.js, 25 Dec 2026): this phone's camera as a source in OBS on a computer, owner only
-const WEBCAM_JS = './webcam.js?v=4';
+const WEBCAM_JS = './webcam.js?v=5';
 let webcamReady = null;
 function loadWebcam() {
   webcamReady ||= import(WEBCAM_JS).then((m) => { m.init({ $, esc, edge, edgeJSON, newId, showToast, showConfirm, haptic, current: () => current }); return m; });
@@ -5105,7 +5105,7 @@ function loadFilmcam() {
 // photos taken while the PC was off are still on this device: they go up once it answers
 function sendFilm() { if (FRAMED || isPerson()) return; try { if (localStorage.getItem('lair.film.left')) loadFilmcam().then((m) => m.send()).catch(() => {}); } catch { /* private mode */ } }
 // Mail (js/mail.js, 27 Dec 2026): the owner's e-mail at ibadhasan.com, owner only
-const MAIL_JS = './mail.js?v=1';
+const MAIL_JS = './mail.js?v=2';
 let mailReady = null; let mailWant = ''; let mailAsked = 0;
 function loadMail() {
   mailReady ||= import(MAIL_JS).then((m) => { m.init({ esc, icon, store, newId, edge, edgeJSON, fetchWithAuth, EDGE, PC: TUNNEL_URL, showToast, showConfirm, askText, actionSheet, openSheet, onSheetClose, openFolder, shape, arriveIn, failHtml, haptic, onUnread: paintMailTile, current: () => current }); return m; });
@@ -5118,7 +5118,7 @@ const mailHash = (h) => (/^mail=([\w-]{8,40})$/.exec(h) || [])[1] || '';
 function paintMailTile(n) { const b = $('ml-badge'); b.hidden = !n; b.textContent = n > 99 ? '99+' : String(n || ''); const s = $('ml-sub'); s.textContent = n ? `${n} not read` : 'Your e-mail at ibadhasan.com'; s.classList.toggle('live', !!n); }
 // the count on Home: one small question when Home opens and with its own check, at most once a minute
 async function checkMail() { if (isPerson() || current !== 'home' || Date.now() - mailAsked < 55_000) return; mailAsked = Date.now(); try { paintMailTile((await edge('/mail/unread')).n); } catch { /* next time */ } }
-const MOOD_JS = './mood.js?v=2';
+const MOOD_JS = './mood.js?v=3';
 let moodReady = null;
 function loadMood() {
   moodReady ||= import(MOOD_JS).then((m) => { m.init({ failHtml, esc, icon, store, newId, edge, edgeJSON, fetchWithAuth, EDGE, showToast, showConfirm, askText, actionSheet, docChange, outApply, haptic, current: () => current }); return m; });
@@ -5134,7 +5134,7 @@ function loadGames() {
   return gamesReady;
 }
 // Study (24 Dec 2026): a path through each course, assignments, labs and exams, owner only; js/study.js, loaded the first time it is opened
-const STUDY_JS = './study.js?v=4';
+const STUDY_JS = './study.js?v=5';
 let studyReady = null;
 function loadStudy() {
   studyReady ||= import(STUDY_JS).then((m) => { m.init({ failHtml, $, esc, icon, fmtBytes, store, newId, dayKey, api, edge, edgeJSON, fetchWithAuth, PC: TUNNEL_URL, showToast, showConfirm, openSheet, closeSheet, openView, openFolder, current: () => current }); return m; });
@@ -5197,7 +5197,7 @@ if (!FRAMED) navigator.serviceWorker?.addEventListener('message', (e) => { if (t
 if (!FRAMED) setTimeout(() => { try { if (localStorage.getItem('lair.push') && session.get() && !isPerson()) import('./notify.js?v=1').then((m) => m.refresh(edge)).catch(() => {}); } catch { /* private mode */ } }, 9000);
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=32';
+const SEARCH_JS = './search.js?v=33';
 let searchReady = null; let searchWant;
 function loadSearch() {
   searchReady ||= import(SEARCH_JS).then((m) => {
@@ -5257,14 +5257,14 @@ function paintBooksTile() {
 }
 paintBooksTile(); paintStudyTile();
 // Study's own files, kept for no signal on the owner's devices only (nobody else can open it)
-const STUDY_KEEP = [new URL(STUDY_JS, import.meta.url).href, '/css/study.css?v=3', '/js/vendor/katex/katex.min.js?v=1', '/js/vendor/katex/katex.min.css?v=1', ...['Main-Regular', 'Main-Bold', 'Main-Italic', 'Math-Italic', 'Size1-Regular', 'Size2-Regular', 'Size3-Regular', 'Size4-Regular', 'AMS-Regular'].map((f) => `/js/vendor/katex/fonts/KaTeX_${f}.woff2`)];
+const STUDY_KEEP = [new URL(STUDY_JS, import.meta.url).href, '/css/study.css?v=4', '/js/vendor/katex/katex.min.js?v=1', '/js/vendor/katex/katex.min.css?v=1', ...['Main-Regular', 'Main-Bold', 'Main-Italic', 'Math-Italic', 'Size1-Regular', 'Size2-Regular', 'Size3-Regular', 'Size4-Regular', 'AMS-Regular'].map((f) => `/js/vendor/katex/fonts/KaTeX_${f}.woff2`)];
 
 // Keeps The Lair's own page, styles and scripts on this device, so it still opens with no signal
 // (for songs saved on the phone). Nothing private is kept by it: only the files anyone can load.
 if ('serviceWorker' in navigator && !FRAMED) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL('./side.js?v=1', import.meta.url).href, new URL('./wall.js?v=1', import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=3', import.meta.url).href, '/css/shelf.css?v=2', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MOOD_JS, import.meta.url).href, '/css/mood.css?v=2', new URL(MAIL_JS, import.meta.url).href, '/css/mail.css?v=1', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=3']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL('./side.js?v=1', import.meta.url).href, new URL('./wall.js?v=1', import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=3', import.meta.url).href, '/css/shelf.css?v=2', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MOOD_JS, import.meta.url).href, '/css/mood.css?v=3', new URL(MAIL_JS, import.meta.url).href, '/css/mail.css?v=2', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=3']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
   }).catch(() => {});
 }
 

@@ -55,7 +55,7 @@
 .mb-big img { max-width: 96vw; max-height: 94vh; object-fit: contain; }
 #view-mood .page-head { margin-bottom: 10px; }
 #mb-board { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (min-width: 900px) { body[data-view="mood"] main { max-width: 1800px; padding-left: clamp(14px, 3vw, 56px); padding-right: clamp(14px, 3vw, 56px); } }
+@media (min-width: 900px) { body[data-view="mood"] main { max-width: 2200px; padding-left: clamp(14px, 3vw, 56px); padding-right: clamp(14px, 3vw, 56px); } }
 @media (max-width: 700px) { .mb-stage { margin: 0 -6px; } }
 @media print { .mb-bar, .mb-zoom { display: none; } }
 

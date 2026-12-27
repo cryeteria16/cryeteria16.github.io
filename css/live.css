@@ -32,7 +32,7 @@ body.lvp { margin: 0; height: 100%; min-height: 100vh; min-height: 100dvh; backg
 @media (prefers-reduced-motion: reduce) { .lvp-dot.live { animation: none; } }
 
 /* ---------- 2. inside The Lair ---------- */
-.lv-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; max-width: 980px; }
+.lv-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; max-width: 980px; } @media (min-width: 1300px) { .lv-wrap:has(.lv-cams) { max-width: none; } }
 .lv-wrap [hidden] { display: none !important; }
 .lv-start { display: grid; gap: 4px; max-width: 520px; }
 .lv-start .field input { width: 100%; }

@@ -1,6 +1,6 @@
 /* Study (js/study.js): loaded the first time Study is opened. Classic first (early-2000s frames, the page's own colour
    names); the rounded shapes are only under [data-glass] at the end. Nothing here moves on its own and nothing is blurred. */
-.st-wrap { max-width: 900px; }
+.st-wrap { max-width: 900px; } @media (min-width: 1100px) { .st-wrap { max-width: 1100px; } .st-wrap:has(> .st-grid) { max-width: none; } .st-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); } }
 .st-term { font-size: 13px; color: var(--soft); margin: 0 1px 8px; }
 .st-n { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 9px; background: var(--sel); color: var(--seltext); font-size: 11px; line-height: 18px; text-align: center; font-weight: 700; }
 .st-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }

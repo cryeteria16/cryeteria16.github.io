@@ -7,6 +7,8 @@
 // who: 'owner' for the owner's things only; area: one of photos/movies/music/documents/chat/files (or a list: any of them);
 // mouse: true for things only a computer has (not told to phones).
 const NEWS = [
+  { id: 'wide', date: '2026-12-27', mouse: true, title: 'The whole screen', text: 'On a computer, every page now runs to the edges: more photos in a row in the Gallery, a taller Calendar, room for long messages in Chat and Mail.', go: 'photos' },
+  { id: 'apple-keys', date: '2026-12-27', who: 'owner', mouse: true, title: 'Your Magic Keyboard’s own keys', text: 'On the PC, its brightness keys now change both monitors together, and the play and sound keys work. The switch is in the Control room, under Monitor.', go: 'control' },
   { id: 'cable', date: '2026-12-27', who: 'owner', title: 'Plug in, and it’s saved', text: 'Plug your iPhone into the PC and unlock it: new photos and videos copy themselves, each one is checked, and a notification says when they are safe. How it went is in Settings › iPhone.', go: 'photos' },
   { id: 'trailers', date: '2026-12-27', area: 'movies', title: 'Trailers on the poster', text: 'Rest the mouse on a film in Watchables or Explore and its trailer plays; on a phone, press and hold. Carry on shows the very frame you stopped at, and Explore has one search for everything.', go: 'videos' },
   { id: 'columns', date: '2026-12-27', who: 'owner', title: 'The Lair on an iPad', text: 'Held wide, an iPad now has every place in a column at the side, and the Vault opens files beside the list. Search for Wall panel to turn an old iPad into a panel with tiles you arrange.', go: 'home' },

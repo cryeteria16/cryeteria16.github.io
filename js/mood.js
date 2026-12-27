@@ -70,7 +70,7 @@ async function sweep(force) {
 }
 
 export async function show() {
-  if (!document.querySelector('link[data-mood]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/mood.css?v=2'; l.dataset.mood = '1'; document.head.append(l); }
+  if (!document.querySelector('link[data-mood]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/mood.css?v=3'; l.dataset.mood = '1'; document.head.append(l); }
   wire(); fit();
   const kept = D.store.get('lair.mood');
   if (!loaded && Array.isArray(kept) && kept.length) { all = kept; pick(); draw(); }

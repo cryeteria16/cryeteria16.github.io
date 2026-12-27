@@ -1654,7 +1654,7 @@ html:has(body.tv-on) { overflow: hidden; }
   .wt-head .wt-search { order: 0; flex: 0 1 300px; margin-left: auto; }
 }
 @media (min-width: 900px) {
-  body[data-view="videos"] main { max-width: 1800px; padding-left: clamp(14px, 3vw, 56px); padding-right: clamp(14px, 3vw, 56px); }
+  body[data-view="videos"] main { max-width: 2200px; padding-left: clamp(14px, 3vw, 56px); padding-right: clamp(14px, 3vw, 56px); }
   body[data-view="videos"] .vs-track { grid-auto-columns: clamp(210px, 17vw, 330px); gap: 12px; }
   body[data-view="videos"] .vs-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
   body[data-view="videos"] .player-card { max-width: 1400px; margin-left: auto; margin-right: auto; }
@@ -3494,7 +3494,7 @@ body:not(.person) .person-only { display: none !important; }
 
 /* Control room › Monitor, and Listen here on Home and Watchables (27 Dec 2026) */
 .ct-quick .ct-act:nth-child(n + 3) { border-top: 1px solid var(--rule); } @media (min-width: 600px) { .ct-quick .ct-act:nth-child(odd) { border-left: 0; } }
-.ct-mon { margin: 0 0 10px; } .mon-top, .mon-b { display: flex; align-items: center; gap: 12px; padding: 10px 14px; } .mon-top .pill-btn { flex: 0 0 auto; }
+.ct-mon { margin: 0 0 10px; } .mon-top, .mon-b { display: flex; align-items: center; gap: 12px; padding: 10px 14px; } .mon-top .pill-btn { flex: 0 0 auto; } .mon-k { border-top: 1px solid var(--rule); cursor: pointer; } .mon-k small { white-space: normal; } .mon-k input { flex: none; margin-left: auto; }
 .mon-top .ct-app-text small { white-space: normal; } .mon-b { padding-top: 2px; font-size: 14px; } .mon-b[hidden] { display: none; } .mon-b input { flex: 1; min-width: 0; height: 32px; accent-color: var(--vv, var(--sel)); } .mon-b b { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 .listen-card { width: 100%; font: inherit; text-align: left; color: inherit; } .listen-card[hidden] { display: none; } .listen-card > .ic { width: 18px; height: 18px; flex: 0 0 auto; opacity: .6; } #video-ear.on, .pl-ear.on { color: var(--vv-soft, var(--sel)); }
 @media (min-width: 600px) { .ct-quick .ct-act:nth-child(3):has(+ [hidden]) { grid-column: 1 / -1; } }
@@ -3661,3 +3661,15 @@ body.wall-on { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .wl-grid, .wl-ph, .wl-bar { transition: none; } }
 .cw-frame.has-still { flex: 0 1 124px; min-width: 66px; } .upnext:has(.has-still) .upnext-text { flex: 1 0 104px; min-width: 0; }
 @media (max-width: 999px) { .wl-t:not([data-s="l"]) .wx-hours ~ .wx-meta { display: none; } }
+
+/* a wide screen is used to its edges (27 Dec 2026): every page, both looks. Watchables and Moodboard have their own rule
+   above. What is only read or filled in (a study page, a form) keeps a line length that is easy to follow. */
+@media (min-width: 1100px) {
+  main, body.w-one[data-view="home"] main, body.w-two[data-view="home"] main, body[data-view="comms"] main, body[data-view="mail"] main { max-width: 2200px; padding-left: clamp(14px, 2vw, 40px); padding-right: clamp(14px, 2vw, 40px); }
+  .cal-day { min-height: clamp(62px, calc((100vh - 330px) / 6), 112px); }
+  .wl-col { max-width: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; align-items: start; }
+  .wl-col > .toolbar, .wl-col > #wl-want { grid-column: 1; } .wl-col > #wl-got-title, .wl-col > #wl-got { grid-column: 2; }
+  .wl-col > .toolbar, .wl-col > #wl-got-title { grid-row: 1; } .wl-col > #wl-want, .wl-col > #wl-got { grid-row: 2; } .wl-col #wl-got-title { margin-top: 0; align-self: center; }
+  .wl-col:has(> #wl-got[hidden]) > :is(.toolbar, #wl-want) { grid-column: 1 / -1; }
+}
+@media (min-width: 1500px) { body[data-view="comms"] .cm { grid-template-columns: 380px minmax(0, 1fr); } }
