@@ -42,10 +42,10 @@ export async function drawPanel(box, D) {
     const list = d.devices.filter((x) => x.id !== mine?.id);
     box.innerHTML = `${here}
       <h2 class="group-title">What to tell you</h2>
-      <section class="group">${d.kinds.map((k) => `<label class="row"><span>${D.esc(k.say)}</span><input type="checkbox" class="switch" data-kind="${D.esc(k.id)}"${d.on[k.id] ? ' checked' : ''}></label>`).join('')}
+      <section class="group">${d.kinds.filter((k) => k.id !== 'calendar').map((k) => `<label class="row"><span>${D.esc(k.say)}</span><input type="checkbox" class="switch" data-kind="${D.esc(k.id)}"${d.on[k.id] ? ' checked' : ''}></label>`).join('')}
         <label class="row"><span>Quiet <small>nothing is sent to any device until you switch this off; the iPhone widget has the same switch</small></span><input type="checkbox" class="switch" id="nt-quiet"${d.quiet ? ' checked' : ''}></label></section>
       ${list.length ? `<h2 class="group-title">Other devices</h2><section class="group">${list.map((x) => `<div class="row"><span class="meta"><span>${D.esc(x.device)}</span><small>added ${D.esc(D.ago(x.added))}</small></span><button type="button" class="edit" data-off="${D.esc(x.id)}">Remove</button></div>`).join('')}</section>` : ''}
-      <p class="note">Only your devices get these, never your people’s. Calendar entries with a time are told half an hour before, birthdays at nine in the morning.</p>`;
+      <p class="note">Only your devices get these, never your people’s.</p>`;
   };
   paint();
   const save = async (body, el) => { try { const r = await D.edge('/push/set', { method: 'PUT', body: JSON.stringify(body) }); d.on = r.on; d.quiet = r.quiet; } catch (e) { el.checked = !el.checked; D.toast(e.message); } };

@@ -151,13 +151,6 @@ async function slow() {
       wxBox.innerHTML = `<span class="sb-wx-now">${w.wxIcon(c.weather_code, c.is_day, 'sb-wx-ic')}<b>${Math.round(c.temperature_2m)}°</b></span><span class="sb-soft">${esc(w.WX_TEXT[c.weather_code] || '')} · H ${Math.round(dd.temperature_2m_max[0])}° L ${Math.round(dd.temperature_2m_min[0])}°</span>`;
     }
   }
-  if (!L.isPerson()) {
-    try {
-      const desk = await L.loadDesk();
-      const list = desk.comingUp(14, 2);
-      if (el) nextBox.innerHTML = list.length ? `<span class="sb-k">Up next</span>${list.map((o) => `<span class="sb-ev"><i>${esc(o.when)}</i> ${esc(o.title)}</span>`).join('')}` : '<span class="sb-soft">Nothing in the next two weeks</span>';
-    } catch { /* the calendar couldn't be read: leave it out */ }
-  }
 }
 
 // ---- photos: the Library (PC on), else the homepage photos (kept by the helper, so they show with the PC off) ----

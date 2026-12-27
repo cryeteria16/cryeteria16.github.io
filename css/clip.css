@@ -1,0 +1,34 @@
+/* The Lair > Clipboard (js/clip.js, 27 Dec 2026). Classic: plain XP panels. Horizon takes its cards and buttons from glass.css and velvet.css. */
+.cb { display: grid; gap: 14px; }
+.cb-side { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.cb-now, .cb-in { padding: 14px; display: grid; gap: 10px; min-width: 0; }
+.cb-now h2 { display: flex; align-items: center; gap: 8px; margin: 0; font: 700 14px/1.3 var(--head); color: var(--headink); } .cb-now h2 .ic { width: 18px; height: 18px; }
+.cb-now p, .cb-in p { margin: 0; }
+.cb-in > .btn { min-height: 48px; gap: 8px; }
+.cb-in textarea, .cb-all { width: 100%; padding: 10px 12px; resize: vertical; font: 16px/1.4 var(--ui); color: var(--ink); background: var(--paper); border: 1px solid var(--field); border-radius: 3px; }
+.cb-all { min-height: 46vh; }
+.cb-btns { display: flex; flex-wrap: wrap; gap: 8px; } .cb-btns .btn { gap: 6px; flex: 1 1 auto; } .cb .btn .ic { width: 18px; height: 18px; }
+.cb-tip, #cb-busy { font-size: 13px; }
+.cb-text { display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.45; color: var(--ink); }
+.cb-pic { display: block; width: 100%; max-height: 300px; object-fit: contain; border-radius: 4px; background: var(--well); } .cb-wait { height: 180px; }
+.cb-kept { min-width: 0; display: grid; gap: 12px; align-content: start; }
+.cb-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .cb-tools[hidden] { display: none; }
+.cb-chips { display: flex; gap: 6px; flex-wrap: wrap; } .cb-tools .search { flex: 1 1 200px; max-width: 420px; }
+.cb-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 370px), 1fr)); gap: 12px; align-items: start; } .cb-list .empty { grid-column: 1 / -1; }
+.cb-i { min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+.cb-main { display: block; width: 100%; padding: 12px 14px 8px; text-align: left; } .cb-i.k-pic .cb-main:has(img) { padding: 0; } .cb-i.k-pic .cb-pic { border-radius: 0; height: 190px; object-fit: cover; }
+.cb-link { display: flex; align-items: flex-start; gap: 10px; } .cb-link > .ic { flex: none; width: 20px; height: 20px; margin-top: 1px; color: var(--soft); } .cb-link > span { min-width: 0; }
+.cb-link b { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-weight: 600; font-size: 15px; line-height: 1.35; } .cb-link small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--soft); overflow-wrap: anywhere; }
+.cb-foot { display: flex; align-items: center; gap: 6px; padding: 6px 8px 8px 14px; } .cb-foot > .soft { flex: 1; min-width: 0; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb-foot .pill-btn { padding: 0 12px; } .cb-foot .round { flex: none; width: 36px; height: 36px; } .cb-foot .round .ic { width: 18px; height: 18px; }
+.cb-star .ic { width: 13px; height: 13px; margin-right: 5px; vertical-align: -2px; fill: currentColor; }
+.cb-kept > .link-btn { justify-self: start; } #cb-clear[hidden] { display: none; }
+#view-clip.cb-over .cb-in { outline: 2px dashed var(--sel); outline-offset: -6px; }
+@media (hover: hover) { .cb-main:hover { background: var(--well); } }
+@media (max-width: 899px) { .cb-in { grid-template-columns: 1fr 1fr; } .cb-in > :not(.btn, .cb-btns) { grid-column: 1 / -1; } .cb-in > .btn, .cb-in > .cb-btns { grid-column: auto; } .cb-in textarea { order: 1; height: 46px; min-height: 46px; } .cb-in > .cb-tip { display: none; } #cb-busy { order: 2; }
+  .cb-in .btn { min-height: 46px; padding: 0 10px; } .cb-in > #cb-add { order: 1; grid-column: 1 / -1; } }
+@media (min-width: 900px) { .cb { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 20px; align-items: start; } .cb-side { position: sticky; top: 70px; } }
+@media (pointer: coarse) { .cb-foot .round, .cb-foot .pill-btn { min-height: 40px; } .cb-foot .round { width: 40px; } }
+:root[data-glass] :is(.cb-in textarea, .cb-all) { border-radius: 16px; background: transparent; }
+:root[data-glass] .cb-now .cb-pic { border-radius: 14px; }
+@media (hover: hover) { :root[data-velvet][data-glass] .cb-main:hover { background: var(--q-wash); } }

@@ -579,7 +579,7 @@ window.lairPlay = (el, on) => {
 };
 
 // A switch can be dragged: the knob follows the finger, a tick as it passes the middle, and letting go settles it.
-const SWITCH = '.switch, .cm-v-mode input, .rd-just input, .fc-dated input, .hw-tick input, .lv-tick input';
+const SWITCH = '.switch, .cm-v-mode input, .rd-just input, .fc-dated input, .lv-tick input';
 let drag = null; let eatUntil = 0;
 addEventListener('pointerdown', (e) => {
   if (!e.isPrimary || e.button || !root.hasAttribute('data-velvet') || !e.target.matches?.(SWITCH) || e.target.type !== 'checkbox' || e.target.disabled) return;

@@ -680,8 +680,8 @@ async function loadKeys() {
   const draw = async () => {
     if (drawn) return; drawn = true;
     try {
-      const [mod, carsDoc] = await Promise.all([import('./app.js?v=1'), getValue('cars').catch(() => ({}))]);
-      await mod.drawPanel(box, { edge, pc, esc, ago, cars: Array.isArray(carsDoc.cars) ? carsDoc.cars : [], token: () => token || '',
+      const mod = await import('./app.js?v=2');
+      await mod.drawPanel(box, { edge, pc, esc, ago, token: () => token || '',
         latest: async () => { const v = await edge('/app/version'); return { versionCode: v.versionCode, versionName: v.versionName, url: EDGE + v.url }; } });
     } catch (e) { drawn = false; box.innerHTML = '<p class="note">Could not load. Check your connection and open this again.</p>'; }
   };
@@ -695,7 +695,7 @@ async function loadKeys() {
   const ago = (ms) => { const m = Math.round((Date.now() - ms) / 60000); return m < 2 ? 'just now' : m < 60 ? `${m} minutes ago` : m < 2880 ? `${Math.round(m / 60)} hours ago` : fmtDate(ms); };
   const draw = async () => {
     if (drawn) return; drawn = true;
-    try { await (await import('./notify.js?v=1')).drawPanel(box, { edge, esc, ago, toast }); }
+    try { await (await import('./notify.js?v=2')).drawPanel(box, { edge, esc, ago, toast }); }
     catch { drawn = false; box.innerHTML = '<p class="note">Could not load. Check your connection and open this again.</p>'; }
   };
   document.addEventListener('set-pane', (e) => { if (e.detail === 'alerts') draw(); });
@@ -709,8 +709,8 @@ async function loadKeys() {
   const draw = async () => {
     if (drawn) return; drawn = true;
     try {
-      const [mod, carsDoc] = await Promise.all([import('./phone.js?v=13'), getValue('cars').catch(() => ({}))]);
-      await mod.mount($('iphone-box'), { edge, pc, esc, ago }, { cars: Array.isArray(carsDoc.cars) ? carsDoc.cars : [], section: new URLSearchParams(location.search).get('open') || '' });
+      const mod = await import('./phone.js?v=14');
+      await mod.mount($('iphone-box'), { edge, pc, esc, ago }, { section: new URLSearchParams(location.search).get('open') || '' });
     } catch (e) { drawn = false; $('iphone-box').innerHTML = '<p class="note">Could not load. Check your connection and open this again.</p>'; }
   };
   det.addEventListener('toggle', () => { if (det.open) draw(); });

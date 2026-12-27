@@ -347,7 +347,7 @@ const edge = (path, options = {}) => call(EDGE, path, options, 'No internet conn
 const edgeJSON = (method, path, body) => edge(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 // ================= changes made with no connection (19 Dec 2026) =================
-// Calendar, Wishlist and Clipboard are lists in the helper. With no connection a change is made on this device and noted
+// The Clipboard is a list in the helper (as were Calendar, Wishlist and Important dates: a change of theirs still waiting goes up too). With no connection a change is made on this device and noted
 // here, item by item (what was added or changed, what was removed); when the connection is back the newest list is read,
 // the noted changes are laid over it and it is sent. So a change another device made meanwhile to a different item is
 // kept; for the same item, the one sent last wins. The note survives Lock, or the change would be lost.
@@ -388,7 +388,7 @@ async function outFlush() {
   try {
     for (const doc of Object.keys(outAll())) {
       if (!OUT_COPY[doc]) { outDone(doc); continue; }
-      const list = outApply(doc, (await edge(`/data/${doc}`)).value?.items).slice(0, doc === 'board' ? 900 : doc === 'calendar' ? 500 : doc === 'wishlist' ? 300 : doc === 'docdates' ? 200 : 40);
+      const list = outApply(doc, (await edge(`/data/${doc}`)).value?.items).slice(0, doc === 'board' ? 900 : doc === 'calendar' ? 500 : doc === 'wishlist' ? 300 : doc === 'docdates' ? 200 : 100);
       await edgeJSON('PUT', `/data/${doc}`, { value: { items: list } });
       outDone(doc); store.set(OUT_COPY[doc], list); sent++;
     }
@@ -419,10 +419,9 @@ const isPerson = () => who.role === 'person';
 // Single folders the owner shared with them (Settings › People) open the Gallery too when they are in Photos or Backups
 const sharedGallery = () => (who.folders || []).some((f) => /^(Photos|Backups)(\/|$)/.test(f.path));
 const may = (area) => !isPerson() || (who.areas || []).includes(area) || (area === 'photos' && sharedGallery());
-const VIEW_AREA = { photos: 'photos', videos: 'movies', documents: 'documents', music: 'music', comms: 'chat' };
-const DESK_VIEWS = ['calendar', 'board', 'wishlist']; // the owner's own desk things (js/desk.js), owner only
+const VIEW_AREA = { photos: 'photos', videos: 'movies', music: 'music', comms: 'chat' };
 const BOOK_VIEWS = ['books', 'reader']; // the owner's ebooks (js/books.js), owner only
-const viewAllowed = (v) => (v === 'radar' || v === 'hand' || v === 'study' || v === 'mood' || v === 'mail' || v === 'live' || v === 'webcam' || v === 'filmcam' || v === 'games' || v === 'drives' || v === 'control' || v === 'pc' || v === 'pad' || DESK_VIEWS.includes(v) || BOOK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
+const viewAllowed = (v) => (v === 'radar' || v === 'clip' || v === 'study' || v === 'mail' || v === 'live' || v === 'webcam' || v === 'filmcam' || v === 'games' || v === 'control' || v === 'pc' || v === 'pad' || BOOK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
 function applyWho() {
   document.body.classList.toggle('person', isPerson()); pcWordsOn(isPerson());
   for (const a of ['photos', 'files', 'movies', 'documents', 'music', 'chat']) document.body.classList.toggle(`no-${a}`, !may(a));
@@ -434,7 +433,6 @@ function applyWho() {
     $('tile-vault-big').textContent = 'My folder'; $('tile-vault-label').textContent = 'Vault';
     const sub = (id) => document.querySelector(`#${id} .app-sub, #${id} .tile-label`) || {}; // never stop start-up over a missing word
     sub('tile-music').textContent = 'Listen and save songs';
-    ($('docs-sub') || {}).textContent = 'Search and open documents';
     sub('tile-backup').textContent = 'Send photos, videos and files to your folder';
   }
   setTimeout(() => { try { fitApps(); } catch { /* Home not ready */ } }, 0); // what may show on Home changed
@@ -474,15 +472,15 @@ async function checkWho() {
 }
 
 // ================= navigation =================
-const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'documents', 'music', 'search', 'drives', 'hand', 'study', 'mood', 'mail', 'live', 'webcam', 'filmcam', 'games', 'control', 'pc', 'pad', 'comms', ...DESK_VIEWS, ...BOOK_VIEWS];
+const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'music', 'search', 'clip', 'study', 'mail', 'live', 'webcam', 'filmcam', 'games', 'control', 'pc', 'pad', 'comms', ...BOOK_VIEWS];
 const onOpen = {}; // view -> run once when first shown
 let current = 'home';
 // ---- pages in windows, and two pages side by side (js/windows.js, 22 Dec 2026) ----
 // Windows: Classic on a computer, unless switched off in Settings (this device). Only the small pages (SMALL) open in a
 // window, over whatever is on screen; the big ones (Gallery, Watchables, Vault, Music and so on) always fill the page
 // (27 Dec 2026). If the file cannot be loaded the page simply opens as before.
-const WINDOWS_JS = './windows.js?v=8';
-const SMALL = new Set(['search', 'comms', 'calendar', 'wishlist', 'radar', 'settings', 'backup']);
+const WINDOWS_JS = './windows.js?v=9';
+const SMALL = new Set(['search', 'comms', 'clip', 'radar', 'settings', 'backup']);
 let wm = null; let wmReady = null;
 const bigMouse = matchMedia('(hover: hover) and (pointer: fine) and (min-width: 1000px) and (min-height: 560px)');
 const winMode = () => !FRAMED && document.documentElement.dataset.look !== 'horizon' && bigMouse.matches && localStorage.getItem('lair.winmode') !== '0';
@@ -503,7 +501,7 @@ function loadWm() {
 const inWindow = (v, cmd, opt) => loadWm().then((m) => m.open(v, cmd, opt)).catch(() => openView(v, { plain: true }));
 // What a window can be asked to do once it is up; the same things Search and Home ask of The Lair itself
 const CMDS = {
-  mail: (id) => openMailAt(id), view: (v) => openView(v), search: (q) => openSearch(q), folder: (p) => openFolder(p), month: (m) => photosFrom(m), favs: () => openFavs(), desk: (v, d) => openDesk(v, d), drive: () => openView('drives#start'),
+  mail: (id) => openMailAt(id), view: (v) => openView(v), search: (q) => openSearch(q), folder: (p) => openFolder(p), month: (m) => photosFrom(m), favs: () => openFavs(),
   music: () => { if (!musicReady) initMusic(); return musicReady.then((m) => m.resume(true)); },
   show: (s) => { openView('videos'); whenVideos(() => openShow(s)); }, play: (p) => { openView('videos'); whenVideos(() => { const v = videos.find((x) => x.path === p); if (v) playVideo(v); }); },
 };
@@ -540,20 +538,18 @@ function openView(target, opt = {}) {
   if (FRAMED === 'win' && target === 'home') { SHELL?.close(window); return; } // Back from a window's page: the window goes
   if (FRAMED === 'win' && !SMALL.has(target) && handOver(target, opt.cmd)) return;
   if (!FRAMED && !opt.plain) {
-    const v = target === 'drives#start' ? 'drives' : target; const cmd = opt.cmd || (target === 'drives#start' ? ['drive'] : undefined);
+    const v = target; const cmd = opt.cmd;
     if (wm?.split()) { wm.inPane(v, cmd); return; }
     if (inWin(v) && VIEWS.includes(v) && viewAllowed(v)) { history.replaceState(null, '', current === 'home' ? location.pathname : `#${current}`); inWindow(v, cmd, opt); return; }
     if (opt.bar && v === 'home' && current === 'home' && winMode()) { wm?.desk(); return; }
     if (opt.bar && v === current && wm?.up()) { wm.down(); return; } // its button brings the page out from under the windows, as it was
     if (v !== 'home' || opt.bar) wm?.down();
   }
-  if (target === 'drives#start') { openView('drives'); driveCommand('start'); return; } // Search › Start a drive
   if (!VIEWS.includes(target) || !viewAllowed(target)) target = 'home';
   if (current === 'reader' && target !== 'reader') booksMod?.leave(); // keep the place in the book
   if (current === 'study' && target !== 'study') studyReady?.then((m) => m.leave()).catch(() => {}); // a paper under way stops keeping the screen on
   if (current === 'mail' && target !== 'mail') mailReady?.then((m) => m.leave()).catch(() => {}); // what is being written is kept
   if (current === 'pad' && target !== 'pad') padReady?.then((m) => m.leave()).catch(() => {}); // the line to the PC closes
-  if (current === 'mood' && target !== 'mood') moodReady?.then((m) => m.leave()).catch(() => {}); // what is still unsent goes up now
   if (current === 'games' && target !== 'games') gamesReady?.then((m) => m.leave()).catch(() => {}); // a game being played closes, its save kept first
   if (current === 'filmcam' && target !== 'filmcam') filmcamReady?.then((m) => m.leave()).catch(() => {}); // the camera goes off
   if (current === 'comms' && target !== 'comms') { commsMod?.hidden(); commsAsked = 0; } // stops asking for new messages (the voice room carries on)
@@ -570,26 +566,22 @@ function openView(target, opt = {}) {
   document.querySelectorAll('.tab[data-target]').forEach(t => { const on = t.dataset.target === target || (t.dataset.also || '').split(' ').includes(target); t.classList.toggle('active', on); if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === `view-${target}`));
   if (onOpen[target]) { const fn = onOpen[target]; delete onOpen[target]; fn(); }
-  if (target === 'home') { pollStatus(); paintBooksTile(); paintStudyTile(); paintDrivesTile(); showResume(); widgetsMod?.shown(); }
+  if (target === 'home') { pollStatus(); paintBooksTile(); paintStudyTile(); showResume(); widgetsMod?.shown(); }
   if (target === 'videos' && from !== target && videos && !playing && (videosOffline || (videosAt && Date.now() - videosAt > 10 * 60_000))) loadVideos(true);
   if (target === 'radar') loadRadar();
-  if (target === 'documents' && docsReady) { renderDates(); loadDocs(); if (datesErr) loadDates(); }
   if (target === 'music' && music) music.shown();
-  if (DESK_VIEWS.includes(target)) loadDesk().then((m) => { if (current === target) m.show(target); }).catch(() => showToast('Could not open that. Check your connection.', 'error'));
   if (target === 'control') loadControl().then((m) => { if (current === 'control') m.show(); }).catch(() => showToast('Could not open the Control room. Check your connection.', 'error'));
   if (target === 'pad') loadPad().then((m) => { if (current === 'pad') m.show(); }).catch(() => showToast('Could not open the trackpad. Check your connection.', 'error'));
   if (target === 'home' || target === 'videos') askListen();
   if (target === 'pc') loadPc().then((m) => { if (current === 'pc') m.show(); }).catch(() => showToast('Could not open My Computer. Check your connection.', 'error'));
   if (target === 'comms') loadComms().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Communication. Check your connection.', 'error'));
-  if (target === 'hand') loadHand().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Handwriting. Check your connection.', 'error'));
+  if (target === 'clip') loadClip().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open the Clipboard. Check your connection.', 'error'));
   if (target === 'study') loadStudy().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Study. Check your connection.', 'error'));
   if (target === 'live') loadLive().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Go live. Check your connection.', 'error'));
   if (target === 'webcam') loadWebcam().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Webcam. Check your connection.', 'error'));
   if (target === 'filmcam') loadFilmcam().then((m) => { if (current === target) m.show(from !== target); }).catch(() => showToast('Could not open the Film camera. Check your connection.', 'error'));
   if (target === 'mail') { const id = mailWant; mailWant = ''; loadMail().then((m) => { if (current === target) m.show(id); }).catch(() => showToast('Could not open Mail. Check your connection.', 'error')); }
-  if (target === 'mood') loadMood().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open the Moodboard. Check your connection.', 'error'));
   if (target === 'games') loadGames().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Games. Check your connection.', 'error'));
-  if (target === 'drives') loadDrives().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Drives. Check your connection.', 'error'));
   if (BOOK_VIEWS.includes(target)) loadBooks().then((m) => { if (current === target) m.show(target); }).catch(() => showToast('Could not open Books. Check your connection.', 'error'));
   if (target === 'search') { const q = searchWant; searchWant = undefined; loadSearch().then((m) => { if (current === 'search') m.show(q); }).catch(() => showToast('Could not open Search. Check your connection.', 'error')); }
   history.replaceState(null, '', target === 'home' ? location.pathname : `#${target}`);
@@ -606,7 +598,7 @@ const grow = (() => {
   const can = () => document.documentElement.hasAttribute('data-glass') && !still.matches && !document.hidden && !!document.body.animate && !/\b(ms-on|theatre|h-editing|standby-on|wall-on)\b/.test(document.body.className);
   document.getElementById('view-home').addEventListener('click', (e) => {
     const b = e.target.closest('button, a, [role="button"]'); if (!b) return;
-    const icon = b.classList.contains('app') ? b.querySelector('.tile-icon, .cal-leaf') : null; tap = { el: icon || b.closest('.tile, .card, .widget') || b, at: Date.now() };
+    const icon = b.classList.contains('app') ? b.querySelector('.tile-icon') : null; tap = { el: icon || b.closest('.tile, .card, .widget') || b, at: Date.now() };
   }, true);
   const seat = (el) => { if (!el?.isConnected) return null; const r = el.getBoundingClientRect(); return r.width > 8 && r.height > 8 && r.bottom > 40 && r.top < innerHeight - 20 ? r : null; };
   // the old page stays where it is for a moment, as a picture of itself on top of (or under) the new one
@@ -652,7 +644,7 @@ const grow = (() => {
 const placeY = {};
 function placeBack(v) {
   const p = placeY[v]; delete placeY[v];
-  if (!p || !(p.y > 60) || Date.now() - p.at > 30 * 60e3 || ['reader', 'search', 'board'].includes(v)) return;
+  if (!p || !(p.y > 60) || Date.now() - p.at > 30 * 60e3 || ['reader', 'search'].includes(v)) return;
   const t0 = Date.now(); let stop = false; const end = () => { stop = true; };
   for (const ev of ['touchstart', 'wheel', 'keydown', 'pointerdown']) addEventListener(ev, end, { once: true, passive: true });
   (function go() {
@@ -680,12 +672,11 @@ $('tab-more')?.addEventListener('click', () => actionSheet('More', [
   { label: 'Back to the homepage', icon: 'globe', run: () => { (FRAMED ? window.parent : window).location.href = '/'; } },
 ]));
 document.querySelectorAll('[data-go]').forEach(el => el.addEventListener('click', () => openView(el.dataset.go)));
-// Fewer apps on Home (27 Dec 2026): Camera and Create hold three pages each. A tap on the app, or on the page's title, lets
+// Fewer apps on Home (27 Dec 2026): Camera holds three pages. A tap on the app, or on the page's title, lets
 // the owner choose, in a small menu at the button. 'was' are the apps they took the place of: their place on Home and
 // how often they were opened carry over.
 const GROUPS = {
   camera: { title: 'Camera', was: ['filmcam', 'live', 'webcam'], of: [['filmcam', 'Film camera', 'aperture'], ['webcam', 'Webcam', 'pc'], ['live', 'Go live', 'mic']] },
-  create: { title: 'Create', was: ['board', 'mood', 'hand'], of: [['board', 'Whiteboard', 'edit'], ['mood', 'Moodboard', 'mood'], ['hand', 'Handwriting', 'doc']] },
 };
 function pickGroup(name, el, app) {
   const g = GROUPS[name];
@@ -735,7 +726,7 @@ function revealCard(el) {
   a.onfinish = a.oncancel = () => { el.style.overflow = ''; };
 }
 const revealWatch = new MutationObserver((list) => { for (const m of list) if (m.oldValue !== null && !m.target.hidden) revealCard(m.target); });
-for (const id of ['home-dates', 'connect-pc-card', 'pc-offline-note', 'home-xfer', 'home-memories']) { const el = document.getElementById(id); if (el) revealWatch.observe(el, { attributes: true, attributeFilter: ['hidden'], attributeOldValue: true }); }
+for (const id of ['connect-pc-card', 'pc-offline-note', 'home-xfer', 'home-memories']) { const el = document.getElementById(id); if (el) revealWatch.observe(el, { attributes: true, attributeFilter: ['hidden'], attributeOldValue: true }); }
 // On Lock or being signed out: the copies of private things kept for speed leave this device; they are all kept safe in
 // the helper or on the PC (Dec 2026). What exists only on this device stays: the whiteboard,
 // where videos were stopped and unfinished uploads.
@@ -767,11 +758,11 @@ function whereBack(opened) {
 }
 // Pull down to refresh: at the top of a page, pull down and let go; the page loads again (with the newest version of
 // The Lair) and comes back to the same page. Touch screens only. Not over an open window, a player, StandBy, the reader,
-// the Whiteboard, the Moodboard or a map, where a downward drag means something else.
+// a game or a map, where a downward drag means something else.
 if (TOUCHY) {
   let y0 = 0; let x0 = 0; let on = false; let sure = false; let pull = 0; let el = null; let going = false;
   const NEED = 64;
-  const busy = (t) => topModal() || going || ['board', 'reader'].includes(current) || /\b(theatre|standby-on|wall-on|tv-on|he-on|home-edit)\b/.test(document.body.className)
+  const busy = (t) => topModal() || going || current === 'reader' || /\b(theatre|standby-on|wall-on|tv-on|he-on|home-edit)\b/.test(document.body.className)
     || !t || !t.closest || t.closest('canvas, .leaflet-container, input[type="range"], textarea, .player-bar, .ms-full, .sb, .nw, .vpk, .vr-screen, .vr-yt, .cm-msgs, .mb-stage, .gm-play, video') || document.fullscreenElement;
   const inner = (t) => { for (let n = t; n && n !== document.body; n = n.parentElement) if (n.scrollTop > 0) return true; return false; };
   const paint = () => {
@@ -832,7 +823,7 @@ if (TOUCHY) {
   if (!FRAMED) addEventListener('popstate', (e) => { const h = location.hash.slice(1); if (booted && !e.state && (VIEWS.includes(h) || mailHash(h) || h.startsWith('drive-'))) return; if (booted && (wm?.split() ? wm.back() : goBack())) arm(); else { try { sessionStorage.removeItem('lair.trap'); } catch {} history.back(); } });
   // our own swipe, for a Home Screen app on an iPhone, which has no Back of its own: start at the left edge, drag right
   let x0 = null; let y0 = 0; let dx = 0; let chip = null;
-  const busy = (t) => $('photo-lightbox').classList.contains('active') || ['board', 'reader'].includes(current) || document.body.classList.contains('standby-on') || !t.closest || t.closest('canvas, .leaflet-container, input[type="range"], .sb, .mb-stage, .gm-play, .fc-cam');
+  const busy = (t) => $('photo-lightbox').classList.contains('active') || current === 'reader' || document.body.classList.contains('standby-on') || !t.closest || t.closest('canvas, .leaflet-container, input[type="range"], .sb, .mb-stage, .gm-play, .fc-cam');
   const paint = () => {
     if (!chip) { chip = document.createElement('div'); chip.className = 'edge-back'; chip.setAttribute('aria-hidden', 'true'); chip.innerHTML = icon('back'); document.body.appendChild(chip); }
     chip.style.transform = `translate(${Math.round(Math.min(64, dx * 0.6)) - 44}px, -50%)`; chip.style.opacity = String(Math.max(0, Math.min(1, dx / 50))); chip.classList.toggle('ready', dx > 70);
@@ -860,7 +851,7 @@ if (TOUCHY) {
   document.querySelectorAll('.tab[data-target]').forEach((t) => { const mk = SHORT[t.dataset.target]; if (mk) holdFor(t, () => actionSheet(t.textContent.trim(), mk())); });
 }
 
-// Half-typed words are kept on the device (a chat message, a Clipboard line, a new Wishlist thing) for a day, so leaving
+// Half-typed words are kept on the device (a chat message, a Clipboard line) for a day, so leaving
 // the page or the app closing does not lose them. Emptied when sent; removed on Lock.
 const DRAFT = 'lair.draft';
 function draftGet(k) { const d = (store.get(DRAFT) || {})[`${whoTag()}|${k}`]; return d && Date.now() - d.at < 24 * 3600e3 ? d.t : ''; }
@@ -981,18 +972,12 @@ function boot() {
   onOpen.vault = initDrive;
   onOpen.videos = initVideos;
   onOpen.photos = initPhotos;
-  onOpen.documents = initDocuments;
   onOpen.music = initMusic;
-  $('tile-clip').addEventListener('click', clipSheet);
-  if (!isPerson()) { const kept = store.get('lair.docdates'); if (Array.isArray(kept)) { dateItems = kept; renderHomeDates(); } loadDates(); } // the last list first: no jump
-  paintDrivesTile();
-  if (!isPerson()) setTimeout(() => loadDesk().catch(() => {}), 1200); // fills in the Calendar button on Home
   bindLightbox();
   if (may('photos') && FRAMED !== 'win') loadMemories();
   const params = new URLSearchParams(location.search);
   const want = location.hash.replace('#', '').replace(/^theater$/, 'videos'); // old links to Theater
   if (params.get('share') === 'true') { history.replaceState({}, '', location.pathname); openView('vault'); }
-  else if (driveFromHash()) { /* started or stopped a drive */ }
   else if (albumFromHash()) { /* an album, from the iPhone's widget */ }
   else if (want === 'wall' && !FRAMED) { history.replaceState(null, '', location.pathname); openWall(); }
   else if (want === 'standby') { history.replaceState(null, '', location.pathname); openStandby(); }
@@ -2609,68 +2594,6 @@ function backupFinished() {
   if (current === 'photos' && phSeg === 'all') loadPhotos(false);
 }
 
-// ================= CLIPBOARD =================
-// Text and links the owner passes between the owner's devices: put it in on the phone, pick it up on the PC.
-// Kept in the always-on helper (owner only), so it works with the PC off. Newest first, the last 40.
-let clips = [];
-document.addEventListener('lair-outbox', () => { clips = store.get('lair.clip') || clips; }); // offline changes went up: the merged list
-// a copy stays on this device so the sheet fills at once (Dec 2026: it said Loading… for a moment on the owner's work laptop)
-async function loadClips() { const d = await edge('/data/clipboard'); clips = outApply('clipboard', d.value?.items).filter(c => c && typeof c.text === 'string'); store.set('lair.clip', clips); }
-// one change to the Clipboard (with no connection it is kept here and sent later: docChange)
-async function changeClips(change) {
-  clips = await docChange('clipboard', clips, (list) => {
-    const next = change(list.filter(c => c && typeof c.text === 'string')).slice(0, 40);
-    while (next.length > 1 && new Blob([JSON.stringify(next)]).size > 90_000) next.pop(); // the helper takes up to 100 KB
-    return next;
-  }, 40);
-  store.set('lair.clip', clips);
-}
-const linkify = (text) => esc(text).replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
-function clipSheet() {
-  const body = openSheet('Clipboard', `<p class="soft clip-note">Put text or a link here on one device, and it is here on your others.</p>
-    <textarea id="clip-text" rows="3" maxlength="20000" placeholder="Type or paste here" aria-label="Text to keep"></textarea>
-    <div class="clip-actions">${navigator.clipboard?.readText ? `<button class="btn" id="clip-paste">${icon('doc')}Paste</button>` : ''}<button class="btn btn-primary" id="clip-add">${icon('plus')}Add</button></div>
-    <div class="clip-list" id="clip-list"><p class="pk-more soft">Loading…</p></div>`);
-  const box = body.querySelector('#clip-list'); const input = body.querySelector('#clip-text'); const add = body.querySelector('#clip-add');
-  const paint = () => {
-    box.innerHTML = clips.length ? clips.map((c, i) => `<div class="clip">
-        <div class="clip-text">${linkify(c.text.length > 600 ? `${c.text.slice(0, 600)}…` : c.text)}</div>
-        <div class="clip-foot"><span class="soft">${esc(ago(c.at || 0))}${c.text.length > 600 ? ` · ${c.text.length.toLocaleString()} characters` : ''}</span>
-          <button class="btn" data-copy="${i}">Copy</button><button class="btn danger-text" data-drop="${i}" aria-label="Remove">${icon('x')}</button></div>
-      </div>`).join('') + (clips.length > 1 ? '<button class="link-btn" data-clear="1">Remove everything</button>' : '')
-      : '<p class="pk-more soft">Nothing here yet.</p>';
-  };
-  const fail = (e) => showToast(e.message, 'error');
-  input.value = draftGet('clip'); input.addEventListener('input', () => draftSet('clip', input.value));
-  const kept = store.get('lair.clip', null);
-  if (Array.isArray(kept)) { clips = kept.filter(c => c && typeof c.text === 'string'); paint(); }
-  loadClips().then(paint).catch((e) => { if (!Array.isArray(kept)) box.innerHTML = `<p class="pk-more soft">${esc(e.message)}</p>`; else showToast(e.message, 'error'); });
-  body.querySelector('#clip-paste')?.addEventListener('click', async () => {
-    try { const t = await navigator.clipboard.readText(); if (t) { input.value = t; draftSet('clip', t); } else showToast('Nothing to paste.'); }
-    catch { showToast('This browser did not allow it. Press and hold in the box, then Paste.'); input.focus(); }
-  });
-  add.addEventListener('click', async () => {
-    const text = input.value.trim().slice(0, 20000); if (!text) return input.focus();
-    add.disabled = true;
-    try {
-      const mine = { id: newId().slice(0, 12), text, at: Date.now() };
-      await changeClips((list) => [mine, ...list.filter(c => c.text !== text)]); // on the newest list, so another device's note is not lost
-      input.value = ''; draftSet('clip', ''); paint(); if (!outAll().clipboard) showToast('Kept. Open Clipboard on your other device.', 'success');
-    } catch (e) { fail(e); }
-    add.disabled = false;
-  });
-  box.addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-copy],[data-drop],[data-clear]'); if (!b) return;
-    if (b.dataset.copy !== undefined) { const c = clips[Number(b.dataset.copy)]; if (c) { try { await navigator.clipboard.writeText(c.text); showToast('Copied', 'success'); } catch { showToast('Press and hold the text to copy it.'); } } return; }
-    if (b.dataset.clear && !(await showConfirm('Remove everything from the Clipboard?', 'It goes from all your devices.', 'Remove'))) return;
-    try {
-      const gone = b.dataset.clear ? null : clips[Number(b.dataset.drop)];
-      await changeClips((list) => (gone ? list.filter(c => c.id !== gone.id) : []));
-      paint();
-    } catch (err) { fail(err); }
-  });
-}
-
 // ================= THE LAIR AS AN APP, AND PASTING =================
 // The browser says when The Lair can be installed as an app of its own: a window without the browser's bars and an
 // icon on the taskbar. It is offered in Search and in Settings › This device; nothing is shown by itself.
@@ -2691,27 +2614,14 @@ const pasteName = (f) => {
   return new File([f], `Screenshot ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}.${p(d.getSeconds())}.${f.name.split('.').pop().toLowerCase()}`, { type: f.type, lastModified: Date.now() });
 };
 document.addEventListener('paste', async (e) => {
-  if (current === 'mood') return; // the Moodboard takes what is pasted on it (js/mood.js)
   const files = [...(e.clipboardData?.files || [])];
   if (!files.length || document.body.classList.contains('signed-out') || document.body.classList.contains('auth-pending')) return;
   const field = e.target?.closest?.('input, textarea, [contenteditable=""], [contenteditable="true"]');
   if (field && e.clipboardData.getData('text/plain')) return; // words were copied too (a table, a document): they go into the box as usual
   const pics = files.filter((f) => f.type.startsWith('image/')).map(pasteName);
   const sheetOpen = $('sheet')?.classList.contains('active');
-  if (sheetOpen && $('clip-text')) {
-    if (!pics.length || isPerson()) return;
-    e.preventDefault();
-    try { await postJSON('/api/drive/mkdir', { path: 'Files', name: 'Clipboard' }); }
-    catch (err) { if (err.status !== 409) return showToast(err.offline ? 'The PC is not answering, so the picture could not be kept. Words still work.' : err.message, 'error'); }
-    queueUploads(pics, 'Files/Clipboard');
-    try {
-      const lines = pics.map((f) => ({ id: newId().slice(0, 12), text: `Picture in the Vault: Files › Clipboard › ${safeName(f.name)}`, at: Date.now() }));
-      await changeClips((list) => [...lines, ...list]);
-      if ($('sheet')?.classList.contains('active') && $('clip-text')) clipSheet();
-    } catch (err) { showToast(err.message, 'error'); }
-    return;
-  }
   if (sheetOpen || document.querySelector('.overlay.active')) return; // something is open over the page: leave it be
+  if (current === 'clip') { e.preventDefault(); loadClip().then((m) => m.take(files.map(pasteName))).catch(() => {}); return; }
   if (current === 'comms') {
     const c = pics.length && commsMod?.dropAt($('cm-chat')); if (!c) return;
     e.preventDefault();
@@ -2726,7 +2636,7 @@ document.addEventListener('paste', async (e) => {
     showToast(list.length > 1 ? `Pasting ${list.length} files here` : `Pasting ${list[0].name}`);
     return;
   }
-  if (pics.length && !field) showToast('Open a Vault folder or a chat, then paste the picture there.');
+  if (pics.length && !field) showToast('Open the Clipboard, a Vault folder or a chat, then paste the picture there.');
 });
 
 // ================= SAVE FROM LINK (Watchables) =================
@@ -2874,195 +2784,6 @@ function grabSheet(opts) {
     if (j && j.status === 'running' && !(await showConfirm('Stop saving this?', 'What was fetched so far is thrown away.', 'Stop'))) return;
     try { await postJSON('/api/grab/cancel', { id: b.dataset.grab }); await grabPoll(); } catch (err) { showToast(err.message, 'error'); }
   });
-}
-
-// ================= DOCUMENTS =================
-// Scans become PDFs on your PC, search reads the text inside them, and the important dates live in the helper (so they show even when the PC is off).
-const DOC_PRESETS = ['Emirates ID', 'Passport', 'Residence visa', 'Driving licence', 'Car registration', 'Car insurance', 'Health insurance', 'Tenancy (Ejari)'];
-const ymdMs = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
-const daysUntil = (ymd) => Math.round((ymdMs(ymd) - ymdMs(dayKey(Date.now()))) / 86400000);
-const longDate = (ymd) => new Date(ymdMs(ymd)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-function dueText(n) {
-  const plural = (v, w) => `${v} ${w}${v === 1 ? '' : 's'}`;
-  if (n < 0) return `${plural(-n, 'day')} ago`;
-  if (n === 0) return 'Today';
-  if (n === 1) return 'Tomorrow';
-  if (n <= 60) return `in ${n} days`;
-  const months = Math.round(n / 30.4);
-  if (months < 24) return `in ${plural(months, 'month')}`;
-  return `in ${Math.round(n / 365.25 * 10) / 10} years`;
-}
-const dueTone = (n) => (n <= 30 ? 'bad' : n <= 90 ? 'warn' : 'ok');
-
-let dateItems = null; // null until loaded from the helper
-let datesErr = null;
-const cleanDates = (l) => (Array.isArray(l) ? l.filter(x => x && x.date && x.label) : []);
-document.addEventListener('lair-outbox', () => { dateItems = cleanDates(store.get('lair.docdates')); renderHomeDates(); renderDates(); });
-async function loadDates() {
-  try { dateItems = cleanDates(outApply('docdates', (await edge('/data/docdates')).value?.items)); datesErr = null; store.set('lair.docdates', dateItems); }
-  catch (e) { datesErr = e; } // what is known stays; nothing known stays "not known", never "none"
-  renderHomeDates(); renderDates();
-}
-// The newest list is read first and only this change is made to it (23 Dec 2026): the whole list used to be sent, so after a
-// failed read one new date replaced all of them
-async function changeDates(change) { dateItems = cleanDates(await docChange('docdates', dateItems || [], (l) => change(cleanDates(l)), 200)); datesErr = null; store.set('lair.docdates', dateItems); renderHomeDates(); renderDates(); }
-const sortedDates = () => [...(dateItems || [])].sort((a, b) => a.date.localeCompare(b.date));
-const dateRow = (it, tag = 'button') => { const n = daysUntil(it.date); return `<${tag} class="r-row date-row" data-id="${esc(it.id)}"><span class="r-flag amber">${icon('doc')}</span><span class="r-text"><span class="r-place">${esc(it.label)}</span><span class="r-when">${n < 0 ? 'Expired ' : 'Expires '}${esc(longDate(it.date))}</span></span><span class="due ${dueTone(n)}">${esc(dueText(n))}</span></${tag}>`; };
-function renderHomeDates() {
-  const soon = sortedDates().filter(x => daysUntil(x.date) <= 30); // 15 Dec 2026 (tidy Home): only when one is close
-  $('home-dates').hidden = !soon.length;
-  if (!soon.length) return;
-  $('home-dates-list').innerHTML = soon.slice(0, 4).map(x => dateRow(x)).join('') + (soon.length > 4 ? `<p class="soft more-note">and ${soon.length - 4} more</p>` : '');
-  $('home-dates-list').querySelectorAll('.date-row').forEach(b => b.addEventListener('click', () => openView('documents')));
-}
-function renderDates() {
-  const box = $('dates-list'); if (!box) return;
-  const items = sortedDates();
-  if (dateItems === null) { box.innerHTML = datesErr ? failHtml(datesErr) : '<p class="soft pad">Loading…</p>'; return; }
-  if (!items.length) { box.innerHTML = '<p class="soft pad">Add your Emirates ID, passport, visa and car dates. They show on Home when they get close.</p>'; return; }
-  box.innerHTML = items.map(x => dateRow(x)).join('');
-  box.querySelectorAll('.date-row').forEach(b => b.addEventListener('click', () => dateSheet(dateItems.find(x => x.id === b.dataset.id))));
-}
-function dateSheet(existing, preset = {}) {
-  const it = existing || {};
-  const body = openSheet(existing ? 'Edit date' : 'Add a date', `
-    <label class="field"><span>What</span><input id="dt-label" type="text" maxlength="60" placeholder="Emirates ID" value="${esc(it.label || preset.label || '')}"></label>
-    <div class="chips" id="dt-presets">${DOC_PRESETS.map(p => `<button type="button" class="chip" data-p="${esc(p)}">${esc(p)}</button>`).join('')}</div>
-    <label class="field"><span>Expires on</span><input id="dt-date" type="date" value="${esc(it.date || preset.date || '')}"></label>
-    <button class="btn btn-primary btn-block" id="dt-save">Save</button>
-    ${existing ? '<button class="btn btn-block danger-text" id="dt-del">Remove</button>' : ''}`);
-  body.querySelectorAll('#dt-presets .chip').forEach(c => c.addEventListener('click', () => { $('dt-label').value = c.dataset.p; }));
-  $('dt-save').addEventListener('click', async () => {
-    const label = $('dt-label').value.trim(); const date = $('dt-date').value;
-    if (!label) return showToast('Add a name, like Passport.', 'error');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || +date.slice(0, 4) < 2000 || +date.slice(0, 4) > 2100) return showToast('Pick the expiry date.', 'error');
-    const made = { id: existing?.id || newId(), label, date, ...(preset.doc ? { doc: preset.doc } : {}) };
-    try { await changeDates((l) => (existing && l.some(x => x.id === existing.id) ? l.map(x => x.id === existing.id ? { ...x, label, date } : x) : [...l, { ...it, ...made }])); closeSheet(); showToast('Saved', 'success'); }
-    catch (e) { showToast(e.message, 'error'); }
-  });
-  $('dt-del')?.addEventListener('click', async () => {
-    if (!(await showConfirm(`Remove ${existing.label}?`, 'This only removes the reminder. Your document stays where it is.', 'Remove'))) return;
-    try { await changeDates((l) => l.filter(x => x.id !== existing.id)); closeSheet(); } catch (e) { showToast(e.message, 'error'); }
-  });
-}
-
-let docs = []; let docsQuery = ''; let docsSeq = 0; let docsPollTimer = null; let docsReady = false;
-function initDocuments() {
-  $('docs-scan').addEventListener('click', () => scanSheet());
-  $('dates-add').addEventListener('click', () => dateSheet(null));
-  let t = null;
-  $('docs-search').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { docsQuery = e.target.value.trim(); loadDocs(); }, 350); });
-  $('docs-search-form').addEventListener('submit', (e) => { e.preventDefault(); $('docs-search').blur(); clearTimeout(t); docsQuery = $('docs-search').value.trim(); loadDocs(); });
-  $('scan-camera').addEventListener('change', (e) => addScanPages([...e.target.files], e.target));
-  $('scan-library').addEventListener('change', (e) => addScanPages([...e.target.files], e.target));
-  docsReady = true;
-  renderDates(); loadDocs();
-}
-async function loadDocs() {
-  const seq = ++docsSeq; const q = docsQuery;
-  clearTimeout(docsPollTimer);
-  $('docs-dates-block').hidden = !!q;
-  $('docs-list-title').textContent = q ? 'Results' : 'Documents';
-  let d;
-  try { d = await api(q ? `/api/docs/search?q=${encodeURIComponent(q)}` : '/api/docs/list'); }
-  catch (e) { if (seq === docsSeq) { $('docs-status').textContent = ''; $('docs-list').innerHTML = `<p class="empty${e.offline && pcOnline !== false ? ' load-failed' : ''}">${e.offline ? `Your PC is asleep. Documents come back when it is on.${isPerson() ? '' : ' Your important dates still work.'}` : esc(e.message)}</p>`; } return; }
-  if (seq !== docsSeq) return;
-  docs = d.items || [];
-  if (!q) $('docs-sub').textContent = docs.length ? `${d.total ?? docs.length} ${docs.length === 1 ? 'document' : 'documents'} · scan and search` : 'Scan, search and keep track of dates';
-  $('docs-status').textContent = d.pending ? `Reading ${d.pending}…` : '';
-  renderDocs(q);
-  // while text is being read; not while the page is hidden (it carries on when it is seen again)
-  if (d.pending) docsPollTimer = setTimeout(function again() { if (current !== 'documents') return; if (document.hidden) { document.addEventListener('visibilitychange', again, { once: true }); return; } loadDocs(); }, 4000);
-}
-const DOC_ICON = { pdf: 'doc', image: 'image', text: 'doc' };
-function renderDocs(q) {
-  const list = $('docs-list');
-  if (!docs.length) { list.innerHTML = `<p class="empty">${q ? 'Nothing found. Scans take a moment before they can be searched.' : isPerson() ? "No documents yet." : 'No documents yet. Tap the camera to scan one, or put files in Vault › Documents.'}</p>`; return; }
-  list.innerHTML = ''; list.classList.remove('shelf');
-  const frag = document.createDocumentFragment();
-  docs.forEach(item => {
-    const el = document.createElement('div'); el.className = 'item';
-    const thumb = item.thumb ? `<span class="thumb"><img src="${esc(picUrl(item.thumb))}" alt="" loading="lazy" decoding="async"></span>` : `<span class="thumb k-${esc(item.docKind === 'image' ? 'image' : item.docKind === 'pdf' ? 'pdf' : 'text')}">${icon(DOC_ICON[item.docKind] || 'doc')}</span>`;
-    const meta = [item.folder, item.pages > 1 ? `${item.pages} pages` : '', item.modified ? whenLabel(item.modified) : ''].filter(Boolean).join(' · ');
-    el.innerHTML = `<button class="item-main" title="${esc(item.name)}">${thumb}<span class="item-text"><span class="item-name">${esc(item.name)}</span><span class="item-meta">${esc(meta)}</span>${item.snippet ? `<span class="item-snip">${esc(item.snippet)}</span>` : ''}${item.expiryGuess ? `<span class="item-exp">Expires ${esc(longDate(item.expiryGuess))}</span>` : ''}</span></button><button class="item-more" aria-label="More for ${esc(item.name)}">${icon('more')}</button>`;
-    el.querySelector('.item-main').addEventListener('click', () => window.open(TUNNEL_URL + item.url, '_blank', 'noopener'));
-    el.querySelector('.item-more').addEventListener('click', () => docActions(item));
-    el.querySelector('img')?.addEventListener('error', (e) => e.target.parentElement.classList.add('k-image'));
-    frag.appendChild(el);
-  });
-  list.appendChild(frag);
-}
-function docActions(item) {
-  const acts = [
-    { label: 'Open', icon: 'doc', run: () => window.open(TUNNEL_URL + item.url, '_blank', 'noopener') },
-    { label: 'Download', icon: 'upload', run: () => downloadItem(item) },
-  ];
-  if (isPerson()) return actionSheet(item.name, acts);
-  if (item.expiryGuess && !(dateItems || []).some(x => x.doc === item.path)) acts.push({ label: `Add expiry to Important dates (${longDate(item.expiryGuess)})`, icon: 'star', run: () => dateSheet(null, { label: item.name.replace(/\.[^.]+$/, ''), date: item.expiryGuess, doc: item.path }) });
-  acts.push({ label: 'Rename', icon: 'doc', run: () => renameDoc(item) }, { label: 'Delete', icon: 'x', danger: true, run: () => deleteItem(item, loadDocs) });
-  actionSheet(item.name, acts);
-}
-async function renameDoc(item) {
-  const name = await askText('Rename', item.name, 'Rename'); if (!name || name === item.name) return;
-  try { await postJSON('/api/drive/rename', { path: item.path, name }); showToast('Renamed', 'success'); loadDocs(); }
-  catch (e) { showToast(e.message, 'error'); }
-}
-
-// ---- scanner: take or choose pictures of pages, then save them as one PDF ----
-let scanPages = []; let scanName = ''; let scanBusy = false;
-async function fileToPage(file) {
-  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => null);
-  if (!bmp) throw new Error('That picture could not be read.');
-  const sc = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
-  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
-  return c.toDataURL('image/jpeg', 0.85);
-}
-function rotateData(url) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => { const c = document.createElement('canvas'); c.width = img.height; c.height = img.width; const x = c.getContext('2d'); x.translate(c.width, 0); x.rotate(Math.PI / 2); x.drawImage(img, 0, 0); resolve(c.toDataURL('image/jpeg', 0.85)); };
-    img.onerror = () => reject(new Error('Could not turn that page.')); img.src = url;
-  });
-}
-async function addScanPages(files, input) {
-  if (input) input.value = '';
-  if (!files.length) return;
-  for (const f of files) {
-    if (scanPages.length >= 40) { showToast('That is the most pages for one scan.', 'error'); break; }
-    try { scanPages.push({ url: await fileToPage(f) }); } catch (e) { showToast(e.message, 'error'); }
-  }
-  scanSheet();
-}
-function scanSheet() {
-  const n = scanPages.length;
-  const body = openSheet('Scan a document', `
-    <p class="sheet-note">${n ? 'Add the next page, or save when you are done.' : 'Take a photo of each page. Lay the paper flat with good light.'}</p>
-    ${n ? `<div class="scan-pages">${scanPages.map((p, i) => `<div class="scan-page"><img src="${p.url}" alt="Page ${i + 1}"><span class="scan-n">${i + 1}</span><span class="scan-tools"><button data-rot="${i}" aria-label="Turn page ${i + 1}">↻</button><button data-del="${i}" aria-label="Remove page ${i + 1}">${icon('x')}</button></span></div>`).join('')}</div>` : ''}
-    <div class="scan-add"><button class="btn" id="scan-take">${icon('camera')} ${n ? 'Add page' : 'Take photo'}</button><button class="btn" id="scan-pick">${icon('image')} From photos</button></div>
-    ${n ? `<label class="field"><span>Name (optional)</span><input id="scan-name" type="text" maxlength="100" placeholder="Passport, Lease, Receipt…" value="${esc(scanName)}"></label>
-    <button class="btn btn-primary btn-block" id="scan-save">Save as PDF · ${n} ${n === 1 ? 'page' : 'pages'}</button>
-    <button class="btn btn-block danger-text" id="scan-clear">Start over</button>` : ''}`);
-  $('scan-take').addEventListener('click', () => $('scan-camera').click());
-  $('scan-pick').addEventListener('click', () => $('scan-library').click());
-  body.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { scanPages.splice(+b.dataset.del, 1); scanSheet(); }));
-  body.querySelectorAll('[data-rot]').forEach(b => b.addEventListener('click', async () => { const p = scanPages[+b.dataset.rot]; try { p.url = await rotateData(p.url); scanSheet(); } catch (e) { showToast(e.message, 'error'); } }));
-  $('scan-name')?.addEventListener('input', (e) => { scanName = e.target.value; });
-  $('scan-clear')?.addEventListener('click', () => { scanPages = []; scanName = ''; scanSheet(); });
-  $('scan-save')?.addEventListener('click', saveScan);
-}
-async function saveScan() {
-  if (scanBusy || !scanPages.length) return;
-  scanBusy = true; const btn = $('scan-save'); btn.disabled = true; btn.textContent = 'Saving…';
-  try {
-    const r = await postJSON('/api/docs/scan', { name: scanName.trim(), pages: scanPages.map(p => p.url) });
-    scanPages = []; scanName = ''; closeSheet();
-    showToast(`Saved ${r.item.name}`, 'success');
-    docsQuery = ''; $('docs-search').value = ''; loadDocs();
-  } catch (e) {
-    showToast(e.offline ? 'Your PC needs to be on to save a scan. Your pages are kept.' : e.message, 'error');
-    btn.disabled = false; btn.textContent = `Save as PDF · ${scanPages.length} ${scanPages.length === 1 ? 'page' : 'pages'}`;
-  } finally { scanBusy = false; }
 }
 
 // ================= VIDEOS =================
@@ -3724,9 +3445,9 @@ function loadHomeEdit() {
 
 // ================= StandBy: a bedside clock (js/standby.js, 16 Dec 2026) =================
 // The big clock on Home opens it (also Search › StandBy and /lair#standby). Loaded only when opened.
-const STANDBY_JS = './standby.js?v=1';
+const STANDBY_JS = './standby.js?v=2';
 function openStandby() {
-  import(STANDBY_JS).then((m) => m.open({ store, api, edge, PC: TUNNEL_URL, may, isPerson, loadDesk, sitePhotoUrl, widgets: () => widgetsMod }))
+  import(STANDBY_JS).then((m) => m.open({ store, api, edge, PC: TUNNEL_URL, may, isPerson, sitePhotoUrl, widgets: () => widgetsMod }))
     .catch(() => showToast('Could not open StandBy. Check your connection.', 'error'));
 }
 // ================= The wall panel (js/wall.js, 27 Dec 2026): an iPad on a stand shows large tiles =================
@@ -3735,7 +3456,7 @@ const wallKept = () => { try { return localStorage.getItem('lair.wall.on') === '
 function openWall() {
   if (current !== 'home') openView('home'); // the PC's figures are looked at while Home is the page
   if (may('movies') && !videos) warmVideos();
-  import('./wall.js?v=1').then((m) => { wallMod = m; m.open({ $, icon, play: PLAY_SVG, store, api, postJSON, PC: TUNNEL_URL, may, isPerson, who: whoKey(), haptic, showToast, actionSheet, openView, widgets: () => widgetsMod,
+  import('./wall.js?v=2').then((m) => { wallMod = m; m.open({ $, icon, play: PLAY_SVG, store, api, postJSON, PC: TUNNEL_URL, may, isPerson, who: whoKey(), haptic, showToast, actionSheet, openView, widgets: () => widgetsMod,
     music: () => mcState || store.get(musicKey()), canNext: () => !!mcState, playMusic: () => $('mc-play').click(), nextSong: () => $('mc-next').click(),
     carry: () => { const l = lastWatched(); if (!l || !l.d) return null; const v = (videos || store.get(vlistKey())?.items || []).find((x) => x.path === l.path); return { title: l.title || videoTitle(l.path.split('/').pop()), left: fmtLeft(l.d - l.t), pct: Math.round(Math.min(100, (l.t / l.d) * 100)), pic: v ? frameUrl(v, l.t) : '' }; },
     playCarry: () => { const l = lastWatched(); openView('videos'); whenVideos(() => { const v = l && videos.find((x) => x.path === l.path); if (v) playVideo(v); }); } }); }).catch(() => showToast('Could not open the wall panel. Check your connection.', 'error'));
@@ -3750,7 +3471,7 @@ function openWall() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=96';
+const NEWS_JS = './news.js?v=97';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -3792,13 +3513,13 @@ $('clock-dxb').addEventListener('click', openStandby);
 $('clock-dxb').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openStandby(); } });
 
 // ================= Widgets either side of Home on wide screens, and the weather (js/widgets.js) =================
-const WIDGETS_JS = './widgets.js?v=6';
+const WIDGETS_JS = './widgets.js?v=7';
 let widgetsMod = null;
 function loadWidgets() {
   const go = () => import(WIDGETS_JS).then((m) => {
     widgetsMod = m;
     m.init({ $, store, api, edge, fmtBytes, ago, dayKey, TUNNEL_URL, openView, showToast, actionSheet, openSheet,
-      isPerson, may, who: whoKey(), openRemote, current: () => current, status: () => lastStatus, usage: () => lastUsage, pcHist: () => pcHist, loadDesk, RING_NAMES,
+      isPerson, may, who: whoKey(), openRemote, current: () => current, status: () => lastStatus, usage: () => lastUsage, pcHist: () => pcHist, RING_NAMES,
       openPhoto: (items, i) => openLightbox(items[i], items, 'photos') });
   }).catch(() => {});
   if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 1500 }); else setTimeout(go, 400);
@@ -4939,9 +4660,17 @@ function initMusic() {
   musicReady.catch(() => { onOpen.music = initMusic; musicReady = null; showToast('Could not open Music. Check your connection.', 'error'); });
 }
 
-// ================= Calendar, Whiteboard, Wishlist (their own file, js/desk.js) =================
-const DESK_JS = './desk.js?v=12';
-let deskReady = null;
+// ================= Clipboard (its own file, js/clip.js, 27 Dec 2026) =================
+// Words, links, pictures and files passed between the owner's devices, and what was last copied on the PC. Owner only.
+// The list is the helper's doc 'clipboard', so words work with the PC off; pictures and files lie in Files/Clipboard on the PC.
+const CLIP_JS = './clip.js?v=1';
+let clipReady = null;
+function loadClip() {
+  clipReady ||= import(CLIP_JS).then((m) => { m.init({ $, esc, icon, ago, fmtBytes, store, newId, api, postJSON, edge, docChange, outApply, outAll, fetchWithAuth, PC: TUNNEL_URL, picUrl, sendFile, openLightbox, downloadItem, openFolder, showToast, showConfirm, openSheet, actionSheet, draftGet, draftSet, haptic, current: () => current, awake: () => !document.hidden && !covered }); return m; });
+  clipReady.catch(() => { clipReady = null; });
+  return clipReady;
+}
+
 // one picture or file straight to a folder on the PC, without the upload list
 async function sendFile(file, dir) {
   const u = { file, dir, sent: 0, state: 'waiting' };
@@ -4950,15 +4679,6 @@ async function sendFile(file, dir) {
   if (dir === drivePath) loadDrive();
   return u.path || ''; // where the PC put it (its name can differ from the file's)
 }
-function loadDesk() {
-  deskReady ||= import(DESK_JS).then((m) => {
-    m.init({ failHtml, $, esc, icon, ago, store, newId, dayKey, EDGE, edge, edgeJSON, docChange, outApply, fetchWithAuth, postJSON, sendFile, showToast, showConfirm, openSheet, closeSheet, actionSheet, openView, dates: () => dateItems });
-    return m;
-  });
-  deskReady.catch(() => { deskReady = null; });
-  return deskReady;
-}
-
 // ================= Books (their own file, js/books.js, loaded the first time Books is opened) =================
 const BOOKS_JS = './books.js?v=12';
 let booksReady = null; let booksMod = null;
@@ -4970,7 +4690,6 @@ function loadBooks() {
   booksReady.catch(() => { booksReady = null; });
   return booksReady;
 }
-// ================= Drives (their own file, js/drives.js, loaded the first time Drives is opened) =================
 // ================= Control room (its own file, js/control.js, loaded the first time it is opened) =================
 const CONTROL_JS = './control.js?v=15';
 let controlReady = null;
@@ -5076,15 +4795,6 @@ async function checkComms() {
   commsAsked = Date.now();
   try { const r = await edge('/chat/unread'); paintCommsTile(r.n, r.voice); } catch { /* next time */ }
 }
-// Handwriting (20 Dec 2026): type in the owner's own hand, owner only; js/hand.js, loaded the first time it is opened
-const HAND_JS = './hand.js?v=3';
-let handReady = null;
-function loadHand() {
-  handReady ||= import(HAND_JS).then((m) => { m.init({ $, esc, icon, store, showToast, showConfirm }); return m; });
-  handReady.catch(() => { handReady = null; });
-  return handReady;
-}
-// Moodboard (24 Dec 2026): a free board of notes, links and pictures, owner only; js/mood.js, loaded the first time it is opened
 // Go live (js/golive.js): a live broadcast from this device and other phones, owner only
 const LIVE_JS = './golive.js?v=3';
 let liveReady = null;
@@ -5125,13 +4835,6 @@ const mailHash = (h) => (/^mail=([\w-]{8,40})$/.exec(h) || [])[1] || '';
 function paintMailTile(n) { const b = $('ml-badge'); b.hidden = !n; b.textContent = n > 99 ? '99+' : String(n || ''); const s = $('ml-sub'); s.textContent = n ? `${n} not read` : 'Your e-mail at ibadhasan.com'; s.classList.toggle('live', !!n); }
 // the count on Home: one small question when Home opens and with its own check, at most once a minute
 async function checkMail() { if (isPerson() || current !== 'home' || Date.now() - mailAsked < 55_000) return; mailAsked = Date.now(); try { paintMailTile((await edge('/mail/unread')).n); } catch { /* next time */ } }
-const MOOD_JS = './mood.js?v=3';
-let moodReady = null;
-function loadMood() {
-  moodReady ||= import(MOOD_JS).then((m) => { m.init({ failHtml, esc, icon, store, newId, edge, edgeJSON, fetchWithAuth, EDGE, showToast, showConfirm, askText, actionSheet, docChange, outApply, haptic, current: () => current }); return m; });
-  moodReady.catch(() => { moodReady = null; });
-  return moodReady;
-}
 // Games (25 Dec 2026): a shelf of the owner's own game files (Game Boy to Mega Drive, and DOS) and a player, owner only; js/games.js, loaded the first time it is opened
 const GAMES_JS = './games.js?v=4';
 let gamesReady = null;
@@ -5141,7 +4844,7 @@ function loadGames() {
   return gamesReady;
 }
 // Study (24 Dec 2026): a path through each course, assignments, labs and exams, owner only; js/study.js, loaded the first time it is opened
-const STUDY_JS = './study.js?v=5';
+const STUDY_JS = './study.js?v=6';
 let studyReady = null;
 function loadStudy() {
   studyReady ||= import(STUDY_JS).then((m) => { m.init({ failHtml, $, esc, icon, fmtBytes, store, newId, dayKey, api, edge, edgeJSON, fetchWithAuth, PC: TUNNEL_URL, showToast, showConfirm, openSheet, closeSheet, openView, openFolder, current: () => current }); return m; });
@@ -5156,67 +4859,34 @@ function paintStudyTile() {
   sub.textContent = n <= 7 ? `${next.title} · ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`}` : 'Courses, assignments and exams';
   sub.classList.toggle('live', n <= 7);
 }
-const DRIVES_JS = './drives.js?v=7';
-let drivesReady = null; let drivesMod = null;
-function loadDrives() {
-  drivesReady ||= import(DRIVES_JS).then((m) => {
-    m.init({ failHtml, $, esc, icon, ago, store, newId, edge, edgeJSON, showToast, showConfirm, openSheet, closeSheet, actionSheet, onSheetClose, openView, current: () => current });
-    drivesMod = m; return m;
-  });
-  drivesReady.catch(() => { drivesReady = null; });
-  return drivesReady;
-}
-// Home's Drives button: km this month from the last list on this device (the page itself loads only when opened)
-function paintDrivesTile() {
-  if (drivesMod) { drivesMod.paintHome(); return; }
-  const sub = $('dr-sub'); if (!sub || isPerson()) return;
-  if (store.get('lair.drive.live')) { sub.textContent = 'A drive is not finished'; sub.classList.add('live'); return; }
-  const list = store.get('lair.drives') || []; if (!list.length) return;
-  const now = new Date(); const ym = now.toLocaleDateString('en-CA', { timeZone: tz }).slice(0, 7);
-  const km = list.filter((d) => dayKey(d.started).startsWith(ym)).reduce((n, d) => n + d.km, 0);
-  sub.textContent = `${km >= 100 ? Math.round(km) : km.toFixed(1)} km this month`; sub.classList.toggle('live', km > 0);
-}
-// #drive-start:<car> and #drive-stop, e.g. from the owner's iPhone Shortcut when the car's Bluetooth joins or leaves
-function driveCommand(what, car = '') {
-  if (isPerson()) return;
-  loadDrives().then((m) => m.command(what, car)).catch(() => showToast('Could not open Drives. Check your connection.', 'error'));
-}
-function driveFromHash() {
-  const h = decodeURIComponent(location.hash.slice(1));
-  const m = /^drive-(start|stop)(?::(.*))?$/.exec(h); if (!m) return false;
-  history.replaceState(null, '', location.pathname + location.search);
-  if (m[1] === 'start') openView('drives');
-  driveCommand(m[1], m[2] || '');
-  return true;
-}
 // A cover on the iPhone's Home Screen was tapped (the widget in js/phone.js): /lair#album-<one of its songs>
 function albumFromHash() {
   const m = /^#album-([\w-]{4,64})$/.exec(location.hash); if (!m || FRAMED || !viewAllowed('music')) return false;
   history.replaceState(null, '', location.pathname + location.search); openView('music'); if (!musicReady) initMusic();
   musicReady.then((x) => x.openAlbum(m[1])).catch(() => showToast('Could not open that. Check your connection.', 'error')); return true;
 }
-window.addEventListener('hashchange', () => { if (booted && !driveFromHash() && !albumFromHash()) fromNote(location.hash.slice(1)); });
+window.addEventListener('hashchange', () => { if (booted && !albumFromHash()) fromNote(location.hash.slice(1)); });
 // A notification was tapped while The Lair is already open: go to its page (sw.js says which; an iPhone changes the address)
 const fromNoteSoon = (v) => { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => fromNote(v), 0); };
 function fromNote(v) { const mid = mailHash(v); if (mid && booted && !FRAMED && !isPerson()) { if (location.hash) history.replaceState(null, '', location.pathname + location.search); wm?.down(); openMailAt(mid); return; } if (!booted || FRAMED || !VIEWS.includes(v) || !viewAllowed(v)) return; if (location.hash) history.replaceState(null, '', location.pathname + location.search); if (v !== current || winMode()) openView(v); }
 if (!FRAMED) navigator.serviceWorker?.addEventListener('message', (e) => { if (typeof e.data?.open === 'string') fromNote(e.data.open); });
 // this device has notifications on: keep its address current (js/notify.js)
-if (!FRAMED) setTimeout(() => { try { if (localStorage.getItem('lair.push') && session.get() && !isPerson()) import('./notify.js?v=1').then((m) => m.refresh(edge)).catch(() => {}); } catch { /* private mode */ } }, 9000);
+if (!FRAMED) setTimeout(() => { try { if (localStorage.getItem('lair.push') && session.get() && !isPerson()) import('./notify.js?v=2').then((m) => m.refresh(edge)).catch(() => {}); } catch { /* private mode */ } }, 9000);
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=34';
+const SEARCH_JS = './search.js?v=35';
 // Search in a window of its own (Classic on a computer): films, photos, songs and the full-screen things it finds open in
 // The Lair behind it, not inside the small window, which goes down to the taskbar with its results still in it
 if (!FRAMED) {
   const show = (fn) => (...a) => { wm?.down(); return fn(...a); };
-  window.__lairDo = { playSongs, playVideo: show(playVideo), openItem: show(openItem), openLightbox: show(openLightbox), openRemote: show(openRemote), openStandby: show(openStandby), openWall: show(openWall), openNews: show(openNews), openPlaces: show(openPlaces), clipSheet: show(clipSheet),
+  window.__lairDo = { playSongs, playVideo: show(playVideo), openItem: show(openItem), openLightbox: show(openLightbox), openRemote: show(openRemote), openStandby: show(openStandby), openWall: show(openWall), openNews: show(openNews), openPlaces: show(openPlaces),
     openBook: show((it) => loadBooks().then((b) => b.openFile(it))), main$: $ };
 }
 function fromWindow() { if (FRAMED !== 'win') return {}; const all = { ...window.parent.__lairDo }; if (!hasPlaces()) delete all.openPlaces; return all; }
 let searchReady = null; let searchWant;
 function loadSearch() {
   searchReady ||= import(SEARCH_JS).then((m) => {
-    m.init({ $, esc, icon, fmtBytes, ago, dayKey, store, api, edge, PC: TUNNEL_URL, showToast, openView, isPerson, may, clipSheet, openRemote, openStandby, openWall, openNews, openFavs, openPlaces: hasPlaces() ? openPlaces : null, openXp, openFolder, photosFrom, openLightbox, playVideo, openItem, videoTitle, openDesk, playSongs,
+    m.init({ $, esc, icon, fmtBytes, ago, dayKey, store, api, edge, PC: TUNNEL_URL, showToast, openView, isPerson, may, openRemote, openStandby, openWall, openNews, openFavs, openPlaces: hasPlaces() ? openPlaces : null, openXp, openFolder, photosFrom, openLightbox, playVideo, openItem, videoTitle, playSongs,
       openBook: (it) => loadBooks().then((b) => b.openFile(it)), ...fromWindow() });
     return m;
   });
@@ -5261,12 +4931,6 @@ async function playSongs(ids, startId) {
   try { const m = await musicReady; await m.playFound(ids, startId); }
   catch { showToast('Could not play that. Check your connection.', 'error'); }
 }
-async function openDesk(view, day) {
-  if (inWin(view) || wm?.split()) { openView(view, { cmd: ['desk', view, day] }); return; }
-  try { const m = await loadDesk(); m.wantDay(view, day); openView(view); }
-  catch { showToast('Could not open that. Check your connection.', 'error'); }
-}
-
 // Home shows the book the owner read last
 function paintBooksTile() {
   const marks = store.get('lair.books') || {};
@@ -5282,14 +4946,14 @@ const STUDY_KEEP = [new URL(STUDY_JS, import.meta.url).href, '/css/study.css?v=4
 if ('serviceWorker' in navigator && !FRAMED) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL('./side.js?v=1', import.meta.url).href, new URL('./wall.js?v=1', import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=3', import.meta.url).href, '/css/shelf.css?v=2', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MOOD_JS, import.meta.url).href, '/css/mood.css?v=3', new URL(MAIL_JS, import.meta.url).href, '/css/mail.css?v=2', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=3']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(CLIP_JS, import.meta.url).href, '/css/clip.css?v=1', new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL('./side.js?v=1', import.meta.url).href, new URL('./wall.js?v=2', import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=3', import.meta.url).href, '/css/shelf.css?v=2', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MAIL_JS, import.meta.url).href, '/css/mail.css?v=2', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=3']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
   }).catch(() => {});
 }
 
 // ================= start (last, so everything above is ready) =================
 // Inside the Android app the page talks to the phone through js/app.js (music with the screen off, files saved into
 // the phone's Downloads). A browser never loads it.
-if (/\bTheLairApp\//.test(navigator.userAgent)) import('./app.js?v=1').catch(() => {});
+if (/\bTheLairApp\//.test(navigator.userAgent)) import('./app.js?v=2').catch(() => {});
 // A remembered session goes straight in; the helper confirms it in the background.
 if (session.get()) {
   signedIn(); if (!FRAMED) setTimeout(outFlush, 4000);

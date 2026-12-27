@@ -9,7 +9,7 @@ let D; // what lair.js hands over
 const DIR = 'Files/Study';
 const KEPT = 'lair-study-v1';
 const KEY = 'lair.study';        // { t, a, x, m, l } below, also in the helper
-const DATES = 'lair.study.dates'; // [{ date, title }] for the Calendar and Home
+const DATES = 'lair.study.dates'; // [{ date, title }] for Home
 const AT = 'lair.study.at';       // where the owner is in Study, for a reload (this tab only)
 const RUN = 'lair.study.run';     // a check or paper being answered: a phone may drop the page while it is worked on paper
 const USED = 'lair.study.used';   // { course: [question keys] } the last papers drew, so the next one asks others
@@ -446,7 +446,7 @@ function examHtml(meta, c) {
   const inCover = c ? topicsOf(c).filter((t) => cover.has(t.unit.id)) : [];
   return `<div class="card pad st-exam">
       <label class="field st-date"><span>Exam date</span><input type="date" data-ch="exam-date" value="${esc(x?.date || '')}"></label>
-      <p class="soft">${x && isDay(x.date) ? `${esc(niceDay(x.date))}, ${inDays(daysTo(x.date))}.` : 'Set the date and it shows on Today and in your Calendar.'}${c ? ` ${p.done} of ${p.of} topics passed.` : ''}</p>
+      <p class="soft">${x && isDay(x.date) ? `${esc(niceDay(x.date))}, ${inDays(daysTo(x.date))}.` : 'Set the date and it shows on Today.'}${c ? ` ${p.done} of ${p.of} topics passed.` : ''}</p>
     </div>
     ${c ? `<h2 class="section-title">Sit a paper</h2><div class="card pad"><p class="soft">Questions in the style of the exam: derive, explain and solve. Sit it on paper with the clock running, then mark it against the full solutions.</p>
       ${units.length > 1 ? `<p class="st-covers">What it covers</p><div class="st-actions st-cover">${units.map((u, i) => `<button class="pill-btn${cover.has(u.id) ? ' on' : ''}" data-act="cover" data-u="${esc(u.id)}" aria-pressed="${cover.has(u.id)}" title="${esc(u.name)}">Unit ${i + 1}</button>`).join('')}${whole ? '' : '<button class="pill-btn" data-act="cover" data-u="">All</button>'}</div>
@@ -645,7 +645,7 @@ function asgSheet(existing, course) {
     if (existing) paint(); else go({ p: 'asg', a: id, c: P.a[id].course, from: route.p === 'course' ? 'course' : 'home' });
   });
   q('sa-del')?.addEventListener('click', async () => {
-    if (!(await D.showConfirm(`Remove ${existing.title}?`, 'It goes from Study and the Calendar on all your devices.', 'Remove'))) return;
+    if (!(await D.showConfirm(`Remove ${existing.title}?`, 'It goes from Study on all your devices.', 'Remove'))) return;
     P.a[existing.id] = { id: existing.id, gone: 1, at: Date.now() }; changed(); D.closeSheet(); back();
   });
 }

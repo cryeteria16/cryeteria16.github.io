@@ -1,6 +1,6 @@
 // The Lair's line to its Android app.
 //
-// Inside the app the page can ask the phone for what a browser cannot do: photo backup in the background, drives
+// Inside the app the page can ask the phone for what a browser cannot do: photo backup in the background, drives (no longer offered here)
 // recorded with the phone locked, files saved into the phone's Downloads, a song that plays on with the screen off,
 // and the app's own update. In an ordinary browser every call here simply answers "not in the app".
 //
@@ -174,7 +174,6 @@ if (IN_APP && !topUp) {
 //   edge(path, options) -> JSON     the helper, signed in (as the rest of Settings uses it)
 //   pc(path, options) -> JSON       the PC, signed in (optional: without it the "start from a day" row is left out)
 //   esc(text), ago(ms)
-//   cars: [{ name }]                optional, for starting a drive
 //   token() -> string               the sign-in token, used only to fetch the app's file
 //   latest() -> { versionCode, versionName, url }   where the newest app is; url on one of the site's own addresses
 //   topup: true                     only when the page handles the night top-up; else that switch is left out
@@ -195,7 +194,7 @@ export async function drawPanel(box, deps = {}) {
     await findLatest();
     const android = /Android/i.test(navigator.userAgent);
     if (!latest?.url) { box.innerHTML = '<p class="note">The Lair has an app for Android phones. It isn’t here to download right now.</p>'; return; }
-    box.innerHTML = `<section class="group">${row('The Lair for Android', `Version ${esc(latest.versionName || latest.versionCode)}. Photo backup and drives in the background, real downloads, music with the screen off.`, '<button class="edit" type="button" data-act="get">Download</button>')}</section>
+    box.innerHTML = `<section class="group">${row('The Lair for Android', `Version ${esc(latest.versionName || latest.versionCode)}. Photo backup in the background, real downloads, music with the screen off.`, '<button class="edit" type="button" data-act="get">Download</button>')}</section>
       <p class="note">${android ? 'Open the file when it has downloaded. The first time, Android asks you to allow installing from this browser.' : 'It is for Android phones: open The Lair on the phone and come back here, or download it and send it over.'}</p>`;
     box.onclick = async (e) => {
       const b = e.target.closest('[data-act="get"]'); if (!b) return;
@@ -226,13 +225,13 @@ export async function drawPanel(box, deps = {}) {
   const fmtWhen = (t) => { const d = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(t) ? t : `${t}+04:00`); return isNaN(d) ? t : d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); };
 
   const paint = () => {
-    const b = st.backup || {}; const d = st.drive || {}; const ins = st.install || {};
+    const b = st.backup || {}; const ins = st.install || {};
     const newer = latest?.url && Number(latest.versionCode) > Number(st.versionCode);
     const insNote = ins.state === 'fetching' ? 'Fetching the new version…' : ins.state === 'asking' ? 'Android is asking whether to install it.' : ins.state === 'failed' ? esc(ins.message || 'Not installed.') : newer ? `Version ${esc(latest.versionName || latest.versionCode)} is ready.` : 'This is the newest version.';
     const head = `<section class="group">${row('The Lair app', `Version ${esc(st.versionName)}. ${insNote}`, newer && ins.state !== 'fetching' ? '<button class="edit" type="button" data-act="install">Update</button>' : '')}</section>`;
 
     if (!st.setup) {
-      box.innerHTML = `${head}<p class="note">Give this phone its key and it can back up new photos and record drives by itself, also with the app closed. The key can only send things to The Lair. It can’t open or delete anything.</p>
+      box.innerHTML = `${head}<p class="note">Give this phone its key and it can back up new photos by itself, also with the app closed. The key can only send things to The Lair. It can’t open or delete anything.</p>
         <button class="btn" type="button" data-act="setup">Set this phone up</button>`;
       return;
     }
@@ -248,21 +247,11 @@ export async function drawPanel(box, deps = {}) {
         ${b.on ? `${sw('wifi', 'Only on Wi-Fi', 'Off: mobile data is used too.', b.wifiOnly)}${sw('all', 'Every folder', 'Off: only the camera’s own photos and videos. On: screenshots, downloads and chat pictures too.', b.all)}${access}${run}${from}` : ''}
       </section>`;
 
-    const cars = (deps.cars || []).map((c) => c.name).filter(Boolean);
-    const pick = cars.length > 1 ? `<select data-car>${cars.map((n) => `<option${n === d.car ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>` : '';
-    const driving = d.recording ? row(`Recording${d.car ? `: ${esc(d.car)}` : ''}`, `${Number(d.km || 0).toFixed(1)} km${d.since ? ` · started ${esc(ago(d.since))}` : ''}`, '<button class="edit" type="button" data-act="drive-stop">Stop</button>')
-      : !d.allowed ? row('Location is not allowed', 'Android has to let The Lair use the phone’s location.', '<button class="edit" type="button" data-act="ask-location">Allow</button>')
-        : row('Start a drive', `It keeps recording with the phone locked, and ends by itself fifteen minutes after you park.${d.waiting ? ` ${d.waiting} points wait to be sent.` : ''}${d.error ? `<br>${esc(d.error)}` : ''}`, `${pick}<button class="edit" type="button" data-act="drive-start">Start</button>`);
-    const drives = `<section class="group">
-        ${sw('drives', 'Record drives', 'With the app in the background. Android shows a notice the whole time, with Stop on it.', d.on)}
-        ${d.on ? driving : ''}
-      </section>`;
-
     const night = deps.topup ? `<section class="group">${sw('topup', 'Top up at night', 'While the phone charges on Wi-Fi after midnight, The Lair is opened out of sight for a few minutes so it is fresh in the morning. New, and not tried on a phone yet.', st.topup?.on)}</section>` : '';
-    const notices = st.notices === false && (b.on || d.on) ? `<section class="group">${row('Notices are off', 'A drive still records, but without its notice there is no Stop on the lock screen.', '<button class="edit" type="button" data-act="ask-notices">Allow</button>')}</section>` : '';
+    const notices = st.notices === false && b.on ? `<section class="group">${row('Notices are off', 'The backup still runs, but Android cannot show how it is going.', '<button class="edit" type="button" data-act="ask-notices">Allow</button>')}</section>` : '';
     const name = `<section class="group"><label class="row field"><span>This phone’s name <small>Its photos go to Photos › this name.</small></span><span class="ab-from"><input type="text" data-name maxlength="30" value="${esc(st.device)}"><button class="edit" type="button" data-act="name">Save</button></span></label></section>`;
 
-    box.innerHTML = `${head}${backup}${drives}${night}${notices}${name}
+    box.innerHTML = `${head}${backup}${night}${notices}${name}
       <div class="ph-two"><button class="btn btn-glass" type="button" data-act="setup">Give the key again</button><button class="btn btn-glass danger" type="button" data-act="forget">Forget this phone</button></div>`;
   };
 
@@ -275,10 +264,7 @@ export async function drawPanel(box, deps = {}) {
     },
     async install() { st = await appSend('install', { url: latest.url, token: deps.token ? await deps.token() : '' }); },
     async backup() { st = await appSend('backupNow'); },
-    async 'drive-start'() { await appSend('driveStart', { car: box.querySelector('[data-car]')?.value || (deps.cars || [])[0]?.name || '' }); st = await appStatus(); },
-    async 'drive-stop'() { st = await appSend('driveStop'); },
     async 'ask-photos'() { st = await appSend('ask', { what: 'photos' }); },
-    async 'ask-location'() { st = await appSend('ask', { what: 'location' }); },
     async 'ask-notices'() { st = await appSend('ask', { what: 'notices' }); },
     async 'ask-settings'() { st = await appSend('ask', { what: 'settings' }); },
     async name() { await set({ device: box.querySelector('[data-name]')?.value || '' }); await askPc(); },
@@ -296,7 +282,6 @@ export async function drawPanel(box, deps = {}) {
     backup: (on) => set({ backup: { on } }).then(askPc),
     wifi: (on) => set({ backup: { wifiOnly: on } }),
     all: (on) => set({ backup: { all: on } }),
-    drives: (on) => set({ drives: { on } }),
     topup: (on) => set({ topup: { on } }),
   };
   let busy = false;

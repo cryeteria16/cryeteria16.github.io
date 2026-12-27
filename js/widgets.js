@@ -19,12 +19,11 @@ const CATALOG = {
   weather: { name: 'Weather', note: 'Dubai, now and the next hours', ok: () => true },
   pc: { name: 'PC', note: 'CPU and memory, live', ok: () => !W.isPerson() },
   storage: { name: 'Storage', note: 'What fills the space, by folder', ok: () => !W.isPerson() },
-  coming: { name: 'Coming up', note: 'Your next dates', ok: () => !W.isPerson() },
   photos: { name: 'Latest photos', note: 'The newest in your Gallery', ok: () => W.may('photos') },
   visitors: { name: 'Visitors', note: 'Who opened ibadhasan.com today', ok: () => !W.isPerson() },
   clipboard: { name: 'Clipboard', note: 'The last thing passed between devices', ok: () => !W.isPerson() },
 };
-const DEFAULT = { left: ['weather', 'photos', 'clipboard'], right: ['coming', 'pc', 'storage', 'visitors'] };
+const DEFAULT = { left: ['weather', 'photos', 'clipboard'], right: ['pc', 'storage', 'visitors'] };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 let layout = null; let mode = 'none'; let editing = false; let built = false;
@@ -127,7 +126,7 @@ function startDrag(e, el) {
 }
 
 // ---------- refreshing ----------
-const STALE = { weather: 30 * 60e3, photos: 10 * 60e3, visitors: 10 * 60e3, clipboard: 2 * 60e3, coming: 10 * 60e3 };
+const STALE = { weather: 30 * 60e3, photos: 10 * 60e3, visitors: 10 * 60e3, clipboard: 2 * 60e3 };
 function refresh(force = false) {
   const want = new Set(mode === 'none' ? [] : shownIds());
   for (const id of lent.keys()) want.add(id);
@@ -211,13 +210,12 @@ const spark = (vals, max = 100) => {
   const pts = vals.map((v, i) => `${((i / (vals.length - 1)) * 100).toFixed(1)},${(28 - (Math.min(max, v) / max) * 26).toFixed(1)}`).join(' ');
   return `<svg class="w-spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}"/></svg>`;
 };
-let photos = null; let visits = null; let clips = null; let desk = null;
+let photos = null; let visits = null; let clips = null;
 const LOAD = {
   weather: loadWeather,
   photos: async () => { photos = ((await W.api('/api/photos/list?limit=24')).items || []).filter((p) => p.thumb && p.kind !== 'video').slice(0, 6); },
   visitors: async () => { visits = (await W.edge('/radar')).visits || []; },
   clipboard: async () => { const d = await W.edge('/data/clipboard'); clips = Array.isArray(d.value?.items) ? d.value.items.filter((c) => c && typeof c.text === 'string') : []; },
-  coming: async () => { desk = await W.loadDesk(); },
 };
 const PAINT = {
   weather: (b) => { b.innerHTML = weatherHtml(); },
@@ -243,12 +241,6 @@ const PAINT = {
       <ul class="w-legend">${parts.map(([name, n]) => `<li><i class="rs-dot rs-${name.toLowerCase()}"></i>${esc(W.RING_NAMES[name] || name)}<span>${esc(W.fmtBytes(n))}</span></li>`).join('')}</ul></div>
       <p class="w-soft">${esc(W.fmtBytes(u.used))} of ${esc(W.fmtBytes(u.quota))} · ${esc(W.fmtBytes(Math.max(0, u.quota - u.used)))} free</p>`;
   },
-  coming: (b) => {
-    if (!desk) { b.innerHTML = '<p class="w-soft">Loading…</p>'; return; }
-    const list = desk.comingUp(60, 5);
-    b.innerHTML = list.length ? `<ul class="w-list">${list.map((o) => `<li><button type="button" data-day="${esc(o.day)}"><span class="w-when">${esc(o.when)}</span><span class="w-what">${esc(o.title)}</span></button></li>`).join('')}</ul>` : '<p class="w-soft">Nothing in the next two months.</p>';
-    b.querySelectorAll('[data-day]').forEach((x) => x.addEventListener('click', () => W.openView('calendar')));
-  },
   photos: (b) => {
     if (!photos) { b.innerHTML = '<p class="w-soft">Loading…</p>'; return; }
     if (!photos.length) { b.innerHTML = '<p class="w-soft">No photos yet.</p>'; return; }
@@ -269,11 +261,11 @@ const PAINT = {
   },
   clipboard: (b) => {
     if (!clips) { b.innerHTML = '<p class="w-soft">Loading…</p>'; return; }
-    const c = clips[0];
+    const c = clips.reduce((a, x) => (!a || (x.at || 0) > (a.at || 0) ? x : a), null); // the newest: what is kept at the top is listed first
     if (!c) { b.innerHTML = '<p class="w-soft">Nothing yet. Add text on your phone, copy it here.</p>'; return; }
-    b.innerHTML = `<p class="w-clip">${esc(c.text.slice(0, 220))}${c.text.length > 220 ? '…' : ''}</p><div class="w-row"><button type="button" class="pill-btn w-copy">Copy</button><button type="button" class="pill-btn w-more">All</button></div>`;
-    b.querySelector('.w-copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(c.text); W.showToast('Copied', 'success'); } catch { W.showToast('Could not copy.', 'error'); } });
-    b.querySelector('.w-more').addEventListener('click', () => W.$('tile-clip').click());
+    b.innerHTML = `<p class="w-clip">${esc((c.title || c.text).slice(0, 220))}${(c.title || c.text).length > 220 ? '…' : ''}</p><div class="w-row">${c.file ? '' : '<button type="button" class="pill-btn w-copy">Copy</button>'}<button type="button" class="pill-btn w-more">All</button></div>`;
+    b.querySelector('.w-copy')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText(c.text); W.showToast('Copied', 'success'); } catch { W.showToast('Could not copy.', 'error'); } });
+    b.querySelector('.w-more').addEventListener('click', () => W.openView('clip'));
   },
 };
 
@@ -286,7 +278,6 @@ export function init(helpers) {
   W.$('wx-chip').addEventListener('click', () => { W.openSheet('Dubai weather', `<div class="wx-sheet">${weatherHtml(true)}</div>`); });
   window.addEventListener('lair-pc', () => paint('pc'));
   window.addEventListener('lair-usage', () => paint('storage'));
-  window.addEventListener('lair-desk', () => paint('coming'));
   TWO.addEventListener('change', place); ONE.addEventListener('change', place);
   window.addEventListener('lair-edit', (e) => { if (e.detail?.from === 'widgets' || mode === 'none') return; if (e.detail?.on) startEdit(false); else stopEdit(false); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && W.current() === 'home') refresh(); });

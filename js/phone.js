@@ -1,7 +1,6 @@
 // js/phone.js
-// Settings › iPhone (Dec 2026; moved here from Drives when The Lair was tidied): ONE key for everything the owner's
-// iPhone does with The Lair, kept by the helper (doc 'drivekey'): Overland (drives in the background), one Shortcut per
-// car (its Bluetooth names the car), Share to The Lair (the share sheet), the photo backup Shortcut, and a Home Screen
+// Settings › iPhone (Dec 2026): ONE key for everything the owner's
+// iPhone does with The Lair, kept by the helper (doc 'drivekey'): Share to The Lair (the share sheet), the photo backup Shortcut, and a Home Screen
 // widget (the free Scriptable app). The owner can see the key again here, switch it off or make a new one.
 // Photo backup runs by itself (15 Dec 2026): two
 // automations (charger connected, Camera closed) run the Shortcut; the PC keeps where it got to (/api/photos/backup/auto).
@@ -10,8 +9,8 @@ const API = 'https://api.ibadhasan.com';
 const VAULT = 'https://vault.ibadhasan.com';
 const HOME = 'https://home.ibadhasan.com:8443'; // the PC's home Wi-Fi door (lair-server lan.js): no 95 MB limit there
 
-// el: where to draw. D: { edge(path, options) -> JSON, pc(path, options) -> JSON (the PC), esc, ago(ms) }. cars: [{ name }]
-export async function mount(el, D, { cars = [], section = '' } = {}) {
+// el: where to draw. D: { edge(path, options) -> JSON, pc(path, options) -> JSON (the PC), esc, ago(ms) }.
+export async function mount(el, D, { section = '' } = {}) {
   el.innerHTML = '<p class="note">Checking…</p>';
   let k = { on: false };
   try { k = await D.edge('/drives/key'); } catch (e) { el.innerHTML = `<p class="note">${D.esc(e.message)}</p>`; return; }
@@ -22,36 +21,11 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
   const paint = () => {
     const tok = k.token || '';
     const auth = tok ? `Bearer ${tok}` : 'Bearer (your key)';
-    const keyBox = !k.on ? `<p class="note">One key lets your iPhone send drives, shared things, new photos and widget questions to The Lair. It can't open or delete anything.</p><button class="btn" type="button" id="ph-new">Make the key</button>`
+    const keyBox = !k.on ? `<p class="note">One key lets your iPhone send shared things, new photos and widget questions to The Lair. It can't open or delete anything.</p><button class="btn" type="button" id="ph-new">Make the key</button>`
       : `<section class="group">${tok ? copyRow('Your key', tok, k.used ? `last used ${esc(D.ago(k.used))}` : 'not used yet') : '<div class="row"><span class="meta"><span>Key is on</span><small>Made before it could be shown again: make a new key to see it here.</small></span></div>'}</section>
         <div class="ph-two"><button class="btn btn-glass" type="button" id="ph-new">Make a new key</button><button class="btn btn-glass danger" type="button" id="ph-off">Switch off</button></div>`;
     const sec = (id, title, inner) => `<details class="howto ph-sec" data-sec="${id}"${openSec === id ? ' open' : ''}><summary>${esc(title)}</summary>${inner}</details>`;
     const need = k.on && tok ? '' : '<p><i>Make the key above first: the steps then show it filled in.</i></p>';
-
-    const setup = tok ? `overland://setup?url=${encodeURIComponent(`${API}/drives/in`)}&token=${encodeURIComponent(tok)}` : '';
-    const overland = `${need}<p>A website stops getting your location when you switch apps or lock the phone. <b>Overland</b>, a free iPhone app, keeps recording in the background (music, other apps, phone locked) and sends each drive to Drives.</p>
-      <ol>
-        <li>Install <a href="https://overland.p3k.app/download" target="_blank" rel="noopener">Overland</a> from the App Store.</li>
-        <li>On your iPhone, tap <b>Set up Overland</b> below. It fills in where to send and the key. Leave <b>Tracking Enabled</b> off, so only drives are recorded. Allow its location <b>Always</b>.</li>
-        <li>Then set up <b>The right car by itself</b> below: it starts and ends the trip with the car.</li>
-      </ol>
-      ${tok ? `<a class="btn" href="${esc(setup)}">Set up Overland</a>
-        <section class="group">${copyRow('Server URL', `${API}/drives/in`)}${copyRow('Access token', tok)}</section>` : ''}
-      <p>Drives show up every couple of minutes while you drive and are finished when the trip ends. Background GPS uses some battery, less than keeping the screen on.</p>`;
-
-    const names = cars.length ? cars : [{ name: 'Your car' }];
-    const carsHtml = `${need}<p>Overland can't tell your cars apart by itself. One automation per car fixes it: when that car's Bluetooth connects, the phone names the car, then starts the trip. Use <b>Bluetooth</b> (not CarPlay), so each car has its own.</p>
-      <ol>
-        <li>Shortcuts › <b>Automation</b> › <b>+</b> › <b>Bluetooth</b> › pick the car › <b>Is Connected</b> › <b>Run Immediately</b> › <b>New Blank Automation</b>.</li>
-        <li>Add <b>Get Contents of URL</b>. URL: the one below. Tap <b>›</b>: Method <b>POST</b>, Headers: <b>Authorization</b> = the value below, Request Body <b>JSON</b>, add a <b>Text</b> field named <b>car</b> with the car's name.</li>
-        <li>Add Overland's <b>Start Trip</b> (mode <b>Car</b>).</li>
-        <li>A second automation for the same car: <b>Is Disconnected</b> › Overland's <b>End Trip</b>.</li>
-        <li>The same for each car.</li>
-      </ol>
-      <section class="group">${copyRow('URL', `${API}/phone/car`)}${copyRow('Authorization', auth)}</section>
-      <p>Car names (as in Drives › Cars; the plate works too):</p>
-      <section class="group">${names.map((c) => copyRow(c.name, c.name)).join('')}</section>
-      <p>If a trip starts first, it still moves to the car named a moment later. Without these, drives go to the car you used last.</p>`;
 
     const share = `${need}<p>One Shortcut in the iPhone's share sheet: a link or text goes to <b>Clipboard</b>; a photo, PDF or any file goes to the Vault, in <b>Files › From iPhone</b> (that one needs the PC on). Up to about 95 MB a file.</p>
       <ol>
@@ -114,7 +88,7 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
     // Plug the iPhone into the PC and its new photos copy themselves (27 Dec 2026; the PC side is lair-server iphone.js)
     const cable = `<p>Plug this iPhone into your PC with the cable and unlock it. New photos and videos copy to the Gallery by themselves, each one is checked, and you get a notification when they are safe. Nothing on the iPhone is changed or deleted. What is already on the PC is not copied again.</p><div id="pc-status"></div>`;
 
-    const widget = `${need}<p>A widget for your iPhone's Home Screen: km driven this month, what's next in your Calendar, and whether the PC is on. The medium and large sizes also have <b>buttons that work right there</b>: Quiet (notifications off and on), Sort Incoming into the Gallery, and on the large one your cars and Restart The Lair (it asks for a second tap). A tap anywhere else opens The Lair. iOS decides when it refreshes by itself (about every half hour).</p>
+    const widget = `${need}<p>A widget for your iPhone's Home Screen: whether the PC is on, and how full its storage is. The medium and large sizes also have <b>buttons that work right there</b>: Quiet (notifications off and on), Sort Incoming into the Gallery, and on the large one Restart The Lair (it asks for a second tap). A tap anywhere else opens The Lair. iOS decides when it refreshes by itself (about every half hour).</p>
       <ol>
         <li>Install <a href="https://apps.apple.com/app/scriptable/id1405459188" target="_blank" rel="noopener">Scriptable</a> (free) from the App Store.</li>
         <li>Tap <b>Copy the script</b> below. In Scriptable tap <b>+</b>, paste, and name it <b>The Lair</b> (tap the title).</li>
@@ -127,14 +101,14 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
       <p>The script holds your key. A new key means pasting the script again.</p>`;
 
     // The Lock Screen, the Action Button, Control Centre and Back Tap (26 Dec 2026): the same script does all of it
-    const lockHtml = `${need}<p>Small widgets under the clock, and a line above it: what is next in your Calendar, km this month, and whether the PC is on. They use the same script as the Home Screen widget, so copy that one first (above).</p>
+    const lockHtml = `${need}<p>Small widgets under the clock, and a line above it: whether the PC is on, and how full its storage is. They use the same script as the Home Screen widget, so copy that one first (above).</p>
       <ol>
         <li>Press and hold the Lock Screen › <b>Customise</b> › <b>Lock Screen</b>. Tap the space under the clock, or the date above it.</li>
         <li>Pick <b>Scriptable</b>: the round one, the wide one, or the line. Then tap the widget and choose Script: <b>The Lair</b>.</li>
-        <li>Left as it is, the round one says whether the PC is on and the others show what is next. For something else, type one of these words in its <b>Parameter</b>:</li>
+        <li>Left as it is, it says whether the PC is on. For the round one to show the storage instead, type this in its <b>Parameter</b>:</li>
       </ol>
-      <section class="group">${copyRow('Km this month', 'km')}${copyRow('Storage used (round one)', 'storage')}${copyRow('PC and km, no Calendar', 'pc')}</section>
-      <p>The Lock Screen can be read by anyone who picks up the phone. If that matters for your Calendar, use <b>pc</b> or <b>km</b>. iOS refreshes these when it likes, about every half hour.</p>`;
+      <section class="group">${copyRow('Storage used', 'storage')}</section>
+      <p>iOS refreshes these when it likes, about every half hour.</p>`;
 
     const buttons = `${need}<p>One press for something in The Lair, without opening anything. Copy the script first (Home Screen widget, above). Then each button is a Shortcut with two steps.</p>
       <ol>
@@ -142,13 +116,10 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
         <li>Add <b>Show Notification</b>, with the result of Run Script as its text. Give the Shortcut a name, such as Quiet.</li>
         <li><b>Action Button</b>: iPhone Settings › Action Button › swipe to <b>Shortcut</b> › choose it.<br><b>Control Centre</b> (iOS 18 or newer): open it, press and hold an empty spot › <b>Add a Control</b> › <b>Shortcut</b> › choose it.<br><b>Back Tap</b>: iPhone Settings › Accessibility › Touch › <b>Back Tap</b> › Double Tap › choose it.</li>
       </ol>
-      <section class="group">${copyRow('Notifications quiet, or on again', 'Quiet')}${copyRow('File what is waiting into the Gallery', 'Sort Incoming')}${copyRow('Get the PC ready for this iPhone’s screen', 'Screen')}${copyRow('Switch the PC’s monitor off', 'Monitor off')}${copyRow('Switch the monitor on', 'Monitor on')}${copyRow('PC, km and what is next, in one line', 'Status')}${names.map((c) => copyRow(`The next drive is with ${c.name}`, c.name)).join('')}</section>
-      <p><b>One button for all of them:</b> in a new Shortcut add <b>List</b> with the words you want, then <b>Choose from List</b>, then <b>Run Script</b> with <i>Chosen Item</i> as the Parameter, then <b>Show Notification</b>.</p>
-      <p><b>To start a drive:</b> Run Script with the car’s name, then Overland’s <b>Start Trip</b> (mode Car). Another one with <b>End Trip</b>.</p>`;
+      <section class="group">${copyRow('Notifications quiet, or on again', 'Quiet')}${copyRow('File what is waiting into the Gallery', 'Sort Incoming')}${copyRow('Get the PC ready for this iPhone’s screen', 'Screen')}${copyRow('Switch the PC’s monitor off', 'Monitor off')}${copyRow('Switch the monitor on', 'Monitor on')}${copyRow('Is the PC on, and how full is it', 'Status')}</section>
+      <p><b>One button for all of them:</b> in a new Shortcut add <b>List</b> with the words you want, then <b>Choose from List</b>, then <b>Run Script</b> with <i>Chosen Item</i> as the Parameter, then <b>Show Notification</b>.</p>`;
 
     el.innerHTML = `${keyBox}
-      ${sec('overland', 'Record drives in the background', overland)}
-      ${sec('cars', 'The right car by itself', carsHtml)}
       ${sec('share', 'Share to The Lair', share)}
       ${sec('grab', 'Save a video or song from a link', grab)}
       ${sec('throw', 'Throw to the PC', toss)}
@@ -214,11 +185,11 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
     const s = e.target.closest('#ph-script');
     if (s) return copy(widgetScript(k.token), s, 'Copied. Paste it in Scriptable.');
     if (e.target.closest('#ph-new')) {
-      if (k.on && !await (window.lairAsk || ((m) => Promise.resolve(confirm(m))))('Make a new key? The old key stops working: Overland, the Shortcuts and the widget all need the new one.')) return;
+      if (k.on && !await (window.lairAsk || ((m) => Promise.resolve(confirm(m))))('Make a new key? The old key stops working: the Shortcuts and the widget all need the new one.')) return;
       try { const fresh = await D.edge('/drives/key', { method: 'POST', body: '{}' }); k = { on: true, token: fresh.token, used: 0 }; paint(); if (openSec === 'backup') autoStatus(); if (openSec === 'logos') drawLogos(); } catch (err) { (window.lairToast || alert)(err.message); }
     }
     if (e.target.closest('#ph-off')) {
-      if (!await (window.lairAsk || ((m) => Promise.resolve(confirm(m))))('Switch off the key? Overland, the Shortcuts and the widget stop working until you make a new key.')) return;
+      if (!await (window.lairAsk || ((m) => Promise.resolve(confirm(m))))('Switch off the key? The Shortcuts and the widget stop working until you make a new key.')) return;
       try { await D.edge('/drives/key', { method: 'DELETE' }); k = { on: false }; paint(); } catch (err) { (window.lairToast || alert)(err.message); }
     }
   });
@@ -227,7 +198,7 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
 // The widget, for Scriptable (plain JavaScript that runs on the iPhone). The key is put in when copied.
 function widgetScript(key) {
   return `// The Lair: Home Screen and Lock Screen widgets, and what the Shortcuts buttons run (Scriptable). Made in The Lair › Settings › iPhone.
-// Km driven this month, what is next in your Calendar, whether the PC is on, and buttons that work in place.
+// Whether the PC is on, how full its storage is, and buttons that work in place.
 const KEY = ${JSON.stringify(key || '')};
 const API = "${API}/phone/widget";
 const PC = "${VAULT}/api/phone/do";
@@ -278,12 +249,11 @@ async function send(url, body, okSay, offSay) {
 // a button was tapped
 let tap = (typeof args !== "undefined" && args.widgetAction) || null;
 const word = ASKED.toLowerCase();
-if (ASKED) tap = { id: /incoming/.test(word) ? "incoming" : /restart/.test(word) ? "restart" : /monitor/.test(word) ? (/off/.test(word) ? "monitor-off" : "monitor-on") : /screen/.test(word) ? "screen" : /quiet|status/.test(word) ? "" : "car:" + ASKED };
+if (ASKED) tap = { id: /incoming/.test(word) ? "incoming" : /restart/.test(word) ? "restart" : /monitor/.test(word) ? (/off/.test(word) ? "monitor-off" : "monitor-on") : /screen/.test(word) ? "screen" : "" };
 if (tap && tap.id === "quiet") await send("${API}/phone/do", { quiet: !!tap.isOn }, tap.isOn ? "Notifications are quiet" : "Notifications are on", "No connection, nothing changed");
 else if (tap && tap.id === "screen") await send(PC, { do: "screen" }, "Now swipe to Control Centre, tap Screen Mirroring, pick Lair", "Your PC is not answering");
 else if (tap && (tap.id === "monitor-off" || tap.id === "monitor-on")) await send(PC, { do: tap.id }, tap.id === "monitor-on" ? "The monitor is on" : "The monitor is off", "Your PC is not answering");
 else if (tap && tap.id === "incoming") await send(PC, { do: "incoming" }, "Sorting Incoming", "Your PC is not answering");
-else if (tap && String(tap.id).indexOf("car:") === 0) await send("${API}/phone/car", { car: String(tap.id).slice(4) }, "Next drive: " + String(tap.id).slice(4), "No connection, nothing changed");
 else if (tap && tap.id === "restart") {
   let at = 0; try { at = JSON.parse(fm.readString(ASK)).at || 0; } catch (e) {}
   if (Date.now() - at < 60000) { fm.writeString(ASK, "{}"); await send(PC, { do: "restart-lair" }, "Restarting, back in 10 seconds", "Your PC is not answering"); }
@@ -322,60 +292,40 @@ function line(stack, s, size, color, weight) {
   t.textColor = color; t.lineLimit = 1; t.minimumScaleFactor = 0.7;
   return t;
 }
-function clock(t) { if (!/^\\d{2}:\\d{2}$/.test(t || "")) return ""; const h = Number(t.slice(0, 2)), m = t.slice(3); return (h % 12 || 12) + (m === "00" ? "" : ":" + m) + (h < 12 ? "am" : "pm"); }
-function whenOf(n) {
-  const next = new Date(Date.parse(d.today) + 86400000).toISOString().slice(0, 10);
-  const day = n.day === d.today ? "Today" : n.day === next ? "Tomorrow" : new Date(n.day + "T12:00:00").toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
-  const c = clock(n.time);
-  return c ? day + " " + c : day;
-}
-const kms = (n) => (n >= 10000 ? (n / 1000).toFixed(1) + "k" : String(Math.round(n)));
 const pc = !d || stale ? "PC ?" : d.pc.online ? "PC on" : "PC off";
-const first = d && (d.next || [])[0];
-if (/status/.test(word)) say = d ? pc + ". " + kms(d.drives.monthKm) + " km this month. " + (first ? "Next: " + whenOf(first) + ", " + first.title + "." : "Nothing coming up.") : "Couldn't reach The Lair";
+const share = d && d.pc.used != null && d.pc.quota ? Math.round((d.pc.used / d.pc.quota) * 100) : null;
+const full = share == null ? "" : share + "% of " + Math.round(d.pc.quota / 1073741824) + " GB used";
+if (/status/.test(word)) say = d ? pc + (full ? ". " + full + "." : ".") : "Couldn't reach The Lair";
 // the Lock Screen: one colour, very little room
 function lock() {
   w.setPadding(0, 0, 0, 0);
   const put = (s, size, weight) => { const t = w.addText(s); t.font = weight ? Font.boldSystemFont(size) : Font.systemFont(size); t.lineLimit = 1; t.minimumScaleFactor = 0.6; return t; };
-  const km = d ? kms(d.drives.monthKm) + " km" : "";
-  if (fam === "accessoryInline") { put(!d ? "The Lair ?" : SHOW === "km" ? km + " this month" : SHOW === "pc" || !first ? pc + " \\u00B7 " + km : whenOf(first) + " " + first.title, 12); return; }
+  if (fam === "accessoryInline") { put(!d ? "The Lair ?" : pc + (share == null ? "" : " \\u00B7 " + share + "% full"), 12); return; }
   if (fam === "accessoryCircular") {
     w.addAccessoryWidgetBackground = true;
     const mid = (t) => t.centerAlignText();
-    if (SHOW === "km") { mid(put(d ? kms(d.drives.monthKm) : "?", 18, true)); mid(put("km", 10)); return; }
-    if (SHOW === "storage") { mid(put(d && d.pc.quota ? Math.round((d.pc.used / d.pc.quota) * 100) + "%" : "?", 17, true)); mid(put("full", 10)); return; }
+    if (SHOW === "storage") { mid(put(share == null ? "?" : share + "%", 17, true)); mid(put("full", 10)); return; }
     const sym = SFSymbol.named(d && !stale && d.pc.online ? "desktopcomputer" : "moon.zzz"); sym.applyFont(Font.systemFont(20));
     const img = w.addImage(sym.image); img.imageSize = new Size(24, 22); img.centerAlignImage();
     mid(put(!d || stale ? "?" : d.pc.online ? "On" : "Off", 11, true)); return;
   }
   if (!d) { put("Couldn't reach The Lair", 13, true); put("Check the key in the script", 11); return; }
-  if (SHOW === "km" || SHOW === "pc" || !first) { put(km, 17, true); put("this month \\u00B7 " + d.drives.month + (d.drives.month === 1 ? " drive" : " drives"), 12); put(pc, 12); return; }
-  put(first.title, 14, true); put(whenOf(first), 12); put(pc + " \\u00B7 " + km, 12);
+  put(pc, 17, true); if (full) put(full, 12);
 }
 if (ASKED) { Script.setShortcutOutput(say); } else if (/^accessory/.test(fam)) { lock(); Script.setWidget(w); } else {
 const head = w.addStack();
 head.centerAlignContent();
 line(head, "THE LAIR", 11, C.blue, "bold");
 head.addSpacer();
-if (d) { const dot = head.addText("\\u25CF"); dot.font = Font.systemFont(9); dot.textColor = d.pc.online ? C.green : C.grey; line(head, d.pc.online ? " PC on" : " PC off", 11, C.soft); }
+if (d) { const dot = head.addText("\\u25CF"); dot.font = Font.systemFont(9); dot.textColor = d.pc.online && !stale ? C.green : C.grey; }
 w.addSpacer(6);
 if (!d) {
   line(w, "Couldn't reach The Lair", 13, C.ink, "medium");
   line(w, "Check the key in the script.", 11, C.soft);
 } else {
-  line(w, kms(d.drives.monthKm) + " km", fam === "small" ? 28 : 30, C.ink, "bold");
-  line(w, "this month \\u00B7 " + d.drives.month + (d.drives.month === 1 ? " drive" : " drives"), 11, C.soft);
-  if (fam === "small") w.addSpacer(); else w.addSpacer(8);
-  const list = (d.next || []).slice(0, fam === "large" ? 3 : 1);
-  if (!list.length && fam !== "small") line(w, "Nothing coming up", 13, C.soft, "medium");
-  for (const n of list) line(w, whenOf(n) + " \\u00B7 " + n.title, fam === "small" ? 11 : 13, fam === "small" ? C.soft : C.ink, fam === "small" ? null : "medium");
-  if (fam === "large" && d.drives.last) {
-    const car = (d.cars || []).find((c) => c.id === d.drives.last.car);
-    w.addSpacer(8);
-    line(w, "Last drive: " + d.drives.last.km + " km" + (car ? " in the " + car.name : "") + (d.drives.last.live ? " (on the way)" : ""), 12, C.soft);
-    line(w, kms(d.drives.yearKm) + " km this year", 12, C.soft);
-  }
-  if (fam === "large" && d.pc.used != null && d.pc.quota) { w.addSpacer(4); line(w, "Storage " + Math.round((d.pc.used / d.pc.quota) * 100) + "% of " + Math.round(d.pc.quota / 1073741824) + " GB", 11, C.soft); }
+  line(w, pc, fam === "small" ? 26 : 30, C.ink, "bold");
+  if (full) line(w, full, fam === "small" ? 11 : 13, C.soft);
+  if (fam === "small") w.addSpacer();
   if (fam !== "small") {
     w.addSpacer();
     if (say) line(w, say, 11, C.blue, "medium");
@@ -385,8 +335,6 @@ if (!d) {
       a.addToggle("Quiet", !!d.quiet, { id: "quiet" });
       a.addButton("Sort Incoming", { id: "incoming" });
       if (fam === "large") {
-        const cars = (d.cars || []).slice(0, 3);
-        if (cars.length > 1) { const b = row(); for (const c of cars) b.addButton((c.id === d.car ? "\\u2713 " : "") + c.name, { id: "car:" + c.name }); }
         const e = row();
         e.addButton(sure ? "Tap again to restart" : "Restart The Lair", { id: "restart" });
         if (typeof e.addRefreshButton === "function") e.addRefreshButton("Refresh");

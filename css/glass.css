@@ -82,9 +82,9 @@
 :root[data-glass] :is(.sheet-group, .kv-group) { background: var(--glass-2); border: 0; border-radius: 18px; }
 :root[data-glass] .drive.list { background: var(--glass-shine), var(--glass); border: 1px solid var(--glass-edge); border-radius: 24px; box-shadow: var(--glass-shadow);
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
-:root[data-glass] :is(.clip, .grab-ready, .cal-day) { background: var(--glass-2); border: 1px solid var(--glass-edge); border-radius: 16px; }
-:root[data-glass] .cal-day { border-radius: 12px; }
-:root[data-glass] :is(.drive.grid .thumb, .album-cover, .bk-cover, .sx-ph, .scan-page, .m-art) { border-radius: 14px; }
+:root[data-glass] .grab-ready { background: var(--glass-2); border: 1px solid var(--glass-edge); border-radius: 16px; }
+
+:root[data-glass] :is(.drive.grid .thumb, .album-cover, .bk-cover, .sx-ph, .m-art) { border-radius: 14px; }
 :root[data-glass] .rd-page { border-radius: 24px; }
 :root[data-glass] .lb-actions { border-radius: 999px; }
 :root[data-glass] .lb-zoom { border-radius: 999px; padding: 3px 10px 3px 4px; }
@@ -153,8 +153,7 @@
 :root[data-glass] :is(.tile-bar-fill, .bar-fill) { border-radius: 2px; background: var(--ink); transition: width .8s var(--ease); -webkit-mask: none; mask: none; }
 :root[data-glass] .apps { gap: 10px 4px; padding: 16px 10px; margin-top: 12px; }
 :root[data-glass] .app { border-radius: 20px; }
-:root[data-glass] .app .tile-icon, :root[data-glass] .app .cal-leaf { width: 54px; height: 54px; }
-:root[data-glass] .app .cal-leaf { border-radius: 50%; border: 1px solid var(--glass-edge); background: var(--glass-2); overflow: hidden; }
+:root[data-glass] .app .tile-icon { width: 54px; height: 54px; }
 :root[data-glass] .app-name { font-weight: 500; }
 :root[data-glass] .home-search { border-radius: 999px; min-height: 50px; padding: 0 18px; margin: 0 0 12px; }
 :root[data-glass] .play-btn { background: var(--solid-on); color: var(--solid-ink); border: 0; box-shadow: none; }
@@ -405,9 +404,9 @@
   background: radial-gradient(closest-side, rgba(216, 206, 255, .2), rgba(216, 206, 255, .07) 46%, rgba(216, 206, 255, 0)); }
 :root[data-light="day"] .gl-touch i { background: radial-gradient(closest-side, rgba(var(--g3, 106, 63, 214), .13), rgba(var(--g3, 106, 63, 214), .045) 46%, rgba(var(--g3, 106, 63, 214), 0)); }
 
-:root[data-glass][data-velvet] .tile-icon:not(.ring), :root[data-glass][data-velvet] .app .cal-leaf {
+:root[data-glass][data-velvet] .tile-icon:not(.ring) {
   background: linear-gradient(180deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .03)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .15), 0 3px 8px rgba(0, 0, 0, .24); }
-:root[data-glass][data-velvet][data-light="day"] .tile-icon:not(.ring), :root[data-glass][data-velvet][data-light="day"] .app .cal-leaf {
+:root[data-glass][data-velvet][data-light="day"] .tile-icon:not(.ring) {
   background: linear-gradient(180deg, #fff, rgba(13, 19, 32, .04)); box-shadow: inset 0 1px 0 #fff, 0 2px 6px rgba(17, 17, 20, .09); }
 
 :root[data-glass][data-velvet] .app.live .tile-icon:not(.ring) { box-shadow: 0 0 0 2px #2fd16b, 0 3px 8px rgba(0, 0, 0, .2); }   /* someone is in the Lounge: the green ring stays */

@@ -2,8 +2,8 @@
 // One box looks through:
 //   - on the PC (/api/search): names of files and folders in every area the user may see, songs (title,
 //     artist, album), and (/api/docs/search) the words inside documents and scans
-//   - in the always-on helper (owner only, works with the PC off): calendar, wishlist, clipboard
-//   - The Lair itself: its places and quick actions ("scan", "settings", "calendar")
+//   - in the always-on helper (owner only, works with the PC off): clipboard
+//   - The Lair itself: its places and quick actions ("mail", "settings", "games")
 // Smart bits: typos and word starts are fine, words in any order; "photos", "videos", "songs", "pdf",
 // "folders" narrow the search; dates like "march 2024", "last month", "yesterday", "photos 2023" too.
 // Results come grouped, the best group first. Arrow keys and Enter work; Ctrl+K or / opens it anywhere.
@@ -43,7 +43,7 @@ function wordScore(t, w) {
   return 0;
 }
 function bestIn(t, words) { let best = 0; for (const w of words) { const s = wordScore(t, w); if (s > best) { best = s; if (s === 100) break; } } return best; }
-// For longer text (a note, a calendar entry): every typed word must be in it somewhere
+// For longer text (a line on the Clipboard): every typed word must be in it somewhere
 function scoreText(tokens, phrase, text, nameBoost = '') {
   const name = norm(nameBoost); const body = norm(text);
   const nw = name ? name.split(' ') : []; const bw = body.split(' ');
@@ -152,34 +152,25 @@ function places() {
     { label: 'Vault', words: 'vault files folders drive storage', icon: 'folder', go: 'vault' },
     { label: 'Watchables', words: 'watchables videos movies films shows watch series episodes', icon: 'play', go: 'videos', ok: may('movies') },
     { label: 'Music', words: 'music songs playlists albums listen', icon: 'music', go: 'music', ok: may('music') },
-    { label: 'Documents', words: 'documents docs scans pdf important dates passport emirates id visa', icon: 'doc', go: 'documents', ok: may('documents') },
-    { label: 'Scan a document', words: 'scan camera document pdf new', icon: 'camera', run: () => { L.openView('documents'); setTimeout(() => (L.main$ || L.$)('docs-scan')?.click(), 250); }, ok: !p },
     { label: 'Books', words: 'books ebooks read reader epub', icon: 'book', go: 'books', ok: !p },
     { label: 'Go live', words: 'go live broadcast stream streaming camera cameras film event family watch link director', icon: 'camera', go: 'live', ok: !p },
     { label: 'Mail', words: 'mail email e-mail emails inbox post letters write send addresses address alias junk spam', icon: 'mail', go: 'mail', ok: !p },
-    { label: 'Moodboard', words: 'moodboard create mood board boards inspiration ideas links pictures notes pin canvas freeform reels instagram references', icon: 'mood', go: 'mood', ok: !p },
     { label: 'Games', words: 'games game play gameboy game boy color advance gba gbc nes nintendo super snes sega mega drive genesis dos cartridge emulator arcade saves controller', icon: 'pad', go: 'games', ok: !p },
     { label: 'Study', words: 'study courses course university college engineering assignments exams labs formula sheet revision heat transfer', icon: 'cap', go: 'study', ok: !p },
-    { label: 'Calendar', words: 'calendar dates events birthdays reminders', icon: 'cal', go: 'calendar', ok: !p },
     { label: 'From Google', words: 'google photos drive takeout export import bring home account gallery vault', icon: 'pc', run: () => { try { sessionStorage.setItem('lair.ct.more', '1'); } catch { /* private mode */ } L.openView('control'); }, ok: !p },
     { label: 'Electricity and low power at night', words: 'electricity power cost price dirhams aed watts kwh dewa bill low power night saver energy', icon: 'bulb', run: () => { try { sessionStorage.setItem('lair.ct.more', '1'); } catch { /* private mode */ } L.openView('control'); }, ok: !p },
     { label: 'Trackpad', words: 'trackpad touchpad mouse keyboard remote control pc type pointer cursor', icon: 'mouse', go: 'pad', ok: !p },
     { label: 'Monitor', words: 'monitor screen display off on brightness dim bright pc magic keyboard keys', icon: 'tv', go: 'control', ok: !p },
     { label: 'Control room', words: 'control room iphone screen mirroring airplay pc computer health restart tunnel lair apps memory ram cpu disk drive temperature gpu', icon: 'pc', go: 'control', ok: !p },
     { label: 'My Computer', words: 'my computer pc files grab desktop downloads drive c: d: explorer copy from pc', icon: 'drive', go: 'pc', ok: !p },
-    { label: 'Whiteboard', words: 'whiteboard create draw sketch board', icon: 'edit', go: 'board', ok: !p },
-    { label: 'Handwriting', words: 'handwriting create write type my hand font letter note signature', icon: 'edit', go: 'hand', ok: !p },
-    { label: 'Drives', words: 'drives driving car cars km kilometres mileage odometer map routes trips', icon: 'car', go: 'drives', ok: !p },
-    { label: 'Start a drive', words: 'start drive record driving trip car', icon: 'car', run: () => L.openView('drives#start'), ok: !p },
-    { label: 'Android app', words: 'android app samsung phone apk install download backup photos drives background', icon: 'phone', run: () => { location.href = '/admin#app'; }, ok: !p },
+    { label: 'Android app', words: 'android app samsung phone apk install download backup photos background', icon: 'phone', run: () => { location.href = '/admin#app'; }, ok: !p },
     { label: 'Labs', words: 'labs lab try out tryout experiment switch hall walk free films unfinished', icon: 'settings', run: () => { location.href = '/admin#labs'; }, ok: !p },
     { label: 'Film camera', words: 'film camera photo picture take analog analogue 35mm roll kleve grain filter emulation develop black and white light leak selfie', icon: 'aperture', go: 'filmcam', ok: !p },
     { label: 'Webcam', words: 'webcam camera obs phone microphone mic virtual camera zoom teams meet call stream', icon: 'camera', go: 'webcam', ok: !p },
     { label: 'Notifications', words: 'notifications notification alerts alert push quiet do not disturb tell me iphone pc off back disk full reminder', icon: 'phone', run: () => { location.href = '/admin#alerts'; }, ok: !p },
     { label: 'Logos for the iPhone’s apps', words: 'logos logo icons icon pack iphone apps custom home screen theme mark', icon: 'phone', run: () => { location.href = '/admin?open=logos#iphone'; }, ok: !p },
-    { label: 'iPhone Shortcuts and widget', words: 'iphone shortcut shortcuts share sheet send widget home screen key overland scriptable background car bluetooth lock screen action button control centre center back tap', icon: 'phone', run: () => { location.href = '/admin#iphone'; }, ok: !p },
-    { label: 'Wishlist', words: 'wishlist wish buy shopping want', icon: 'gift', go: 'wishlist', ok: !p },
-    { label: 'Clipboard', words: 'clipboard copy paste text links', icon: 'clip', run: () => L.clipSheet(), ok: !p },
+    { label: 'iPhone Shortcuts and widget', words: 'iphone shortcut shortcuts share sheet send widget home screen key scriptable background lock screen action button control centre center back tap', icon: 'phone', run: () => { location.href = '/admin#iphone'; }, ok: !p },
+    { label: 'Clipboard', words: 'clipboard copy copied paste text links pictures screenshot send to pc from pc share between devices', icon: 'clip', go: 'clip', ok: !p },
     { label: 'Visitors', words: 'visitors radar website who visited', icon: 'radar', go: 'radar', ok: !p },
     { label: 'What’s new', words: 'whats new what\'s new news updates changes features latest new in the lair', icon: 'star', run: () => L.openNews() },
     { label: 'Choose the place behind', words: 'place background room grid dunes desert sea ocean stars space sky moon horizon theme wallpaper', icon: 'image', run: () => L.openPlaces(), ok: !!L.openPlaces },
@@ -205,10 +196,8 @@ async function loadNotes() {
   if (notesLoading) return notesLoading;
   notesLoading = (async () => {
     const get = (p) => L.edge(p).then((d) => d.value || {}).catch(() => ({}));
-    const [cal, wish, clip] = await Promise.all([get('/data/calendar'), get('/data/wishlist'), get('/data/clipboard')]);
+    const clip = await get('/data/clipboard');
     notes = {
-      cal: Array.isArray(cal.items) ? cal.items.filter((e) => e && e.title && e.date) : [],
-      wish: Array.isArray(wish.items) ? wish.items.filter((w) => w && w.name) : [],
       clip: Array.isArray(clip.items) ? clip.items.filter((c) => c && typeof c.text === 'string') : [],
     };
     notesAt = Date.now();
@@ -221,8 +210,8 @@ async function loadNotes() {
 const S = { q: null, filter: 'all', seq: 0, groups: [], flat: [], sel: -1, open: {}, pcNote: '', busy: false };
 let ctrl = null; let timer = 0;
 // which groups each filter button keeps
-const TAB_GROUPS = { image: ['photos', 'jump'], video: ['videos'], audio: ['songs', 'files'], files: ['folders', 'files', 'books'], doc: ['docs', 'files'], notes: ['cal', 'wish', 'clip'] };
-const FILTERS = [['all', 'All'], ['image', 'Photos'], ['video', 'Videos'], ['audio', 'Music'], ['files', 'Files'], ['doc', 'Documents'], ['notes', 'Notes']];
+const TAB_GROUPS = { image: ['photos', 'jump'], video: ['videos'], audio: ['songs', 'files'], files: ['folders', 'files', 'books'], doc: ['docs', 'files'], notes: ['clip'] };
+const FILTERS = [['all', 'All'], ['image', 'Photos'], ['video', 'Videos'], ['audio', 'Music'], ['files', 'Files'], ['doc', 'Documents'], ['notes', 'Clipboard']];
 
 export function init(deps) {
   L = deps;
@@ -235,7 +224,7 @@ export function init(deps) {
     if (S.flat[S.sel]) openHit(S.flat[S.sel]); else run();
   });
   L.$('sx-clear').addEventListener('click', () => { box.value = ''; L.$('sx-clear').hidden = true; run(); box.focus(); });
-  L.$('sx-filters').innerHTML = FILTERS.filter(([k]) => k !== 'notes' || !L.isPerson()).filter(([k]) => ({ image: L.may('photos'), video: L.may('movies'), audio: L.may('music'), doc: L.may('documents') }[k] ?? true))
+  L.$('sx-filters').innerHTML = FILTERS.filter(([k]) => k !== 'notes' || !L.isPerson()).filter(([k]) => ({ image: L.may('photos'), video: L.may('movies'), audio: L.may('music') }[k] ?? true))
     .map(([k, label]) => `<button type="button" class="pill-btn${k === 'all' ? ' on' : ''}" data-f="${k}">${label}</button>`).join('');
   L.$('sx-filters').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (!b) return; S.filter = b.dataset.f; paintFilters(); run(); });
   L.$('sx-results').addEventListener('click', onClick);
@@ -322,16 +311,8 @@ async function run() {
     if (hits.length) groups.push({ key: 'docs', title: 'Inside documents', hits });
   }
   if (n && p.tokens.length) {
-    const cal = n.cal.filter((e) => !p.date || (e.date >= p.date.from && e.date <= p.date.to) || e.every)
-      .map((e) => ({ type: 'cal', e, s: scoreText(p.tokens, p.phrase, `${e.note || ''}`, e.title) })).filter((h) => h.s >= 40).sort((a, b) => b.s - a.s);
-    if (cal.length) groups.push({ key: 'cal', title: 'Calendar', hits: cal });
-    const wl = n.wish.map((w) => ({ type: 'wish', w, s: scoreText(p.tokens, p.phrase, `${w.note || ''} ${w.link || ''}`, w.name) })).filter((h) => h.s >= 40).sort((a, b) => b.s - a.s);
-    if (wl.length) groups.push({ key: 'wish', title: 'Wishlist', hits: wl });
-    const cl = n.clip.map((c) => ({ type: 'clip', c, s: scoreText(p.tokens, p.phrase, c.text) })).filter((h) => h.s >= 40).sort((a, b) => b.s - a.s);
+    const cl = n.clip.map((c) => ({ type: 'clip', c, s: scoreText(p.tokens, p.phrase, c.text, c.title || '') })).filter((h) => h.s >= 40).sort((a, b) => b.s - a.s);
     if (cl.length) groups.push({ key: 'clip', title: 'Clipboard', hits: cl });
-  } else if (n && p.date && !p.tokens.length && !p.kind) {
-    const cal = n.cal.filter((e) => e.date >= p.date.from && e.date <= p.date.to).sort((a, b) => a.date.localeCompare(b.date)).map((e) => ({ type: 'cal', e, s: 60 }));
-    if (cal.length) groups.push({ key: 'cal', title: 'Calendar', hits: cal });
   }
   for (const g of groups) if (g.top == null) g.top = Math.max(...g.hits.map((h) => h.s));
   const keep = TAB_GROUPS[f];
@@ -370,17 +351,9 @@ function row(h, tokens, i) {
     title = hl(it.name); meta = L.esc([it.folder != null ? it.folder || 'Documents' : short(it.path), it.page ? `page ${it.page}` : '', when(it.modified)].filter(Boolean).join(' · '));
     extra = ''; side = '';
     return wrapRow(i, thumb, title, meta, `<span class="item-snip">${hl(it.snippet)}</span>`, extra, side);
-  } else if (h.type === 'cal') {
-    const e = h.e; thumb = `<span class="thumb sx-blue">${L.icon('cal')}</span>`;
-    title = hl(e.title);
-    meta = L.esc([fmtDay(e.date), e.time || '', e.bday || e.every ? { week: 'every week', month: 'every month', year: 'every year' }[e.every] || (e.bday ? 'birthday' : '') : ''].filter(Boolean).join(' · '));
-    if (e.note) return wrapRow(i, thumb, title, meta, `<span class="item-snip">${hl(snippet(e.note, tokens))}</span>`, '', '');
-  } else if (h.type === 'wish') {
-    const w = h.w; thumb = `<span class="thumb sx-rose">${L.icon('gift')}</span>`;
-    title = hl(w.name); meta = L.esc([w.price > 0 ? `${w.cur || 'AED'} ${w.price.toLocaleString()}` : '', w.got ? 'Got it' : 'Still wanted'].filter(Boolean).join(' · '));
   } else if (h.type === 'clip') {
     thumb = `<span class="thumb sx-blue">${L.icon('clip')}</span>`;
-    title = hl(snippet(h.c.text, tokens, 90)); meta = `Clipboard · tap to copy${h.c.at ? ` · ${L.ago(h.c.at)}` : ''}`;
+    title = hl(snippet(h.c.title ? `${h.c.title} · ${h.c.text}` : h.c.text, tokens, 90)); meta = `Clipboard${h.c.file ? '' : ' · tap to copy'}${h.c.at ? ` · ${L.ago(h.c.at)}` : ''}`;
     if (/^https?:\/\/\S+$/.test(h.c.text.trim())) extra = `<button type="button" class="item-more" data-link="${i}" aria-label="Open the link">${L.icon('link')}</button>`;
   }
   return wrapRow(i, thumb, title, meta, '', extra, side);
@@ -425,7 +398,7 @@ function paintEmpty() {
   L.$('sx-empty').innerHTML = `${recent.length ? `<div class="toolbar"><h2 class="section-title tight">Recent</h2></div><div class="drive list">${recent.map((q) => `<div class="item"><button type="button" class="item-main" data-q="${L.esc(q)}"><span class="thumb">${L.icon('search')}</span><span class="item-text"><span class="item-name">${L.esc(q)}</span></span></button><button type="button" class="item-more" data-forget="${L.esc(q)}" aria-label="Forget ${L.esc(q)}">${L.icon('x')}</button></div>`).join('')}</div>` : ''}
     <div class="toolbar"><h2 class="section-title tight">Try</h2></div>
     <div class="sx-tips">${tips.map((t) => `<button type="button" class="chip" data-q="${L.esc(t)}">${L.esc(t)}</button>`).join('')}</div>
-    <p class="sx-help soft">Searches file and folder names in the Vault, your photos, videos and songs, the words inside documents${L.isPerson() ? '' : ', and your calendar, wishlist and clipboard'}. Small typos are fine. Add “photos”, “videos”, “songs”, “pdf” or a date (“march 2024”, “last week”) to narrow it down.${window.matchMedia('(hover: hover)').matches ? ' Press Ctrl+K or / to search from anywhere in The Lair.' : ''}</p>`;
+    <p class="sx-help soft">Searches file and folder names in the Vault, your photos, videos and songs, the words inside documents${L.isPerson() ? '' : ', and your Clipboard'}. Small typos are fine. Add “photos”, “videos”, “songs”, “pdf” or a date (“march 2024”, “last week”) to narrow it down.${window.matchMedia('(hover: hover)').matches ? ' Press Ctrl+K or / to search from anywhere in The Lair.' : ''}</p>`;
   L.$('sx-empty').hidden = false;
 }
 function paintSel() {
@@ -472,9 +445,8 @@ async function openHit(h) {
       return L.playSongs(ids, h.t.id);
     }
     case 'doc': return window.open(L.PC + h.it.url + (h.it.page && /\.pdf$/i.test(h.it.name) ? `#page=${h.it.page}` : ''), '_blank', 'noopener');
-    case 'cal': return L.openDesk('calendar', h.e.date);
-    case 'wish': return L.openView('wishlist');
     case 'clip': {
+      if (h.c.file) { L.openView('clip'); return; }
       try { await navigator.clipboard.writeText(h.c.text); L.showToast('Copied', 'success'); } catch { L.showToast('Could not copy here. Open Clipboard instead.', 'error'); }
       return;
     }

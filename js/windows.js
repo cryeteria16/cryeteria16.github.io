@@ -1,6 +1,6 @@
 // Pages of The Lair in windows, and two pages side by side (22 Dec 2026).
 // Loaded by js/lair.js only when one of them is used.
-//   Windows: Classic look on a computer. The small pages (SMALL in js/lair.js: Search, Chat, Calendar, Settings and so on) open
+//   Windows: Classic look on a computer. The small pages (SMALL in js/lair.js: Search, Chat, Clipboard, Settings and so on) open
 //   in an XP window over the page on screen, which can be moved, resized, overlapped, minimised, maximised and pushed to an
 //   edge to fill half the screen. The big pages (Gallery, Watchables, Vault and so on) fill The Lair itself (27 Dec 2026).
 //   Side by side: iPads and computers, both looks. Two pages with a bar between them to drag.
@@ -10,10 +10,10 @@
 let D = null;
 const PAGES = {
   home: ['Home', 'home'], photos: ['Gallery', 'photos', 1040, 720], videos: ['Watchables', 'film', 1120, 740], vault: ['Vault', 'folder', 900, 640],
-  music: ['Music', 'music', 760, 680], comms: ['Chat', 'chat', 760, 640], books: ['Books', 'book', 860, 700], documents: ['Documents', 'doc', 780, 660],
-  calendar: ['Calendar', 'cal', 760, 700], wishlist: ['Wishlist', 'gift', 620, 620], board: ['Whiteboard', 'edit', 980, 700], hand: ['Handwriting', 'edit', 980, 680], study: ['Study', 'cap', 1000, 740], mood: ['Moodboard', 'mood', 1100, 760], games: ['Games', 'pad', 1000, 760],
+  music: ['Music', 'music', 760, 680], comms: ['Chat', 'chat', 760, 640], books: ['Books', 'book', 860, 700],
+  clip: ['Clipboard', 'clip', 620, 700], study: ['Study', 'cap', 1000, 740], games: ['Games', 'pad', 1000, 760],
   live: ['Go live', 'camera', 960, 720], webcam: ['Webcam', 'camera', 860, 760], filmcam: ['Film camera', 'aperture', 900, 760],
-  drives: ['Drives', 'car', 1000, 700], control: ['Control room', 'pc', 960, 720], pc: ['My Computer', 'drive', 960, 660], radar: ['Visitors', 'radar', 760, 640],
+  control: ['Control room', 'pc', 960, 720], pc: ['My Computer', 'drive', 960, 660], radar: ['Visitors', 'radar', 760, 640],
   search: ['Search', 'search', 720, 660], settings: ['Settings', 'settings', 940, 720, '/admin'], backup: ['Phone backup', 'cloudup', 720, 680, '/backup'],
 };
 const nameOf = (v) => (PAGES[v === 'reader' ? 'books' : v] || PAGES.home)[0];

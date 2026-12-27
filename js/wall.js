@@ -3,7 +3,7 @@
 // loaded again, until it is closed with its X. Arrange: drag a tile, tap its size, take it away, add another; kept per
 // person on this device (lair.wall:<who>). The screen stays on (Wake Lock); 22:00 to 06:00 the panel is dim. Quiet on data:
 // weather every 30 minutes, dates and photos every 10, a new picture once a minute, the PC's figures with Home's own check.
-// The weather, PC, storage, dates, visitors and clipboard tiles are drawn by js/widgets.js, the same as beside Home.
+// The weather, PC, storage, visitors and clipboard tiles are drawn by js/widgets.js, the same as beside Home.
 let L = null; let el = null; let grid = null; let tiles = []; let arranging = false; let lock = null; let tick = 0; let ui = 0;
 let shots = null; let shotAt = 0; let undoW = [];
 const ON = 'lair.wall.on';
@@ -19,13 +19,12 @@ const KINDS = {
   music: { name: 'Music', size: 'w', ok: () => !L.$('tile-resume').hidden },
   watch: { name: 'Carry on watching', size: 'w', ok: () => L.may('movies') },
   keys: { name: 'PC buttons', size: 'w', ok: own },
-  coming: { name: 'Coming up', size: 'w', w: 1, ok: own },
   pc: { name: 'PC', size: 's', w: 1, ok: own },
   storage: { name: 'Storage', size: 'w', w: 1, ok: own },
   clipboard: { name: 'Clipboard', size: 's', w: 1, ok: own },
   visitors: { name: 'Visitors', size: 's', w: 1, ok: own },
 };
-const FIRST = [['clock', 'w'], ['photo', 'l'], ['weather', 'w'], ['keys', 'w'], ['coming', 's'], ['music', 's']]; // fills an iPad held wide exactly
+const FIRST = [['clock', 'w'], ['photo', 'l'], ['weather', 'w'], ['keys', 'w'], ['clipboard', 's'], ['music', 's']]; // fills an iPad held wide exactly
 
 export const wasOn = () => { try { return localStorage.getItem(ON) === '1'; } catch { return false; } };
 export function open(deps) {
