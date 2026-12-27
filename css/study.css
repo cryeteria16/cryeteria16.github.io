@@ -207,7 +207,7 @@
 :root[data-glass] .st-list .st-row { padding: 12px 16px; }
 :root[data-glass] .st-read { border-radius: 18px; padding: 22px 24px; }
 :root[data-glass] .st-read h3, :root[data-glass] .st-sheet-title, :root[data-glass] .st-fgroup h4, :root[data-glass] .st-checkin h3, :root[data-glass] .st-pick h3 { font-family: var(--ui); font-weight: 600; color: var(--ink); letter-spacing: -.01em; }
-:root[data-glass] .st-note { border-radius: 12px; border-color: transparent; background: var(--vv-wash, rgba(124, 77, 255, .16)); color: var(--ink); }
+:root[data-glass] .st-note { border-radius: 12px; border-color: transparent; background: var(--vv-wash, rgba(var(--g1, 124, 77, 255), .16)); color: var(--ink); }
 :root[data-glass] .st-steps { gap: 6px; }
 :root[data-glass] .st-step { border-radius: 999px; padding: 6px 14px 6px 8px; transition: transform .42s var(--spring, ease); }
 :root[data-glass] .st-step:active { transform: scale(.96); transition-duration: .08s; }

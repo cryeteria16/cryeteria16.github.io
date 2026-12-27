@@ -4,7 +4,7 @@
 // Each part hides itself when the PC does not answer it (asleep, or a PC that has not updated yet).
 // Asking: once when the Control room opens; Incoming and Jobs again every 3 s only while something of theirs is running;
 // the Wi-Fi list only when opened or on "Look again" (the PC pings the network for it).
-import { size } from './transfers.js?v=5';
+import { size } from './transfers.js?v=6';
 
 let C; let on = false; let timer = null;
 let inc = null; let jobs = null; let net = null; let speed = null; let gg = null; let ggHtml = ''; let scr = null;

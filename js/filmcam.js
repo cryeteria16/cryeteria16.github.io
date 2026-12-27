@@ -240,7 +240,7 @@ function close() {
 // ---------- the page: the rolls as contact sheets ----------
 export function init(deps) {
   D = deps; root = document.getElementById('filmcam-body');
-  if (!document.querySelector('link[data-filmcam-css]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('../css/filmcam.css?v=2', import.meta.url).href; l.setAttribute('data-filmcam-css', ''); document.head.append(l); }
+  if (!document.querySelector('link[data-filmcam-css]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('../css/filmcam.css?v=3', import.meta.url).href; l.setAttribute('data-filmcam-css', ''); document.head.append(l); }
   root.addEventListener('click', onPage);
   root.addEventListener('change', (e) => { if (e.target.matches('input[type=file]')) { const f = [...e.target.files]; e.target.value = ''; developAll(f); } else if (e.target.matches('[data-date]')) { set.date = e.target.checked; keep(); } });
   addEventListener('online', () => send());

@@ -206,7 +206,7 @@ function listFor() {
 }
 
 // ---------- the record shelf (js/music-shelf.js, 22 Dec 2026), Horizon only, loaded the first time Albums is opened ----------
-const SHELF_JS = './music-shelf.js?v=2'; let shelf = null; let shelfReady = null;
+const SHELF_JS = './music-shelf.js?v=3'; let shelf = null; let shelfReady = null;
 const albumIds = (key) => S.tracks.filter((t) => albumKey(t) === key).sort((a, b) => (a.disc || 0) - (b.disc || 0) || (a.no || 0) - (b.no || 0) || byText(a.title, b.title)).map((t) => t.id);
 const albumOn = () => { const t = current(); return t ? albumKey(t) : ''; };
 async function showShelf(albums) {
@@ -1661,6 +1661,12 @@ export async function playFound(ids, startId) {
   else if (loading) await loading;
   if (!S.byId.has(startId)) return L.showToast(S.pcOn === false ? asleepWords() : 'That song is not in the library any more.', 'error');
   playList(ids, startId);
+}
+// The iPhone's widget of covers names an album by one of its songs
+export async function openAlbum(id) {
+  if (!S.byId.has(id) && !loading) await load(); else if (loading) await loading;
+  const t = S.byId.get(id); if (!t) return L.showToast(S.pcOn === false ? asleepWords() : 'That album is not in the library any more.', 'error');
+  S.detail = { type: 'album', key: albumKey(t), title: t.album, artist: t.aa || t.artist || '' }; S.limit = PAGE; noteJump(S.detail); render(); window.scrollTo(0, 0);
 }
 // Home's Resume music: carry on with the last song, where it stopped, with what was lined up after it
 export async function resume(fresh = false) { // fresh: what another window was playing last, not this one's own song

@@ -12,9 +12,9 @@
 <script src="/js/icon.js?v=2"></script>
 <meta name="robots" content="noindex, nofollow">
 <title>Settings · The Lair</title>
-<script src="/js/light.js?v=42"></script>
+<script src="/js/light.js?v=43"></script>
 <script src="/js/xp.js?v=2"></script>
-<link rel="stylesheet" href="/css/admin.css?v=21">
+<link rel="stylesheet" href="/css/admin.css?v=22">
 </head>
 <body>
 <div class="wallpaper" aria-hidden="true"></div>
@@ -75,10 +75,12 @@
   <section class="group">
     <label class="row"><span>Glass look <small>frosted glass over a moving grid, with Horizon</small></span><input type="checkbox" class="switch" id="lair-glass"></label>
     <div class="row field" id="place-row" hidden><span>The place behind the page <small>with Horizon; it moves gently and rests by itself on a phone</small></span><div id="place-pick"></div></div>
+    <div class="row field" id="tint-row" hidden><span>Accent colour <small>the one colour in Horizon: what is chosen, links, sliders. The last circle takes any colour you like</small></span><div id="tint-pick"></div></div>
     <div class="row field" id="xp-row" hidden><span>Window colours <small>the three of Windows XP; the homepage follows. At night everything stays black</small></span><div id="xp-pick"></div></div>
     <label class="row" id="tilt-row" hidden><span>Move with the phone <small>the cover in Now Playing and the record shelf lean and catch the light as you tilt it. An iPhone asks once each time The Lair is opened afresh; that question is Apple's</small></span><input type="checkbox" class="switch" id="lair-tilt"></label>
     <label class="row" id="glide-row" hidden><span>Glide scrolling <small>with Horizon on a computer, the mouse wheel eases the page to a stop instead of moving it in steps</small></span><input type="checkbox" class="switch" id="lair-glide"></label>
     <div class="row" id="install-row" hidden><span>The Lair as an app <small>its own window and an icon on the taskbar, without the browser's bars</small></span><button type="button" class="btn" id="install-btn">Install</button></div>
+    <label class="row" id="cols-row" hidden><span>Columns on this iPad <small>held wide, the places stand in a column at the side, and the Vault shows the file you tap beside the list</small></span><input type="checkbox" class="switch" id="lair-cols"></label>
     <label class="row"><span>Pages in windows <small>on a computer in the Classic look, each page opens in its own window</small></span><input type="checkbox" class="switch" id="lair-winmode"></label>
   </section>
 
@@ -87,6 +89,7 @@
   <section class="group">
     <label class="row"><span>Smart downloads <small>when a downloaded episode ends, it is removed and the next one downloads</small></span><input type="checkbox" class="switch" id="dl-smart"></label>
     <label class="row"><span>Faster downloads <small>fetches three pieces of a video at once</small></span><input type="checkbox" class="switch" id="dl-fast"></label>
+    <label class="row"><span>Trailers <small>rest the mouse on a film, or press and hold it on a phone, and its trailer plays from YouTube, without sound until you ask</small></span><input type="checkbox" class="switch" id="tr-on"></label>
     <label class="row"><span>Background play <small>a video keeps sounding with the phone locked or another app open</small></span><input type="checkbox" class="switch" id="video-bg"></label>
     <div class="row"><span>Watch together <small>in Watchables: ••• on a film or episode, then Watch together. You get a link to send; it works for a day, for that one video.</small></span></div>
   </section>
@@ -228,6 +231,6 @@
 </main>
 <div class="a-toasts" id="a-toasts" aria-live="polite"></div>
 
-<script type="module" src="/js/admin.js?v=45"></script>
+<script type="module" src="/js/admin.js?v=46"></script>
 </body>
 </html>

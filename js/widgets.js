@@ -80,6 +80,10 @@ function shell(id, i) {
   return el;
 }
 const bodyOf = (id) => document.querySelector(`.widget[data-w="${id}"] .w-body`);
+// a tile of the wall panel (js/wall.js) borrows a widget: drawn now and whenever it is drawn beside Home, until handed back
+const lent = new Map();
+export function lend(id, body) { lent.set(id, body); paint(id); refresh(); return () => { if (lent.get(id) === body) lent.delete(id); }; }
+export function freshen() { refresh(); }
 
 // ---------- edit mode, iPad style ----------
 // Edit widgets and Edit Home (js/home-edit.js) start and end together (event 'lair-edit')
@@ -126,6 +130,7 @@ function startDrag(e, el) {
 const STALE = { weather: 30 * 60e3, photos: 10 * 60e3, visitors: 10 * 60e3, clipboard: 2 * 60e3, coming: 10 * 60e3 };
 function refresh(force = false) {
   const want = new Set(mode === 'none' ? [] : shownIds());
+  for (const id of lent.keys()) want.add(id);
   want.add('weather'); // the little "24°" beside Dubai uses it too
   for (const id of want) {
     if (!STALE[id] || (!force && Date.now() - (fresh[id] || 0) < STALE[id])) continue;
@@ -135,8 +140,7 @@ function refresh(force = false) {
 }
 function paint(id) {
   if (id === 'weather') paintChip();
-  const body = bodyOf(id); if (!body) return;
-  try { PAINT[id](body); } catch { body.innerHTML = '<p class="w-soft">Could not show this.</p>'; }
+  for (const body of [bodyOf(id), lent.get(id)]) if (body) { try { PAINT[id](body); } catch { body.innerHTML = '<p class="w-soft">Could not show this.</p>'; } }
 }
 
 // ---------- weather (Open-Meteo, Dubai) ----------

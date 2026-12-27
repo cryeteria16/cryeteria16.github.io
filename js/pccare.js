@@ -21,7 +21,7 @@ const gb = (b) => (b >= 1e12 ? `${(b / 1e12).toFixed(b >= 1e13 ? 0 : 1)} TB` : `
 export function init(deps) {
   C = deps;
   if (built) return; built = true;
-  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = new URL('../css/pccare.css?v=1', import.meta.url).href; document.head.append(css);
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = new URL('../css/pccare.css?v=2', import.meta.url).href; document.head.append(css);
   const box = document.createElement('div'); box.id = 'pcc';
   box.innerHTML = `<div id="pcc-disks-wrap" hidden>
       <div class="pm-head"><h2 class="section-title">Disks</h2><span class="pm-head-btns"><button class="pill-btn" id="pcc-disk-more" hidden>Wear and temperature</button></span></div>

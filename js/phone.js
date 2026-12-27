@@ -111,6 +111,9 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
       </ol>
       <p>You can still run it by hand from Shortcuts. The iPhone gives a run a limited time, so after a busy day it can take a couple of runs to finish; each run picks up where the last stopped. Live Photos arrive as still photos. Videos of any size go at home. Away from home, ones over about 95 MB can't go through the internet: they wait and go by themselves the next time it runs at home (listed above meanwhile).</p>`;
 
+    // Plug the iPhone into the PC and its new photos copy themselves (27 Dec 2026; the PC side is lair-server iphone.js)
+    const cable = `<p>Plug this iPhone into your PC with the cable and unlock it. New photos and videos copy to the Gallery by themselves, each one is checked, and you get a notification when they are safe. Nothing on the iPhone is changed or deleted. What is already on the PC is not copied again.</p><div id="pc-status"></div>`;
+
     const widget = `${need}<p>A widget for your iPhone's Home Screen: km driven this month, what's next in your Calendar, and whether the PC is on. The medium and large sizes also have <b>buttons that work right there</b>: Quiet (notifications off and on), Sort Incoming into the Gallery, and on the large one your cars and Restart The Lair (it asks for a second tap). A tap anywhere else opens The Lair. iOS decides when it refreshes by itself (about every half hour).</p>
       <ol>
         <li>Install <a href="https://apps.apple.com/app/scriptable/id1405459188" target="_blank" rel="noopener">Scriptable</a> (free) from the App Store.</li>
@@ -118,6 +121,8 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
         <li>On the Home Screen: press and hold › <b>Edit</b> › <b>Add Widget</b> › <b>Scriptable</b> › a size › add it. Press and hold it › <b>Edit Widget</b> › Script: <b>The Lair</b>.</li>
       </ol>
       ${tok ? '<button class="btn" type="button" id="ph-script">Copy the script</button>' : ''}
+      <p><b>A widget of album covers.</b> Add another Scriptable widget (the wide or the large one), choose Script: <b>The Lair</b>, and type this in its <b>Parameter</b>. It shows the albums you played last; tap a cover to open that album. The small size shows one cover.</p>
+      <section class="group">${copyRow('Album covers', 'covers')}</section>
       <p>Have the widget already? Open <b>The Lair</b> in Scriptable, select everything, and paste the new script over it. The buttons need the newest Scriptable, so update it in the App Store if they don't show.</p>
       <p>The script holds your key. A new key means pasting the script again.</p>`;
 
@@ -148,6 +153,7 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
       ${sec('grab', 'Save a video or song from a link', grab)}
       ${sec('throw', 'Throw to the PC', toss)}
       ${sec('backup', 'Back up photos by itself', backup)}
+      ${sec('cable', 'Plug in, and it’s saved', cable)}
       ${sec('widget', 'Home Screen widget', widget)}
       ${sec('lock', 'Lock Screen widgets', lockHtml)}
       ${sec('buttons', 'Action Button, Control Centre and Back Tap', buttons)}
@@ -173,12 +179,22 @@ export async function mount(el, D, { cars = [], section = '' } = {}) {
     if (lost.length) rows.push(`<div class="row"><span class="meta"><span>Not sent: ${files(lost.length)}</span><small>Too big for the internet, or the run was cut short. Send ${lost.length === 1 ? 'it' : 'them'} with <a href="/backup">Phone backup</a>: ${names(lost)}.</small></span><button class="edit" type="button" id="ab-clear">Clear</button></div>`);
     box.innerHTML = `<section class="group">${rows.join('')}</section>`;
   }
+  async function cableStatus() {
+    const box = el.querySelector('#pc-status'); if (!box || !D.pc) return; box.innerHTML = '<p class="note">Asking your PC…</p>';
+    let a; try { a = await D.pc('/api/iphone'); } catch (e) { box.innerHTML = `<p class="note">${esc(e.offline ? 'Your PC is off.' : e.message)}</p>`; return; }
+    const l = a.last; const many = l ? [l.photos && `${l.photos} photo${l.photos === 1 ? '' : 's'}`, l.videos && `${l.videos} video${l.videos === 1 ? '' : 's'}`].filter(Boolean).join(' and ') : '';
+    const line = a.state === 'copying' ? `Copying: ${a.done} of ${a.total}` : a.state === 'locked' ? 'Waiting for you to unlock the iPhone' : a.state === 'looking' ? 'Looking at what is new' : !l ? 'Not used yet' : l.locked ? 'Last time the iPhone stayed locked' : many ? `${many} copied and checked` : l.ok ? 'Nothing was new' : 'It did not finish';
+    const rest = l ? (l.left || 0) + (l.bad || 0) : 0;
+    box.innerHTML = `<section class="group"><div class="row"><span class="meta"><span>${esc(line)}</span><small>${l ? `${esc(D.ago(l.at))}${rest ? `. ${rest} still to go: plug it in again` : ''}` : 'It starts the next time you plug the iPhone in'}</small></span></div><label class="row"><span>Copy when plugged in</span><input type="checkbox" class="switch" id="pc-cable"${a.on ? ' checked' : ''}></label></section>`;
+    box.querySelector('#pc-cable').addEventListener('change', async (e) => { const c = e.target; try { await D.pc('/api/iphone', { method: 'POST', body: JSON.stringify({ on: c.checked }) }); } catch (err) { c.checked = !c.checked; (window.lairToast || alert)(err.message); } });
+  }
   // Your own logos for the apps (js/logos.js, 26 Dec 2026): drawn here, turned into icons by the PC; no key needed
   const drawLogos = () => { const box = el.querySelector('#ph-logos'); if (!box || box.dataset.on) return; box.dataset.on = '1'; import('./logos.js?v=1').then((m) => m.mount(box, { pc: D.pc, esc, vault: VAULT })).catch(() => { delete box.dataset.on; box.innerHTML = '<p class="note">Could not load. Close this part and open it again.</p>'; }); };
   paint();
   if (openSec === 'logos') drawLogos();
   if (openSec === 'backup') autoStatus();
-  el.addEventListener('toggle', (e) => { const d = e.target.closest?.('.ph-sec'); if (d?.open) { openSec = d.dataset.sec; if (d.dataset.sec === 'backup') autoStatus(); if (d.dataset.sec === 'logos') drawLogos(); } }, true);
+  if (openSec === 'cable') cableStatus();
+  el.addEventListener('toggle', (e) => { const d = e.target.closest?.('.ph-sec'); if (d?.open) { openSec = d.dataset.sec; if (d.dataset.sec === 'backup') autoStatus(); if (d.dataset.sec === 'cable') cableStatus(); if (d.dataset.sec === 'logos') drawLogos(); } }, true);
   const copy = async (text, btn, done = 'Copied') => {
     try { await navigator.clipboard.writeText(text); const was = btn.textContent; btn.textContent = done; setTimeout(() => { btn.textContent = was; }, 1500); }
     catch { (window.lairToast || alert)('This browser did not allow copying.'); }
@@ -219,6 +235,31 @@ const fm = FileManager.local();
 // from a Shortcut (Action Button, Control Centre, Back Tap): one word says what to do. From a widget: which one to show
 const ASKED = String((typeof args !== "undefined" && args.shortcutParameter) || "").trim();
 const SHOW = String((typeof args !== "undefined" && args.widgetParameter) || "").trim().toLowerCase();
+// the widget of covers (Parameter: covers): the albums played last, tap one to open it. Kept on the phone, so it also shows with the PC off
+async function covers() {
+  const fam = config.widgetFamily || "large", n = fam === "small" ? 1 : fam === "medium" ? 8 : 16, file = fm.joinPath(fm.documentsDirectory(), "lair-covers.json");
+  let c = null; try { c = JSON.parse(fm.readString(file)); } catch (e) {}
+  if (!c || !c.items || c.items.length < n || Date.now() - c.at > 3 * 3600000) {
+    try {
+      const r = new Request("${VAULT}/api/phone/covers?n=16"); r.headers = { Authorization: "Bearer " + KEY }; r.timeoutInterval = 20;
+      const got = await r.loadJSON(); if (r.response.statusCode === 200 && got.items.length) { c = { at: Date.now(), items: got.items }; fm.writeString(file, JSON.stringify(c)); }
+    } catch (e) {}
+  }
+  const w = new ListWidget(); w.refreshAfterDate = new Date(Date.now() + 3 * 3600000); w.url = "https://ibadhasan.com/lair#music";
+  const items = ((c && c.items) || []).slice(0, n);
+  if (!items.length) { w.addText("No covers yet. Your PC has to be on once.").font = Font.systemFont(13); return w; }
+  const pic = (x) => Image.fromData(Data.fromBase64String(x.img)), link = (x) => "https://ibadhasan.com/lair#album-" + x.id;
+  if (fam === "small") { w.setPadding(0, 0, 0, 0); w.backgroundImage = pic(items[0]); w.url = link(items[0]); return w; }
+  w.backgroundColor = new Color("#0a0a0c"); w.setPadding(8, 8, 8, 8);
+  const wide = Device.screenSize().width, size = Math.floor(((wide >= 428 ? 364 : wide >= 390 ? 338 : 321) - 16 - 18) / 4);
+  for (let i = 0; i < items.length; i += 4) {
+    if (i) w.addSpacer(6);
+    const row = w.addStack(); row.spacing = 6;
+    for (const x of items.slice(i, i + 4)) { const s = row.addStack(); s.url = link(x); const im = s.addImage(pic(x)); im.imageSize = new Size(size, fam === "medium" ? Math.min(size, 66) : size); im.cornerRadius = 8; im.applyFillingContentMode(); }
+  }
+  return w;
+}
+if (SHOW === "covers" && !ASKED) { const w = await covers(); if (config.runsInWidget) Script.setWidget(w); else await w.presentLarge(); } else {
 const CACHE = fm.joinPath(fm.documentsDirectory(), "lair-widget.json");
 const ASK = fm.joinPath(fm.documentsDirectory(), "lair-widget-ask.json");
 let d = null, stale = false, say = "", sure = false;
@@ -358,6 +399,7 @@ if (config.runsInWidget) Script.setWidget(w);
 else if (fam === "small") await w.presentSmall();
 else if (fam === "large") await w.presentLarge();
 else await w.presentMedium();
+}
 }
 Script.complete();
 `;

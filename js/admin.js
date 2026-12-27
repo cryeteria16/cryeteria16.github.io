@@ -88,11 +88,12 @@ async function merge(key, patch, button) {
 }
 
 // Watchables on this device (14 Dec 2026): both on unless switched off here; js/lair.js reads them when it downloads
-for (const [id, key] of [['dl-smart', 'lair.dl.smart'], ['dl-fast', 'lair.dl.fast'], ['video-bg', 'lair.video.bg'], ['lair-winmode', 'lair.winmode'], ['lair-glide', 'lair.glide']]) {
+for (const [id, key] of [['dl-smart', 'lair.dl.smart'], ['dl-fast', 'lair.dl.fast'], ['video-bg', 'lair.video.bg'], ['tr-on', 'lair.trailers'], ['lair-winmode', 'lair.winmode'], ['lair-cols', 'lair.columns'], ['lair-glide', 'lair.glide']]) {
   const box = $(id);
   try { box.checked = localStorage.getItem(key) !== '0'; } catch { box.checked = true; }
   box.addEventListener('change', () => { try { if (box.checked) localStorage.removeItem(key); else localStorage.setItem(key, '0'); } catch {} });
 }
+import('./side.js?v=1').then((m) => { $('cols-row').hidden = !m.tablet(); }).catch(() => {});
 // Glide scrolling is a computer's switch (js/glass.js); The Lair as an app shows once the browser says it can be installed.
 if (matchMedia('(hover: hover) and (pointer: fine)').matches) $('glide-row').hidden = false;
 {
@@ -121,6 +122,8 @@ import('./tilt.js?v=1').then((t) => {
 
 // The Windows XP colour (js/xp.js, 22 Dec 2026): Classic only
 if (window.xpLook?.classic) { $('xp-pick').innerHTML = window.xpLook.html(); $('xp-row').hidden = false; }
+// Horizon's accent colour (js/light.js, 27 Dec 2026)
+if (window.tintLook?.on) { $('tint-pick').innerHTML = window.tintLook.html(); $('tint-row').hidden = false; window.tintLook.ready(); }
 // The place behind Horizon (js/places.js, 22 Dec 2026): only with the glass look, the only one that has a room
 if (document.documentElement.hasAttribute('data-glass')) import('./places.js?v=1').then((m) => { m.picker($('place-pick')); $('place-row').hidden = false; }).catch(() => {});
 
@@ -639,6 +642,7 @@ async function loadKeys() {
   const LABS = [
     { id: 'walk', name: 'The hall', about: 'Your homepage photos as a gallery to walk through. In Horizon, Photos opens it for everyone already. This switch is for Classic. Only you: a link in My Pictures on devices signed in to The Lair. Everyone: visitors get that link too.', open: '/walk' },
     { id: 'freefilms', name: 'Free films', about: 'Old films from the Internet Archive in Watchables › Explore, saved to your PC with one tap. Everyone: people who have Watchables can browse and save them as well.' },
+    { id: 'hdr', name: 'Bright photos', about: 'Suns and lights in a photo glow as they do in the iPhone’s own Photos. It needs iOS 26 or newer (or a bright HDR screen), and each photo you stop at is loaded in full, about 2 to 4 MB.' },
   ];
   const STATES = [['off', 'Off'], ['me', 'Only you'], ['all', 'Everyone']];
   const box = $('labs-list'); let items = null; let busy = false;
@@ -705,7 +709,7 @@ async function loadKeys() {
   const draw = async () => {
     if (drawn) return; drawn = true;
     try {
-      const [mod, carsDoc] = await Promise.all([import('./phone.js?v=12'), getValue('cars').catch(() => ({}))]);
+      const [mod, carsDoc] = await Promise.all([import('./phone.js?v=13'), getValue('cars').catch(() => ({}))]);
       await mod.mount($('iphone-box'), { edge, pc, esc, ago }, { cars: Array.isArray(carsDoc.cars) ? carsDoc.cars : [], section: new URLSearchParams(location.search).get('open') || '' });
     } catch (e) { drawn = false; $('iphone-box').innerHTML = '<p class="note">Could not load. Check your connection and open this again.</p>'; }
   };

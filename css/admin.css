@@ -209,14 +209,14 @@ input::placeholder, textarea::placeholder { color: var(--soft); opacity: .8; }
   :root[data-glass] body.gl-scrolled .set-nav { background: rgba(255, 255, 255, .04); }
   :root[data-glass] .set-nav button { border: 0; border-radius: 12px; background: none; min-height: 40px; padding: 0 14px; text-decoration: none; position: relative; }
   :root[data-glass] .set-nav button:hover { background: rgba(255, 255, 255, .06); text-decoration: none; }
-  :root[data-glass] .set-nav button.on { background: var(--vv-wash, rgba(124, 77, 255, .16)); color: var(--ink); }
-  :root[data-glass] .set-nav button.on::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--vv-soft, #a98bff); }
+  :root[data-glass] .set-nav button.on { background: var(--vv-wash, rgba(var(--g1, 124, 77, 255), .16)); color: var(--ink); }
+  :root[data-glass] .set-nav button.on::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--vv-soft, var(--t2, #a98bff)); }
   :root[data-glass][data-light="day"] .set-nav { background: rgba(255, 255, 255, .55); }
   :root[data-glass][data-light="day"] .set-nav button { background: none; }
-  :root[data-glass][data-light="day"] .set-nav button.on { background: rgba(91, 52, 194, .12); color: #111; }
+  :root[data-glass][data-light="day"] .set-nav button.on { background: rgba(var(--g3, 91, 52, 194), .12); color: #111; }
 }
 :root[data-glass] .a-toast { border: 1px solid rgba(255, 255, 255, .14); border-radius: 999px; padding: 10px 18px; background: rgba(22, 22, 26, .96); color: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
-:root[data-glass] .a-toast.ok::before { content: "✓  "; color: #a98bff; }
+:root[data-glass] .a-toast.ok::before { content: "✓  "; color: var(--t2, #a98bff); }
 :root[data-glass] .a-toast.bad { border-color: rgba(255, 138, 128, .6); }
 :root[data-glass] .a-ask { background: rgba(0, 0, 0, .55); }
 :root[data-glass] .a-ask-card { border: 1px solid rgba(255, 255, 255, .1); border-radius: 20px; background: linear-gradient(to bottom, #17131f, #101012 140px); color: #fff; box-shadow: 0 30px 80px rgba(0, 0, 0, .7); animation: a-pop .3s var(--spring, ease) both; }
@@ -256,3 +256,14 @@ input::placeholder, textarea::placeholder { color: var(--soft); opacity: .8; }
 @media (hover: hover) { .set-sub button:hover { color: var(--ink); } }
 @media (max-width: 480px) { html:root[data-velvet][data-glass] .set-nav { gap: 17px; } } /* the five on one line on a phone */
 @media (max-width: 480px) { :root:not([data-glass]) .set-nav button { padding: 0 8px; } }
+
+/* Horizon's accent colour (27 Dec 2026): a row of dots, the last one any colour */
+.tint { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0; }
+.tint > * { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tint > * > i { display: block; width: 28px; height: 28px; border-radius: 50%; background: var(--dot, #6a3fd6); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); transition: transform .18s var(--spring, ease); }
+.tint > [aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ink); }
+.tint > [aria-pressed="true"] > i { transform: scale(1.06); }
+.tint-own > i { background: var(--dot, conic-gradient(#e4574f, #e0a531, #58b368, #3aa6b9, #4f74e0, #a35bd6, #e4574f)); }
+.tint-own > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+.tint > :focus-visible, .tint-own:focus-within { outline: 2px solid var(--ring); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .tint > * > i { transition: none; } }

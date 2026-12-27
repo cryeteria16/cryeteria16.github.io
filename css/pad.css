@@ -26,5 +26,5 @@ body[data-view="pad"] :is(.tabbar, .topbar, .player-bar) { display: none !import
 :root[data-glass] #view-pad .pad-area { border: 1px solid var(--hair, rgba(128, 128, 140, .25)); background: var(--flat, rgba(128, 128, 140, .1)); border-radius: 28px; box-shadow: none; }
 :root[data-glass] #view-pad :is(.pad-b, #pad-kb, #pad-keys button) { border: 1px solid var(--hair, rgba(128, 128, 140, .25)); background: var(--flat, transparent); border-radius: 18px; box-shadow: none; }
 :root[data-glass] #view-pad :is(.pad-b.on, #pad-kb:active) { background: var(--q-wash2, rgba(128, 128, 140, .3)); filter: none; }
-:root[data-glass] #view-pad #pad-keys button { border-radius: 12px; } :root[data-glass] #view-pad #pad-keys button.on { background: var(--vv, #6a3fd6); color: #fff; }
+:root[data-glass] #view-pad #pad-keys button { border-radius: 12px; } :root[data-glass] #view-pad #pad-keys button.on { background: var(--vv, var(--t1, #6a3fd6)); color: #fff; }
 :root[data-glass] #view-pad #pad-text { border: 1px solid var(--hair, rgba(128, 128, 140, .25)); background: var(--flat, transparent); border-radius: 14px; }

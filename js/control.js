@@ -3,11 +3,11 @@
 // from anywhere: Restart Lair, Restart tunnel, Close a heavy app. No remote restart, sleep or shut down of the PC itself
 // (13 Dec 2026): it cannot be switched back on from outside.
 // It asks the PC again every 15 seconds, only while this page is open and on screen.
-import * as more from './pcmore.js?v=5';
-import * as care from './pccare.js?v=1';
+import * as more from './pcmore.js?v=6';
+import * as care from './pccare.js?v=2';
 import * as power from './pcpower.js?v=1';
 import * as screen from './pcscreen.js?v=1';
-import { render as txRender, wire as txWire, busy as txBusy } from './transfers.js?v=5';
+import { render as txRender, wire as txWire, busy as txBusy } from './transfers.js?v=6';
 
 let C; // what lair.js hands over
 let timer = null; let data = null; let bound = false;

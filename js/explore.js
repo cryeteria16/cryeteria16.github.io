@@ -43,7 +43,7 @@ function paint(arrive) {
   else if (st.tab === 'free') body = freeHtml();
   else if (home?.off) body = '<p class="empty">Explore needs the film list switched on at the PC.</p>';
   else if (!home) body = '<p class="empty">Loading…</p>';
-  else if (st.q) body = st.list.length ? `<div class="ex-grid" role="list">${st.list.map(card).join('')}</div>` : `<p class="empty">${st.busy ? 'Looking…' : `Nothing called “${esc(st.q)}”.`}</p>`;
+  else if (st.q) body = foundHtml();
   else if (st.kind) {
     body = `<div class="ex-crumb"><button class="btn" data-back>‹ All genres</button><h2 class="section-title tight">${esc(st.gname)} · ${st.kind === 'tv' ? 'Shows' : 'Films'}</h2></div>
       <div class="ex-grid" role="list">${st.list.map(card).join('')}</div>${st.busy ? '<p class="empty">Loading…</p>' : st.page < st.pages ? '<p class="ex-more"><button class="btn" data-more>Show more</button></p>' : ''}`;
@@ -54,6 +54,24 @@ function paint(arrive) {
   root.innerHTML = head() + `<p class="ex-note">${st.tab === 'list' ? (ctx.owner ? 'What people would like to watch. Tick one when it is in the Lair.' : 'What you and the others asked for. Ibad adds them when he can.') : st.tab === 'free' ? 'Old films and shorts the Internet Archive keeps free for everyone. Tap + and your PC saves it into Watchables.' : 'Tap + on anything you would like to watch here. It goes on the watchlist for Ibad to get.'}</p>` + body;
   if (keepQ) { const q = root.querySelector('.ex-q'); q?.focus(); q?.setSelectionRange(q.value.length, q.value.length); }
 }
+
+// One search (27 Dec 2026): what is in the library already, what the PC can add for free, and what can be asked for,
+// one under the other. The library answers at once from this device; the other two come when they come.
+const lib = { list: [] }; const found = { free: [], freeBusy: false };
+const libCard = (x, i) => `<div class="ex-c ex-lib" role="listitem" data-lib="${i}"><button class="ex-main" data-lopen="${i}" title="${esc(x.title)}"><span class="ex-art">${x.pic ? `<img src="${esc(x.pic)}" alt="" loading="lazy" decoding="async">` : ''}</span><span class="ex-t">${esc(x.title)}</span><span class="ex-m">${esc(x.sub)}</span></button></div>`;
+function foundHtml() {
+  lib.list = ctx.lib?.(st.q) || []; const ask = st.list.filter((x) => !ctx.have(x.title, x.kind)); const busy = st.busy || found.freeBusy;
+  const part = (t, note, items, cls = '') => (items ? `<section class="ex-found"><h2 class="section-title tight">${t} <small>${note}</small></h2><div class="ex-grid${cls}" role="list">${items}</div></section>` : '');
+  const html = part('In your library', 'tap to watch', lib.list.map(libCard).join('')) + part('Free to add', 'the PC saves it into Watchables', found.free.map(frCard).join(''), ' ex-free')
+    + part('Ask for it', ctx.owner ? '+ puts it on your watchlist' : '+ puts it on the watchlist for Ibad', ask.map(card).join(''));
+  return (html ? `<div class="ex-jobs">${stripHtml()}</div>${html}` : '') + (busy ? '<p class="empty">Looking…</p>' : html ? '' : `<p class="empty">Nothing called “${esc(st.q)}”.</p>`);
+}
+async function findFree(n) {
+  found.free = []; found.freeBusy = !!ctx.free; if (!ctx.free) return;
+  let l = []; try { l = (await ctx.api(`/api/classics?q=${encodeURIComponent(st.q)}`)).items || []; } catch { /* the archive is slow or the PC older: the other parts still show */ }
+  if (n !== ask) return; found.free = l.filter((x) => !x.have).slice(0, 12); found.freeBusy = false; paint();
+}
+export function search(q) { st.tab = 'explore'; st.q = q; load(); }
 
 function listHtml() {
   const line = (it) => {
@@ -132,7 +150,7 @@ function sheet(key) {
 
 let qTimer = 0; let ask = 0;
 async function load() {
-  const n = ++ask; st.busy = true; paint();
+  const n = ++ask; st.busy = true; if (st.q) { st.list = []; findFree(n); } paint();
   try {
     if (st.q) { const d = await ctx.api(`/api/explore?q=${encodeURIComponent(st.q)}`); if (n !== ask) return; st.list = d.items || []; }
     else if (st.kind) { const d = await ctx.api(`/api/explore?kind=${st.kind}&genre=${st.genre}&page=${st.page}`); if (n !== ask) return; st.list = st.page > 1 ? st.list.concat(d.items.filter((x) => !st.list.some((y) => y.key === x.key))) : d.items; st.pages = d.pages || 1; }
@@ -140,11 +158,21 @@ async function load() {
     if (n === ask) { st.busy = false; paint(st.page === 1 && !st.q); }
 }
 
+// what a tile's trailer card says (js/trailer.js); the card also opens for a title without a trailer, with what it is about
+function about(c) {
+  if (c.dataset.lib) { const x = lib.list[c.dataset.lib]; return x?.what ? { what: x.what, title: x.title, facts: x.sub, about: x.about, pic: x.pic, run: x.run, buttons: [{ label: x.show ? 'Episodes' : 'Play', run: x.run }], none: () => {} } : null; }
+  const x = byKey.get(c.dataset.key); if (!x) return null;
+  const on = wanted(x.key); const here = ctx.have(x.title, x.kind); const isMine = on && mine(on);
+  return { what: { key: x.key }, title: x.title, facts: [x.kind === 'tv' ? 'Show' : 'Film', x.year, x.rating ? `★ ${x.rating}` : ''].filter(Boolean).join('  ·  '), about: x.about, pic: x.back || x.poster, run: () => sheet(x.key), none: () => sheet(x.key),
+    buttons: [here ? { label: 'In the Lair: show it', run: () => ctx.find(x.title) } : { label: isMine ? 'Take off the watchlist' : '+ Watchlist', run: () => toggle(x.key) }, { label: 'More', run: () => sheet(x.key) }] };
+}
 function wire() {
+  ctx.trailer?.attach(root, '.ex-c[data-key], .ex-c[data-lib]', about, { always: true, hover: () => root.classList.contains('ex'), hold: true });
   root.addEventListener('click', (e) => {
     const t = (sel) => e.target.closest(sel);
     let b;
     if ((b = t('[data-tab]'))) { if (st.tab === b.dataset.tab) return; st.tab = b.dataset.tab; ctx.swap(() => paint(true)); if (st.tab === 'list') fresh(true); if (st.tab === 'free') freeOpen(); return; }
+    if ((b = t('[data-lopen]'))) return lib.list[b.dataset.lopen]?.run();
     if ((b = t('[data-fsave]'))) return freeSave(b.dataset.fsave);
     if ((b = t('[data-fopen]'))) return freeSheet(b.dataset.fopen);
     if ((b = t('[data-fstop]'))) return freeStop(b.dataset.fstop);
@@ -214,7 +242,7 @@ function freeHtml() {
 }
 // one film's tiles and the strip brought in line, without redrawing the rows
 function frSync() {
-  if (!root || st.tab !== 'free') return;
+  if (!root || (st.tab !== 'free' && !(st.tab === 'explore' && st.q))) return;
   const box = root.querySelector('.ex-jobs'); if (box) box.innerHTML = stripHtml();
   for (const el of root.querySelectorAll('.ex-c[data-fid]')) {
     const x = frKey.get(el.dataset.fid); if (!x) continue; const tag = frTag(x);
@@ -237,7 +265,7 @@ function frTake(jobs) {
   if (landed) ctx.reload?.();
   frSync();
   clearTimeout(fr.timer);
-  if (fr.jobs.some(live) && root?.isConnected && st.tab === 'free') fr.timer = setTimeout(frJobs, 3000);
+  if (fr.jobs.some(live) && root?.isConnected && (st.tab === 'free' || st.q)) fr.timer = setTimeout(frJobs, 3000);
 }
 async function frJobs() { try { frTake((await ctx.api('/api/classics/jobs')).jobs); } catch { /* the PC is asleep: the strip stays as it was */ } }
 async function freeOpen() {

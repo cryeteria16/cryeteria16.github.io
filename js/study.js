@@ -265,7 +265,7 @@ export function init(deps) {
   const k = D.store.get(KEY); if (k && typeof k === 'object') for (const b of ['t', 'a', 'x', 'm', 'l']) if (k[b] && typeof k[b] === 'object') P[b] = k[b];
   try { const at = JSON.parse(sessionStorage.getItem(AT) || 'null'); if (at && at.p) route = at; } catch { /* start at Today */ }
   backRun();
-  if (!document.querySelector('link[data-study]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/study.css?v=2'; l.dataset.study = '1'; document.head.append(l); }
+  if (!document.querySelector('link[data-study]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/study.css?v=3'; l.dataset.study = '1'; document.head.append(l); }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { push(true); saveRun(); } else if (run && !run.marked && active()) screenOn(true); });
   window.addEventListener('online', () => { if (dirty) push(true); });
 }

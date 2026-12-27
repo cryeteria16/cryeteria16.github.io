@@ -184,6 +184,7 @@ function places() {
     { label: 'What’s new', words: 'whats new what\'s new news updates changes features latest new in the lair', icon: 'star', run: () => L.openNews() },
     { label: 'Choose the place behind', words: 'place background room grid dunes desert sea ocean stars space sky moon horizon theme wallpaper', icon: 'image', run: () => L.openPlaces(), ok: !!L.openPlaces },
     { label: 'Window colours', words: 'window colours colors mouse pointer pointers cursor cursors xp theme olive green silver blue scheme appearance', icon: 'pc', run: () => L.openXp(), ok: !!window.xpLook?.classic },
+    { label: 'Wall panel', words: 'wall panel ipad tablet stand kiosk tiles dashboard screen', icon: 'grid', run: () => L.openWall(), ok: !!L.openWall },
     { label: 'StandBy', words: 'standby stand by bedside clock night charger photo frame screensaver big clock', icon: 'moon', run: () => L.openStandby() },
     { label: 'Remote PC', words: 'remote desktop pc computer access control chrome screen', icon: 'pc', run: () => L.openRemote(), ok: !p },
     { label: 'Google Hub', words: 'google hub web app script work', icon: 'grid', run: () => window.open('https://script.google.com/macros/s/AKfycbzDN2HIu0VYA1UJBJ_1YKBCj8MSAF0sUC-WGwuRYzAQ6vlJIWVU3-307tbiemi9KIMRiQ/exec', '_blank', 'noopener'), ok: !p },

@@ -67,7 +67,7 @@ export function init(deps) {
   addEventListener('pagehide', () => { if (pl) look(); });
 }
 export function show() {
-  if (!document.querySelector('link[data-games]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/games.css?v=2'; l.dataset.games = '1'; document.head.append(l); }
+  if (!document.querySelector('link[data-games]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/games.css?v=3'; l.dataset.games = '1'; document.head.append(l); }
   paintShelf(); loadShelf();
 }
 export function leave() { if (pl) stop(); }

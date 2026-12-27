@@ -13,7 +13,7 @@ const flip = () => C.store.get('lair.pad.flip') === '1';
 
 export function init(deps) {
   C = deps; if (bound) return; bound = true;
-  if (!document.querySelector('link[data-pad]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/pad.css?v=1'; l.dataset.pad = '1'; document.head.appendChild(l); }
+  if (!document.querySelector('link[data-pad]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/pad.css?v=2'; l.dataset.pad = '1'; document.head.appendChild(l); }
   glass($('pad-area')); typing(); buttons();
   $('pad-more').addEventListener('click', menu);
   document.addEventListener('visibilitychange', () => { if (C.current() !== 'pad') return; if (document.visibilityState === 'visible') open(); else shut(); });

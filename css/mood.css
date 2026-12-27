@@ -71,7 +71,7 @@ html:root[data-glass] .mb-stage:focus, html:root[data-glass] .mb-stage:focus-vis
 :root[data-glass] .mb-bar button, :root[data-glass] .mb-zoom button { border-radius: 999px; }
 :root[data-glass] .mb-bar button:hover, :root[data-glass] .mb-zoom button:hover { background: var(--q-wash, rgba(255, 255, 255, .08)); }
 :root[data-glass] .mb-bar .mb-dot:hover { background: var(--mb-c); }
-html:root[data-velvet] .mb-it.sel { outline-color: var(--vv, #a98bff); }
-html:root[data-velvet] .mb-size { border-color: var(--vv, #a98bff); }
-html:root[data-velvet] .mb-bar .mb-dot.on { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--vv, #a98bff); }
+html:root[data-velvet] .mb-it.sel { outline-color: var(--vv, var(--t2, #a98bff)); }
+html:root[data-velvet] .mb-size { border-color: var(--vv, var(--t2, #a98bff)); }
+html:root[data-velvet] .mb-bar .mb-dot.on { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--vv, var(--t2, #a98bff)); }
 @supports (corner-shape: squircle) { :root[data-glass] .mb-stage { corner-shape: squircle; border-radius: 36px; } }

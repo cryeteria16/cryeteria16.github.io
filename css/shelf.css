@@ -33,7 +33,7 @@
 .ms-words :is(b, span) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ms-words b { font: 650 17px/1.3 var(--ui); color: var(--ink); } .ms-words span { color: var(--soft); font-size: 13.5px; }
 .ms-btns { display: flex; align-items: center; gap: 8px; }
-.ms-btns .round.on { background: var(--vv, #6a3fd6); color: #fff; }
+.ms-btns .round.on { background: var(--vv, var(--t1, #6a3fd6)); color: #fff; }
 .ms-range, .ms-x { display: none; }
 /* the whole screen */
 body.ms-on, html:has(body.ms-on) { overflow: hidden; }

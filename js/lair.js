@@ -453,7 +453,7 @@ showLetter();
 // device so the homepage can show the owner a try-out that is on for the owner only.
 const LABS_KEY = 'lair.labs';
 let labs = store.get(LABS_KEY);
-const labOn = (name) => (Array.isArray(labs) ? labs : isPerson() ? [] : ['freefilms']).includes(name);
+const labOn = (name) => (Array.isArray(labs) ? labs : isPerson() ? [] : ['freefilms', 'hdr']).includes(name);
 // Ask the helper who this session belongs to. Returns false when the session is no longer good.
 async function checkWho() {
   const r = await fetchWithAuth(`${EDGE}/auth/check`);
@@ -599,7 +599,7 @@ function openView(target, opt = {}) {
 const grow = (() => {
   const seeds = new Map(); let tap = null; let end = null; // page -> what opened it
   const still = matchMedia('(prefers-reduced-motion: reduce)');
-  const can = () => document.documentElement.hasAttribute('data-glass') && !still.matches && !document.hidden && !!document.body.animate && !/\b(ms-on|theatre|h-editing|standby-on)\b/.test(document.body.className);
+  const can = () => document.documentElement.hasAttribute('data-glass') && !still.matches && !document.hidden && !!document.body.animate && !/\b(ms-on|theatre|h-editing|standby-on|wall-on)\b/.test(document.body.className);
   document.getElementById('view-home').addEventListener('click', (e) => {
     const b = e.target.closest('button, a, [role="button"]'); if (!b) return;
     const icon = b.classList.contains('app') ? b.querySelector('.tile-icon, .cal-leaf') : null; tap = { el: icon || b.closest('.tile, .card, .widget') || b, at: Date.now() };
@@ -683,10 +683,11 @@ const GROUPS = {
   camera: { title: 'Camera', was: ['filmcam', 'live', 'webcam'], of: [['filmcam', 'Film camera', 'aperture'], ['webcam', 'Webcam', 'pc'], ['live', 'Go live', 'mic']] },
   create: { title: 'Create', was: ['board', 'mood', 'hand'], of: [['board', 'Whiteboard', 'edit'], ['mood', 'Moodboard', 'mood'], ['hand', 'Handwriting', 'doc']] },
 };
-document.querySelectorAll('[data-group]').forEach(el => el.addEventListener('click', () => {
-  const g = GROUPS[el.dataset.group]; const app = el.classList.contains('app');
+function pickGroup(name, el, app) {
+  const g = GROUPS[name];
   actionSheet(g.title, g.of.map(([view, label, ic]) => ({ label, icon: ic, on: !app && view === current, run: () => { if (app) grow.from(el); openView(view); } })), el);
-}));
+}
+document.querySelectorAll('[data-group]').forEach(el => el.addEventListener('click', () => pickGroup(el.dataset.group, el, el.classList.contains('app'))));
 
 // ================= sign in (owner only, through the helper) =================
 $('signin-form').addEventListener('submit', async (e) => {
@@ -766,7 +767,7 @@ function whereBack(opened) {
 if (TOUCHY) {
   let y0 = 0; let x0 = 0; let on = false; let sure = false; let pull = 0; let el = null; let going = false;
   const NEED = 64;
-  const busy = (t) => topModal() || going || ['board', 'reader'].includes(current) || /\b(theatre|standby-on|tv-on|he-on|home-edit)\b/.test(document.body.className)
+  const busy = (t) => topModal() || going || ['board', 'reader'].includes(current) || /\b(theatre|standby-on|wall-on|tv-on|he-on|home-edit)\b/.test(document.body.className)
     || !t || !t.closest || t.closest('canvas, .leaflet-container, input[type="range"], textarea, .player-bar, .ms-full, .sb, .nw, .vpk, .vr-screen, .vr-yt, .cm-msgs, .mb-stage, .gm-play, video') || document.fullscreenElement;
   const inner = (t) => { for (let n = t; n && n !== document.body; n = n.parentElement) if (n.scrollTop > 0) return true; return false; };
   const paint = () => {
@@ -809,7 +810,7 @@ function goBack() {
   const b = document.body;
   if (b.classList.contains('signed-out')) return false;
   if (b.classList.contains('filming') && !topModal()) { filmcamReady?.then((m) => m.back()).catch(() => {}); return true; }
-  if (topModal() || /\b(theatre|standby-on|tv-on|h-editing|ms-on)\b/.test(b.className) || document.querySelector('.nw .nw-x, .vpk') || !$('select-bar').hidden || !$('drive-bar').hidden) {
+  if (topModal() || /\b(theatre|standby-on|wall-on|tv-on|h-editing|ms-on)\b/.test(b.className) || document.querySelector('.nw .nw-x, .vpk') || !$('select-bar').hidden || !$('drive-bar').hidden) {
     (document.activeElement || b).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); return true;
   }
   const view = document.querySelector('.view.active');
@@ -971,6 +972,7 @@ function boot() {
   if (may('movies')) { bindContinue(); showContinue(); }
   showResume();
   applyHomeOrder(); fitApps(); if (FRAMED !== 'win') { loadHomeEdit(); loadWidgets(); }
+  if (!FRAMED) import('./side.js?v=1').then((m) => { sideMod = m; m.init({ icon, group: (n, el) => pickGroup(n, el, true), groupOf: (v) => Object.keys(GROUPS).find((g) => GROUPS[g].was.includes(v)), wall: openWall, closed: peekShut }); }).catch(() => {}); // an iPad held wide: columns
   if (!FRAMED) setTimeout(checkNews, 1600); // what's new, once Home has settled
   onOpen.vault = initDrive;
   onOpen.videos = initVideos;
@@ -987,10 +989,12 @@ function boot() {
   const want = location.hash.replace('#', '').replace(/^theater$/, 'videos'); // old links to Theater
   if (params.get('share') === 'true') { history.replaceState({}, '', location.pathname); openView('vault'); }
   else if (driveFromHash()) { /* started or stopped a drive */ }
+  else if (albumFromHash()) { /* an album, from the iPhone's widget */ }
+  else if (want === 'wall' && !FRAMED) { history.replaceState(null, '', location.pathname); openWall(); }
   else if (want === 'standby') { history.replaceState(null, '', location.pathname); openStandby(); }
   else if (mailHash(want) && !FRAMED) fromNoteSoon(want);
   else if (VIEWS.includes(want)) { if (!FRAMED && restoreShell()) { if (winMode()) openView(want); } else { openView(want); whereBack(want); } }
-  else if (FRAMED !== 'win' && !want) { if (FRAMED || !restoreShell()) whereBack(); }
+  else if (FRAMED !== 'win' && !want) { if (!FRAMED && wallKept()) openWall(); else if (FRAMED || !restoreShell()) whereBack(); }
   else if (FRAMED === 'win') openView('home');
   if (FRAMED) SHELL?.ready(window);
 }
@@ -1046,7 +1050,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 // Arriving on the PC (13 Dec 2026: live progress of copies to the home PC), js/transfers.js. A card on Home only
 // while something is coming in: asked with Home's own 30 s check, then every 5 s while a copy moves, only on Home and on screen.
-const TRANSFERS_JS = './transfers.js?v=5';
+const TRANSFERS_JS = './transfers.js?v=6';
 // Jobs the owner crossed off Home's card, by kind, until that kind of job is over (this device only)
 const txGone = () => { try { return JSON.parse(localStorage.getItem('lair.txGone') || '{}') || {}; } catch { return {}; } };
 const txGoneSave = (g) => { try { localStorage.setItem('lair.txGone', JSON.stringify(g)); } catch { /* private mode */ } };
@@ -1466,13 +1470,36 @@ function lookOf(item) {
 }
 
 function openItem(item) {
-  if (item.type === 'folder') return loadDrive(item.path);
+  if (item.type === 'folder') { peekShut(); return loadDrive(item.path); }
+  if (sideMod?.active() && current === 'vault' && !FRAMED) return peekFile(item);
+  openFile(item);
+}
+function openFile(item) {
   // films in Movies keep the full player (subtitles, carry on watching); other videos play in the viewer like photos
   if (item.kind === 'video' && item.path.startsWith('Movies/')) return playVideo(item);
   if (item.preview || item.kind === 'video') return openLightbox(item);
   if (item.kind === 'audio') return window.open(TUNNEL_URL + item.url, '_blank', 'noopener');
   if (item.kind === 'pdf' || item.kind === 'text' || item.kind === 'image') return window.open(TUNNEL_URL + item.url, '_blank', 'noopener');
   downloadItem(item);
+}
+// The Vault's third column on an iPad (js/side.js): the file that was tapped stands beside the list; a tap on it opens it in full
+let fpEl = null;
+function peekShut() { if (!fpEl) return; fpEl.querySelector('video, audio')?.pause(); fpEl.remove(); fpEl = null; document.body.classList.remove('fp-on'); document.querySelector('#drive-list .item.peeked')?.classList.remove('peeked'); }
+async function peekFile(item) {
+  if (fpEl?._path === item.path) return openFile(item); // a second tap opens it
+  peekShut(); const el = fpEl = document.createElement('aside'); el.className = 'fp card'; el._path = item.path; el.setAttribute('aria-label', 'The file you tapped');
+  const film = item.kind === 'video' && item.path.startsWith('Movies/'); const src = esc(TUNNEL_URL + (item.url || '')); const pic = item.preview || item.thumb;
+  const show = item.kind === 'video' && !film ? `<video controls playsinline preload="metadata" src="${src}"${pic ? ` poster="${esc(TUNNEL_URL + pic)}"` : ''}></video>`
+    : item.kind === 'audio' ? `<div class="fp-none">${icon('music')}</div><audio controls preload="none" src="${src}"></audio>`
+    : pic ? `<button type="button" class="fp-pic" aria-label="Open in full"><img src="${esc(TUNNEL_URL + pic)}" alt=""></button>`
+    : `<button type="button" class="fp-pic fp-none" aria-label="Open">${icon(item.kind === 'video' ? 'film' : 'doc')}</button>`;
+  el.innerHTML = `<div class="fp-h"><b>${esc(item.name)}</b><button type="button" class="round" data-fp="shut" aria-label="Close this column">${icon('x')}</button></div><div class="fp-v">${show}</div>
+    <p class="fp-s">${[fmtBytes(item.size), new Date(item.modified).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })].join(' · ')}</p>
+    <div class="fp-b"><button type="button" class="btn btn-primary" data-fp="open">${film ? 'Play' : 'Open'}</button><button type="button" class="btn" data-fp="down">Download</button><button type="button" class="btn" data-fp="more">More</button></div>`;
+  document.body.appendChild(el); document.body.classList.add('fp-on');
+  [...document.querySelectorAll('#drive-list .item')].find((x) => x._it?.path === item.path)?.classList.add('peeked');
+  el.addEventListener('click', (e) => { const b = e.target.closest('[data-fp], .fp-pic'); if (!b) return; const w = b.dataset.fp || 'open'; if (w === 'shut') peekShut(); else if (w === 'open') { el.querySelector('video, audio')?.pause(); openFile(item); } else if (w === 'down') downloadItem(item); else showActions(item); });
+  if (item.kind === 'text' && item.size < 400e3) { try { const r = await fetch(TUNNEL_URL + item.url); const t = r.ok ? await r.text() : ''; if (t && fpEl === el) { const p = document.createElement('pre'); p.className = 'fp-t'; p.textContent = t.slice(0, 20000); el.querySelector('.fp-v').replaceChildren(p); } } catch { /* the button opens it */ } }
 }
 function downloadItem(item) {
   const a = document.createElement('a'); a.href = TUNNEL_URL + item.download; a.rel = 'noopener';
@@ -1719,7 +1746,7 @@ function lbSharp() {
   const item = lbList[lbIndex]; if (!item || item.kind === 'video' || !item.url || lbHD === item.path) return;
   lbHD = item.path;
   const ext = String(item.name || '').split('.').pop().toLowerCase();
-  const safari = /^((?!chrome|chromium|crios|fxios|edg|android).)*safari/i.test(navigator.userAgent);
+  const safari = /AppleWebKit/.test(navigator.userAgent) && !/chrome|chromium|edg|android/i.test(navigator.userAgent); // every browser on an iPhone, and The Lair on its Home Screen, which does not call itself Safari
   if (!(['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'].includes(ext) || (safari && ['heic', 'heif'].includes(ext)))) return;
   if (Number(item.size) > 30 * 2 ** 20) return;
   const pic = new Image(); pic.decoding = 'async'; let done = false;
@@ -1838,7 +1865,13 @@ function stopLbVideo() {
   v.pause(); v.removeAttribute('src'); v.removeAttribute('poster'); v.load(); v.hidden = true;
 }
 function stepLightbox(d) { if (!lbList.length) return; lbIndex = (lbIndex + d + lbList.length) % lbList.length; showLightboxItem(); }
+// As bright as on the iPhone (a try-out, Settings › Labs, 27 Dec 2026): the light that lies in an iPhone's photo is only in the
+// original, so on a screen that can show it the original takes the preview's place once the photo has been looked at a moment.
+let lbGlowT = 0;
+const glowOk = () => labOn('hdr') && matchMedia('(dynamic-range: high)').matches && !!window.CSS?.supports?.('dynamic-range-limit', 'no-limit');
+function lbGlow(item) { clearTimeout(lbGlowT); if (glowOk() && /\.(heic|heif|jpe?g|avif)$/i.test(item.name || '') && Number(item.size) <= 12 * 2 ** 20) lbGlowT = setTimeout(() => { if (lbList[lbIndex] === item && $('photo-lightbox').classList.contains('active')) lbSharp(); }, 650); }
 function showLightboxItem() {
+  clearTimeout(lbGlowT);
   const item = lbList[lbIndex]; if (!item) return closeLightbox();
   const vid = $('lightbox-video'); const img = $('lightbox-img');
   stopLbVideo();
@@ -1849,7 +1882,7 @@ function showLightboxItem() {
     if (!lbBg) { lbBg = true; carryOn(vid, { live: () => !vid.hidden, lost: lineLost, failed: (gone) => showToast(gone ? LINE_GONE : 'This video could not play here. Use Download to keep the original.', 'error') }); bgKeep(vid, () => !vid.hidden && vid.getAttribute('src'), () => ({ title: String(lbList[lbIndex]?.name || 'Video').replace(/\.[a-z0-9]{2,4}$/i, ''), artist: 'Gallery', pics: [[vid.poster, '1600x1200']] })); }
     vid.src = TUNNEL_URL + item.url; vid.play().catch(() => {});
   } else {
-    img.hidden = false; img.src = picUrl(item.preview);
+    img.hidden = false; img.src = picUrl(item.preview); lbGlow(item);
   }
   lbZoomReset();
   img.alt = item.name;
@@ -3450,7 +3483,23 @@ function showContinue() {
   $('upnext-play').setAttribute('aria-label', on ? 'Pause' : last ? 'Play here' : 'Open Videos');
   $('cw-full').hidden = $('cw-close').hidden = !cw;
   $('tile-videos').classList.toggle('cw-on', !!cw);
+  cwStill(last);
   showCarry();
+}
+// The picture where the film was stopped (27 Dec 2026): the PC takes it out of the film itself (lair-server frames.js).
+// Not there (an older PC, asleep, a film that is gone): the picture that was always shown.
+const frameUrl = (v, t) => (v?.url && !videosOffline && t > 5 ? `${TUNNEL_URL}/api/videos/frame?${v.url.split('?')[1]}&at=${Math.floor(t / 5) * 5}` : '');
+let cwKey = '';
+function cwStill(last) {
+  const box = $('cw-frame'); const key = !cw && last && last.d ? `${last.path}|${Math.floor(last.t / 5)}|${videos ? 1 : 0}` : '';
+  if (key === cwKey) return; cwKey = key;
+  const drop = () => { box.querySelector('.cw-still')?.remove(); box.classList.remove('has-still'); };
+  const v = key && (videos || store.get(vlistKey())?.items || []).find(x => x.path === last.path); const url = v ? frameUrl(v, last.t) : '';
+  if (!url) return drop();
+  const img = new Image(); img.className = 'cw-still'; img.alt = '';
+  img.onload = () => { if (cwKey !== key) return; drop(); box.appendChild(img); box.classList.add('has-still'); };
+  img.onerror = () => { if (cwKey === key) drop(); };
+  img.src = url;
 }
 async function cwStart() {
   const el = $('cw-video');
@@ -3525,6 +3574,7 @@ function bindContinue() {
   el.addEventListener('ended', () => { if (cw) { if (!isSeen(cw.path)) markSeen([cw.path], true); savePos(cw.path, 0, 0); } cwStop(); });
   carryOn(el, { live: () => cw, lost: lineLost, failed: (gone) => { if (gone) return showToast(LINE_GONE, 'error'); if (cw) { showToast('That video could not play here. Opening Videos.'); const p = cw.path; cwStop(); openView('videos'); const v = (videos || []).find(x => x.path === p); if (v) playVideo(v, false); } } });
   $('upnext-play').addEventListener('click', cwStart);
+  $('cw-frame').addEventListener('click', () => { if (!cw && $('cw-frame').classList.contains('has-still')) cwStart(); });
   $('upnext-open').addEventListener('click', () => { if (cw) return cwFull(); openView('videos'); });
   $('cw-full').addEventListener('click', cwFull);
   $('cw-close').addEventListener('click', cwStop);
@@ -3559,6 +3609,7 @@ function showResume() {
   if (!window.lairPlay?.($('mc-play'), on)) $('mc-play').innerHTML = on ? icon('pause') : PLAY_SVG;
   $('mc-play').setAttribute('aria-label', on ? 'Pause' : 'Resume music');
   $('mc-next').hidden = !mcState;
+  wallMod?.poke('music');
   showCarry();
 }
 // One "Carry on" card instead of two (15 Dec 2026: tidy Home): Watchables or Resume music, whichever was used last.
@@ -3671,6 +3722,17 @@ function openStandby() {
   import(STANDBY_JS).then((m) => m.open({ store, api, edge, PC: TUNNEL_URL, may, isPerson, loadDesk, sitePhotoUrl, widgets: () => widgetsMod }))
     .catch(() => showToast('Could not open StandBy. Check your connection.', 'error'));
 }
+// ================= The wall panel (js/wall.js, 27 Dec 2026): an iPad on a stand shows large tiles =================
+let sideMod = null; let wallMod = null;
+const wallKept = () => { try { return localStorage.getItem('lair.wall.on') === '1'; } catch { return false; } };
+function openWall() {
+  if (current !== 'home') openView('home'); // the PC's figures are looked at while Home is the page
+  if (may('movies') && !videos) warmVideos();
+  import('./wall.js?v=1').then((m) => { wallMod = m; m.open({ $, icon, play: PLAY_SVG, store, api, postJSON, PC: TUNNEL_URL, may, isPerson, who: whoKey(), haptic, showToast, actionSheet, openView, widgets: () => widgetsMod,
+    music: () => mcState || store.get(musicKey()), canNext: () => !!mcState, playMusic: () => $('mc-play').click(), nextSong: () => $('mc-next').click(),
+    carry: () => { const l = lastWatched(); if (!l || !l.d) return null; const v = (videos || store.get(vlistKey())?.items || []).find((x) => x.path === l.path); return { title: l.title || videoTitle(l.path.split('/').pop()), left: fmtLeft(l.d - l.t), pct: Math.round(Math.min(100, (l.t / l.d) * 100)), pic: v ? frameUrl(v, l.t) : '' }; },
+    playCarry: () => { const l = lastWatched(); openView('videos'); whenVideos(() => { const v = l && videos.find((x) => x.path === l.path); if (v) playVideo(v); }); } }); }).catch(() => showToast('Could not open the wall panel. Check your connection.', 'error'));
+}
 // ================= What's new (js/news.js, 16 Dec 2026) =================
 // A small popup a moment after The Lair opens, with what that person hasn't seen yet on this device. Search › What's new
 // lists it all. The news itself is written in js/news.js.
@@ -3681,7 +3743,7 @@ function openStandby() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=93';
+const NEWS_JS = './news.js?v=94';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -3707,7 +3769,7 @@ async function landed() {
   return parts.slice(0, 4).join(', ') + (parts.length > 4 ? ` and ${parts.length - 4} more` : '') + '.';
 }
 function landedSeen() { if (landNow) store.set(landKey(), landNow); }
-const newsBusy = () => document.body.classList.contains('standby-on') || document.body.classList.contains('theatre') || current === 'reader' || document.visibilityState !== 'visible' || document.body.classList.contains('signed-out');
+const newsBusy = () => document.body.classList.contains('standby-on') || document.body.classList.contains('wall-on') || document.body.classList.contains('theatre') || current === 'reader' || document.visibilityState !== 'visible' || document.body.classList.contains('signed-out');
 const newsDeps = () => ({ name: () => who.name || '', store, may, isPerson, who: whoKey, openSheet, closeSheet, openView, openStandby, landed, landedSeen, busy: newsBusy });
 function checkNews() {
   if (document.body.classList.contains('standby-on') || current === 'reader' || document.visibilityState !== 'visible') return;
@@ -3723,7 +3785,7 @@ $('clock-dxb').addEventListener('click', openStandby);
 $('clock-dxb').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openStandby(); } });
 
 // ================= Widgets either side of Home on wide screens, and the weather (js/widgets.js) =================
-const WIDGETS_JS = './widgets.js?v=5';
+const WIDGETS_JS = './widgets.js?v=6';
 let widgetsMod = null;
 function loadWidgets() {
   const go = () => import(WIDGETS_JS).then((m) => {
@@ -3817,7 +3879,7 @@ function vlistKeep(items) { const text = JSON.stringify(items); if (text.length 
 let videosWarm = false;
 function warmVideos() {
   if (videosWarm || videos || !may('movies')) return; videosWarm = true;
-  const go = () => { if (!videos) api('/api/videos').then((d) => { if (!videos) vlistKeep(d.items || []); }).catch(() => { videosWarm = false; }); };
+  const go = () => { if (!videos) api('/api/videos').then((d) => { if (!videos) { vlistKeep(d.items || []); cwKey = ''; showContinue(); } }).catch(() => { videosWarm = false; }); };
   if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500);
 }
 const SKELETON = `<div class="vsk" aria-hidden="true"><p class="empty">Loading…</p><div class="vsk-hero"></div>${'<div class="vsk-row"><i></i><i></i><i></i><i></i><i></i><i></i></div>'.repeat(2)}</div>`;
@@ -3921,19 +3983,32 @@ const shelfSeen = 'IntersectionObserver' in window ? new IntersectionObserver((l
 let videoCat = ''; // Watchables' buttons: '' (everything, in rows) | shows | films | links | mine | explore
 // Explore and the watchlist (19 Dec 2026): js/explore.js, loaded the first time it is opened. What is out there
 // (the PC asks the film list), and one watchlist everyone adds to so the owner knows what to get.
-const EXPLORE_JS = './explore.js?v=3'; let exMod = null; let exN = 0; let exAsked = false;
+const EXPLORE_JS = './explore.js?v=4'; let exMod = null; let exN = 0; let exAsked = false; let exWanted = '';
 const exNorm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '');
 function exHave(title, kind) { // is it in the Lair already? by name
   const t = exNorm(title); if (!t || !videos) return false;
   if (kind === 'tv') return videos.some((v) => { const s = showOf(v); return s && s !== SHELF_LINKS && (exNorm(s) === t || exNorm(vmeta.shows[s]?.title) === t); });
   return videos.some((v) => !showOf(v) && exNorm(videoTitle(v.name).replace(/\s*\(\d{4}\)\s*$/, '')) === t) || Object.values(vmeta.films || {}).some((f) => exNorm(f?.title) === t);
 }
+// what of the library answers to these words, for Explore's one search: shows first, then films
+function exLib(q) {
+  const w = q.toLowerCase().split(/\s+/).filter(Boolean); if (!w.length || !videos) return [];
+  const fits = (...t) => { const s = t.filter(Boolean).join(' ').toLowerCase(); return w.every((x) => s.includes(x)); };
+  const out = []; const shows = new Set(); const pic = (m, v) => (m?.poster ? art(m.poster, 400) : v?.thumb ? wideOf(v) : '');
+  for (const v of videos) {
+    const s = showOf(v) && showOf(v) !== SHELF_LINKS ? showOf(v) : '';
+    if (s) { if (shows.has(s)) continue; shows.add(s); const m = vmeta.shows[s]; if (fits(s, m?.title)) out.push({ title: m?.title || plainShow(s), sub: `${episodes(s).length} ${isList(s) ? 'videos' : 'episodes'}`, pic: pic(m, episodes(s).find((e) => e.thumb)), what: trWhat({ show: s }), about: m?.summary || '', show: 1, run: () => { videoCat = ''; openShow(s); } }); continue; }
+    const m = vmeta.films[v.path]; const n = niceOf(v); if (fits(n.title, videoTitle(v.name), v.name)) out.push({ title: n.title, sub: [m?.year, m?.min ? fmtLeft(m.min * 60).replace(/ left$/, '') : ''].filter(Boolean).join(' · ') || 'Film', pic: pic(m, v), what: trWhat({ v }), about: m?.summary || '', run: () => playVideo(v) });
+  }
+  return out.sort((a, b) => (b.show || 0) - (a.show || 0)).slice(0, 18);
+}
 function exCount(n) { if (n === exN) return; exN = n; const b = document.querySelector('#videos-cats [data-cat="explore"]'); if (b) b.innerHTML = `Explore${n ? `<b class="dl-n">${n}</b>` : ''}`; }
 async function openExplore(el) {
   try { exMod ||= await import(EXPLORE_JS); } catch { showToast('Explore could not load. Check the connection.', 'error'); return; }
-  if (videoCat !== 'explore') return;
-  exMod.render(el, { api, post: postJSON, esc, toast: showToast, sheet: openSheet, closeSheet, have: exHave, owner: !isPerson(), free: labOn('freefilms'), count: exCount, swap: vSwap, reload: () => loadVideos(),
+  await trLoad(); if (videoCat !== 'explore') return;
+  exMod.render(el, { api, post: postJSON, esc, toast: showToast, sheet: openSheet, closeSheet, have: exHave, owner: !isPerson(), free: labOn('freefilms'), count: exCount, swap: vSwap, reload: () => loadVideos(), trailer: trMod, lib: exLib,
     find: (title) => { videoCat = ''; videoQuery = title.toLowerCase(); $('videos-search').value = title; renderVideos(); } });
+  if (exWanted) { exMod.search(exWanted); exWanted = ''; }
 }
 // how many wait on the watchlist, for the owner's button: asked once per visit
 async function exPeek() { if (exAsked || isPerson() || videosOffline) return; exAsked = true; try { const d = await api('/api/explore/list'); exCount((d.items || []).filter((x) => !x.got).length); } catch { /* an older PC */ } }
@@ -3963,6 +4038,7 @@ function videoActions(v) {
   else if (canKeep && v.url) acts.push({ label: k ? 'Finish downloading' : 'Download to this device', icon: 'down', run: () => saveOnDevice(v) });
   if (!isPerson() && v.url && !videosOffline) acts.push(tg?.path === v.path ? { label: 'Watching together: the link', icon: 'link', run: () => tgSheet(v, tg.id) } : { label: 'Watch together', icon: 'link', run: () => tgStart(v) });
   acts.push(isSeen(v.path) ? { label: 'Mark as not watched', icon: 'undo', run: () => setWatched([v], false) } : { label: 'Mark as watched', icon: 'check', run: () => setWatched([v], true) });
+  { const w = trMod?.on() ? trWhat({ v }) : null; if (w) acts.push({ label: 'Trailer', icon: 'film', run: async () => { const t = await trMod.find(w); if (t) trMod.show({ title: w.title, pic: '' }, t.yt); else showToast('There is no trailer of this one.'); } }); }
   if (v.url) acts.push({ label: 'Get the original file', icon: 'save', run: () => downloadItem(v) });
   if (!isPerson() && v.url) acts.push({ label: 'Delete from your PC', icon: 'x', danger: true, run: () => deleteItem(v, loadVideos) });
   actionSheet(title, acts);
@@ -4129,6 +4205,7 @@ function renderVideosNow() {
   });
   const head = (text) => { const h = document.createElement('h2'); h.className = 'section-title tight v-head'; h.textContent = text; return h; };
   const exOn = videoCat === 'explore' && !videoQuery && !videoShow && !videosOffline;
+  $('videos-search').closest('.search').classList.toggle('ex-away', exOn); // Explore has the one search, and it looks through the library too
   // The rows page is the heavy one (hundreds of cards). Leaving it for a show, a kind or a search sets it aside whole;
   // coming back puts it in again as it was (pictures loaded, rows where the owner left them) unless something on it changed.
   const mainNow = !videoCat && !videoShow && !videoQuery && videos.length > 0;
@@ -4158,7 +4235,11 @@ function renderVideosNow() {
 
   if (videoQuery) { // a search looks through everything, shows included
     const hits = videos.filter(v => `${videoTitle(v.name)} ${v.name} ${v.folder}`.toLowerCase().includes(videoQuery));
-    if (!hits.length) { list.innerHTML = `<p class="empty">Nothing called \u201c${esc(videoQuery)}\u201d here. Try fewer letters.</p>`; return; }
+    if (!hits.length) {
+      list.innerHTML = `<p class="empty">Nothing called \u201c${esc(videoQuery)}\u201d here. Try fewer letters${videosOffline ? '.</p>' : ', or look for it elsewhere.</p><p class="ex-more"><button class="btn" id="v-elsewhere">Look in Explore</button></p>'}`;
+      $('v-elsewhere')?.addEventListener('click', () => { const q = $('videos-search').value.trim(); $('videos-search').value = ''; videoQuery = ''; exWanted = q; videoCat = 'explore'; renderVideos(); });
+      return;
+    }
     // shows whose name matches come first, each once; then the films and episodes
     const names = [...new Set(videos.map(showOf).filter(n => n && n !== SHELF_LINKS && n.toLowerCase().includes(videoQuery)))];
     const grid = document.createElement('div'); grid.className = 'vs-grid'; grid.setAttribute('role', 'list');
@@ -4254,7 +4335,14 @@ function showPage(show) {
 // and On this device. Pictures are 16:9 cards the PC makes (size=wide); an older PC sends its square ones.
 const SHELF_LINKS = 'Downloads'; // where Save from link puts videos (lair-server grab.js)
 const wideOf = (v) => (v?.thumb ? picUrl(v.thumb.replace('size=thumb', 'size=wide')) : '');
-function shelfCard(v, { progress = true, note = '' } = {}) {
+// The finger that held a tile is still down when its menu opens: lifting it must not press the button that came to lie under it
+function letGo() {
+  let until = 0; const up = () => { until = performance.now() + 350; };
+  const eat = (e) => { if (until && performance.now() < until) { e.stopPropagation(); e.preventDefault(); } };
+  document.addEventListener('touchend', up, { capture: true, once: true }); document.addEventListener('click', eat, true);
+  setTimeout(() => { document.removeEventListener('click', eat, true); document.removeEventListener('touchend', up, true); }, 4000);
+}
+function shelfCard(v, { progress = true, note = '', still = false } = {}) {
   const p = progress ? positions()[v.path] : null; const nice = niceOf(v); const title = nice.title;
   const here = !!kept.get(v.path)?.done; const sn = !p && isSeen(v.path);
   const saving = vdl.active?.path === v.path || vdl.queue.some(q => q.path === v.path);
@@ -4262,11 +4350,13 @@ function shelfCard(v, { progress = true, note = '' } = {}) {
   const el = document.createElement('div'); el.className = `vc${playing && playing.path === v.path ? ' now' : ''}${sn ? ' seen' : ''}`; el.dataset.path = v.path; el.setAttribute('role', 'listitem');
   el.innerHTML = `<button class="vc-main" title="${esc(v.name)}"><span class="vc-art">${icon('film')}${vmeta.films[v.path]?.back ? `<img src="${esc(art(vmeta.films[v.path].back, 400))}" alt="" loading="lazy" decoding="async">` : v.thumb ? `<img src="${esc(wideOf(v))}" alt="" loading="lazy" decoding="async">` : ''}${here ? `<span class="vc-here" title="Downloaded on this device">${icon('check')}<b>Downloaded</b></span>` : saving ? `<span class="vc-here vc-going">${icon('down')}<b>Downloading</b></span>` : ''}${sn ? `<span class="vc-seen" title="Watched">${icon('check')}<b>Watched</b></span>` : ''}</span>${p && p.d ? `<span class="bar vc-bar"><span class="bar-fill" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></span></span>` : ''}
     <span class="vc-title">${esc(title)}</span><span class="vc-meta">${esc(meta)}</span></button><button class="vc-more" aria-label="More for ${esc(title)}">${icon('more')}</button>`;
+  const at = still && p ? frameUrl(v, p.t) : ''; const pic = at && el.querySelector('.vc-art > img');
+  if (pic) { const was = pic.src; pic.onerror = () => { pic.onerror = null; pic.src = was; }; pic.src = at; }
   el.querySelector('.vc-main').addEventListener('click', () => playVideo(v));
   el.querySelector('.vc-more').addEventListener('click', () => videoActions(v));
   // phones in Horizon show no ••• on a tile (20 Dec 2026, less clutter): press and hold the tile for the same menu
   let hold = 0; const off = () => { clearTimeout(hold); hold = 0; };
-  el.addEventListener('touchstart', () => { off(); hold = setTimeout(() => { hold = 0; el._held = Date.now(); haptic('hold'); videoActions(v); }, 520); }, { passive: true });
+  el.addEventListener('touchstart', () => { off(); hold = setTimeout(() => { hold = 0; el._held = Date.now(); haptic('hold'); letGo(); videoActions(v); trSheet(v); }, 520); }, { passive: true });
   for (const n of ['touchmove', 'touchend', 'touchcancel']) el.addEventListener(n, off, { passive: true });
   el.addEventListener('click', (e) => { if (Date.now() - (el._held || 0) < 900) { e.stopPropagation(); e.preventDefault(); } }, true);
   el.addEventListener('contextmenu', (e) => { e.preventDefault(); if (Date.now() - (el._held || 0) > 900) videoActions(v); });
@@ -4309,12 +4399,36 @@ function shelfRow(title, cards) {
 // into a small card: the picture, Play, Episodes or Download, •••, the facts and what it is about. One card at a time,
 // made when needed and removed after; it closes when the pointer leaves it, on scrolling, on Esc and on any repaint.
 // Opacity and transform only. Phones, tablets and Classic never see it.
-let peekEl = null; let peekT = 0; let peekFor = null;
+// Trailers (27 Dec 2026): js/trailer.js, loaded when Watchables opens. What to look for: a film or show the PC knows by name
+// (a home video or something from YouTube has none).
+const TRAILER_JS = './trailer.js?v=1'; let trMod = null; let trReady = null;
+function trLoad() { return trReady ||= import(TRAILER_JS).then((m) => { m.setup({ api, esc, icon, haptic, hush: () => { if (mcState?.playing) (wm?.musicModule() || music)?.resume(); } }); trMod = m; return m; }, () => { trReady = null; return null; }); }
+function trWhat({ show = '', v = null }) {
+  if (videosOffline) return null;
+  const s = show || (v && showOf(v) && showOf(v) !== SHELF_LINKS ? showOf(v) : '');
+  if (s && !isSaga(s)) return isList(s) || !vmeta.shows[s] ? null : { kind: 'tv', title: vmeta.shows[s].title || s, year: vmeta.shows[s].year || 0 };
+  const f = vmeta.films[(v || episodes(s)[0])?.path]; return f && f.title ? { kind: 'movie', title: f.title, year: f.year || 0 } : null;
+}
+function trInfo(card) {
+  const show = card.dataset.show || ''; const v = show ? null : (videos || []).find(x => x.path === card.dataset.path); if (!show && !v) return null;
+  const what = trWhat({ show, v }); if (!what) return null; const m = show ? vmeta.shows[show] || vmeta.films[episodes(show)[0]?.path] : vmeta.shows[showOf(v)] || vmeta.films[v.path];
+  return { what, title: what.title, pic: (m?.back ? art(m.back, 400) : '') || card.querySelector('img')?.currentSrc || '', facts: [m?.year, (m?.genres || []).slice(0, 3).join(', '), m?.rating ? `★ ${m.rating}` : ''].filter(Boolean).join('  ·  '), about: m?.summary || '',
+    run: () => (show ? openShow(show) : playVideo(v)), buttons: [{ label: show ? 'Episodes' : positions()[v.path] ? 'Resume' : 'Play', run: () => (show ? openShow(show) : playVideo(v)) }], none: () => {} };
+}
+// the menu of a film held on a phone starts with its trailer; its place is kept free from the start, so no button moves
+function trSheet(v) {
+  const what = trWhat({ v }); if (!what || !trMod?.on() || !$('sheet').classList.contains('active')) return;
+  const m = vmeta.shows[showOf(v)] || vmeta.films[v.path]; const pic = m?.back ? art(m.back, 400) : wideOf(v); if (!pic) return;
+  const box = document.createElement('div'); box.className = 'tr-slot'; box.innerHTML = `<img src="${esc(pic)}" alt="">`; $('sheet-body').prepend(box);
+  let stop = null; let shut = false; onSheetClose(() => { shut = true; stop?.(); });
+  trMod.find(what).then((t) => { if (t && !shut && box.isConnected) stop = trMod.play(box, t.yt); });
+}
+let peekEl = null; let peekT = 0; let peekFor = null; let peekStop = null;
 const peekOk = () => document.documentElement.hasAttribute('data-glass') && matchMedia('(hover: hover) and (min-width: 900px)').matches;
 function peekMove(e) { if (peekEl && !peekEl.contains(e.target)) peekClose(); }
 function peekKey(e) { if (e.key === 'Escape') peekClose(); }
 function peekClose(now) {
-  clearTimeout(peekT); peekFor = null; const el = peekEl; if (!el) return; peekEl = null;
+  clearTimeout(peekT); peekFor = null; const el = peekEl; if (!el) return; peekEl = null; peekStop?.(); peekStop = null;
   document.removeEventListener('mousemove', peekMove); document.removeEventListener('keydown', peekKey); window.removeEventListener('scroll', peekScroll, true);
   el.classList.remove('in'); setTimeout(() => el.remove(), now ? 0 : 200);
 }
@@ -4348,10 +4462,17 @@ function peekOpen(card) {
   el.querySelector('.vpk-eps')?.addEventListener('click', go(() => openShow(inShow)));
   el.querySelector('.vpk-more')?.addEventListener('click', go(() => videoActions(v)));
   el.querySelector('[data-dl]')?.addEventListener('click', go(() => dlTap(v)));
+  const what = trMod?.on() ? trWhat({ show, v }) : null;
+  if (what) trMod.find(what).then((t) => { if (t && peekEl === el) peekStop = trMod.play(el.querySelector('.vpk-art'), t.yt); });
   peekEl = el; void el.offsetWidth; el.classList.add('in');
   document.addEventListener('mousemove', peekMove); document.addEventListener('keydown', peekKey); window.addEventListener('scroll', peekScroll, { capture: true, passive: true });
 }
 function peekWire(list) {
+  trLoad().then((m) => {
+    if (!m) return;
+    m.attach(list, '.vc[data-path], .vc[data-show]', trInfo, { hover: () => !document.documentElement.hasAttribute('data-glass'), hold: false }); // Classic, only where there is a trailer
+    m.attach(list, '.vc[data-show]', trInfo, { hover: () => false });
+  });
   list.addEventListener('mouseover', (e) => {
     if (!peekOk()) return; const c = e.target.closest('.vc'); if (!c || c.classList.contains('vc-all') || c === peekFor) return;
     clearTimeout(peekT); peekFor = c; peekT = setTimeout(() => peekOpen(c), 480);
@@ -4374,6 +4495,8 @@ function shelfHero(v, kicker) {
     ${info && info.summary ? `<span class="vs-about">${esc(info.summary)}</span>` : ''}
     ${p && p.d ? `<span class="bar vs-hero-prog"><span class="bar-fill" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></span></span>` : ''}
     <span class="vs-hero-btns"><button class="btn btn-primary vs-play">${icon('playf')}${p ? 'Resume' : 'Play'}</button>${show ? `<button class="btn vs-eps">${icon('list')}Episodes</button>` : ''}${videosOffline ? '' : dlButton(v, true)}<button class="round vs-more" aria-label="More for ${esc(title)}">${icon('more')}</button></span></div></div>`;
+  const at = p && p.d ? frameUrl(v, p.t) : ''; const big = at && el.querySelector('.vs-hero-img'); // where it was stopped, over the film's own picture once it is there
+  if (big) { const img = new Image(); img.onload = () => { if (big.isConnected) big.src = at; }; img.src = at; }
   el.querySelector('.vs-play').addEventListener('click', () => playVideo(v));
   el.querySelector('.vs-eps')?.addEventListener('click', () => openShow(show));
   dlWire(el, v);
@@ -4463,7 +4586,7 @@ function renderShelf(frag, list) {
   }
   const hero = going[0] || newest[0];
   if (hero) frag.appendChild(shelfHero(hero, !going[0] ? 'Newest' : upAt.has(hero.path) ? 'Up next' : 'Continue watching'));
-  if (going.length) frag.appendChild(shelfRow('Continue watching', going.map(v => shelfCard(v, { note: upAt.has(v.path) ? 'Up next' : '' }))));
+  if (going.length) frag.appendChild(shelfRow('Continue watching', going.map(v => shelfCard(v, { still: true, note: upAt.has(v.path) ? 'Up next' : '' }))));
   // Not the same films twice on one screen (19 Dec 2026): Films leaves out what Recently added just showed, when at
   // least four are left; with a small library Recently added steps aside instead, since Shows and Films already hold it all.
   const inRecent = new Set(recent.map(c => c.dataset.path).filter(Boolean));
@@ -4796,7 +4919,7 @@ async function tvList() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=30';
+const MUSIC_JS = './music.js?v=31';
 let music = null; let musicReady = null;
 function initMusic() {
   if (musicReady) return musicReady; // already started from Home's Resume music
@@ -4842,7 +4965,7 @@ function loadBooks() {
 }
 // ================= Drives (their own file, js/drives.js, loaded the first time Drives is opened) =================
 // ================= Control room (its own file, js/control.js, loaded the first time it is opened) =================
-const CONTROL_JS = './control.js?v=13';
+const CONTROL_JS = './control.js?v=14';
 let controlReady = null;
 function loadControl() {
   controlReady ||= import(CONTROL_JS).then((m) => {
@@ -4854,7 +4977,7 @@ function loadControl() {
 }
 
 // ================= Trackpad (js/pad.js, 27 Dec 2026): this phone or iPad as the PC's trackpad and keyboard =================
-const PAD_JS = './pad.js?v=1';
+const PAD_JS = './pad.js?v=2';
 let padReady = null;
 function loadPad() {
   padReady ||= import(PAD_JS).then((m) => { m.init({ store, postJSON, showToast, actionSheet, openSheet, haptic, HOME_LANE, TUNNEL_URL, current: () => current }); return m; });
@@ -4972,7 +5095,7 @@ function loadWebcam() {
   return webcamReady;
 }
 // Film camera (js/filmcam.js, 26 Dec 2026): pictures that look like the owner's own roll of film, owner only
-const FILMCAM_JS = './filmcam.js?v=3';
+const FILMCAM_JS = './filmcam.js?v=4';
 let filmcamReady = null;
 function loadFilmcam() {
   filmcamReady ||= import(FILMCAM_JS).then((m) => { m.init({ esc, icon, api, postJSON, sendFile, picUrl, openLightbox, showToast, showConfirm, haptic, current: () => current }); return m; });
@@ -4995,7 +5118,7 @@ const mailHash = (h) => (/^mail=([\w-]{8,40})$/.exec(h) || [])[1] || '';
 function paintMailTile(n) { const b = $('ml-badge'); b.hidden = !n; b.textContent = n > 99 ? '99+' : String(n || ''); const s = $('ml-sub'); s.textContent = n ? `${n} not read` : 'Your e-mail at ibadhasan.com'; s.classList.toggle('live', !!n); }
 // the count on Home: one small question when Home opens and with its own check, at most once a minute
 async function checkMail() { if (isPerson() || current !== 'home' || Date.now() - mailAsked < 55_000) return; mailAsked = Date.now(); try { paintMailTile((await edge('/mail/unread')).n); } catch { /* next time */ } }
-const MOOD_JS = './mood.js?v=1';
+const MOOD_JS = './mood.js?v=2';
 let moodReady = null;
 function loadMood() {
   moodReady ||= import(MOOD_JS).then((m) => { m.init({ failHtml, esc, icon, store, newId, edge, edgeJSON, fetchWithAuth, EDGE, showToast, showConfirm, askText, actionSheet, docChange, outApply, haptic, current: () => current }); return m; });
@@ -5003,7 +5126,7 @@ function loadMood() {
   return moodReady;
 }
 // Games (25 Dec 2026): a shelf of the owner's own game files (Game Boy to Mega Drive, and DOS) and a player, owner only; js/games.js, loaded the first time it is opened
-const GAMES_JS = './games.js?v=3';
+const GAMES_JS = './games.js?v=4';
 let gamesReady = null;
 function loadGames() {
   gamesReady ||= import(GAMES_JS).then((m) => { m.init({ esc, icon, ago, store, api, postJSON, fetchWithAuth, PC: TUNNEL_URL, sendFile, showToast, showConfirm, actionSheet, onSheetClose, current: () => current }); return m; });
@@ -5011,7 +5134,7 @@ function loadGames() {
   return gamesReady;
 }
 // Study (24 Dec 2026): a path through each course, assignments, labs and exams, owner only; js/study.js, loaded the first time it is opened
-const STUDY_JS = './study.js?v=3';
+const STUDY_JS = './study.js?v=4';
 let studyReady = null;
 function loadStudy() {
   studyReady ||= import(STUDY_JS).then((m) => { m.init({ failHtml, $, esc, icon, fmtBytes, store, newId, dayKey, api, edge, edgeJSON, fetchWithAuth, PC: TUNNEL_URL, showToast, showConfirm, openSheet, closeSheet, openView, openFolder, current: () => current }); return m; });
@@ -5059,7 +5182,13 @@ function driveFromHash() {
   driveCommand(m[1], m[2] || '');
   return true;
 }
-window.addEventListener('hashchange', () => { if (booted && !driveFromHash()) fromNote(location.hash.slice(1)); });
+// A cover on the iPhone's Home Screen was tapped (the widget in js/phone.js): /lair#album-<one of its songs>
+function albumFromHash() {
+  const m = /^#album-([\w-]{4,64})$/.exec(location.hash); if (!m || FRAMED || !viewAllowed('music')) return false;
+  history.replaceState(null, '', location.pathname + location.search); openView('music'); if (!musicReady) initMusic();
+  musicReady.then((x) => x.openAlbum(m[1])).catch(() => showToast('Could not open that. Check your connection.', 'error')); return true;
+}
+window.addEventListener('hashchange', () => { if (booted && !driveFromHash() && !albumFromHash()) fromNote(location.hash.slice(1)); });
 // A notification was tapped while The Lair is already open: go to its page (sw.js says which; an iPhone changes the address)
 const fromNoteSoon = (v) => { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => fromNote(v), 0); };
 function fromNote(v) { const mid = mailHash(v); if (mid && booted && !FRAMED && !isPerson()) { if (location.hash) history.replaceState(null, '', location.pathname + location.search); if (winMode()) openView('mail', { cmd: ['mail', mid] }); else openMailAt(mid); return; } if (!booted || FRAMED || !VIEWS.includes(v) || !viewAllowed(v)) return; if (location.hash) history.replaceState(null, '', location.pathname + location.search); if (v !== current || winMode()) openView(v); }
@@ -5068,11 +5197,11 @@ if (!FRAMED) navigator.serviceWorker?.addEventListener('message', (e) => { if (t
 if (!FRAMED) setTimeout(() => { try { if (localStorage.getItem('lair.push') && session.get() && !isPerson()) import('./notify.js?v=1').then((m) => m.refresh(edge)).catch(() => {}); } catch { /* private mode */ } }, 9000);
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=31';
+const SEARCH_JS = './search.js?v=32';
 let searchReady = null; let searchWant;
 function loadSearch() {
   searchReady ||= import(SEARCH_JS).then((m) => {
-    m.init({ $, esc, icon, fmtBytes, ago, dayKey, store, api, edge, PC: TUNNEL_URL, showToast, openView, isPerson, may, clipSheet, openRemote, openStandby, openNews, openFavs, openPlaces: hasPlaces() ? openPlaces : null, openXp, openFolder, photosFrom, openLightbox, playVideo, openItem, videoTitle, openDesk, playSongs,
+    m.init({ $, esc, icon, fmtBytes, ago, dayKey, store, api, edge, PC: TUNNEL_URL, showToast, openView, isPerson, may, clipSheet, openRemote, openStandby, openWall, openNews, openFavs, openPlaces: hasPlaces() ? openPlaces : null, openXp, openFolder, photosFrom, openLightbox, playVideo, openItem, videoTitle, openDesk, playSongs,
       openBook: (it) => loadBooks().then((b) => b.openFile(it)) });
     return m;
   });
@@ -5128,14 +5257,14 @@ function paintBooksTile() {
 }
 paintBooksTile(); paintStudyTile();
 // Study's own files, kept for no signal on the owner's devices only (nobody else can open it)
-const STUDY_KEEP = [new URL(STUDY_JS, import.meta.url).href, '/css/study.css?v=2', '/js/vendor/katex/katex.min.js?v=1', '/js/vendor/katex/katex.min.css?v=1', ...['Main-Regular', 'Main-Bold', 'Main-Italic', 'Math-Italic', 'Size1-Regular', 'Size2-Regular', 'Size3-Regular', 'Size4-Regular', 'AMS-Regular'].map((f) => `/js/vendor/katex/fonts/KaTeX_${f}.woff2`)];
+const STUDY_KEEP = [new URL(STUDY_JS, import.meta.url).href, '/css/study.css?v=3', '/js/vendor/katex/katex.min.js?v=1', '/js/vendor/katex/katex.min.css?v=1', ...['Main-Regular', 'Main-Bold', 'Main-Italic', 'Math-Italic', 'Size1-Regular', 'Size2-Regular', 'Size3-Regular', 'Size4-Regular', 'AMS-Regular'].map((f) => `/js/vendor/katex/fonts/KaTeX_${f}.woff2`)];
 
 // Keeps The Lair's own page, styles and scripts on this device, so it still opens with no signal
 // (for songs saved on the phone). Nothing private is kept by it: only the files anyone can load.
 if ('serviceWorker' in navigator && !FRAMED) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=2', import.meta.url).href, '/css/shelf.css?v=1', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MOOD_JS, import.meta.url).href, '/css/mood.css?v=1', new URL(MAIL_JS, import.meta.url).href, '/css/mail.css?v=1', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=2']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(DESK_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL('./side.js?v=1', import.meta.url).href, new URL('./wall.js?v=1', import.meta.url).href, new URL(DRIVES_JS, import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=3', import.meta.url).href, '/css/shelf.css?v=2', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MOOD_JS, import.meta.url).href, '/css/mood.css?v=2', new URL(MAIL_JS, import.meta.url).href, '/css/mail.css?v=1', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=3']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
   }).catch(() => {});
 }
 

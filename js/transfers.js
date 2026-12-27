@@ -17,7 +17,7 @@ const STATE = { copying: 'Copying', stalled: 'Stopped', done: 'Finished', quiet:
 // button, so the cross is a span; js/lair.js catches it. A copy is hidden on the PC until something new arrives in it; a job
 // (converting, saving) is hidden on this device until that kind of job is over.
 const cross = (attr, what, esc) => `<span class="tx-x" role="button" tabindex="0" data-tx-x ${attr} aria-label="Remove ${esc(what)} from this card" title="Remove">\u00d7</span>`;
-const JOB = { iphone: 'Converting to MP4', link: 'Saving from a link', copy: 'Copying into the Vault', subs: 'Writing subtitles', subsen: 'Translating subtitles' };
+const JOB = { iphone: 'Converting to MP4', link: 'Saving from a link', copy: 'Copying into the Vault', subs: 'Writing subtitles', subsen: 'Translating subtitles', phonepics: 'Copying from the cable' };
 
 // Home's card: files coming in, or only the PC's own jobs (converting films is not a download)?
 export const title = (d) => (d && !d.items.some((i) => i.state === 'copying' || i.state === 'stalled') && d.jobs.length ? 'Working on your PC' : 'Arriving on your PC');

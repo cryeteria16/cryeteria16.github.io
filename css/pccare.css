@@ -41,7 +41,7 @@
 /* the modern look: quiet rows, purple only while something is in progress */
 html:root[data-velvet][data-glass] .pcc-run { height: 3px; border-radius: 2px; background: var(--q-wash, rgba(255, 255, 255, .08)); }
 html:root[data-velvet][data-glass] .pcc-run .bar-fill { background: var(--vv); border-radius: 2px; }
-html:root[data-velvet][data-glass] .pcc-row .pcc-now { color: var(--vv-soft, #a98bff); }
+html:root[data-velvet][data-glass] .pcc-row .pcc-now { color: var(--vv-soft, var(--t2, #a98bff)); }
 html:root[data-velvet][data-glass] .pcc-clean input { accent-color: var(--vv); }
 html:root[data-velvet][data-glass] .pcc-word { font-weight: 600; letter-spacing: .01em; }
 html:root[data-velvet][data-glass] .pcc-how { font-style: normal; }

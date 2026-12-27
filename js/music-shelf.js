@@ -8,7 +8,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)'); const coarse = matc
 export const sideways = matchMedia('(orientation: landscape) and (max-height: 520px) and (pointer: coarse)');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const TILT = 'lair.shelf.tilt';
-if (!document.querySelector('link[data-shelf]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/shelf.css?v=1'; l.dataset.shelf = ''; document.head.append(l); }
+if (!document.querySelector('link[data-shelf]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/shelf.css?v=2'; l.dataset.shelf = ''; document.head.append(l); }
 
 export function create({ icon, esc, play, open, playing, toast }) {
   const el = document.createElement('section'); el.className = 'ms'; el.setAttribute('aria-label', 'Record shelf');
