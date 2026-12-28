@@ -239,7 +239,9 @@ const session = {
   clear() { memToken = null; try { localStorage.removeItem('lair.session'); } catch {} },
 };
 async function fetchWithAuth(url, options = {}) {
-  return fetch(url, { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${session.get() || ''}` } });
+  // which page somebody the owner let in is on, for the owner's house (js/house.js); only the page's name, only to the PC
+  const room = isPerson() && String(url).startsWith(TUNNEL_URL) ? { 'X-Lair-Room': current } : {};
+  return fetch(url, { ...options, headers: { ...(options.headers || {}), ...room, Authorization: `Bearer ${session.get() || ''}` } });
 }
 // Plain words for a failure (21 Dec 2026: error messages in plain words). noNet: the device itself has no
 // connection, so nothing is blamed on the PC. plainStatus: what to say when the other side refused without words of its own.
@@ -459,7 +461,7 @@ async function checkWho() {
   if (!r.ok) return true;
   const d = await r.json().catch(() => ({}));
   if (!d.role) return true; // the answer was cut off: whoever it was, it still is
-  if (Array.isArray(d.labs)) { labs = d.labs.map(String); store.set(LABS_KEY, labs); }
+  if (Array.isArray(d.labs)) { labs = d.labs.map(String); store.set(LABS_KEY, labs); if (booted) showHouse(); }
   const next = d.role === 'person' && d.person ? { role: 'person', username: d.person.username, name: d.person.name, areas: d.person.areas || [], folders: d.person.folders || [], extras: d.person.extras || [], ...(d.person.letter ? { letter: String(d.person.letter) } : {}) } : { role: 'owner' };
   const changed = JSON.stringify(next) !== JSON.stringify(who);
   const wasHome = vaultHome(); who = next; store.set(WHO_KEY, who); applyWho(); showLetter();
@@ -566,7 +568,7 @@ function openView(target, opt = {}) {
   document.querySelectorAll('.tab[data-target]').forEach(t => { const on = t.dataset.target === target || (t.dataset.also || '').split(' ').includes(target); t.classList.toggle('active', on); if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === `view-${target}`));
   if (onOpen[target]) { const fn = onOpen[target]; delete onOpen[target]; fn(); }
-  if (target === 'home') { pollStatus(); paintBooksTile(); paintStudyTile(); showResume(); widgetsMod?.shown(); }
+  if (target === 'home') { pollStatus(); paintBooksTile(); paintStudyTile(); showResume(); widgetsMod?.shown(); showHouse(); }
   if (target === 'videos' && from !== target && videos && !playing && (videosOffline || (videosAt && Date.now() - videosAt > 10 * 60_000))) loadVideos(true);
   if (target === 'radar') loadRadar();
   if (target === 'music' && music) music.shown();
@@ -710,7 +712,7 @@ function signedIn() {
   const opening = document.body.classList.contains('auth-pending');
   document.body.classList.remove('signed-out', 'auth-pending');
   if (opening) { document.body.classList.add('lair-in'); setTimeout(() => document.body.classList.remove('lair-in'), 800); } // fades in (lair.css)
-  if (!booted) { booted = true; boot(); homeSince = performance.now(); }
+  if (!booted) { booted = true; boot(); homeSince = performance.now(); if (current === 'home') showHouse(); }
 }
 // Cards that arrive on Home after it is on screen (Important dates, PC asleep, Arriving on your PC, On this day) open
 // smoothly, so what is under them glides down instead of jumping (15 Dec 2026: a smooth opening).
@@ -3379,6 +3381,54 @@ window.addEventListener('lair-music', (e) => {
   if (FRAMED) SHELL?.music(window, e.detail ? { ...e.detail, away: true } : null); else if (wm?.musicModule() && !e.detail?.playing) return; // a window's song shows on Home
   mcState = e.detail; if (current === 'home') showResume(); });
 
+// ================= The house (28 Dec 2026, a try-out: Settings > Labs) =================
+// Horizon's Home as a small house, each room a page (js/house.js, css/house.css, loaded only when it is on). This part
+// tells it what goes on: the PC, music, films, what is arriving, unread mail and who is in which room (GET /api/house on
+// the PC, owner only, asked every 15 seconds while the house is on screen). One button changes between house and cards.
+const HOUSE_JS = './house.js?v=1';
+const HOUSE_KEY = 'lair.house'; // '0' = this device shows the cards
+let house = null; let houseBox = null; let houseWait = null; let houseFail = false; let houseTimer = 0; let houseSaid = {};
+const houseMay = () => labOn('house') && !FRAMED && !houseFail && document.documentElement.dataset.look === 'horizon' && document.documentElement.hasAttribute('data-glass');
+const houseWanted = () => { try { return localStorage.getItem(HOUSE_KEY) !== '0'; } catch { return true; } };
+function houseNow() { // everything the page itself knows
+  const st = lastStatus?.status; const last = lastWatched(); const v = last && (videos || store.get(vlistKey())?.items || []).find((x) => x.path === last.path);
+  const t = mcState || store.get(musicKey()); const u = lastUsage;
+  return { pc: pcOnline, cpu: Number(st?.cpu) || 0, hist: pcHist.map((p) => p.cpu), fill: u ? Math.min(1, u.used / u.quota) : null, fillText: u ? `${fmtBytes(u.used)} of ${fmtBytes(u.quota)}` : '',
+    music: t && resumeAllowed() ? { title: t.title, cover: t.cover || '', playing: !!mcState?.playing } : {}, film: last ? { title: last.title || videoTitle(last.path.split('/').pop()), pic: frameUrl(v, last.t) || (v && wideOf(v)) || '' } : {}, ...houseSaid };
+}
+const houseTell = () => { if (house && current === 'home') house.set(houseNow()); };
+async function houseAsk() {
+  clearTimeout(houseTimer); if (!house || current !== 'home' || document.hidden || isPerson() || !houseWanted()) return;
+  if (pcOnline !== false) { try { const d = await api('/api/house'); houseSaid = { people: d.people || [], filmOn: !!d.film, arriving: !!d.arriving, mail: houseSaid.mail }; } catch { houseSaid = { people: [], filmOn: false, arriving: false, mail: houseSaid.mail }; } houseTell(); }
+  clearTimeout(houseTimer); houseTimer = setTimeout(houseAsk, 15_000);
+}
+async function showHouse() {
+  const home = $('view-home'); const can = houseMay(); const on = can && houseWanted();
+  if (can && !houseBox) {
+    if (!document.querySelector('link[data-house]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/house.css?v=1'; l.dataset.house = ''; document.head.append(l); await new Promise((r) => { l.onload = l.onerror = r; }); }
+    if (!houseBox) {
+      houseBox = document.createElement('div'); houseBox.className = 'hs-box'; const row = document.createElement('div'); row.className = 'hs-row'; const b = document.createElement('button'); b.type = 'button'; b.className = 'hs-to'; b.id = 'house-to'; row.append(b);
+      home.querySelector('.home-search').after(houseBox, row);
+      b.addEventListener('click', () => { try { localStorage.setItem(HOUSE_KEY, houseWanted() ? '0' : '1'); } catch { /* private mode */ } showHouse(); window.scrollTo(0, 0); });
+    }
+  }
+  home.classList.toggle('house-can', can); home.classList.toggle('house-on', on);
+  if ($('house-to')) $('house-to').textContent = on ? 'Show the cards' : 'Show the house';
+  if (!on) { house?.show(false); clearTimeout(houseTimer); return; }
+  try {
+    houseWait ||= import(HOUSE_JS); const m = await houseWait;
+    if (!house && houseMay() && houseWanted()) house = m.mount(houseBox, { owner: !isPerson(), may, open: (v) => openView(v), failed: houseOff });
+    if (!house) return houseOff();
+  } catch { return houseOff(); }
+  if (current !== 'home') return;
+  house.set(houseNow()); house.show(houseWanted()); houseAsk(); if (!videos && pcOnline) warmVideos();
+}
+function houseOff() { houseFail = true; houseWait = null; house?.end(); house = null; $('view-home').classList.remove('house-on', 'house-can'); } // no 3D here, or it could not be read: the cards
+window.addEventListener('lair-view', () => { house?.show(false); clearTimeout(houseTimer); });
+window.addEventListener('lair-pc', () => houseTell()); window.addEventListener('lair-usage', () => houseTell()); window.addEventListener('lair-music', () => houseTell());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) houseAsk(); });
+new MutationObserver(() => { if (booted) showHouse(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-look', 'data-glass'] });
+
 // ================= Home: the order of its cards and apps, set in Edit Home (js/home-edit.js, Dec 2026) =================
 const HOME_EDIT_JS = './home-edit.js?v=3';
 const HOME_BOXES = { blocks: '#view-home .home-main', tiles: '#view-home .tiles', apps: '#view-home .apps' };
@@ -3471,7 +3521,7 @@ function openWall() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=98';
+const NEWS_JS = './news.js?v=99';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -4834,7 +4884,7 @@ function openMailAt(id) { if (isPerson()) return; if (current === 'mail') loadMa
 const mailHash = (h) => (/^mail=([\w-]{8,40})$/.exec(h) || [])[1] || '';
 function paintMailTile(n) { const b = $('ml-badge'); b.hidden = !n; b.textContent = n > 99 ? '99+' : String(n || ''); const s = $('ml-sub'); s.textContent = n ? `${n} not read` : 'Your e-mail at ibadhasan.com'; s.classList.toggle('live', !!n); }
 // the count on Home: one small question when Home opens and with its own check, at most once a minute
-async function checkMail() { if (isPerson() || current !== 'home' || Date.now() - mailAsked < 55_000) return; mailAsked = Date.now(); try { paintMailTile((await edge('/mail/unread')).n); } catch { /* next time */ } }
+async function checkMail() { if (isPerson() || current !== 'home' || Date.now() - mailAsked < 55_000) return; mailAsked = Date.now(); try { const n = (await edge('/mail/unread')).n; paintMailTile(n); houseSaid.mail = n; houseTell(); } catch { /* next time */ } }
 // Games (25 Dec 2026): a shelf of the owner's own game files (Game Boy to Mega Drive, and DOS) and a player, owner only; js/games.js, loaded the first time it is opened
 const GAMES_JS = './games.js?v=4';
 let gamesReady = null;

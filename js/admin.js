@@ -643,6 +643,7 @@ async function loadKeys() {
     { id: 'walk', name: 'The hall', about: 'Your homepage photos as a gallery to walk through. In Horizon, Photos opens it for everyone already. This switch is for Classic. Only you: a link in My Pictures on devices signed in to The Lair. Everyone: visitors get that link too.', open: '/walk' },
     { id: 'freefilms', name: 'Free films', about: 'Old films from the Internet Archive in Watchables › Explore, saved to your PC with one tap. Everyone: people who have Watchables can browse and save them as well.' },
     { id: 'hdr', name: 'Bright photos', about: 'Suns and lights in a photo glow as they do in the iPhone’s own Photos. It needs iOS 26 or newer (or a bright HDR screen), and each photo you stop at is loaded in full, about 2 to 4 MB.' },
+    { id: 'house', name: 'The house', about: 'Home in Horizon as a small house, cut open. Four rooms so far: Watchables, Music, the Control room and the Vault. Each shows what goes on there, and a tap takes you in. A button under it brings the cards back on this device.', open: '/lair' },
   ];
   const STATES = [['off', 'Off'], ['me', 'Only you'], ['all', 'Everyone']];
   const box = $('labs-list'); let items = null; let busy = false;
