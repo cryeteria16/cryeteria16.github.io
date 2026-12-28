@@ -7,6 +7,8 @@
 // who: 'owner' for the owner's things only; area: one of photos/movies/music/chat/files (or a list: any of them);
 // mouse: true for things only a computer has (not told to phones).
 const NEWS = [
+  { id: 'get-song', date: '2026-12-28', area: 'movies', title: 'Saving from YouTube, simpler', text: 'Get a song and Youtubed are one search box now. Each result has a small button that saves it and shows how far it is; tap it again to stop.', go: 'music' },
+  { id: 'true-black', date: '2026-12-28', title: 'True black', text: 'At night, Horizon in The Lair is fully black: pages, panels and menus, easier on the battery of a phone with an OLED screen.' },
   { id: 'reach', date: '2026-12-28', who: 'owner', title: 'People can write to you', text: 'Your homepage has Reach Out now, in both looks: a visitor writes a message, adds files if they like, and it arrives in Mail with a notification. What looks like a robot goes to Junk.', go: 'mail' },
   { id: 'clipboard2', date: '2026-12-27', who: 'owner', title: 'A Clipboard worth opening', text: 'It has its own page now. What you last copied on the PC is already there, screenshots too: one tap and it is on your phone. One button takes what you copied here, pictures and files included, and anything in the list can be sent back, ready to paste on the PC.', go: 'clip' },
   { id: 'fewer-pages', date: '2026-12-27', who: 'owner', title: 'Fewer apps', text: 'Drives, Documents, Calendar, Wishlist and Create are gone from The Lair. Nothing you put in them was deleted, and your scans are still in the Vault, in Files › Documents.', go: 'home' },

@@ -375,3 +375,25 @@ html:root[data-velvet] .np-play .ic.lp { margin-left: 0; }
 /* the hover card's Play button is the one filled one (it had turned see-through with the other round buttons) */
 html:root:root[data-velvet][data-glass] .vpk .vpk-btns .vpk-play { background: #fff; color: #000; border-color: #fff; }
 html:root:root[data-velvet][data-glass][data-light="day"] .vpk .vpk-btns .vpk-play { background: #111; color: #fff; border-color: #111; }
+
+/* ---------- true black at night (28 Dec 2026, the owner's pick: always, not only late) ----------
+   Every large surface at night is #000: the page, panels, menus, the bar on top and the dock. On an OLED screen black
+   is a pixel that is off. Panels are told apart by their hairline instead of a lighter grey; only small things (fields,
+   the thing under the finger) keep a soft wash. Day and Classic are untouched. */
+html:root[data-velvet]:not([data-light="day"]) {
+  --face: #000; --paper: #000; --title: linear-gradient(#000, #000); --bar: linear-gradient(#000, #000); --tray: linear-gradient(#000, #000);
+  --tip: #000; --hover: #131316;
+}
+html:root:root[data-velvet][data-glass]:not([data-light="day"]) {
+  --glass: rgba(0, 0, 0, .9); --glass-sheet: #000; --glass-bar: rgba(0, 0, 0, .86); --flat: rgba(0, 0, 0, .8); --hair: rgba(255, 255, 255, .13);
+  --glass-shine: linear-gradient(transparent, transparent); --solid-ink: #000;
+}
+html:root[data-velvet]:not([data-light="day"]) :is(.sheet, .dialog) { background: #000; border-color: rgba(255, 255, 255, .14); }
+html:root[data-velvet]:not([data-light="day"]) #now-playing .dialog.np { background: #000; }
+html:root[data-velvet]:not([data-light="day"]) .np::after { background: linear-gradient(to bottom, rgba(0, 0, 0, .2) 0, rgba(0, 0, 0, .82) 60%, #000 100%); }
+html:root[data-velvet][data-glass]:not([data-light="day"]) .a-ask-card { background: #000; border-color: rgba(255, 255, 255, .14); }
+html:root[data-velvet][data-glass]:not([data-light="day"]) .gm-kb { background: #000; }
+html:root:root[data-velvet][data-glass]:not([data-light="day"]) :is(.vs-hero, .vs-hero-pic) { background-color: #000; }
+html:root:root[data-velvet][data-glass]:not([data-light="day"]) .nw-glass { background: #000; border-color: rgba(255, 255, 255, .16); }
+/* a sheet in the middle of a big screen: round at the bottom as well */
+@media (min-width: 760px) { html:root[data-velvet][data-glass] .sheet { border-bottom: 1px solid rgba(255, 255, 255, .14); border-radius: 20px; } html:root[data-velvet][data-glass][data-light="day"] .sheet { border-bottom-color: rgba(17, 17, 20, .1); } }
