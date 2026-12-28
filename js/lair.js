@@ -2650,208 +2650,25 @@ document.addEventListener('paste', async (e) => {
   if (pics.length && !field) showToast('Open the Clipboard, a Vault folder or a chat, then paste the picture there.');
 });
 
-// ================= SAVE FROM LINK (Watchables) =================
-// 20 Dec 2026: everyone with Watchables may use it (a person sees their own links), and a choice of what to
-// keep: the video (1080p or 720p, MP4) or only its sound (MP3 or M4A, which lands in Music › From links).
-const GRAB_KINDS = [['mp4', 'Video', 'MP4, up to 1080p'], ['mp4-720', 'Video 720p', 'MP4, smaller'], ['mp3', 'MP3', 'sound only'], ['m4a', 'M4A', 'sound only, as the site has it']];
-// The owner pastes a link to a video page; the owner's PC fetches it into Movies › Downloads (lair-server grab.js) and it shows in Videos.
-// The list is asked for every 2 s while this panel is open and something is moving, every 15 s while it is closed, never when nothing is.
-let grabTimer = 0, grabOpen = false, grabJobs = [], grabSong = false, grabHits = null;   // grabSong: the panel was opened from Music, sound only; grabHits: paints the search results again
-const grabMoving = () => grabJobs.some(j => j.status === 'queued' || j.status === 'running');
-function grabSchedule() {
-  clearTimeout(grabTimer);
-  if (!grabMoving() || document.visibilityState === 'hidden') return;
-  grabTimer = setTimeout(grabPoll, grabOpen ? 2000 : 15000);
-}
-async function grabPoll() {
-  let d;
-  try { d = await api('/api/grab'); } catch (e) { if (grabOpen) grabPaint(null, e.message); grabSchedule(); return; }
-  const was = new Map(grabJobs.map(j => [j.id, j.status]));
-  grabJobs = d.jobs || [];
-  const fresh = grabJobs.filter(j => j.status === 'done' && was.has(j.id) && was.get(j.id) !== 'done');
-  if (fresh.length) { showToast(fresh.length === 1 ? `Saved: ${fresh[0].name || fresh[0].title || 'one more'}` : `${fresh.length} saved`, 'success'); if (fresh.some(j => !j.sound)) loadVideos(); if (fresh.some(j => j.sound)) music?.reload?.(); }
-  if (grabOpen) grabPaint(d);
-  grabSchedule();
-}
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && grabMoving()) grabPoll(); });
-function grabPaint(d, err) {
-  const box = $('grab-list'); if (!box) return;
-  if (d) {
-    const note = $('grab-ready');
-    note.hidden = d.ready && d.ffmpeg;
-    note.innerHTML = !d.ready ? '<strong>yt-dlp is not on your PC yet.</strong> On the PC, run <code>winget install yt-dlp.yt-dlp</code>, then try again.'
-      : 'FFmpeg is not on your PC, so most videos come in at up to 720p. On the PC, run <code>winget install Gyan.FFmpeg</code> for 1080p.';
-    let blocked = !d.ready;
-    if (grabSong && d.ready && !d.ffmpeg) { note.hidden = false; note.innerHTML = '<strong>FFmpeg is not on your PC, and keeping only the sound needs it.</strong> On the PC, run <code>winget install Gyan.FFmpeg</code>, then try again.'; blocked = true; }
-    $('grab-go').disabled = blocked;
-    const kinds = $('grab-kinds');
-    if (kinds) { kinds.hidden = !d.kinds; for (const o of kinds.options) { o.disabled = (o.value === 'mp3' || o.value === 'm4a') && !d.ffmpeg; if (o.disabled && o.selected && !grabSong) kinds.value = 'mp4'; } }
-    grabHits?.();
-  }
-  if (err && !grabJobs.length) { box.innerHTML = `<p class="pk-more soft">${esc(err)}</p>`; return; }
-  // a playlist's items show as one row: its name, how many are saved, one bar for all of it (20 Dec 2026)
-  const lists = new Map(); grabJobs.forEach(j => { if (j.lid) { if (!lists.has(j.lid)) lists.set(j.lid, []); lists.get(j.lid).push(j); } });
-  const listRow = (set) => {
-    const j = set[0], of = j.of || set.length, done = set.filter(x => x.status === 'done').length, bad = set.filter(x => x.status === 'error').length;
-    const now = set.find(x => x.status === 'running'), moving = set.some(x => x.status === 'queued' || x.status === 'running');
-    const where = `${j.sound ? 'Music' : 'Watchables'} › ${j.sound ? 'From links' : 'Youtubed'}${j.sound ? ` › ${j.list}` : ''}`;
-    const label = moving ? `${done} of ${of} saved${bad ? `, ${bad} could not be` : ''}${now ? ` · now: ${now.title || now.name || 'the next one'}` : ''}` : `${done} of ${of} saved in ${where}${bad ? ` · ${bad} could not be saved` : ''}`;
-    const tag = [j.as && j.as !== 'mp4' ? (GRAB_KINDS.find(k => k[0] === j.as) || [])[1] : '', j.by ? `by ${j.by}` : ''].filter(Boolean).join(' · ');
-    return `<div class="up-row grab-row ${moving ? '' : done ? 'done' : 'failed'}">
-      <div class="up-text"><span class="up-name">${esc(j.list || 'Playlist')}</span><span>${esc(label)}${tag ? ` · ${esc(tag)}` : ''}</span></div>
-      ${moving ? `<div class="bar"><div class="bar-fill" style="width:${Math.max(2, (done + bad + (now ? (now.pct || 0) / 100 : 0)) / of * 100)}%"></div></div>` : ''}
-      <button class="btn${moving ? ' danger-text' : ''}" data-grab-list="${esc(j.lid)}" data-moving="${moving ? 1 : ''}" aria-label="${moving ? 'Cancel the rest' : 'Take off the list'}">${icon('x')}</button>
-    </div>`;
-  };
-  const shown = new Set();
-  const jobs = grabSong ? grabJobs.filter(j => j.sound || j.as === 'mp3' || j.as === 'm4a') : grabJobs;   // from Music: songs only
-  box.innerHTML = jobs.length ? jobs.map(j => {
-    if (j.lid) { if (shown.has(j.lid)) return ''; shown.add(j.lid); return listRow(lists.get(j.lid)); }
-    if (j.all && (j.status === 'queued' || j.status === 'running')) j = { ...j, title: 'Reading the playlist…' };
-    const label = j.status === 'queued' ? 'Waiting…'
-      : j.status === 'running' ? j.all ? 'Looking at what is in it' : `${Math.round(j.pct || 0)}%${j.size ? ` of ${esc(j.size)}` : ''}${j.eta && j.eta !== 'Unknown' ? ` · ${esc(j.eta)} left` : ''}`
-      : j.status === 'done' ? `${j.sound ? 'Saved in Music › From links' : 'Saved in Watchables › Youtubed'} · ${esc(ago(j.done || 0))}` : esc(j.error || 'Could not save it.');
-    const tag = [j.as && j.as !== 'mp4' ? (GRAB_KINDS.find(k => k[0] === j.as) || [])[1] : '', j.by ? `by ${j.by}` : ''].filter(Boolean).join(' · ');
-    return `<div class="up-row grab-row ${j.status === 'done' ? 'done' : j.status === 'error' ? 'failed' : ''}">
-      <div class="up-text"><span class="up-name">${esc(j.name || j.title || j.url)}</span><span>${label}${tag ? ` · ${esc(tag)}` : ''}</span></div>
-      ${j.status === 'running' || j.status === 'queued' ? `<div class="bar"><div class="bar-fill" style="width:${Math.max(2, j.pct || 0)}%"></div></div>` : ''}
-      <button class="btn${j.status === 'done' ? '' : ' danger-text'}" data-grab="${esc(j.id)}" aria-label="${j.status === 'running' || j.status === 'queued' ? 'Cancel' : 'Take off the list'}">${icon('x')}</button>
-    </div>`;
-  }).join('') : `<p class="pk-more soft">${grabSong ? 'No songs saved from links yet.' : 'Nothing Youtubed yet.'}</p>`;
-}
-// One panel for both (28 Dec 2026, made simpler): a single box takes words or links. Words are looked up on YouTube by the
-// PC and every result has one small button that also shows how far it is; a link brings up Save, and the whole-playlist
-// switch only then. Below, what was saved lately. From Music: sound only (MP3 or M4A), with its own remembered choice.
-async function grabStop(id) {
-  const j = grabJobs.find(x => x.id === id);
-  if (j && j.status === 'running' && !(await showConfirm('Stop saving this?', 'What was fetched so far is thrown away.', 'Stop'))) return;
-  try { await postJSON('/api/grab/cancel', { id }); await grabPoll(); } catch (err) { showToast(err.message, 'error'); }
-}
+// ================= Save a video / Get a song (its own file, js/save.js, 28 Dec 2026) =================
+// A link from any site, looked at by the PC first (name, picture, sizes), then saved into Watchables or Music.
+const GRAB_JS = './save.js?v=1';
+let grabReady = null;
 function grabSheet(opts) {
-  grabSong = !!(opts && opts.song);
-  const pc = isPerson() ? 'The' : 'Your';
-  const KINDS = grabSong ? GRAB_KINDS.filter(k => k[0] === 'mp3' || k[0] === 'm4a') : GRAB_KINDS;
-  const asKey = grabSong ? 'lair.grab.sound' : 'lair.grab.as'; const asFirst = grabSong ? 'mp3' : 'mp4';
-  let had = ''; try { had = localStorage.getItem(asKey) || ''; } catch {}
-  if (!KINDS.some(k => k[0] === had)) had = asFirst;
-  const body = openSheet(grabSong ? 'Get a song' : 'Youtubed', `<form class="gs-bar" id="grab-f" role="search">
-      <button type="submit" class="gs-in" id="grab-find" aria-label="Search YouTube" title="Search YouTube">${icon('search')}</button>
-      <input type="text" id="grab-url" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${grabSong ? 'Song, artist or link' : 'Search YouTube, or a link'}" aria-label="${grabSong ? 'A song or artist, or a link to it' : 'Search YouTube, or a link to the video'}. Several links: a space between them">
-      ${navigator.clipboard?.readText ? '<button type="button" class="gs-paste" id="grab-paste">Paste</button>' : ''}
-      <button type="button" class="gs-in" id="grab-clear" aria-label="Clear" title="Clear" hidden>${icon('x')}</button>
-    </form>
-    <p class="soft clip-note grab-ready" id="grab-ready" hidden></p>
-    <div class="gs-link" id="grab-link" hidden>
-      <label class="gs-all"><span>The whole playlist or album</span><input type="checkbox" class="switch" id="grab-all"></label>
-      <button type="button" class="btn btn-primary" id="grab-go">Save</button>
-    </div>
-    <div class="gs-row"><span class="soft" id="gs-what">Recent</span><select id="grab-kinds" aria-label="Keep as" title="Keep as" hidden>${KINDS.map(([k, n]) => `<option value="${k}"${k === had ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
-    <div class="gs-hits" id="grab-hits" aria-live="polite" hidden></div>
-    <div class="clip-list gs-list" id="grab-list"><p class="pk-more soft">Loading…</p></div>`);
-  grabOpen = true;
-  const q = (s) => body.querySelector(s);
-  const input = q('#grab-url'), go = q('#grab-go'), hits = q('#grab-hits'), kinds = q('#grab-kinds'), list = q('#grab-list');
-  const as = () => (kinds.hidden ? asFirst : kinds.value || asFirst);
-  let found = []; let askN = 0; const mine = new Set();                   // mine: what was started from here, so its tick stays
-  const isLinks = (t) => /(^|\s)(https?:\/\/|www\.)\S|(^|\s)[\w-]+(\.[\w-]+)+\/\S*/i.test(t);
-  const clock = (s) => { const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
-  const watch = (id) => `https://www.youtube.com/watch?v=${id}`;
-  const label = () => {
-    const t = input.value.trim(); const link = isLinks(t);
-    q('#grab-link').hidden = !link; if (!link) q('#grab-all').checked = false;
-    q('#grab-clear').hidden = !input.value; const p = q('#grab-paste'); if (p) p.hidden = !!input.value;
-  };
-  const shut = () => { askN++; found = []; hits.hidden = true; hits.innerHTML = ''; list.hidden = false; q('#gs-what').textContent = 'Recent'; };
-  // a result's line and button follow its job on the PC
-  const hitState = (h) => {
-    const j = grabJobs.find(x => x.url === watch(h.id) && !x.all && (x.as || 'mp4') === as() && (mine.has(x.id) || x.status === 'queued' || x.status === 'running'));
-    if (!j) return { j, s: '', t: '' };
-    if (j.status === 'queued') return { j, s: 'on', p: 0, t: 'Waiting' };
-    if (j.status === 'running') return { j, s: 'on', p: Math.round(j.pct || 0), t: `Saving, ${Math.round(j.pct || 0)}%` };
-    if (j.status === 'done') return { j, s: 'ok', t: j.sound ? 'Saved in Songs' : 'Saved in Youtubed' };
-    return { j, s: 'bad', t: j.error || 'Could not save it.' };
-  };
-  const hitsPaint = () => {
-    for (const row of hits.querySelectorAll('[data-hit]')) {
-      const h = found.find(x => x.id === row.dataset.hit); if (!h) continue;
-      const { j, s, p, t } = hitState(h); const b = row.querySelector('.gs-get'); const busy = row.dataset.busy === '1' && !j;
-      const key = busy ? 'busy' : `${s}|${p}|${t}`; if (row.dataset.k === key) continue; row.dataset.k = key;
-      row.classList.toggle('bad', s === 'bad');
-      row.querySelector('.gs-by').textContent = busy ? 'One moment…' : t || h.by || '';
-      b.className = `gs-get${busy || s === 'on' ? ' on' : ''}${s === 'ok' ? ' ok' : ''}`; b.style.setProperty('--p', `${p || 0}%`);
-      b.disabled = busy || s === 'ok'; b.innerHTML = icon(s === 'on' ? 'x' : s === 'ok' ? 'check' : 'down');
-      b.setAttribute('aria-label', `${s === 'on' ? 'Stop saving' : s === 'ok' ? 'Saved:' : 'Save'} ${h.title || 'this'}`); b.title = s === 'on' ? 'Stop' : s === 'ok' ? 'Saved' : 'Save';
-    }
-  };
-  grabHits = hitsPaint;
-  onSheetClose(() => { grabOpen = false; grabHits = null; grabSchedule(); });             // also on Escape (Dec 2026: Escape left the fast check running)
-  grabPoll();
-  kinds.addEventListener('change', () => { try { localStorage.setItem(asKey, kinds.value); } catch {} hitsPaint(); });
-  input.addEventListener('input', () => { label(); if (!input.value) shut(); });
-  // several links copied one under the other: a one-line box would glue them together
-  input.addEventListener('paste', (e) => { const t = e.clipboardData?.getData('text') || ''; if (!/\n/.test(t.trim())) return; e.preventDefault(); input.setRangeText(t.trim().replace(/\s+/g, ' '), input.selectionStart, input.selectionEnd, 'end'); label(); });
-  q('#grab-clear').addEventListener('click', () => { input.value = ''; label(); shut(); input.focus(); });
-  q('#grab-paste')?.addEventListener('click', async () => {
-    try { const t = (await navigator.clipboard.readText() || '').trim().replace(/\s+/g, ' '); if (!t) return showToast('Nothing to paste.'); input.value = t; label(); if (!isLinks(t)) find(t); }
-    catch { showToast('This browser did not allow it. Press and hold in the box, then Paste.'); input.focus(); }
+  grabReady ||= import(GRAB_JS).then((m) => {
+    m.init({ $, esc, icon, api, postJSON, fmtBytes, ago, showToast, showConfirm, openSheet, closeSheet, onSheetClose, isPerson, haptic, loadVideos, reloadMusic: () => music?.reload?.(), playVideo: (v) => playVideo(v),
+      findVideo: async (path) => { const at = () => (videos || []).find((v) => v.path === path); if (!at()) await loadVideos(true).catch(() => {}); return at(); } });
+    return m;
   });
-  // Words that are not a link are looked up on YouTube by the PC (/api/grab/find, the same search the Lounge uses)
-  const find = async (words) => {
-    const n = ++askN; found = []; list.hidden = true; hits.hidden = false; q('#gs-what').textContent = 'Searching…';
-    hits.innerHTML = '<div class="gs-hit gs-wait" aria-hidden="true"><span class="gs-pic"></span><span class="gs-t"><i></i><i></i></span></div>'.repeat(4);
-    try {
-      const d = await api(`/api/grab/find?q=${encodeURIComponent(words.slice(0, 100))}`); if (n !== askN || !hits.isConnected) return;
-      found = (d.items || []).filter(h => /^[\w-]{11}$/.test(String(h.id || '')));
-      q('#gs-what').textContent = 'From YouTube';
-      hits.innerHTML = found.length ? found.map(h => `<div class="gs-hit" data-hit="${esc(h.id)}"><span class="gs-pic"><img src="https://i.ytimg.com/vi/${esc(h.id)}/mqdefault.jpg" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">${h.secs ? `<span class="gs-len">${clock(Number(h.secs) || 0)}</span>` : ''}</span><span class="gs-t"><b>${esc(h.title || 'A video')}</b><span class="gs-by soft">${esc(h.by || '')}</span></span><button type="button" class="gs-get"></button></div>`).join('') : '<p class="soft gs-none">Nothing found for that.</p>';
-      hitsPaint();
-    } catch (e) { if (n === askN && hits.isConnected) { q('#gs-what').textContent = 'From YouTube'; hits.innerHTML = `<p class="soft gs-none">${esc(e.offline ? `${pc} PC is asleep, so it cannot search.` : e.message)}</p>`; } }
-  };
-  hits.addEventListener('click', async (e) => {
-    const b = e.target.closest('.gs-get'); const row = b?.closest('[data-hit]'); if (!b || b.disabled) return;
-    const h = found.find(x => x.id === row.dataset.hit); if (!h) return;
-    const { j, s } = hitState(h);
-    if (s === 'on') return grabStop(j.id);
-    row.dataset.busy = '1'; hitsPaint();
-    try { const d = await postJSON('/api/grab', { url: watch(h.id), as: as() }); if (d.job?.id) { mine.add(d.job.id); if (!grabJobs.some(x => x.id === d.job.id)) grabJobs = [d.job, ...grabJobs]; } await grabPoll(); }
-    catch (err) { showToast(err.message, 'error'); }
-    finally { row.dataset.busy = ''; hitsPaint(); }
-  });
-  const send = async () => {
-    // several links at once: with spaces between; they wait in line on the PC
-    const urls = [...new Set(input.value.split(/\s+/).filter(Boolean))]; if (!urls.length) return input.focus();
-    const kind = as(); const all = q('#grab-all').checked;
-    if (all && urls.length > 1) { showToast('One playlist link at a time.'); return; }
-    go.disabled = true; const left = []; let ok = 0; let dup = 0; let why = '';
-    for (const url of urls) {
-      try { const r = await postJSON('/api/grab', all ? { url, as: kind, all: true } : { url, as: kind }); if (r.already) dup++; else ok++; }
-      catch (e) { left.push(url); why = e.message; }
-    }
-    if (!input.isConnected) return;
-    input.value = left.join(' '); label(); shut();
-    if (all && ok) showToast(`${pc} PC is reading the playlist. Every item is then saved one after another.`, 'success');
-    else if (ok || dup) showToast(urls.length === 1 ? (dup ? 'That link is already being saved.' : `${pc} PC is saving it. You can close this.`) : `${ok} link${ok === 1 ? '' : 's'} waiting to be saved${dup ? `, ${dup} already there` : ''}${left.length ? `, ${left.length} not taken` : ''}.`, 'success');
-    if (left.length && !(ok || dup)) showToast(why, 'error'); else if (left.length) showToast(`Not taken: ${why}`, 'error');
-    go.disabled = false;
-    await grabPoll();
-  };
-  go.addEventListener('click', send);
-  q('#grab-f').addEventListener('submit', (e) => {
-    e.preventDefault(); const t = input.value.trim().replace(/\s+/g, ' '); if (!t) return input.focus();
-    if (isLinks(t)) { if (!go.disabled) send(); return; }
-    input.blur(); find(t);                                               // the keyboard goes away, so the results can be seen
-  });
-  list.addEventListener('click', async (e) => {
-    const lb = e.target.closest('[data-grab-list]');
-    if (lb) {
-      if (lb.dataset.moving && !(await showConfirm('Stop saving this playlist?', 'What is already saved stays. The rest is not fetched.', 'Stop'))) return;
-      try { await postJSON('/api/grab/cancel', { lid: lb.dataset.grabList }); await grabPoll(); } catch (err) { showToast(err.message, 'error'); }
-      return;
-    }
-    const b = e.target.closest('[data-grab]'); if (b) grabStop(b.dataset.grab);
-  });
-  if (matchMedia('(hover: hover) and (pointer: fine)').matches) setTimeout(() => input.isConnected && input.focus(), 60);
+  grabReady.then((m) => m.open(opts && (opts.song || opts.link) ? opts : {})).catch(() => { grabReady = null; showToast('Could not open that. Check your connection.', 'error'); });
 }
+// a link copied anywhere and pasted while Watchables or Music is on screen: the panel opens with it
+document.addEventListener('paste', (e) => {
+  if (e.defaultPrevented || (current !== 'videos' && current !== 'music') || !may('movies') || document.body.classList.contains('signed-out') || document.querySelector('.overlay.active')) return;
+  if (e.clipboardData?.files?.length || e.target?.closest?.('input, textarea, [contenteditable=""], [contenteditable="true"]')) return;
+  const t = (e.clipboardData?.getData('text/plain') || '').trim(); if (!/^https?:\/\/\S+/i.test(t) || t.length > 4000) return;
+  e.preventDefault(); grabSheet({ link: t, song: current === 'music' });
+});
 
 // ================= VIDEOS =================
 // Every video in the Movies folder on the PC (and folders inside it). They play in the device's own
@@ -3586,7 +3403,7 @@ function openWall() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=102';
+const NEWS_JS = './news.js?v=103';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
