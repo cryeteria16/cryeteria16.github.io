@@ -119,7 +119,29 @@ export async function mount(el, D, { section = '' } = {}) {
       <section class="group">${copyRow('Notifications quiet, or on again', 'Quiet')}${copyRow('File what is waiting into the Gallery', 'Sort Incoming')}${copyRow('Get the PC ready for this iPhone’s screen', 'Screen')}${copyRow('Switch the PC’s monitor off', 'Monitor off')}${copyRow('Switch the monitor on', 'Monitor on')}${copyRow('Is the PC on, and how full is it', 'Status')}</section>
       <p><b>One button for all of them:</b> in a new Shortcut add <b>List</b> with the words you want, then <b>Choose from List</b>, then <b>Run Script</b> with <i>Chosen Item</i> as the Parameter, then <b>Show Notification</b>.</p>`;
 
+    // Keep (28 Dec 2026, a try-out in Labs, js/keep.js): the line on Home, from anywhere on the iPhone. The same script does it.
+    const keepOn = (() => { try { return JSON.parse(localStorage.getItem('lair.labs') || '[]').includes('keep'); } catch { return false; } })();
+    const keepHtml = `${need}<p>Say it, share it or type it, and it is in Keep on Home. “Call the garage Thursday at 5” comes back as a notification on Thursday at 5. Works with the PC off, and without signal it waits on the phone and goes the next time.</p>
+      <p><b>1. The script.</b> It is the same one as the Home Screen widget. Copied it before 28 December? Copy it again: open <b>The Lair</b> in Scriptable, select everything and paste the new one over it.</p>
+      ${tok ? '<button class="btn" type="button" data-script>Copy the script</button>' : ''}
+      <p><b>2. Say it, with the Action Button</b></p>
+      <ol>
+        <li>Shortcuts › <b>+</b>, name it <b>Keep</b>. Add <b>Dictate Text</b>. Tap its arrow and set <b>Stop Listening</b> to <b>After Pause</b>.</li>
+        <li>Add Scriptable’s <b>Run Script</b>. Script: <b>The Lair</b>. Parameter: type <b>Keep</b> and a space, then pick <i>Dictated Text</i>. If it shows <b>Run In App</b>, switch that off.</li>
+        <li>Add <b>Show Notification</b> with the result of Run Script, so it tells you what it understood.</li>
+        <li>iPhone Settings › Action Button › <b>Shortcut</b> › <b>Keep</b>.</li>
+      </ol>
+      <p><b>3. Share it, from any app</b></p>
+      <ol>
+        <li>In Scriptable, open <b>The Lair</b>, tap the settings button at the bottom › <b>Share Sheet Inputs</b> › turn on <b>Text</b>, <b>URLs</b> and <b>Images</b>.</li>
+        <li>Then in any app: Share › <b>Run Script</b> › <b>The Lair</b>. To have it near the top: Share › <b>Edit Actions</b> › the green plus at Run Script.</li>
+      </ol>
+      <p><b>4. The widget.</b> Add a Scriptable widget, choose Script: <b>The Lair</b>, and type this in its <b>Parameter</b>. It shows the next things: tap a circle to tick one off, tap + to type something in (it opens Scriptable for a moment). It also fits under the clock on the Lock Screen.</p>
+      <section class="group">${copyRow('Next things', 'next')}</section>
+      <p>The notifications come to every device that has them on: Settings › Notifications.</p>`;
+
     el.innerHTML = `${keyBox}
+      ${keepOn ? sec('keep', 'Keep: say it, share it, tick it off', keepHtml) : ''}
       ${sec('share', 'Share to The Lair', share)}
       ${sec('grab', 'Save a video or song from a link', grab)}
       ${sec('throw', 'Throw to the PC', toss)}
@@ -182,7 +204,7 @@ export async function mount(el, D, { section = '' } = {}) {
       try { await D.pc('/api/photos/backup/auto', { method: 'POST', body: JSON.stringify({ clear: true }) }); autoStatus(); } catch (err) { (window.lairToast || alert)(err.message); }
       return;
     }
-    const s = e.target.closest('#ph-script');
+    const s = e.target.closest('#ph-script, [data-script]');
     if (s) return copy(widgetScript(k.token), s, 'Copied. Paste it in Scriptable.');
     if (e.target.closest('#ph-new')) {
       if (k.on && !await (window.lairAsk || ((m) => Promise.resolve(confirm(m))))('Make a new key? The old key stops working: the Shortcuts and the widget all need the new one.')) return;
@@ -230,7 +252,87 @@ async function covers() {
   }
   return w;
 }
-if (SHOW === "covers" && !ASKED) { const w = await covers(); if (config.runsInWidget) Script.setWidget(w); else await w.presentLarge(); } else {
+// ---- Keep: one line for anything. Said (a Shortcut: Keep and the words), shared from another app, typed from the widget, and the widget of what is next (Parameter: next) ----
+const KEEP = "${API}/phone/keep", OUTBOX = fm.joinPath(fm.documentsDirectory(), "lair-keep.json"), NEXT = fm.joinPath(fm.documentsDirectory(), "lair-next.json");
+const got = typeof args !== "undefined" ? args : {};
+const typing = !config.runsInWidget && !!got.queryParameters && got.queryParameters.do === "keep";
+const words = [], shots = [];
+if (!config.runsInWidget) {
+  for (const s of [].concat(got.plainTexts || [], got.urls || [])) if (s && !words.some((x) => x.indexOf(s) >= 0)) words.push(String(s));
+  for (const i of got.images || []) shots.push(i);
+}
+const keeping = /^keep\\b/i.test(ASKED) || typing || (!ASKED && (words.length > 0 || shots.length > 0));
+const waiting = () => { try { return JSON.parse(fm.readString(OUTBOX)) || []; } catch (e) { return []; } };
+async function tell(body, type, more) {
+  const r = new Request(KEEP + (more || "")); r.timeoutInterval = 20; r.headers = { Authorization: "Bearer " + KEY };
+  if (body !== undefined) { r.method = "POST"; r.headers = { Authorization: "Bearer " + KEY, "Content-Type": type || "application/json" }; r.body = type ? body : JSON.stringify(body); }
+  const a = JSON.parse(await r.loadString()); if (r.response.statusCode !== 200) { const e = new Error(a.error || "The Lair did not take it"); e.said = r.response.statusCode < 500; throw e; }
+  fm.writeString(NEXT, JSON.stringify({ at: Date.now(), next: a.next, more: a.more })); return a;
+}
+const newId = () => "ph" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+// what waited without signal goes first
+async function flush() { for (const b of waiting()) { try { await tell(b); } catch (e) { if (!e.said) throw e; } fm.writeString(OUTBOX, JSON.stringify(waiting().filter((x) => x.id !== b.id))); } }
+async function keepText(text) {
+  const b = { id: newId(), text: text.slice(0, 4000), t: Date.now() };
+  try { await flush(); return (await tell(b)).say; }
+  catch (e) { if (e.said) return "Not kept. " + e.message; fm.writeString(OUTBOX, JSON.stringify(waiting().concat([b]).slice(-100))); return "No signal. It waits here and goes the next time."; }
+}
+async function keepShot(img, text) {
+  let data = null;
+  for (const most of [1600, 1200, 800]) {
+    const k = Math.min(1, most / Math.max(img.size.width, img.size.height)), c = new DrawContext();
+    c.size = new Size(Math.round(img.size.width * k), Math.round(img.size.height * k)); c.respectScreenScale = false; c.opaque = true;
+    c.drawImageInRect(img, new Rect(0, 0, c.size.width, c.size.height)); data = Data.fromJPEG(c.getImage());
+    if (data.toBase64String().length < 2200000) break;
+  }
+  try { return (await tell(data, "image/jpeg", "?id=" + newId() + "&text=" + encodeURIComponent(text.slice(0, 300)))).say; } catch (e) { return "Not kept. " + (e.said ? e.message : "No connection."); }
+}
+async function keepIt() {
+  let text = [ASKED.replace(/^keep\\b[:,]?\\s*/i, "")].concat(words).filter((x) => x).join(" "), said = "";
+  if (typing) {
+    const a = new Alert(); a.title = "Keep"; a.addTextField("Call the garage Thursday at 5"); a.addAction("Keep"); a.addCancelAction("Cancel");
+    if ((await a.presentAlert()) !== 0) return; text = a.textFieldValue(0).trim(); if (!text) return;
+  }
+  if (shots.length) { for (const i of shots.slice(0, 10)) said = await keepShot(i, text); if (shots.length > 1 && !/^Not/.test(said)) said = shots.length + " pictures kept"; }
+  else said = text ? await keepText(text) : "Nothing was heard";
+  if (ASKED) { Script.setShortcutOutput(said); return; }
+  if (/^(Not|No |Nothing)/.test(said) || typing) { const a = new Alert(); a.title = /^No/.test(said) ? "The Lair" : "Kept"; a.message = said; a.addAction("OK"); await a.presentAlert(); }
+  else { const n = new Notification(); n.title = "The Lair"; n.body = said; await n.schedule(); }
+}
+async function nextUp() {
+  const fam = config.widgetFamily || "medium", dark = Device.isUsingDarkAppearance(), tap = got.widgetAction || null; let note = "", d = null, old = false;
+  try { await flush(); d = tap && /^done-/.test(tap.id) ? await tell({ done: tap.id.slice(5) }) : await tell(); if (tap) note = d.say || ""; }
+  catch (e) { old = true; note = e.said ? e.message : tap ? "No connection, nothing changed" : ""; try { d = JSON.parse(fm.readString(NEXT)); } catch (x) {} }
+  const list = (d && d.next) || [], w = new ListWidget(); w.refreshAfterDate = new Date(Date.now() + 30 * 60000); w.url = "https://ibadhasan.com/lair#keep";
+  const put = (s, t, size, color, bold) => { const x = s.addText(t); x.font = bold ? Font.boldSystemFont(size) : Font.systemFont(size); if (color) x.textColor = color; x.lineLimit = 1; return x; };
+  if (/^accessory/.test(fam)) {
+    const a = list[0]; w.setPadding(0, 0, 0, 0);
+    if (fam === "accessoryCircular") { w.addAccessoryWidgetBackground = true; put(w, d ? String(list.length + (d.more || 0)) : "?", 20, null, true).centerAlignText(); put(w, "to do", 10).centerAlignText(); }
+    else if (fam === "accessoryInline") put(w, a ? a.title + (a.when ? " \\u00B7 " + a.when : "") : d ? "Nothing next" : "The Lair ?", 12);
+    else for (const x of a ? list.slice(0, 2) : [{ title: d ? "Nothing next" : "Couldn't reach The Lair" }]) { put(w, x.title, 14, null, true); if (x.when) put(w, x.when, 12); }
+    return w;
+  }
+  const ink = new Color(dark ? "#f2f5ff" : "#111726"), soft = new Color(dark ? "#8f9ab5" : "#5d667a"), blue = new Color("#4d8dff"), red = new Color("#ff5a52");
+  w.backgroundColor = new Color(dark ? "#0b1020" : "#f3f5fb"); w.setPadding(12, 14, 12, 14);
+  const head = w.addStack(); head.centerAlignContent(); put(head, "NEXT", 11, blue, true); head.addSpacer();
+  if (fam !== "small") { const p = head.addStack(), u = URLScheme.forRunningScript(); p.setPadding(0, 14, 0, 2); p.url = u + (u.indexOf("?") < 0 ? "?" : "&") + "do=keep"; put(p, "+", 22, blue, true); }
+  w.addSpacer(fam === "small" ? 6 : 2);
+  const n = fam === "large" ? 7 : 3;
+  for (const x of list.slice(0, n)) {
+    const row = w.addStack(); row.centerAlignContent(); row.spacing = 8;
+    const c = row.addStack(); c.setPadding(5, 0, 5, 4); const o = SFSymbol.named("circle"); o.applyFont(Font.systemFont(18));
+    const im = c.addImage(o.image); im.imageSize = new Size(20, 20); im.tintColor = x.late ? red : soft;
+    if (typeof c.setAction === "function") c.setAction("Done: " + x.title, { id: "done-" + x.id }); else if (typeof row.addButton === "function") row.addButton("Done", { id: "done-" + x.id });
+    const s = row.addStack(); s.layoutVertically(); s.url = "https://ibadhasan.com/lair#keep-" + x.id; put(s, x.title, 14, ink); if (x.when) put(s, x.when, 11, x.late ? red : soft); row.addSpacer();
+  }
+  if (!list.length) put(w, d ? "Nothing to do" : "Couldn't reach The Lair", 14, soft);
+  w.addSpacer(); const left = d ? Math.max(0, list.length - n) + (d.more || 0) : 0;
+  if (note || old || left) put(w, note || (old ? "As it was " + (d ? new Date(d.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "") : left + " more"), 11, note ? blue : soft);
+  return w;
+}
+if (keeping) await keepIt();
+else if (SHOW === "next" && !ASKED) { const w = await nextUp(); if (config.runsInWidget) Script.setWidget(w); else await w.presentMedium(); }
+else if (SHOW === "covers" && !ASKED) { const w = await covers(); if (config.runsInWidget) Script.setWidget(w); else await w.presentLarge(); } else {
 const CACHE = fm.joinPath(fm.documentsDirectory(), "lair-widget.json");
 const ASK = fm.joinPath(fm.documentsDirectory(), "lair-widget-ask.json");
 let d = null, stale = false, say = "", sure = false;

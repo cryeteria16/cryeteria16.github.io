@@ -644,13 +644,14 @@ async function loadKeys() {
     { id: 'freefilms', name: 'Free films', about: 'Old films from the Internet Archive in Watchables › Explore, saved to your PC with one tap. Everyone: people who have Watchables can browse and save them as well.' },
     { id: 'hdr', name: 'Bright photos', about: 'Suns and lights in a photo glow as they do in the iPhone’s own Photos. It needs iOS 26 or newer (or a bright HDR screen), and each photo you stop at is loaded in full, about 2 to 4 MB.' },
     { id: 'house', name: 'The house', about: 'Home in Horizon as a small house, cut open. Four rooms so far: Watchables, Music, the Control room and the Vault. Each shows what goes on there, and a tap takes you in. A button under it brings the cards back on this device.', open: '/lair' },
+    { id: 'keep', solo: true, name: 'Keep', about: 'One line on Home that takes anything: a thing to do, a date in plain words, a link, a picture. It sorts itself, tells you when something is due, and works with the PC off. The Action Button, the share sheet and a widget for it are in Settings › iPhone.' },
   ];
   const STATES = [['off', 'Off'], ['me', 'Only you'], ['all', 'Everyone']];
   const box = $('labs-list'); let items = null; let busy = false;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const paint = () => {
     box.innerHTML = LABS.map((l) => `<div class="row lab-row"><span class="meta"><span>${esc(l.name)}${l.open && items[l.id] !== 'off' ? ` <a class="lab-open" href="${l.open}" target="_blank" rel="noopener">Open</a>` : ''}</span><small>${esc(l.about)}</small></span>
-      <span class="lab-pick" role="radiogroup" aria-label="${esc(l.name)}">${STATES.map(([v, t]) => `<button type="button" role="radio" aria-checked="${items[l.id] === v}" data-lab="${l.id}" data-to="${v}">${t}</button>`).join('')}</span></div>`).join('');
+      <span class="lab-pick" role="radiogroup" aria-label="${esc(l.name)}">${STATES.filter(([v]) => v !== 'all' || !l.solo).map(([v, t]) => `<button type="button" role="radio" aria-checked="${items[l.id] === v}" data-lab="${l.id}" data-to="${v}">${t}</button>`).join('')}</span></div>`).join('');
   };
   const load = async () => {
     if (items || busy) return; busy = true;
@@ -710,7 +711,7 @@ async function loadKeys() {
   const draw = async () => {
     if (drawn) return; drawn = true;
     try {
-      const mod = await import('./phone.js?v=14');
+      const mod = await import('./phone.js?v=15');
       await mod.mount($('iphone-box'), { edge, pc, esc, ago }, { section: new URLSearchParams(location.search).get('open') || '' });
     } catch (e) { drawn = false; $('iphone-box').innerHTML = '<p class="note">Could not load. Check your connection and open this again.</p>'; }
   };

@@ -170,6 +170,7 @@ function places() {
     { label: 'Notifications', words: 'notifications notification alerts alert push quiet do not disturb tell me iphone pc off back disk full reminder', icon: 'phone', run: () => { location.href = '/admin#alerts'; }, ok: !p },
     { label: 'Logos for the iPhone’s apps', words: 'logos logo icons icon pack iphone apps custom home screen theme mark', icon: 'phone', run: () => { location.href = '/admin?open=logos#iphone'; }, ok: !p },
     { label: 'iPhone Shortcuts and widget', words: 'iphone shortcut shortcuts share sheet send widget home screen key scriptable background lock screen action button control centre center back tap', icon: 'phone', run: () => { location.href = '/admin#iphone'; }, ok: !p },
+    { label: 'Kept', words: 'keep kept to do todo list tasks reminders remind finds ideas later dates things', icon: 'check', run: () => L.openKeep(), ok: !p && !!L.keepOn?.() },
     { label: 'Clipboard', words: 'clipboard copy copied paste text links pictures screenshot send to pc from pc share between devices', icon: 'clip', go: 'clip', ok: !p },
     { label: 'Visitors', words: 'visitors radar website who visited', icon: 'radar', go: 'radar', ok: !p },
     { label: 'What’s new', words: 'whats new what\'s new news updates changes features latest new in the lair', icon: 'star', run: () => L.openNews() },
@@ -196,8 +197,9 @@ async function loadNotes() {
   if (notesLoading) return notesLoading;
   notesLoading = (async () => {
     const get = (p) => L.edge(p).then((d) => d.value || {}).catch(() => ({}));
-    const clip = await get('/data/clipboard');
+    const [clip, kept] = await Promise.all([get('/data/clipboard'), L.keepOn?.() ? L.edge('/keep').catch(() => null) : null]);
     notes = {
+      kept: kept ? [...kept.next, ...kept.finds] : [],
       clip: Array.isArray(clip.items) ? clip.items.filter((c) => c && typeof c.text === 'string') : [],
     };
     notesAt = Date.now();
@@ -210,7 +212,7 @@ async function loadNotes() {
 const S = { q: null, filter: 'all', seq: 0, groups: [], flat: [], sel: -1, open: {}, pcNote: '', busy: false };
 let ctrl = null; let timer = 0;
 // which groups each filter button keeps
-const TAB_GROUPS = { image: ['photos', 'jump'], video: ['videos'], audio: ['songs', 'files'], files: ['folders', 'files', 'books'], doc: ['docs', 'files'], notes: ['clip'] };
+const TAB_GROUPS = { image: ['photos', 'jump'], video: ['videos'], audio: ['songs', 'files'], files: ['folders', 'files', 'books'], doc: ['docs', 'files'], notes: ['clip', 'kept'] };
 const FILTERS = [['all', 'All'], ['image', 'Photos'], ['video', 'Videos'], ['audio', 'Music'], ['files', 'Files'], ['doc', 'Documents'], ['notes', 'Clipboard']];
 
 export function init(deps) {
@@ -311,6 +313,8 @@ async function run() {
     if (hits.length) groups.push({ key: 'docs', title: 'Inside documents', hits });
   }
   if (n && p.tokens.length) {
+    const kp = n.kept.map((k) => ({ type: 'kept', k, s: scoreText(p.tokens, p.phrase, k.title, `${k.text} ${k.site}`) })).filter((h) => h.s >= 40).sort((a, b) => b.s - a.s);
+    if (kp.length) groups.push({ key: 'kept', title: 'Kept', hits: kp });
     const cl = n.clip.map((c) => ({ type: 'clip', c, s: scoreText(p.tokens, p.phrase, c.text, c.title || '') })).filter((h) => h.s >= 40).sort((a, b) => b.s - a.s);
     if (cl.length) groups.push({ key: 'clip', title: 'Clipboard', hits: cl });
   }
@@ -351,6 +355,9 @@ function row(h, tokens, i) {
     title = hl(it.name); meta = L.esc([it.folder != null ? it.folder || 'Documents' : short(it.path), it.page ? `page ${it.page}` : '', when(it.modified)].filter(Boolean).join(' · '));
     extra = ''; side = '';
     return wrapRow(i, thumb, title, meta, `<span class="item-snip">${hl(it.snippet)}</span>`, extra, side);
+  } else if (h.type === 'kept') {
+    thumb = `<span class="thumb sx-blue">${L.icon(h.k.url ? 'link' : h.k.pic ? 'image' : 'check')}</span>`;
+    title = hl(snippet(h.k.title, tokens, 90)); meta = L.esc(['Kept', h.k.when || h.k.site].filter(Boolean).join(' \u00b7 '));
   } else if (h.type === 'clip') {
     thumb = `<span class="thumb sx-blue">${L.icon('clip')}</span>`;
     title = hl(snippet(h.c.title ? `${h.c.title} · ${h.c.text}` : h.c.text, tokens, 90)); meta = `Clipboard${h.c.file ? '' : ' · tap to copy'}${h.c.at ? ` · ${L.ago(h.c.at)}` : ''}`;
@@ -445,6 +452,7 @@ async function openHit(h) {
       return L.playSongs(ids, h.t.id);
     }
     case 'doc': return window.open(L.PC + h.it.url + (h.it.page && /\.pdf$/i.test(h.it.name) ? `#page=${h.it.page}` : ''), '_blank', 'noopener');
+    case 'kept': L.openKeep(h.k.id); return;
     case 'clip': {
       if (h.c.file) { L.openView('clip'); return; }
       try { await navigator.clipboard.writeText(h.c.text); L.showToast('Copied', 'success'); } catch { L.showToast('Could not copy here. Open Clipboard instead.', 'error'); }

@@ -463,7 +463,7 @@ async function checkWho() {
   if (!r.ok) return true;
   const d = await r.json().catch(() => ({}));
   if (!d.role) return true; // the answer was cut off: whoever it was, it still is
-  if (Array.isArray(d.labs)) { labs = d.labs.map(String); store.set(LABS_KEY, labs); if (booted) showHouse(); }
+  if (Array.isArray(d.labs)) { labs = d.labs.map(String); store.set(LABS_KEY, labs); if (booted) { showHouse(); showKeep(); } }
   const next = d.role === 'person' && d.person ? { role: 'person', username: d.person.username, name: d.person.name, areas: d.person.areas || [], folders: d.person.folders || [], extras: d.person.extras || [], ...(d.person.letter ? { letter: String(d.person.letter) } : {}) } : { role: 'owner' };
   const changed = JSON.stringify(next) !== JSON.stringify(who);
   const wasHome = vaultHome(); who = next; store.set(WHO_KEY, who); applyWho(); showLetter();
@@ -571,7 +571,7 @@ function openView(target, opt = {}) {
   document.querySelectorAll('.tab[data-target]').forEach(t => { const on = t.dataset.target === target || (t.dataset.also || '').split(' ').includes(target); t.classList.toggle('active', on); if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === `view-${target}`));
   if (onOpen[target]) { const fn = onOpen[target]; delete onOpen[target]; fn(); }
-  if (target === 'home') { pollStatus(); paintBooksTile(); paintStudyTile(); showResume(); widgetsMod?.shown(); showHouse(); }
+  if (target === 'home') { pollStatus(); paintBooksTile(); paintStudyTile(); showResume(); widgetsMod?.shown(); showHouse(); showKeep(); }
   if (target === 'videos' && from !== target && videos && !playing && (videosOffline || (videosAt && Date.now() - videosAt > 10 * 60_000))) loadVideos(true);
   if (target === 'radar') loadRadar();
   if (target === 'music' && music) music.shown();
@@ -715,7 +715,7 @@ function signedIn() {
   const opening = document.body.classList.contains('auth-pending');
   document.body.classList.remove('signed-out', 'auth-pending');
   if (opening) { document.body.classList.add('lair-in'); setTimeout(() => document.body.classList.remove('lair-in'), 800); } // fades in (lair.css)
-  if (!booted) { booted = true; boot(); homeSince = performance.now(); if (current === 'home') showHouse(); }
+  if (!booted) { booted = true; boot(); homeSince = performance.now(); if (current === 'home') { showHouse(); showKeep(); } }
 }
 // Cards that arrive on Home after it is on screen (Important dates, PC asleep, Arriving on your PC, On this day) open
 // smoothly, so what is under them glides down instead of jumping (15 Dec 2026: a smooth opening).
@@ -830,7 +830,7 @@ if (TOUCHY) {
   try { const n = Number(sessionStorage.getItem('lair.trap')); if (!n || history.length < n || performance.getEntriesByType('navigation')[0]?.type === 'navigate') arm(); } catch {} // come to afresh (from the homepage, say): that step is not there yet
   // (an address changed from outside, by a tapped notification or a Shortcut, also arrives here, without our mark: not Back)
   let swipedAt = 0; let poppedAt = 0; // a browser with a swipe of its own sends both for one stroke: it counts once
-  if (!FRAMED) addEventListener('popstate', (e) => { const h = location.hash.slice(1); if (booted && !e.state && (VIEWS.includes(h) || mailHash(h) || h.startsWith('drive-'))) return; if (booted && Date.now() - swipedAt < 700) { arm(true); return; } poppedAt = Date.now(); if (booted && (wm?.split() ? wm.back() : goBack())) arm(true); else { try { sessionStorage.removeItem('lair.trap'); } catch {} history.back(); } });
+  if (!FRAMED) addEventListener('popstate', (e) => { const h = location.hash.slice(1); if (booted && !e.state && (VIEWS.includes(h) || mailHash(h) || keepHash(h) || h.startsWith('drive-'))) return; if (booted && Date.now() - swipedAt < 700) { arm(true); return; } poppedAt = Date.now(); if (booted && (wm?.split() ? wm.back() : goBack())) arm(true); else { try { sessionStorage.removeItem('lair.trap'); } catch {} history.back(); } });
   // our own swipe, for a Home Screen app on an iPhone, which has no Back of its own: start at the left edge, drag right
   let x0 = null; let y0 = 0; let dx = 0; let chip = null;
   const busy = (t) => $('photo-lightbox').classList.contains('active') || current === 'reader' || current === 'pad' || document.body.classList.contains('standby-on') || !t.closest || t.closest('canvas, .leaflet-container, input[type="range"], .sb, .mb-stage, .gm-play, .fc-cam');
@@ -869,7 +869,7 @@ function draftSet(k, t) { const all = store.get(DRAFT) || {}; const key = `${who
 window.lairDraft = { get: draftGet, set: draftSet };
 function forgetDevice() {
   try { navigator.serviceWorker?.controller?.postMessage({ forget: 'pics' }); caches.delete('lair-pics-v1'); } catch {} // the kept small pictures (sw.js)
-  for (const k of ['lair.clip', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars', 'lair.comms', 'lair.docdates', 'lair.music.pass', 'lair.hand', 'lair.mail', 'lair.mail.draft', 'lair.mail.pics', 'lair.mood', 'lair.games', 'lair.games.shelf', 'lair.study', 'lair.study.dates', 'lair.study.run', 'lair.study.used', LABS_KEY, WHERE_KEY, DRAFT]) store.del(k);
+  for (const k of ['lair.clip', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars', 'lair.comms', 'lair.docdates', 'lair.music.pass', 'lair.hand', 'lair.mail', 'lair.mail.draft', 'lair.mail.pics', 'lair.mood', 'lair.games', 'lair.games.shelf', 'lair.study', 'lair.study.dates', 'lair.study.run', 'lair.study.used', 'lair.keep', LABS_KEY, WHERE_KEY, DRAFT]) store.del(k);
   try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('lair.music.last') || k.startsWith('lair.videoList') || k.startsWith('lair.gal.first'))) localStorage.removeItem(k); } } catch {}
 }
 function signedOut(message = '') {
@@ -991,7 +991,7 @@ function boot() {
   else if (albumFromHash()) { /* an album, from the iPhone's widget */ }
   else if (want === 'wall' && !FRAMED) { history.replaceState(null, '', location.pathname); openWall(); }
   else if (want === 'standby') { history.replaceState(null, '', location.pathname); openStandby(); }
-  else if (mailHash(want) && !FRAMED) fromNoteSoon(want);
+  else if ((mailHash(want) || keepHash(want)) && !FRAMED) fromNoteSoon(want);
   else if (VIEWS.includes(want)) { if (FRAMED || restoreShell() !== 'split') { openView(want); whereBack(want); } }
   else if (FRAMED !== 'win' && !want) { if (!FRAMED && wallKept()) openWall(); else if (FRAMED || restoreShell() !== 'split') whereBack(); }
   else if (FRAMED === 'win') openView('home');
@@ -4786,6 +4786,20 @@ function loadClip() {
   return clipReady;
 }
 
+// ================= Keep (its own file, js/keep.js, 28 Dec 2026): one line on Home that takes anything =================
+// A try-out (Settings > Labs), owner only. The helper keeps and sorts it, so it works with the PC off.
+const KEEP_JS = './keep.js?v=1';
+let keepReady = null; let keepMod = null;
+const keepMay = () => labOn('keep') && !isPerson();
+function loadKeep() {
+  keepReady ||= import(KEEP_JS).then((m) => { m.init({ esc, icon, store, newId, edge, EDGE, fetchWithAuth, openSheet, closeSheet, onSheetClose, actionSheet, askText, showToast, haptic, current: () => current }, $('home-keep')); keepMod = m; return m; });
+  keepReady.catch(() => { keepReady = null; });
+  return keepReady;
+}
+function showKeep() { if (!keepMay()) { keepMod?.hide(); return; } if (current === 'home') loadKeep().then((m) => { if (keepMay()) m.shown(); }).catch(() => {}); }
+const keepHash = (h) => /^keep(?:-([\w-]{8,40}))?$/.exec(h); // from a notification or the widget
+function openKeep(id) { if (!keepMay()) { showToast('That is switched off in Settings \u203A Labs.'); return; } if (current !== 'home') openView('home'); loadKeep().then((m) => { m.shown(); m.open(id); }).catch(() => showToast('Could not open that. Check your connection.', 'error')); }
+
 // one picture or file straight to a folder on the PC, without the upload list
 async function sendFile(file, dir) {
   const u = { file, dir, sent: 0, state: 'waiting' };
@@ -4983,25 +4997,25 @@ function albumFromHash() {
 window.addEventListener('hashchange', () => { if (booted && !albumFromHash()) fromNote(location.hash.slice(1)); });
 // A notification was tapped while The Lair is already open: go to its page (sw.js says which; an iPhone changes the address)
 const fromNoteSoon = (v) => { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => fromNote(v), 0); };
-function fromNote(v) { const mid = mailHash(v); if (mid && booted && !FRAMED && !isPerson()) { if (location.hash) history.replaceState(null, '', location.pathname + location.search); wallMod?.close(); wm?.down(); openMailAt(mid); return; } if (!booted || FRAMED || !VIEWS.includes(v) || !viewAllowed(v)) return; if (location.hash) history.replaceState(null, '', location.pathname + location.search); wallMod?.close(); if (v !== current || winMode()) openView(v); }
+function fromNote(v) { const mid = mailHash(v); if (mid && booted && !FRAMED && !isPerson()) { if (location.hash) history.replaceState(null, '', location.pathname + location.search); wallMod?.close(); wm?.down(); openMailAt(mid); return; } const kp = keepHash(v); if (kp && booted && !FRAMED && !isPerson()) { if (location.hash) history.replaceState(null, '', location.pathname + location.search); wallMod?.close(); wm?.down(); openKeep(kp[1]); return; } if (!booted || FRAMED || !VIEWS.includes(v) || !viewAllowed(v)) return; if (location.hash) history.replaceState(null, '', location.pathname + location.search); wallMod?.close(); if (v !== current || winMode()) openView(v); }
 if (!FRAMED) navigator.serviceWorker?.addEventListener('message', (e) => { if (typeof e.data?.open === 'string') fromNote(e.data.open); });
 // this device has notifications on: keep its address current (js/notify.js)
 if (!FRAMED) setTimeout(() => { try { if (localStorage.getItem('lair.push') && session.get() && !isPerson()) import('./notify.js?v=2').then((m) => m.refresh(edge)).catch(() => {}); } catch { /* private mode */ } }, 9000);
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=36';
+const SEARCH_JS = './search.js?v=37';
 // Search in a window of its own (Classic on a computer): films, photos, songs and the full-screen things it finds open in
 // The Lair behind it, not inside the small window, which goes down to the taskbar with its results still in it
 if (!FRAMED) {
   const show = (fn) => (...a) => { wm?.down(); return fn(...a); };
-  window.__lairDo = { playSongs, playVideo: show(playVideo), openItem: show(openItem), openLightbox: show(openLightbox), openRemote: show(openRemote), openStandby: show(openStandby), openWall: show(openWall), openNews: show(openNews), openPlaces: show(openPlaces),
+  window.__lairDo = { playSongs, playVideo: show(playVideo), openItem: show(openItem), openLightbox: show(openLightbox), openRemote: show(openRemote), openStandby: show(openStandby), openWall: show(openWall), openNews: show(openNews), openPlaces: show(openPlaces), openKeep: show(openKeep),
     openBook: show((it) => loadBooks().then((b) => b.openFile(it))), main$: $ };
 }
 function fromWindow() { if (FRAMED !== 'win') return {}; const all = { ...window.parent.__lairDo }; if (!hasPlaces()) delete all.openPlaces; return all; }
 let searchReady = null; let searchWant;
 function loadSearch() {
   searchReady ||= import(SEARCH_JS).then((m) => {
-    m.init({ $, esc, icon, fmtBytes, ago, dayKey, store, api, edge, PC: TUNNEL_URL, showToast, openView, isPerson, may, openRemote, openStandby, openWall, openNews, openFavs, openPlaces: hasPlaces() ? openPlaces : null, openXp, openFolder, photosFrom, openLightbox, playVideo, openItem, videoTitle, playSongs,
+    m.init({ $, esc, icon, fmtBytes, ago, dayKey, store, api, edge, PC: TUNNEL_URL, showToast, openView, isPerson, may, openRemote, openStandby, openWall, openNews, openFavs, openPlaces: hasPlaces() ? openPlaces : null, openKeep, keepOn: keepMay, openXp, openFolder, photosFrom, openLightbox, playVideo, openItem, videoTitle, playSongs,
       openBook: (it) => loadBooks().then((b) => b.openFile(it)), ...fromWindow() });
     return m;
   });
@@ -5061,7 +5075,7 @@ const STUDY_KEEP = [new URL(STUDY_JS, import.meta.url).href, '/css/study.css?v=4
 if ('serviceWorker' in navigator && !FRAMED) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(CLIP_JS, import.meta.url).href, '/css/clip.css?v=1', new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL('./side.js?v=1', import.meta.url).href, new URL('./wall.js?v=3', import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=3', import.meta.url).href, '/css/shelf.css?v=2', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MAIL_JS, import.meta.url).href, '/css/mail.css?v=2', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=3']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(CLIP_JS, import.meta.url).href, '/css/clip.css?v=1', ...(keepMay() ? [new URL(KEEP_JS, import.meta.url).href, '/css/keep.css?v=1'] : []), new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL('./side.js?v=1', import.meta.url).href, new URL('./wall.js?v=3', import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=3', import.meta.url).href, '/css/shelf.css?v=2', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MAIL_JS, import.meta.url).href, '/css/mail.css?v=2', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=3']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
   }).catch(() => {});
 }
 
