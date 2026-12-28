@@ -150,16 +150,37 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .row { display: flex; justify-content: space-between; gap: 12px; width: 100%; text-align: left; padding: 7px 9px; color: inherit; text-decoration: none; }
 a.row:hover, a.row:focus-visible, button.row:hover { background: var(--sel); color: var(--seltext); outline: 0; }
 .rows.top { margin-top: 10px; }
-.hello { margin: 10px; display: grid; gap: 8px; }
-.hello p { margin: 0; }
-.hello-none { margin: 14px 12px; }
-.hello label { display: grid; gap: 3px; }
-.hello input, .hello textarea { font: inherit; font-size: 16px; color: inherit; background: var(--paper); border: 1px solid var(--line); padding: 6px 8px; width: 100%; box-sizing: border-box; border-radius: 0; }
-.hello textarea { resize: vertical; min-height: 96px; }
-.hello input:focus-visible, .hello textarea:focus-visible { outline: 2px solid var(--sel); outline-offset: 0; }
-.hello-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.hello-foot small { opacity: .75; overflow-wrap: anywhere; }
-.hello-foot button { font: inherit; padding: 6px 18px; min-height: 34px; background: var(--sel); color: var(--seltext); border: 1px solid var(--line); cursor: pointer; flex-shrink: 0; }
+/* Reach Out: the form visitors write with (js/reach.js) */
+.reach { margin: 10px; padding: 2px; display: grid; gap: 9px; }
+.reach.over { outline: 2px dashed var(--sel); outline-offset: 2px; }
+.reach p, .rc-done p { margin: 0; }
+.rc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; align-items: end; }
+.reach label { display: grid; gap: 3px; min-width: 0; }
+.reach label i { font-style: normal; opacity: .7; }
+.reach input[type="text"], .reach input[type="email"], .reach textarea { font: inherit; font-size: 16px; color: inherit; background: var(--paper); border: 1px solid var(--line); padding: 6px 8px; width: 100%; box-sizing: border-box; border-radius: 0; }
+.reach textarea { resize: vertical; min-height: 110px; }
+.reach input:focus-visible, .reach textarea:focus-visible { outline: 2px solid var(--sel); outline-offset: 0; }
+.reach .rc-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.rc-files { list-style: none; margin: 0; padding: 0; min-width: 0; background: var(--paper); border: 1px solid var(--line); }
+.rc-files li { display: flex; min-width: 0; align-items: center; gap: 10px; padding: 3px 3px 3px 9px; }
+.rc-files span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-files small { opacity: .75; white-space: nowrap; }
+.rc-foot { display: flex; justify-content: space-between; gap: 10px; }
+.reach button, .rc-again { font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--line); padding: 6px 16px; min-height: 34px; cursor: pointer; }
+.reach button:disabled { opacity: .6; cursor: default; }
+.reach .rc-send { background: var(--sel); color: var(--seltext); min-width: 104px; }
+.reach .rc-files button { padding: 0; width: 30px; min-height: 30px; border: 0; }
+.rc-note:empty { display: none; }
+.rc-note { padding: 7px 9px; background: #ffffe1; color: #000; border: 1px solid #000; }
+.rc-mail { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.rc-mail span { min-width: 0; overflow-wrap: anywhere; }
+.rc-mail a { color: inherit; }
+.reach .rc-copy { padding: 3px 12px; min-height: 30px; }
+.rc-done { margin: 26px 18px; display: grid; gap: 10px; justify-items: start; outline: 0; }
+.rc-done h4 { margin: 0; font-family: var(--head); font-size: 20px; }
+.reach-host > .none { margin: 14px 12px; }
+@media (pointer: coarse) { .reach button, .rc-again { min-height: 44px; } .reach .rc-files button { width: 44px; min-height: 44px; } }
+@media (max-width: 460px) { .rc-two { grid-template-columns: 1fr; } }
 .status a { color: inherit; }
 .row.on { background: var(--sel); color: var(--seltext); }
 .row small { opacity: .75; white-space: nowrap; }

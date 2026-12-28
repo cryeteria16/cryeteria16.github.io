@@ -7,6 +7,7 @@
 // who: 'owner' for the owner's things only; area: one of photos/movies/music/chat/files (or a list: any of them);
 // mouse: true for things only a computer has (not told to phones).
 const NEWS = [
+  { id: 'reach', date: '2026-12-28', who: 'owner', title: 'People can write to you', text: 'Your homepage has Reach Out now, in both looks: a visitor writes a message, adds files if they like, and it arrives in Mail with a notification. What looks like a robot goes to Junk.', go: 'mail' },
   { id: 'clipboard2', date: '2026-12-27', who: 'owner', title: 'A Clipboard worth opening', text: 'It has its own page now. What you last copied on the PC is already there, screenshots too: one tap and it is on your phone. One button takes what you copied here, pictures and files included, and anything in the list can be sent back, ready to paste on the PC.', go: 'clip' },
   { id: 'fewer-pages', date: '2026-12-27', who: 'owner', title: 'Fewer apps', text: 'Drives, Documents, Calendar, Wishlist and Create are gone from The Lair. Nothing you put in them was deleted, and your scans are still in the Vault, in Files › Documents.', go: 'home' },
   { id: 'full-pages', date: '2026-12-27', mouse: true, title: 'Big pages, no window', text: 'In the Classic look on a computer, the Gallery, Watchables, the Vault and the other big pages now fill the screen. Small ones like Search and Chat still open in a window on top.', go: 'videos' },

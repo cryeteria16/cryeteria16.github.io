@@ -105,6 +105,21 @@ function webLink(v) {
 }
 const emailOf = (p) => (/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(text(p.email)) ? text(p.email) : '');
 
+// The links under the form: the socials and the contact card from Settings (blank ones are left out)
+function reachLinks() {
+  const rows = [];
+  for (const [key, name] of [['ig', 'Instagram'], ['x', 'X'], ['git', 'GitHub']]) {
+    const url = webLink(profile.socials?.[key]);
+    if (url) rows.push(`<a class="row" href="${esc(url)}" target="_blank" rel="me noopener noreferrer"><span>${name}</span><small>open</small></a>`);
+  }
+  if (emailOf(profile) || text(profile.vcardPhone)) rows.push('<button class="row" type="button" data-vcard><span>Save to contacts</span><small>contact card</small></button>');
+  return rows.length ? `<div class="rows">${rows.join('')}</div>` : '';
+}
+const mountReach = (el) => {
+  el.addEventListener('click', (e) => { if (e.target.closest('[data-vcard]')) saveContact(); });
+  import('./reach.js?v=1').then((m) => m.mount(el.querySelector('.reach-host'), EDGE)).catch(() => { const h = el.querySelector('.reach-host'); if (h) h.innerHTML = '<p class="none">The form did not load. Close this and open it again.</p>'; });
+};
+
 const APPS = {
   welcome: { title: 'Welcome.txt', icon: 'doc', w: 430, h: 340, menu: true, status: () => ['Text document', 'Ln 1, Col 1'],
     body: () => pad(['Hi, I’m Ibad.', text(profile.bio), 'This is my corner of the internet, built like the computer on my desk.', 'Open a folder. Look through some film photos. Pull the light bulb when it gets late.', 'Make yourself at home.'].filter(Boolean)) },
@@ -155,38 +170,10 @@ const APPS = {
     body: () => `<div class="banner">${pic('lair')}<div><b>The Lair</b><small>private · sign in</small></div></div><div class="pane"><p>This part of the computer is locked. It is only for Ibad.</p><div class="keys"><a class="btn" href="/lair">Sign in</a></div></div>` },
   pdf: { title: 'PDF Tool', icon: 'pdf', link: '/pdf' }, // a shortcut: the PDF compiler page (the file pdf.html, shown as /pdf), opens in a new tab, no window
   hub: { title: 'Horizon Hub', icon: 'hub', link: '/hub' }, // a shortcut: the Hub inside the site (its own sign-in), opens in a new tab, no window
-  hello: { title: 'Say Hello', icon: 'mail', w: 420, h: 440, status: () => ['', ''],
-    body() {
-      const rows = [];
-      const email = emailOf(profile);
-      for (const [key, name] of [['ig', 'Instagram'], ['x', 'X'], ['git', 'GitHub']]) {
-        const url = webLink(profile.socials?.[key]);
-        if (url) rows.push(`<a class="row" href="${esc(url)}" target="_blank" rel="me noopener noreferrer"><span>${name}</span><small>open</small></a>`);
-      }
-      if (email || text(profile.vcardPhone)) rows.push('<button class="row" type="button" data-vcard><span>Save to contacts</span><small>contact card</small></button>');
-      // a message to the owner's email (Dec 2026): Send opens the visitor's own email app with the message filled in. Nothing is sent from this page.
-      const form = email ? `<form class="hello" data-hello novalidate>
-        <p>Write me a message. Send opens your email app with it filled in.</p>
-        <label>Your name<input name="name" type="text" maxlength="80" autocomplete="name"></label>
-        <label>Message<textarea name="msg" rows="5" maxlength="4000"></textarea></label>
-        <div class="hello-foot"><small data-hello-note>${esc(email)}</small><button type="submit">Send</button></div>
-      </form>` : '';
-      if (!form && !rows.length) return '<p class="hello-none">Nothing here just now. Please try again in a moment.</p>';
-      return form + (rows.length ? `<div class="rows${email ? '' : ' top'}">${rows.join('')}</div>` : '');
-    },
-    mount: (el) => {
-      el.addEventListener('click', (e) => { if (e.target.closest('[data-vcard]')) saveContact(); });
-      el.addEventListener('submit', (e) => {
-        const f = e.target.closest('[data-hello]'); if (!f) return;
-        e.preventDefault();
-        const email = emailOf(profile), msg = f.elements.msg.value.trim(), name = f.elements.name.value.trim().replace(/\s+/g, ' ');
-        const note = f.querySelector('[data-hello-note]');
-        if (!msg) { note.textContent = 'Write a message first.'; f.elements.msg.focus(); return; }
-        if (!email) return;
-        location.href = `mailto:${email}?subject=${encodeURIComponent(name ? 'Hello from ' + name : 'Hello')}&body=${encodeURIComponent(msg + (name ? '\n\n' + name : ''))}`;
-        note.textContent = 'Your email app should open now. If it does not, write to ' + email;
-      });
-    } },
+  // the form visitors write to the owner with (js/reach.js); it arrives in The Lair › Mail
+  reach: { title: 'Reach Out', icon: 'mail', w: 470, h: 520, status: () => ['', ''],
+    body: () => `<div class="reach-host"></div><div class="reach-links">${reachLinks()}</div>`,
+    mount: mountReach },
 };
 // System Properties: opened from the desktop's right-click menu (not an icon)
 const bornAt = Date.now();
@@ -230,7 +217,7 @@ let hide = []; try { hide = JSON.parse(recall(localStorage, 'os.hide') || '[]');
 let labs = []; try { labs = JSON.parse(recall(localStorage, 'os.labs') || '[]') || []; } catch (e) {}
 const hallOn = () => { let own = []; try { own = JSON.parse(recall(localStorage, 'lair.labs') || '[]'); } catch (e) {} return labs.includes('walk') || (Array.isArray(own) && own.includes('walk')); };
 if (!Array.isArray(hide)) hide = [];
-const onDesktop = () => ['welcome', 'film', ...(photos.length ? ['photos'] : []), 'videos', ...(bookCount ? ['books'] : []), 'lair', 'hub', 'pdf', 'hello', 'horizon'].filter((id) => !hide.includes(id));
+const onDesktop = () => ['welcome', 'film', ...(photos.length ? ['photos'] : []), 'videos', ...(bookCount ? ['books'] : []), 'lair', 'hub', 'pdf', 'reach', 'horizon'].filter((id) => !hide.includes(id));
 
 function saveContact() {
   const oneLine = (v) => v.replace(/[\r\n]+/g, ' ');
@@ -278,7 +265,8 @@ function statusOf(app) { const [a, b] = app.status(); return `<span>${a}</span><
 function refresh(id) {
   const win = wins[id];
   if (!win) return;
-  // anything typed in the window stays (Dec 2026: Refresh emptied a half-written Say Hello message)
+  if (id === 'reach') { win.el.querySelector('.reach-links').innerHTML = reachLinks(); return; }
+  // anything typed in the window stays (Dec 2026: Refresh emptied a half-written message); the form in Reach Out keeps its own
   const body = win.el.querySelector('.wbody');
   const typed = [...body.querySelectorAll('input[name], textarea[name]')].map((f) => [f.name, f.value]);
   body.innerHTML = APPS[id].body();
@@ -633,7 +621,7 @@ async function load() {
     clearTimeout(timer);
   }
   drawIcons();
-  ['welcome', 'photos', 'hello'].forEach(refresh);
+  ['welcome', 'photos', 'reach'].forEach(refresh);
   if (wins.books) wins.books.el.querySelector('.status').innerHTML = statusOf(APPS.books); // its shelf fills itself; only the count changes
 }
 load();
@@ -645,7 +633,7 @@ function arrive() {
   setTimeout(() => { boot.hidden = true; }, 700);
   keep(sessionStorage, 'os.on', '1');
   const want = query.get('open');
-  if (want) want.split(',').filter((id) => !hide.includes(id)).forEach((id) => openApp(id, id === 'view' ? { list: FILM, at: 0 } : null)); // otherwise just the desktop (Dec 2026)
+  if (want) want.split(',').map((id) => (id === 'hello' ? 'reach' : id)).filter((id) => !hide.includes(id)).forEach((id) => openApp(id, id === 'view' ? { list: FILM, at: 0 } : null)); // otherwise just the desktop (Dec 2026)
 }
 function switchOn() {
   if (boot.classList.contains('going')) return;

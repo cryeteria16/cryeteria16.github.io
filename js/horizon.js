@@ -79,6 +79,21 @@ function webLink(v) {
 }
 const emailOf = (p) => (/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(text(p.email)) ? text(p.email) : '');
 
+// The links under the form: the socials and the contact card from Settings (blank ones are left out)
+function reachLinks() {
+  const rows = [];
+  for (const [key, name] of [['ig', 'Instagram'], ['x', 'X'], ['git', 'GitHub']]) {
+    const url = webLink(profile.socials?.[key]);
+    if (url) rows.push(`<a class="item" href="${esc(url)}" target="_blank" rel="me noopener noreferrer"><span>${name}</span><small>open</small></a>`);
+  }
+  if (emailOf(profile) || text(profile.vcardPhone)) rows.push('<button class="item" type="button" data-vcard><span>Save to contacts</span><small>contact card</small></button>');
+  return rows.length ? `<div class="list links">${rows.join('')}</div>` : '';
+}
+const mountReach = (el) => {
+  el.addEventListener('click', (e) => { if (e.target.closest('[data-vcard]')) saveContact(); });
+  import('./reach.js?v=1').then((m) => m.mount(el.querySelector('.reach-host'), EDGE)).catch(() => { const h = el.querySelector('.reach-host'); if (h) h.innerHTML = '<p class="none">The form did not load. Close this and open it again.</p>'; });
+};
+
 const APPS = {
   welcome: { title: 'Welcome', w: 560, h: 470,
     body: () => `<div class="copy reveal"><h3 class="display">Hi, I’m Ibad.</h3>${text(profile.bio) ? `<p class="lead">${esc(text(profile.bio))}</p>` : ''}<p>This is my corner of the internet.</p><p>Open an app. Look through some film photos. Switch the lights when it gets late.</p><p>Make yourself at home.</p></div>` },
@@ -109,37 +124,10 @@ const APPS = {
     body: () => '<div class="locked reveal"><p class="eyebrow">Private</p><h3 class="display">The Lair</h3><p>This part is locked. It is only for Ibad.</p><a class="pill" href="/lair">Sign in</a></div>' },
   hub: { title: 'Horizon Hub', link: '/hub' }, // the same shortcut as in Classic: the Hub inside the site
   pdf: { title: 'PDF Tool', link: '/pdf' },
-  hello: { title: 'Say Hello', w: 520, h: 640,
-    body() {
-      const rows = [];
-      const email = emailOf(profile);
-      for (const [key, name] of [['ig', 'Instagram'], ['x', 'X'], ['git', 'GitHub']]) {
-        const url = webLink(profile.socials?.[key]);
-        if (url) rows.push(`<a class="item" href="${esc(url)}" target="_blank" rel="me noopener noreferrer"><span>${name}</span><small>open</small></a>`);
-      }
-      if (email || text(profile.vcardPhone)) rows.push('<button class="item" type="button" data-vcard><span>Save to contacts</span><small>contact card</small></button>');
-      // Send opens the visitor's own email app with the message filled in. Nothing is sent from this page.
-      const form = email ? `<form class="write" data-hello novalidate>
-        <label>Your name<input name="name" type="text" maxlength="80" autocomplete="name"></label>
-        <label>Message<textarea name="msg" rows="5" maxlength="4000"></textarea></label>
-        <div class="write-foot"><small data-hello-note>Send opens your email app with it filled in.</small><button class="pill" type="submit">Send</button></div>
-      </form>` : '';
-      if (!form && !rows.length) return '<p class="none">Nothing here just now. Please try again in a moment.</p>';
-      return `<div class="reveal"><h3 class="display">Let’s talk.</h3>${form}${rows.length ? `<div class="list links">${rows.join('')}</div>` : ''}</div>`;
-    },
-    mount: (el) => {
-      el.addEventListener('click', (e) => { if (e.target.closest('[data-vcard]')) saveContact(); });
-      el.addEventListener('submit', (e) => {
-        const f = e.target.closest('[data-hello]'); if (!f) return;
-        e.preventDefault();
-        const email = emailOf(profile), msg = f.elements.msg.value.trim(), name = f.elements.name.value.trim().replace(/\s+/g, ' ');
-        const note = f.querySelector('[data-hello-note]');
-        if (!msg) { note.textContent = 'Write a message first.'; f.elements.msg.focus(); return; }
-        if (!email) return;
-        location.href = `mailto:${email}?subject=${encodeURIComponent(name ? 'Hello from ' + name : 'Hello')}&body=${encodeURIComponent(msg + (name ? '\n\n' + name : ''))}`;
-        note.textContent = 'Your email app should open now. If it does not, write to ' + email;
-      });
-    } },
+  // the form visitors write to the owner with (js/reach.js); it arrives in The Lair › Mail
+  reach: { title: 'Reach Out', w: 540, h: 680,
+    body: () => `<div class="reveal"><h3 class="display">Let’s talk.</h3><div class="reach-host"></div><div class="reach-links">${reachLinks()}</div></div>`,
+    mount: mountReach },
 };
 // Things the owner switched off in Settings › Website (kept from the last visit so they do not flash)
 let hide = []; try { hide = JSON.parse(recall(localStorage, 'os.hide') || '[]'); } catch (e) {}
@@ -147,7 +135,7 @@ if (!Array.isArray(hide)) hide = [];
 // Photos shows only when there are some; whether there were is remembered, so the list is right from the first paint
 // (otherwise the words were drawn, then drawn again with Photos added, and the entrance played twice)
 let hadPhotos = recall(localStorage, 'os.photos') === '1';
-const onHome = () => ['welcome', 'film', ...(photos.length || hadPhotos ? ['photos'] : []), 'videos', ...(bookCount ? ['books'] : []), 'lair', 'hub', 'pdf', 'hello'].filter((id) => !hide.includes(id));
+const onHome = () => ['welcome', 'film', ...(photos.length || hadPhotos ? ['photos'] : []), 'videos', ...(bookCount ? ['books'] : []), 'lair', 'hub', 'pdf', 'reach'].filter((id) => !hide.includes(id));
 
 function saveContact() {
   const oneLine = (v) => v.replace(/[\r\n]+/g, ' ');
@@ -369,9 +357,10 @@ async function load() {
   }
   drawHome();
   if (openId) from = apps.querySelector(`[data-id="${openId}"]`);
-  if (['welcome', 'hello'].includes(openId)) { const el = $('win-body'); const keepTop = el.scrollTop; el.innerHTML = APPS[openId].body(); el.scrollTop = keepTop; }
+  if (openId === 'reach') document.querySelector('.reach-links').innerHTML = reachLinks();
+  if (openId === 'welcome') { const el = $('win-body'); const keepTop = el.scrollTop; el.innerHTML = APPS[openId].body(); el.scrollTop = keepTop; }
 }
-const asked = (query.get('open') || '').split(',');
+const asked = (query.get('open') || '').split(',').map((id) => (id === 'hello' ? 'reach' : id));
 const want = asked.find((id) => APPS[id] && !APPS[id].link && !hide.includes(id));
 if (want) openApp(want);
 else if (asked.includes('photos') && !hide.includes('photos')) location.replace(APPS.photos.link); // a copied link to Photos

@@ -121,12 +121,42 @@ svg { display: block; }
 .pill:active { transform: scale(.95); }
 .locked .pill { margin-top: 16px; }
 
-.write { display: grid; gap: 12px; margin-top: 4px; }
-.write label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--soft); }
-.write input, .write textarea { width: 100%; padding: 12px 14px; border: 0; border-radius: 12px; background: var(--field); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font-size: 16px; font-weight: 400; user-select: text; -webkit-user-select: text; resize: vertical; }
-.write input:focus, .write textarea:focus { outline: 0; box-shadow: inset 0 0 0 1.5px var(--blue); }
-.write-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.write-foot small { color: var(--soft); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+/* Reach Out: the form visitors write with (js/reach.js) */
+.reach { position: relative; display: grid; gap: 14px; margin-top: 6px; border-radius: 14px; }
+.reach.over { box-shadow: 0 0 0 8px var(--card), 0 0 0 9.5px var(--blue); }
+.rc-lead { color: var(--soft); }
+.rc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
+.reach label { display: grid; gap: 6px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--soft); }
+.reach label i { font-style: normal; font-weight: 400; }
+.reach input[type="text"], .reach input[type="email"], .reach textarea { width: 100%; padding: 12px 14px; border: 0; border-radius: 12px; background: var(--field); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font-size: 16px; font-weight: 400; user-select: text; -webkit-user-select: text; }
+.reach textarea { resize: vertical; min-height: 124px; }
+.reach input:focus, .reach textarea:focus { outline: 0; box-shadow: inset 0 0 0 1.5px var(--blue); }
+.reach .rc-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.rc-files { list-style: none; margin: 0; padding: 0; min-width: 0; display: grid; gap: 6px; }
+.rc-files[hidden] { display: none; }
+.rc-files li { display: flex; min-width: 0; align-items: center; gap: 12px; padding-left: 14px; border-radius: 12px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.rc-files span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-files small { color: var(--soft); font: 500 12px/1 var(--mono); white-space: nowrap; }
+.rc-files button { width: 44px; height: 44px; font-size: 20px; color: var(--soft); }
+.rc-files button:hover { color: var(--ink); }
+.rc-foot { display: flex; justify-content: space-between; gap: 12px; }
+.rc-add, .rc-send, .rc-again { min-height: 44px; padding: 10px 24px; border-radius: 999px; font-weight: 600; transition: transform .42s var(--spring); }
+.rc-add, .rc-again { background: var(--card); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); }
+.rc-send { min-width: 116px; background: var(--solid-on); color: var(--solid-ink); }
+.rc-add:active, .rc-send:active, .rc-again:active { transform: scale(.95); transition-duration: .08s; }
+.reach :disabled { opacity: .6; }
+.rc-note:empty { display: none; }
+.rc-note { color: var(--ink); padding: 10px 14px; border-radius: 12px; background: var(--card); box-shadow: inset 3px 0 0 var(--accent); }
+.rc-mail { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--soft); }
+.rc-mail span { min-width: 0; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.rc-mail a { color: var(--ink); }
+.rc-copy { min-height: 44px; padding: 0 10px; color: var(--blue); font-weight: 600; }
+.rc-done { display: grid; gap: 14px; justify-items: start; padding: 18px 0 8px; outline: 0; animation: rc-in .5s var(--spring) both; }
+.rc-done h4 { margin: 0; font-size: 22px; font-weight: 600; }
+.rc-done p { color: var(--soft); }
+@keyframes rc-in { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) { .rc-done { animation: none; } }
+@media (max-width: 520px) { .rc-two { grid-template-columns: 1fr; } }
 .links { margin-top: 18px; }
 
 /* ---------- photo, full screen ---------- */
