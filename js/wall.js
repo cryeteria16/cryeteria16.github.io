@@ -83,7 +83,7 @@ const each = (k, fn) => { const b = grid?.querySelector(`.wl-t[data-k="${k}"] > 
 export function poke(k) { if (el && PAINT[k]) each(k, PAINT[k]); }
 
 async function nextShot(b) {
-  if (!shots || Date.now() - shotAt > 30 * 60e3) {
+  if (!shots?.length || Date.now() - shotAt > 30 * 60e3) {
     shotAt = Date.now(); let l = null; try { l = ((await L.api('/api/photos/list?limit=300')).items || []).filter((p) => p.preview && p.kind !== 'video').map((p) => L.PC + p.preview); } catch { /* the PC is asleep: what is there stays */ }
     if (l) { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } shots = l; } else shots ||= [];
   }
@@ -113,7 +113,7 @@ async function press(e) {
   if ((b = t('[data-v]'))) { close(); return b.dataset.v === 'play' ? L.playCarry() : L.openView('videos'); }
   if ((b = t('[data-key]'))) {
     L.haptic('tap'); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 180);
-    try { if (b.dataset.key === 'screen') { const m = await L.api('/api/monitor'); const r = await L.postJSON('/api/monitor', { on: m.on === false }); L.showToast(r.on ? 'The monitor is on' : 'The monitor is off. The PC stays on', 'success'); } else await L.postJSON('/api/hands/key', { k: b.dataset.key }); } catch (x) { L.showToast(x.message, 'error'); }
+    try { if (b.dataset.key === 'screen') { const m = await L.api('/api/monitor'); const off = m.on === false || (m.list?.length > 0 && m.list.every((x) => x.on === false)); const r = await L.postJSON('/api/monitor', { on: off }); L.showToast(r.on ? 'The monitor is on' : 'The monitor is off. The PC stays on', 'success'); } else await L.postJSON('/api/hands/key', { k: b.dataset.key }); } catch (x) { L.showToast(x.message, 'error'); }
     return;
   }
   // a tile that opens a page of its own (a date, a visitor, a photo) takes the panel away first

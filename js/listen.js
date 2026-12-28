@@ -23,7 +23,7 @@ export const filming = () => !!F;
 export const filmPath = () => F?.path || '';
 export async function filmStart(path, video, first = true) {
   const keep = F; if (keep) { clearInterval(keep.timer); keep.es?.close(); }
-  F = { path, video, ears: 0, muted: keep?.muted ?? null, undo: keep?.undo }; const f = F;
+  F = { path, video, ears: 0, muted: keep?.muted ?? null, undo: keep?.undo, born: Date.now() }; const f = F;
   try {
     f.id = (await C.postJSON('/api/listen', { path })).id; f.base = await C.lane(); f.off = await clockOf(f.base).catch(() => 0);
   } catch (e) { if (F === f) { filmOff(f); F = null; C.onFilm(); } C.showToast(e.status === 404 ? 'Your PC is still getting this update. Try again in a few minutes.' : e.message, 'error'); return; }
@@ -31,6 +31,8 @@ export async function filmStart(path, video, first = true) {
   const tell = () => beat(f); f.undo?.(); const evs = ['play', 'playing', 'pause', 'waiting', 'seeked', 'ratechange']; evs.forEach((n) => video.addEventListener(n, tell)); f.undo = () => evs.forEach((n) => video.removeEventListener(n, tell));
   f.es = new EventSource(`${f.base}/api/listen/${f.id}/live?role=film`);
   f.es.onmessage = (e) => { const d = JSON.parse(e.data); if (F !== f) return; if (d.type === 'ears') ears(f, d.n); else if (d.type === 'act') { if (typeof d.playing === 'boolean') { if (d.playing) video.play().catch(() => {}); else video.pause(); } else if (d.by) video.currentTime = Math.max(0, Math.min((video.duration || 1e9) - 1, video.currentTime + d.by)); } else if (d.type === 'end') filmStop(false); };
+  // the PC started again and forgot the room: a new one, once, and the phone finds it. If that fails the sound comes back here.
+  f.es.onerror = () => { if (F !== f || f.es.readyState !== 2) return; if (Date.now() - f.born > 20_000) filmStart(f.path, f.video, false); else filmStop(false); };
   f.timer = setInterval(() => { if (f.ears) beat(f); }, 4000); tell(); C.onFilm();
   if (f.muted) setTimeout(() => { if (F === f && !f.ears) { back(f); f.muted = null; } }, 15_000); // the next episode, and the phone did not come along
   if (first) C.showToast('Now open The Lair on your phone: “Listen here” is on Home.', 'success');
@@ -67,7 +69,7 @@ async function join(e, room) {
   try { e.base ||= await C.lane(); e.off ??= await clockOf(e.base); } catch (x) { if (E === e) say(x.message); return; }
   if (E !== e) return; e.es?.close(); const es = new EventSource(`${e.base}/api/listen/${e.id}/live?role=ear`); e.es = es;
   es.onmessage = (m) => { const d = JSON.parse(m.data); if (E !== e || e.es !== es) return; if (d.type === 'beat') { e.beat = d.beat; follow(e); paint(); } else if (d.type === 'sound') look(e); else if (d.type === 'end') ended(e); };
-  es.onerror = () => { if (E === e && es.readyState === 2) ended(e); };
+  es.onerror = () => { if (E === e && e.es === es && es.readyState === 2) ended(e, true); };
   look(e);
 }
 // is the sound ready? The PC takes it out of the film the first time: seconds, or a minute or two for a long film
@@ -113,9 +115,10 @@ function paint() {
   if (e.ready) say(!e.on ? 'Put your headphones on and press play' : go ? 'In step with the film' : 'The film is paused');
 }
 // The film was closed, or the next episode began: the next one is looked for, a few times
-async function ended(e) {
+// again: only the line broke, so the same film may still be running
+async function ended(e, again = false) {
   e.es?.close(); e.mine++; e.audio.pause(); setTimeout(() => { e.mine--; }, 120); say('Waiting for the film…');
-  for (let i = 0; i < 6; i++) { await new Promise((r) => { setTimeout(r, 1500); }); if (E !== e) return; const r = await C.api('/api/listen').catch(() => null); if (E !== e) return; if (r?.id && r.id !== e.id) { e.path = r.path; e.beat = null; join(e, r); return; } }
+  for (let i = 0; i < 6; i++) { await new Promise((r) => { setTimeout(r, 1500); }); if (E !== e) return; const r = await C.api('/api/listen').catch(() => null); if (E !== e) return; if (r?.id && (again || r.id !== e.id)) { e.path = r.path; e.beat = null; join(e, r); return; } }
   earClose(); C.showToast('The film was closed.');
 }
 export function earClose() {

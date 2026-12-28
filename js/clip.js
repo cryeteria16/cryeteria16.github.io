@@ -17,11 +17,14 @@ const order = (l) => [...l.filter((c) => c.pin), ...l.filter((c) => !c.pin)];
 const say = (e) => D.showToast(e?.offline ? 'Your PC is asleep. Pictures and files need it on; words and links work without it.' : e?.message || 'That did not work.', 'error');
 
 // ---------- the list ----------
+let turn = 0; let line = Promise.resolve(); // changes go one after another; a list asked for before a change is old by then
 async function load() {
-  try { clips = order(clean(D.outApply('clipboard', (await D.edge('/data/clipboard')).value?.items))); known = true; D.store.set(KEY, clips); } catch (e) { if (known !== true) known = e; }
+  const t = turn;
+  try { const got = order(clean(D.outApply('clipboard', (await D.edge('/data/clipboard')).value?.items))); if (t !== turn) return; clips = got; known = true; D.store.set(KEY, clips); } catch (e) { if (known !== true) known = e; }
   paint(); files();
 }
-async function change(fn) {
+function change(fn) { turn++; const p = line.then(() => changeNow(fn)); line = p.catch(() => {}); return p.finally(() => { turn++; }); }
+async function changeNow(fn) {
   clips = await D.docChange('clipboard', clips, (list) => {
     const next = order(fn(clean(list)));
     const last = () => { for (let i = next.length - 1; i > 0; i--) if (!next[i].pin) return i; return next.length - 1; };

@@ -483,7 +483,7 @@ let current = 'home';
 // Windows: Classic on a computer, unless switched off in Settings (this device). Only the small pages (SMALL) open in a
 // window, over whatever is on screen; the big ones (Gallery, Watchables, Vault, Music and so on) always fill the page
 // (27 Dec 2026). If the file cannot be loaded the page simply opens as before.
-const WINDOWS_JS = './windows.js?v=9';
+const WINDOWS_JS = './windows.js?v=10';
 const SMALL = new Set(['search', 'comms', 'clip', 'radar', 'settings', 'backup']);
 let wm = null; let wmReady = null;
 const bigMouse = matchMedia('(hover: hover) and (pointer: fine) and (min-width: 1000px) and (min-height: 560px)');
@@ -553,6 +553,7 @@ function openView(target, opt = {}) {
   if (current === 'reader' && target !== 'reader') booksMod?.leave(); // keep the place in the book
   if (current === 'study' && target !== 'study') studyReady?.then((m) => m.leave()).catch(() => {}); // a paper under way stops keeping the screen on
   if (current === 'mail' && target !== 'mail') mailReady?.then((m) => m.leave()).catch(() => {}); // what is being written is kept
+  if (target !== 'vault') peekShut(); // the iPad's third column: its sound does not go on elsewhere
   if (current === 'pad' && target !== 'pad') padReady?.then((m) => m.leave()).catch(() => {}); // the line to the PC closes
   if (current === 'games' && target !== 'games') gamesReady?.then((m) => m.leave()).catch(() => {}); // a game being played closes, its save kept first
   if (current === 'filmcam' && target !== 'filmcam') filmcamReady?.then((m) => m.leave()).catch(() => {}); // the camera goes off
@@ -766,8 +767,8 @@ function whereBack(opened) {
 if (TOUCHY) {
   let y0 = 0; let x0 = 0; let on = false; let sure = false; let pull = 0; let el = null; let going = false;
   const NEED = 64;
-  const busy = (t) => topModal() || going || current === 'reader' || /\b(theatre|standby-on|wall-on|tv-on|he-on|home-edit)\b/.test(document.body.className)
-    || !t || !t.closest || t.closest('canvas, .leaflet-container, input[type="range"], textarea, .player-bar, .ms-full, .sb, .nw, .vpk, .vr-screen, .vr-yt, .cm-msgs, .mb-stage, .gm-play, video') || document.fullscreenElement;
+  const busy = (t) => topModal() || going || current === 'reader' || current === 'pad' || /\b(theatre|standby-on|wall-on|tv-on|he-on|home-edit)\b/.test(document.body.className)
+    || !t || !t.closest || t.closest('canvas, .leaflet-container, input[type="range"], textarea, .player-bar, .ms-full, .sb, .nw, .vpk, .vr-screen, .vr-yt, .cm-msgs, .mb-stage, .gm-play, .ls, .tr-big, video') || document.fullscreenElement;
   const inner = (t) => { for (let n = t; n && n !== document.body; n = n.parentElement) if (n.scrollTop > 0) return true; return false; };
   const paint = () => {
     if (!el) { el = document.createElement('div'); el.className = 'ptr'; el.setAttribute('aria-hidden', 'true'); el.innerHTML = `${icon('down')}<span></span>`; document.body.appendChild(el); }
@@ -809,7 +810,8 @@ function goBack() {
   const b = document.body;
   if (b.classList.contains('signed-out')) return false;
   if (b.classList.contains('filming') && !topModal()) { filmcamReady?.then((m) => m.back()).catch(() => {}); return true; }
-  if (topModal() || /\b(theatre|standby-on|wall-on|tv-on|h-editing|ms-on)\b/.test(b.className) || document.querySelector('.nw .nw-x, .vpk') || !$('select-bar').hidden || !$('drive-bar').hidden) {
+  if (listenMod?.listening() && !topModal()) { listenMod.earClose(); return true; } // the film's sound on this device lies over the page
+  if (topModal() || /\b(theatre|standby-on|wall-on|tv-on|h-editing|ms-on)\b/.test(b.className) || document.querySelector('.nw .nw-x, .vpk, .tr-big') || !$('select-bar').hidden || !$('drive-bar').hidden) {
     (document.activeElement || b).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); return true;
   }
   const view = document.querySelector('.view.active');
@@ -821,13 +823,17 @@ function goBack() {
 if (TOUCHY) {
   // the phone's own Back (Android's button or edge swipe, Safari's swipe) does the same: one spare step is kept in the
   // browser's history, and each time it is used up goBack runs and the step is put back
-  const arm = () => { if (FRAMED) return; try { history.replaceState({ lair: 1 }, ''); history.pushState({ lair: 1 }, '', location.href); sessionStorage.setItem('lair.trap', String(history.length)); } catch {} };
+  const arm = (back = false) => { if (FRAMED) return; try {
+    // after a Back the address is the older step's: the page that is open is written there, or that older page would open by itself
+    const at = back ? `${location.pathname}${location.search}${current === 'home' ? '' : `#${current}`}` : location.href;
+    history.replaceState({ lair: 1 }, '', at); history.pushState({ lair: 1 }, '', at); sessionStorage.setItem('lair.trap', String(history.length)); } catch {} };
   try { const n = Number(sessionStorage.getItem('lair.trap')); if (!n || history.length < n || performance.getEntriesByType('navigation')[0]?.type === 'navigate') arm(); } catch {} // come to afresh (from the homepage, say): that step is not there yet
   // (an address changed from outside, by a tapped notification or a Shortcut, also arrives here, without our mark: not Back)
-  if (!FRAMED) addEventListener('popstate', (e) => { const h = location.hash.slice(1); if (booted && !e.state && (VIEWS.includes(h) || mailHash(h) || h.startsWith('drive-'))) return; if (booted && (wm?.split() ? wm.back() : goBack())) arm(); else { try { sessionStorage.removeItem('lair.trap'); } catch {} history.back(); } });
+  let swipedAt = 0; let poppedAt = 0; // a browser with a swipe of its own sends both for one stroke: it counts once
+  if (!FRAMED) addEventListener('popstate', (e) => { const h = location.hash.slice(1); if (booted && !e.state && (VIEWS.includes(h) || mailHash(h) || h.startsWith('drive-'))) return; if (booted && Date.now() - swipedAt < 700) { arm(true); return; } poppedAt = Date.now(); if (booted && (wm?.split() ? wm.back() : goBack())) arm(true); else { try { sessionStorage.removeItem('lair.trap'); } catch {} history.back(); } });
   // our own swipe, for a Home Screen app on an iPhone, which has no Back of its own: start at the left edge, drag right
   let x0 = null; let y0 = 0; let dx = 0; let chip = null;
-  const busy = (t) => $('photo-lightbox').classList.contains('active') || current === 'reader' || document.body.classList.contains('standby-on') || !t.closest || t.closest('canvas, .leaflet-container, input[type="range"], .sb, .mb-stage, .gm-play, .fc-cam');
+  const busy = (t) => $('photo-lightbox').classList.contains('active') || current === 'reader' || current === 'pad' || document.body.classList.contains('standby-on') || !t.closest || t.closest('canvas, .leaflet-container, input[type="range"], .sb, .mb-stage, .gm-play, .fc-cam');
   const paint = () => {
     if (!chip) { chip = document.createElement('div'); chip.className = 'edge-back'; chip.setAttribute('aria-hidden', 'true'); chip.innerHTML = icon('back'); document.body.appendChild(chip); }
     chip.style.transform = `translate(${Math.round(Math.min(64, dx * 0.6)) - 44}px, -50%)`; chip.style.opacity = String(Math.max(0, Math.min(1, dx / 50))); chip.classList.toggle('ready', dx > 70);
@@ -840,7 +846,7 @@ if (TOUCHY) {
     if (e.touches.length !== 1 || (Math.abs(my) > 16 && Math.abs(my) > Math.abs(mx))) { away(); return; }
     dx = Math.max(0, mx); if (dx > 8) paint();
   }, { passive: true });
-  addEventListener('touchend', () => { if (x0 === null) return; const did = dx > 70; away(); if (did) { haptic('edge'); goBack(); } }, { passive: true });
+  addEventListener('touchend', () => { if (x0 === null) return; const did = dx > 70; away(); if (did && Date.now() - poppedAt > 700) { haptic('edge'); swipedAt = Date.now(); goBack(); } }, { passive: true });
   addEventListener('touchcancel', () => { if (x0 !== null) away(); }, { passive: true });
 
   // press and hold a dock / taskbar button for that page's shortcuts
@@ -1443,10 +1449,10 @@ function driveToggle(item, el, range) {
 }
 // Moving, Recently deleted, deleting several (js/vaultmore.js)
 function vaultMore(run) {
-  import('./vaultmore.js?v=1').then((m) => {
+  import('./vaultmore.js?v=2').then((m) => {
     m.init({ $, esc, icon, api, postJSON, openSheet, closeSheet, askText, showConfirm, showToast, fmtBytes, folderArt, unpack: driveUnpack, places: placesList, home: vaultHome, isPerson,
       title: (p) => { const t = driveTrail(p); return t.length || !p ? t : [{ name: isPerson() ? 'My folder' : 'Files', path: p }]; },
-      changed: () => { driveKept.clear(); drivePlacesAt = 0; if (drivePicking) drivePick(false); loadDrive(); } });
+      changed: () => { peekShut(); driveKept.clear(); drivePlacesAt = 0; if (drivePicking) drivePick(false); loadDrive(); } });
     run(m);
   }).catch(() => showToast('Could not open that. Check your connection.', 'error'));
 }
@@ -1518,13 +1524,13 @@ function showActions(item) {
 }
 async function renameItem(item) {
   const name = await askText('Rename', item.name, 'Rename'); if (!name || name === item.name) return;
-  try { await postJSON('/api/drive/rename', { path: item.path, name }); showToast('Renamed', 'success'); loadDrive(); }
+  try { await postJSON('/api/drive/rename', { path: item.path, name }); showToast('Renamed', 'success'); peekShut(); loadDrive(); }
   catch (e) { showToast(e.message, 'error'); }
 }
 async function deleteItem(item, after = () => loadDrive()) {
   const what = item.type === 'folder' ? 'this folder and everything in it' : 'this file';
   if (!(await showConfirm(`Delete ${item.name}?`, `This moves ${what} to Recently deleted. ${isPerson() ? 'It is gone for good after 30 days.' : 'You can put it back from the Vault for 30 days.'}`, 'Delete'))) return false;
-  try { await postJSON('/api/drive/delete', { path: item.path }); showToast('Deleted', 'success'); driveKept.clear(); after(); return true; }
+  try { await postJSON('/api/drive/delete', { path: item.path }); showToast('Deleted', 'success'); peekShut(); driveKept.clear(); after(); return true; }
   catch (e) { showToast(e.message, 'error'); return false; }
 }
 
@@ -1567,9 +1573,10 @@ async function copyText(text) {
   catch { const i = $('sh-url'); if (i) { i.focus(); i.select(); } showToast('Select the link and copy it', 'error'); }
 }
 async function sharesSheet() {
-  const body = openSheet('Shared links', '<p class="sheet-note">Loading…</p>');
+  const body = openSheet('Shared links', '<p class="sheet-note">Loading…</p>'); const wait = body.firstElementChild;
   let list;
-  try { list = (await api('/api/shares')).shares; } catch (e) { body.innerHTML = `<p class="sheet-note">${esc(e.message)}</p>`; return; }
+  try { list = (await api('/api/shares')).shares; } catch (e) { if (wait.isConnected) body.innerHTML = `<p class="sheet-note">${esc(e.message)}</p>`; return; }
+  if (!wait.isConnected) return; // another sheet is there by now
   if (!list.length) { body.innerHTML = '<p class="sheet-note">No links yet. In the Vault, tap ⋯ next to a file or folder and choose Share link or Drop-box link.</p>'; return; }
   body.innerHTML = `<p class="sheet-note">Removing a link stops it at once. The files stay on your PC.</p><div class="sheet-group">${list.map((s, i) => `<div class="sh-row">
       <span class="sh-ic">${icon(s.kind === 'drop' ? 'cloudup' : 'link')}</span>
@@ -3564,7 +3571,7 @@ const wallKept = () => { try { return localStorage.getItem('lair.wall.on') === '
 function openWall() {
   if (current !== 'home') openView('home'); // the PC's figures are looked at while Home is the page
   if (may('movies') && !videos) warmVideos();
-  import('./wall.js?v=2').then((m) => { wallMod = m; m.open({ $, icon, play: PLAY_SVG, store, api, postJSON, PC: TUNNEL_URL, may, isPerson, who: whoKey(), haptic, showToast, actionSheet, openView, widgets: () => widgetsMod,
+  import('./wall.js?v=3').then((m) => { wallMod = m; m.open({ $, icon, play: PLAY_SVG, store, api, postJSON, PC: TUNNEL_URL, may, isPerson, who: whoKey(), haptic, showToast, actionSheet, openView, widgets: () => widgetsMod,
     music: () => mcState || store.get(musicKey()), canNext: () => !!mcState, playMusic: () => $('mc-play').click(), nextSong: () => $('mc-next').click(),
     carry: () => { const l = lastWatched(); if (!l || !l.d) return null; const v = (videos || store.get(vlistKey())?.items || []).find((x) => x.path === l.path); return { title: l.title || videoTitle(l.path.split('/').pop()), left: fmtLeft(l.d - l.t), pct: Math.round(Math.min(100, (l.t / l.d) * 100)), pic: v ? frameUrl(v, l.t) : '' }; },
     playCarry: () => { const l = lastWatched(); openView('videos'); whenVideos(() => { const v = l && videos.find((x) => x.path === l.path); if (v) playVideo(v); }); } }); }).catch(() => showToast('Could not open the wall panel. Check your connection.', 'error'));
@@ -4771,7 +4778,7 @@ function initMusic() {
 // ================= Clipboard (its own file, js/clip.js, 27 Dec 2026) =================
 // Words, links, pictures and files passed between the owner's devices, and what was last copied on the PC. Owner only.
 // The list is the helper's doc 'clipboard', so words work with the PC off; pictures and files lie in Files/Clipboard on the PC.
-const CLIP_JS = './clip.js?v=1';
+const CLIP_JS = './clip.js?v=2';
 let clipReady = null;
 function loadClip() {
   clipReady ||= import(CLIP_JS).then((m) => { m.init({ $, esc, icon, ago, fmtBytes, store, newId, api, postJSON, edge, docChange, outApply, outAll, fetchWithAuth, PC: TUNNEL_URL, picUrl, sendFile, openLightbox, downloadItem, openFolder, showToast, showConfirm, openSheet, actionSheet, draftGet, draftSet, haptic, current: () => current, awake: () => !document.hidden && !covered }); return m; });
@@ -4819,7 +4826,7 @@ function loadPad() {
   return padReady;
 }
 // ================= A film's sound on the phone (js/listen.js, 27 Dec 2026) =================
-const LISTEN_JS = './listen.js?v=1';
+const LISTEN_JS = './listen.js?v=2';
 let listenReady = null; let listenMod = null; let listenAt = 0;
 function loadListen() {
   listenReady ||= import(LISTEN_JS).then((m) => { m.init({ store, api, postJSON, showToast, haptic, icon, lane: async () => { await picLane(); return picBase; }, nameOf: (p) => { const v = (videos || []).find((x) => x.path === p); return v ? niceOf(v).full : ''; }, onFilm: paintEar, onEar: () => askListen(true) }); listenMod = m; return m; });
@@ -4930,7 +4937,7 @@ function loadFilmcam() {
 // photos taken while the PC was off are still on this device: they go up once it answers
 function sendFilm() { if (FRAMED || isPerson()) return; try { if (localStorage.getItem('lair.film.left')) loadFilmcam().then((m) => m.send()).catch(() => {}); } catch { /* private mode */ } }
 // Mail (js/mail.js, 27 Dec 2026): the owner's e-mail at ibadhasan.com, owner only
-const MAIL_JS = './mail.js?v=2';
+const MAIL_JS = './mail.js?v=3';
 let mailReady = null; let mailWant = ''; let mailAsked = 0;
 function loadMail() {
   mailReady ||= import(MAIL_JS).then((m) => { m.init({ esc, icon, store, newId, edge, edgeJSON, fetchWithAuth, EDGE, PC: TUNNEL_URL, showToast, showConfirm, askText, actionSheet, openSheet, onSheetClose, openFolder, shape, arriveIn, failHtml, haptic, onUnread: paintMailTile, current: () => current }); return m; });
@@ -4970,13 +4977,13 @@ function paintStudyTile() {
 // A cover on the iPhone's Home Screen was tapped (the widget in js/phone.js): /lair#album-<one of its songs>
 function albumFromHash() {
   const m = /^#album-([\w-]{4,64})$/.exec(location.hash); if (!m || FRAMED || !viewAllowed('music')) return false;
-  history.replaceState(null, '', location.pathname + location.search); openView('music'); if (!musicReady) initMusic();
+  history.replaceState(null, '', location.pathname + location.search); wallMod?.close(); openView('music'); if (!musicReady) initMusic();
   musicReady.then((x) => x.openAlbum(m[1])).catch(() => showToast('Could not open that. Check your connection.', 'error')); return true;
 }
 window.addEventListener('hashchange', () => { if (booted && !albumFromHash()) fromNote(location.hash.slice(1)); });
 // A notification was tapped while The Lair is already open: go to its page (sw.js says which; an iPhone changes the address)
 const fromNoteSoon = (v) => { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => fromNote(v), 0); };
-function fromNote(v) { const mid = mailHash(v); if (mid && booted && !FRAMED && !isPerson()) { if (location.hash) history.replaceState(null, '', location.pathname + location.search); wm?.down(); openMailAt(mid); return; } if (!booted || FRAMED || !VIEWS.includes(v) || !viewAllowed(v)) return; if (location.hash) history.replaceState(null, '', location.pathname + location.search); if (v !== current || winMode()) openView(v); }
+function fromNote(v) { const mid = mailHash(v); if (mid && booted && !FRAMED && !isPerson()) { if (location.hash) history.replaceState(null, '', location.pathname + location.search); wallMod?.close(); wm?.down(); openMailAt(mid); return; } if (!booted || FRAMED || !VIEWS.includes(v) || !viewAllowed(v)) return; if (location.hash) history.replaceState(null, '', location.pathname + location.search); wallMod?.close(); if (v !== current || winMode()) openView(v); }
 if (!FRAMED) navigator.serviceWorker?.addEventListener('message', (e) => { if (typeof e.data?.open === 'string') fromNote(e.data.open); });
 // this device has notifications on: keep its address current (js/notify.js)
 if (!FRAMED) setTimeout(() => { try { if (localStorage.getItem('lair.push') && session.get() && !isPerson()) import('./notify.js?v=2').then((m) => m.refresh(edge)).catch(() => {}); } catch { /* private mode */ } }, 9000);
@@ -5054,7 +5061,7 @@ const STUDY_KEEP = [new URL(STUDY_JS, import.meta.url).href, '/css/study.css?v=4
 if ('serviceWorker' in navigator && !FRAMED) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(CLIP_JS, import.meta.url).href, '/css/clip.css?v=1', new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL('./side.js?v=1', import.meta.url).href, new URL('./wall.js?v=2', import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=3', import.meta.url).href, '/css/shelf.css?v=2', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MAIL_JS, import.meta.url).href, '/css/mail.css?v=2', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=3']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(CLIP_JS, import.meta.url).href, '/css/clip.css?v=1', new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL('./side.js?v=1', import.meta.url).href, new URL('./wall.js?v=3', import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=3', import.meta.url).href, '/css/shelf.css?v=2', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MAIL_JS, import.meta.url).href, '/css/mail.css?v=2', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=3']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
   }).catch(() => {});
 }
 
