@@ -3480,7 +3480,7 @@ body.wall-on { overflow: hidden; }
 }
 @media (min-width: 1500px) { body[data-view="comms"] .cm { grid-template-columns: 380px minmax(0, 1fr); } }
 
-/* ---- Get a song / Youtubed (28 Dec 2026): one box, one small button a result ---- */
+/* ---- Get a song / Saveds (28 Dec 2026): one box, one small button a result ---- */
 .gs-bar { display: flex; align-items: center; gap: 2px; min-height: 46px; padding: 0 5px; border: 1px solid var(--field); border-radius: 3px; background: var(--paper); }
 .gs-bar:focus-within { border-color: var(--ring, var(--link)); }
 .gs-bar #grab-url { flex: 1; min-width: 0; height: 44px; margin: 0; padding: 0 4px; border: 0; outline: 0; background: none; box-shadow: none; color: var(--ink); font: 16px var(--ui); }

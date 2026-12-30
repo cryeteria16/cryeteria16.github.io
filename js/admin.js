@@ -711,7 +711,7 @@ async function loadKeys() {
   const draw = async () => {
     if (drawn) return; drawn = true;
     try {
-      const mod = await import('./phone.js?v=15');
+      const mod = await import('./phone.js?v=16');
       await mod.mount($('iphone-box'), { edge, pc, esc, ago }, { section: new URLSearchParams(location.search).get('open') || '' });
     } catch (e) { drawn = false; $('iphone-box').innerHTML = '<p class="note">Could not load. Check your connection and open this again.</p>'; }
   };

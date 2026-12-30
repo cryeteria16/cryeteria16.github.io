@@ -1,8 +1,8 @@
 // The Lair > Save a video / Get a song (28 Dec 2026, its own file; before that it sat in lair.js).
 // One box. A link from any site is looked at by the PC first (lair-server grab.js, POST /api/grab/look): its picture, name,
-// length and sizes come up on a card, where the name can be changed and a place chosen: Youtubed, Films, or an episode of a
+// length and sizes come up on a card, where the name can be changed and a place chosen: Saveds, Films, or an episode of a
 // show. Words are looked up on YouTube (/api/grab/find). Below: what is being saved, and what was saved lately, with Play.
-// From Music (song: true): sound only. People the owner lets in see their own links and always save to Youtubed.
+// From Music (song: true): sound only. People the owner lets in see their own links and always save to Saveds.
 //   init(deps)   open({ song?, link? })
 let D = null; let esc; let icon; let $;
 export function init(deps) {
@@ -39,7 +39,7 @@ async function poll() {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && jobs.some(moving)) poll(); });
 const plain = (j) => String(j.name || j.want || j.title || '').replace(/\.(mp4|m4v|mov|webm|mkv|mp3|m4a|opus|ogg)$/i, '') || j.url.replace(/^https?:\/\/(www\.)?/, '');
-const placeOf = (j) => { if (j.sound) return 'Music › From links'; const p = String(j.path || '').split('/'); return p[1] === 'Downloads' || !j.path ? 'Youtubed' : p.length > 2 ? p[1] : 'Films'; };
+const placeOf = (j) => { if (j.sound) return 'Music › From links'; const p = String(j.path || '').split('/'); return p[1] === 'Downloads' || !j.path ? 'Saveds' : p.length > 2 ? p[1] : 'Films'; };
 
 function paint(err) {
   const box = $('grab-list'); if (!box) return;
@@ -59,7 +59,7 @@ function paint(err) {
   const setRow = (set) => {                                              // a playlist: one row, one bar for all of it
     const j = set[0]; const of = j.of || set.length; const ok = set.filter((i) => i.status === 'done').length; const bad = set.filter((i) => i.status === 'error').length; const now = set.find((i) => i.status === 'running'); const go = set.some(moving);
     return row({ key: j.lid, url: '', sound: SOUND(j.as), name: j.list || 'Playlist', state: go ? 'on' : ok ? 'done' : 'failed', pct: go ? (ok + bad + (now ? (now.pct || 0) / 100 : 0)) / of * 100 : null,
-      line: `${ok} of ${of} saved${bad ? `, ${bad} could not be` : ''}${go && now ? ` · now: ${plain(now)}` : go ? '' : ` in ${SOUND(j.as) ? 'Music › From links' : 'Youtubed'}`}`, acts: x(go ? 'Stop the rest' : 'Take off the list', `data-set="${esc(j.lid)}" data-moving="${go ? 1 : ''}"`) });
+      line: `${ok} of ${of} saved${bad ? `, ${bad} could not be` : ''}${go && now ? ` · now: ${plain(now)}` : go ? '' : ` in ${SOUND(j.as) ? 'Music › From links' : 'Saveds'}`}`, acts: x(go ? 'Stop the rest' : 'Take off the list', `data-set="${esc(j.lid)}" data-moving="${go ? 1 : ''}"`) });
   };
   const one = (j) => {
     const by = j.by ? ` · by ${j.by}` : ''; const go = moving(j); const left = j.eta && !/unknown/i.test(j.eta) ? ` · ${j.eta} left` : '';
@@ -141,7 +141,7 @@ export function open(opts = {}) {
     card.innerHTML = `${head}${d.had ? `<p class="soft sv-say">You already saved this as “${esc(d.had.replace(/\.\w{2,4}$/, ''))}”.</p>` : ''}
       ${d.among ? `<label class="sv-line"><span>Save the whole playlist it is in</span><input type="checkbox" class="switch" id="sv-all"></label>` : ''}
       <div class="sv-f">${seg('Quality', ch.map((c) => [c.k, c.name, c.size && !d.list && !many ? D.fmtBytes(c.size) : '']), kind)}</div>
-      ${!d.list && !many ? `<div class="sv-f" id="sv-where"${d.places && !song ? '' : ' hidden'}><span class="sv-l">Put it in</span>${seg('Where', [['here', 'Youtubed'], ['film', 'Films'], ['show', 'A show']], L.place)}</div>
+      ${!d.list && !many ? `<div class="sv-f" id="sv-where"${d.places && !song ? '' : ' hidden'}><span class="sv-l">Put it in</span>${seg('Where', [['here', 'Saveds'], ['film', 'Films'], ['show', 'A show']], L.place)}</div>
       <label class="sv-f" id="sv-named"><span class="sv-l">Name</span><input type="text" id="sv-name" autocomplete="off" maxlength="120" value="${esc(d.name || d.title)}"></label>
       <div class="sv-ep" id="sv-ep" hidden><label class="sv-f"><span class="sv-l">Show</span><input type="text" id="sv-show" autocomplete="off" maxlength="80" list="sv-shows" placeholder="Name of the show" value="${esc(g ? g.show : '')}"></label><datalist id="sv-shows">${(d.shows || []).map((s) => `<option value="${esc(s)}">`).join('')}</datalist>
         <label class="sv-f sv-num"><span class="sv-l">Season</span><input type="text" inputmode="numeric" pattern="[0-9]*" id="sv-s" maxlength="2" autocomplete="off" value="${g ? g.s : 1}"></label><label class="sv-f sv-num"><span class="sv-l">Episode</span><input type="text" inputmode="numeric" pattern="[0-9]*" id="sv-e" maxlength="3" autocomplete="off" value="${g ? g.e : ''}"></label></div>` : ''}

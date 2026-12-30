@@ -855,7 +855,7 @@ if (TOUCHY) {
   const SHORT = {
     home: () => [{ label: 'Search everything', icon: 'search', run: () => openSearch() }, { label: 'StandBy clock', icon: 'moon', run: openStandby }, { label: 'Lock The Lair', icon: 'lock', run: () => $('btn-signout').click() }],
     photos: () => [{ label: 'Library', icon: 'photos', run: () => toSeg('all') }, ...(isPerson() ? [] : [{ label: 'Favourites', icon: 'heart', run: () => toSeg('favs') }]), { label: 'Folders', icon: 'folder', run: () => toSeg('folders') }, ...(isPerson() ? [] : [{ label: 'Homepage photos', icon: 'star', run: () => toSeg('site') }])],
-    videos: () => [{ label: 'Downloads', icon: 'down', run: () => toCat('mine') }, { label: 'Youtubed', icon: 'link', run: () => toCat('links') }, { label: 'Explore', icon: 'globe', run: () => toCat('explore') }],
+    videos: () => [{ label: 'Downloads', icon: 'down', run: () => toCat('mine') }, { label: 'Saveds', icon: 'link', run: () => toCat('links') }, { label: 'Explore', icon: 'globe', run: () => toCat('explore') }],
     vault: () => [...(isPerson() ? [] : [{ label: 'Shared links', icon: 'link', run: () => { openView('vault'); sharesSheet(); } }, { label: 'Recently deleted', icon: 'undo', run: () => { openView('vault'); vaultMore((m) => m.bin()); } }]), { label: 'Search everything', icon: 'search', run: () => openSearch() }],
   };
   document.querySelectorAll('.tab[data-target]').forEach((t) => { const mk = SHORT[t.dataset.target]; if (mk) holdFor(t, () => actionSheet(t.textContent.trim(), mk())); });
@@ -2652,7 +2652,7 @@ document.addEventListener('paste', async (e) => {
 
 // ================= Save a video / Get a song (its own file, js/save.js, 28 Dec 2026) =================
 // A link from any site, looked at by the PC first (name, picture, sizes), then saved into Watchables or Music.
-const GRAB_JS = './save.js?v=1';
+const GRAB_JS = './save.js?v=2';
 let grabReady = null;
 function grabSheet(opts) {
   grabReady ||= import(GRAB_JS).then((m) => {
@@ -3403,7 +3403,7 @@ function openWall() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=103';
+const NEWS_JS = './news.js?v=104';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -3885,7 +3885,7 @@ function renderVideosNow() {
   if (!cats.hidden) {
     const has = { shows: videos.some(v => showOf(v) && showOf(v) !== SHELF_LINKS && !isList(showOf(v))), films: videos.some(v => !showOf(v)), links: videos.some(v => showOf(v) === SHELF_LINKS || isList(showOf(v))), mine: !videosOffline && canKeep, explore: !videosOffline && may('movies') };
     if (videoCat && !has[videoCat]) videoCat = '';
-    cats.innerHTML = [['', 'All'], ['shows', 'Shows'], ['films', 'Films'], ['links', 'Youtubed'], ['mine', 'Downloads'], ['explore', 'Explore']].filter(([k]) => !k || has[k]).map(([k, label]) => `<button class="pill-btn${k === videoCat ? ' on' : ''}${k === 'mine' ? ' dl-cat' : ''}" data-cat="${k}">${k === 'mine' ? icon('down') : ''}${label}${k === 'mine' && [...kept.values()].some(m => m.done) ? `<b class="dl-n">${[...kept.values()].filter(m => m.done).length}</b>` : ''}${k === 'explore' && exN ? `<b class="dl-n">${exN}</b>` : ''}</button>`).join('') + `<button class="pill-btn vs-lucky" data-cat="?">${icon('shuffle')}Surprise me</button>`;
+    cats.innerHTML = [['', 'All'], ['shows', 'Shows'], ['films', 'Films'], ['links', 'Saveds'], ['mine', 'Downloads'], ['explore', 'Explore']].filter(([k]) => !k || has[k]).map(([k, label]) => `<button class="pill-btn${k === videoCat ? ' on' : ''}${k === 'mine' ? ' dl-cat' : ''}" data-cat="${k}">${k === 'mine' ? icon('down') : ''}${label}${k === 'mine' && [...kept.values()].some(m => m.done) ? `<b class="dl-n">${[...kept.values()].filter(m => m.done).length}</b>` : ''}${k === 'explore' && exN ? `<b class="dl-n">${exN}</b>` : ''}</button>`).join('') + `<button class="pill-btn vs-lucky" data-cat="?">${icon('shuffle')}Surprise me</button>`;
     const on = cats.querySelector('.on'); if (on && cats.scrollWidth > cats.clientWidth) cats.scrollLeft = Math.max(0, on.offsetLeft - cats.offsetLeft - 24); // phones: the chosen kind in sight
   }
   }
@@ -4287,7 +4287,7 @@ function renderShelf(frag, list) {
   for (const x of known) if (!usedBy.has(keyOf(x))) for (const n of (x.m.genres || []).slice(0, 3)) { if (typeof n !== 'string' || !n) continue; const l = byGenre.get(n) || []; l.push(x); byGenre.set(n, l); }
   let genreRows = 0;
   [...byGenre].sort((a, b) => b[1].length - a[1].length).forEach(([n, l]) => { const fresh = l.filter(x => !usedBy.has(keyOf(x))).slice(0, 24); if (genreRows >= 3 || fresh.length < 4) return; genreRows++; fresh.forEach(x => usedBy.add(keyOf(x))); frag.appendChild(shelfRow(n, fresh.map(cardOf))); });
-  if (links.length) { const cards = links.slice(0, ROW).map(linkCard); if (links.length > ROW) cards.push(allCard('links', `All ${links.length} Youtubed`)); frag.appendChild(shelfRow('Youtubed', cards)); }
+  if (links.length) { const cards = links.slice(0, ROW).map(linkCard); if (links.length > ROW) cards.push(allCard('links', `All ${links.length} Saveds`)); frag.appendChild(shelfRow('Saveds', cards)); }
 }
 
 // Surprise me (19 Dec 2026): something the owner has not watched, with what it is about; Play, or Another one
@@ -4544,7 +4544,7 @@ function closeVideo() {
 }
 
 // ================= TV mode (its own file, js/tv.js): Videos laid out for a TV, driven with the arrow keys =================
-const TV_JS = './tv.js?v=4';
+const TV_JS = './tv.js?v=5';
 async function openTv() {
   if (!videos) { try { await loadVideos(); } catch {} }
   if (playing) closeVideo();
@@ -4715,7 +4715,7 @@ if (!TOUCHY && matchMedia('(any-hover: hover) and (any-pointer: fine)').matches)
 }).catch(() => {}), FRAMED ? 200 : 900);
 
 // Communication (15 Dec 2026): chat and the voice room, js/comms.js, loaded the first time it is opened
-const COMMS_JS = './comms.js?v=21';
+const COMMS_JS = './comms.js?v=22';
 let commsReady = null; let commsMod = null;
 function loadComms() {
   commsReady ||= import(COMMS_JS).then((m) => {

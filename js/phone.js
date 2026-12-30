@@ -39,7 +39,7 @@ export async function mount(el, D, { section = '' } = {}) {
       <p>Then in any app: Share › <b>The Lair</b> › pick where. Clipboard works with the PC off.</p>`;
 
     // Save from link, from the share sheet (20 Dec 2026): the PC fetches it; a video shows in Watchables, sound in Music
-    const grab = `${need}<p>In YouTube, Instagram, Safari or any app: Share › <b>Save to Lair</b>, pick video or MP3, and your PC saves it: a video shows in Watchables › Youtubed, a song in Music. Needs the PC on.</p>
+    const grab = `${need}<p>In YouTube, Instagram, Safari or any app: Share › <b>Save to Lair</b>, pick video or MP3, and your PC saves it: a video shows in Watchables › Saveds, a song in Music. Needs the PC on.</p>
       <ol>
         <li>Shortcuts › <b>+</b>, name it <b>Save to Lair</b>. Tap <b>ⓘ</b>: turn on <b>Show in Share Sheet</b>. Tap the input line: <b>URLs, Text</b>; if there's no input: <b>Get Clipboard</b>.</li>
         <li>Add <b>Choose from Menu</b> with the items <b>Video</b>, <b>Video 720p</b>, <b>MP3</b>.</li>
