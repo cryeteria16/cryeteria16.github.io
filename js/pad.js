@@ -5,7 +5,9 @@
 //   three fingers up: every open window · down: the desktop
 // Typing: what is in the box is compared with what the PC was sent, and only the difference goes, so autocorrect,
 // swipe typing, dictation and any language come out right.
-let C; let bound = false; let ws = null; let on = false; let tries = 0; let again = 0; let beat = 0; let lane = ''; let laneBad = 0; let lock = null; let idle = 0;
+// The PC's screen, and the joystick when the phone lies sideways: js/desk.js, loaded when the PC says it can show it (30 Dec 2026).
+import * as desk from './desk.js?v=1';
+let C; let bound = false; let can = false; let ws = null; let on = false; let tries = 0; let again = 0; let beat = 0; let lane = ''; let laneBad = 0; let lock = null; let idle = 0;
 const $ = (id) => document.getElementById(id);
 const SPEEDS = { 0.7: 'Slow', 1: 'Normal', 1.5: 'Fast', 2.1: 'Very fast' };
 const speed = () => Number(C.store.get('lair.pad.speed')) || 1;
@@ -13,19 +15,21 @@ const flip = () => C.store.get('lair.pad.flip') === '1';
 
 export function init(deps) {
   C = deps; if (bound) return; bound = true;
-  if (!document.querySelector('link[data-pad]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/pad.css?v=2'; l.dataset.pad = '1'; document.head.appendChild(l); }
+  if (!document.querySelector('link[data-pad]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/pad.css?v=3'; l.dataset.pad = '1'; document.head.appendChild(l); }
   glass($('pad-area')); typing(); buttons();
+  desk.init({ store: C.store, haptic: C.haptic, speed, send, awake, keyboard: () => $('pad-kb').click(), can: () => can, live: () => !!ws, busy: () => (ws?.bufferedAmount || 0) > 1500, again: look, ticket: async () => (await C.postJSON('/api/pad/ticket', {})).t });
+  window.addEventListener('resize', () => { if (C.current() === 'pad') desk.turn(); });
   $('pad-more').addEventListener('click', menu);
   document.addEventListener('visibilitychange', () => { if (C.current() !== 'pad') return; if (document.visibilityState === 'visible') open(); else shut(); });
   window.visualViewport?.addEventListener('resize', fit); window.visualViewport?.addEventListener('scroll', fit);
 }
 export function show() { on = true; tries = 0; fit(); open(); awake(); }
-export function leave() { on = false; shut(); $('pad-text').blur(); lock?.release().catch(() => {}); lock = null; clearTimeout(idle); }
+export function leave() { on = false; shut(); desk.close(); $('pad-text').blur(); lock?.release().catch(() => {}); lock = null; clearTimeout(idle); }
 // the page ends where the phone's keyboard begins
-function fit() { if (C.current() !== 'pad') return; const v = window.visualViewport; const s = $('view-pad').style; s.setProperty('--pad-h', `${Math.round(v ? v.height : innerHeight)}px`); s.setProperty('--pad-y', `${Math.round(v ? v.offsetTop : 0)}px`); }
+function fit() { if (C.current() !== 'pad') return; const v = window.visualViewport; const s = $('view-pad').style; s.setProperty('--pad-h', `${Math.round(v ? v.height : innerHeight)}px`); s.setProperty('--pad-y', `${Math.round(v ? v.offsetTop : 0)}px`); desk.turn(); }
 // the screen stays on while it is used, and for three minutes after
 async function awake() {
-  clearTimeout(idle); idle = setTimeout(() => { lock?.release().catch(() => {}); lock = null; }, 180_000);
+  clearTimeout(idle); idle = setTimeout(() => { lock?.release().catch(() => {}); lock = null; }, desk.seeing() ? 900_000 : 180_000);
   if (lock || !navigator.wakeLock || document.visibilityState !== 'visible') return;
   try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } catch { lock = null; }
 }
@@ -45,7 +49,7 @@ async function open() {
   if (opening || ws || !on) return; opening = true; clearTimeout(again); if (!tries) say('Reaching your PC…');
   let w = null;
   try {
-    const ticket = async () => (await C.postJSON('/api/pad/ticket', {})).t;
+    const ticket = async () => { const r = await C.postJSON('/api/pad/ticket', {}); can = !!r.desk; return r.t; };
     if (Date.now() - laneBad > 120_000) { w = await reach(C.HOME_LANE, await ticket(), 1500); lane = 'home'; if (!w) laneBad = Date.now(); }
     if (!w && on) { w = await reach(C.TUNNEL_URL, await ticket(), 9000); lane = 'far'; }
     if (!w) throw new Error('No line to your PC');
@@ -53,12 +57,13 @@ async function open() {
   opening = false;
   if (!on || document.visibilityState !== 'visible') { w.close(); return; }
   ws = w; tries = 0; $('view-pad').classList.add('live'); say(lane === 'home' ? 'Connected over your Wi-Fi' : 'Connected through the internet, a little slower');
-  w.onmessage = (e) => { let d; try { d = JSON.parse(e.data); } catch { return; } if (d.locked === true) say('Windows is locked. Its sign-in screen only takes a real keyboard', true); else if (d.locked === false) say('Connected'); };
-  w.onclose = () => { if (ws !== w) return; ws = null; clearInterval(beat); $('view-pad').classList.remove('live'); if (on && document.visibilityState === 'visible') { say('The line dropped, trying again…', true); later(); } };
-  clearInterval(beat); beat = setInterval(() => send({ ping: 1 }), 15_000);
+  w.onmessage = (e) => { let d; try { d = JSON.parse(e.data); } catch { return; } if (d.p) { if (desk.seeing()) desk.pointer(d.p); return; } if (d.locked === true) say('Windows is locked. Its sign-in screen only takes a real keyboard', true); else if (d.locked === false) say('Connected'); };
+  w.onclose = () => { if (ws !== w) return; ws = null; clearInterval(beat); $('view-pad').classList.remove('live'); desk.shut(); if (on && document.visibilityState === 'visible') { say('The line dropped, trying again…', true); later(); } };
+  clearInterval(beat); beat = setInterval(() => send({ ping: 1 }), 15_000); look();
 }
+function look() { if (ws && can && desk.wanted()) desk.open(lane === 'home' ? C.HOME_LANE : C.TUNNEL_URL, lane !== 'home'); }
 function later() { clearTimeout(again); again = setTimeout(open, Math.min(8000, 600 * 2 ** tries++)); }
-function shut() { clearTimeout(again); clearInterval(beat); const w = ws; ws = null; if (w) { w.onclose = null; w.close(); } $('view-pad').classList.remove('live'); }
+function shut() { clearTimeout(again); clearInterval(beat); const w = ws; ws = null; if (w) { w.onclose = null; w.close(); } $('view-pad').classList.remove('live'); desk.shut(); }
 const send = (o) => { if (ws?.readyState === 1) { ws.send(JSON.stringify(o)); return true; } return false; };
 
 // ---------- the glass ----------
@@ -68,7 +73,7 @@ function flush() {
   frame = 0; if (!ws) { sum.x = sum.y = sum.sx = sum.sy = 0; return; }
   if (ws.bufferedAmount > 1500) { frame = requestAnimationFrame(flush); return; }
   const x = Math.trunc(sum.x); const y = Math.trunc(sum.y); const a = Math.trunc(sum.sx); const b = Math.trunc(sum.sy);
-  if (x || y) { sum.x -= x; sum.y -= y; send({ m: [x, y] }); } if (a || b) { sum.sx -= a; sum.sy -= b; send({ w: [b, a] }); }
+  if (x || y) { sum.x -= x; sum.y -= y; if (!desk.seeing() || !desk.move(x, y)) send({ m: [x, y] }); else desk.flush(); } if (a || b) { sum.sx -= a; sum.sy -= b; send({ w: [b, a] }); }
 }
 const soon = () => { frame ||= requestAnimationFrame(flush); };
 function glass(el) {
@@ -103,7 +108,7 @@ function glass(el) {
 }
 function buttons() {
   for (const [id, b] of [['pad-l', 'l'], ['pad-r', 'r']]) { // held like a real button, so the other hand can drag
-    const el = $(id); let down = false; const off = () => { if (!down) return; down = false; el.classList.remove('on'); flush(); send({ b, d: 0 }); };
+    const el = $(id); let down = false; const off = () => { if (!down) return; down = false; el.classList.remove('on'); flush(); desk.seeing() && desk.flush(); send({ b, d: 0 }); };
     el.addEventListener('pointerdown', (e) => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch { /* gone */ } down = true; el.classList.add('on'); C.haptic('tap'); send({ b, d: 1 }); awake(); });
     el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); send({ b }); } });
@@ -147,6 +152,7 @@ function typing() {
 // ---------- more ----------
 function menu() {
   C.actionSheet('Trackpad', [
+    ...desk.menu(),
     { label: 'Send what I copied · a link opens, words can be pasted', icon: 'clip', run: throwIt },
     ...Object.entries(SPEEDS).map(([v, n]) => ({ label: `Pointer speed: ${n.toLowerCase()}`, icon: Number(v) === speed() ? 'check' : 'mouse', run: () => C.store.set('lair.pad.speed', v) })),
     { label: flip() ? 'Scroll like a phone' : 'Scroll the other way round', icon: 'repeat', run: () => C.store.set('lair.pad.flip', flip() ? '0' : '1') },
@@ -158,5 +164,5 @@ async function throwIt() {
   try { C.showToast((await C.postJSON('/api/throw', { text })).say, 'success'); } catch (e) { C.showToast(e.message, 'error'); }
 }
 function help() {
-  C.openSheet('Trackpad', `<div class="pad-help"><p><b>One finger</b>Move the pointer. A quick stroke goes further.</p><p><b>Tap</b>Click. Tap twice for a double click.</p><p><b>Tap, then hold and move</b>Drag. Or hold Left with one hand and move with the other.</p><p><b>Two fingers</b>Scroll. A tap with two is a right click.</p><p><b>Three fingers</b>Up: every open window. Down: the desktop.</p><p><b>Ctrl, Alt, Shift, Win</b>Tap one, then a letter: Ctrl then C copies. Tap Win twice for the Start menu.</p><p class="soft">Two places Windows keeps for itself: its sign-in screen, and programs opened as administrator. Remote PC works there.</p></div>`);
+  C.openSheet('Trackpad', `<div class="pad-help"><p><b>One finger</b>Move the pointer. A quick stroke goes further.</p><p><b>Tap</b>Click. Tap twice for a double click.</p><p><b>Tap, then hold and move</b>Drag. Or hold Left with one hand and move with the other.</p><p><b>Two fingers</b>Scroll. A tap with two is a right click.</p><p><b>The PC’s screen</b>Tap it to click right there, hold for a right click. Two fingers zoom. Lay the phone on its side for a joystick and buttons; hold Click and push the joystick to drag.</p><p><b>Three fingers</b>Up: every open window. Down: the desktop.</p><p><b>Ctrl, Alt, Shift, Win</b>Tap one, then a letter: Ctrl then C copies. Tap Win twice for the Start menu.</p><p class="soft">Two places Windows keeps for itself: its sign-in screen, and programs opened as administrator. Remote PC works there.</p></div>`);
 }

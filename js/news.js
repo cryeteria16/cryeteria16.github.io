@@ -7,6 +7,7 @@
 // who: 'owner' for the owner's things only; area: one of photos/movies/music/chat/files (or a list: any of them);
 // mouse: true for things only a computer has (not told to phones).
 const NEWS = [
+  { id: 'desk', date: '2026-12-30', who: 'owner', title: 'Your PC’s screen on your phone', text: 'Control room › Trackpad shows the PC’s screen now, live. Tap it to click right there, two fingers zoom. Lay the phone on its side for a big picture with a joystick, click buttons and a keyboard button.', go: 'pad' },
   { id: 'saveds', date: '2026-12-30', area: 'movies', title: 'Youtubed is now Saveds', text: 'The shelf in Watchables for videos saved from links has a new name, now that it takes any site. Your videos are all still there.', go: 'videos' },
   { id: 'save-any', date: '2026-12-28', area: 'movies', title: 'Save a video from any site', text: 'Watchables › the link button: paste a link from YouTube, Dailymotion, Vimeo and most other sites. You see what it is first, then pick the name, the quality and where it goes.', go: 'videos' },
   { id: 'monitors', date: '2026-12-28', who: 'owner', title: 'Each monitor has its own switch', text: 'Control room › Monitors: switch the left or the right one off by itself, or both at once. The PC stays on.', go: 'control' },

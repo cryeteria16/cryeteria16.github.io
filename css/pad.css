@@ -28,3 +28,31 @@ body[data-view="pad"] :is(.tabbar, .topbar, .player-bar) { display: none !import
 :root[data-glass] #view-pad :is(.pad-b.on, #pad-kb:active) { background: var(--q-wash2, rgba(128, 128, 140, .3)); filter: none; }
 :root[data-glass] #view-pad #pad-keys button { border-radius: 12px; } :root[data-glass] #view-pad #pad-keys button.on { background: var(--vv, var(--t1, #6a3fd6)); color: #fff; }
 :root[data-glass] #view-pad #pad-text { border: 1px solid var(--hair, rgba(128, 128, 140, .25)); background: var(--flat, transparent); border-radius: 14px; }
+/* ---- the PC's screen (js/desk.js, 30 Dec 2026): upright above the trackpad, sideways over the whole phone with a joystick ---- */
+.pad-screen { position: relative; flex: 0 1 44%; min-height: 120px; overflow: hidden; background: #000; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: default; border: 1px solid var(--line, #aca899); } .pad-screen[hidden] { display: none; }
+#pad-pic { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; max-width: none; }
+#pad-ptr { position: absolute; left: -4px; top: -2px; width: 24px; height: 24px; pointer-events: none; overflow: visible; fill: #fff; stroke: #000; stroke-width: 1.4; stroke-linejoin: round; }
+#pad-ptr .p-text { display: none; fill: none; stroke: #fff; stroke-width: 2; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); } #pad-ptr.text { left: -12px; top: -12px; } #pad-ptr.text .p-text { display: inline; } #pad-ptr.text .p-arrow { display: none; }
+#pad-note { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; padding: 16px 28px; text-align: center; font-size: 14px; line-height: 1.45; color: #fff; background: rgba(0, 0, 0, .62); } #pad-note[hidden] { display: none; }
+#pad-mon { width: auto; padding: 0 12px; gap: 6px; display: inline-flex; align-items: center; justify-content: center; font: inherit; font-size: 13px; } #pad-mon[hidden] { display: none; }
+#pad-kb2, .pad-side { display: none; }
+#view-pad.seeing .pad-area { min-height: 80px; } #view-pad.seeing.typing .pad-screen { flex: 1 1 60%; }
+#view-pad :is(#pad-kb, #pad-kb2).want { box-shadow: 0 0 0 2px var(--vv, #316ac5); }
+#view-pad.wide { padding: 0; gap: 0; background: #000; }
+#view-pad.wide :is(.pad-area, .pad-btns, h1) { display: none; } #view-pad.wide .pad-screen { position: absolute; inset: 0; flex: none; border: 0; border-radius: 0; min-height: 0; }
+#view-pad.wide .pad-top { position: absolute; z-index: 3; pointer-events: none; left: calc(10px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)); top: calc(8px + env(safe-area-inset-top)); } #view-pad.wide .pad-top > button { pointer-events: auto; } #view-pad.wide #pad-kb2 { display: inline-flex; align-items: center; justify-content: center; }
+#view-pad.wide .pad-top > button { color: #fff; background: rgba(30, 30, 36, .5); border: 1px solid rgba(255, 255, 255, .3); border-radius: 22px; box-shadow: none; }
+#view-pad.wide .pad-names { text-align: center; } #view-pad.wide .pad-say { display: none; } #view-pad.wide .pad-say.bad { display: inline-block; padding: 6px 12px; background: rgba(0, 0, 0, .75); color: #fff; border-radius: 14px; }
+#view-pad.wide .pad-side { display: flex; justify-content: space-between; align-items: flex-end; position: absolute; z-index: 2; pointer-events: none; left: calc(14px + env(safe-area-inset-left)); right: calc(14px + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); } #view-pad.wide.lefty .pad-side, #view-pad.lefty .pad-fire { flex-direction: row-reverse; }
+#view-pad.wide:not(.live) .pad-side { opacity: .4; }
+.pad-side :is(.pad-stick, .pad-roll, button) { pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; color: #fff; background: rgba(30, 30, 36, .46); border: 1px solid rgba(255, 255, 255, .34); font: inherit; font-size: 13px; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
+.pad-stick { width: 128px; height: 128px; border-radius: 50%; display: grid; place-items: center; } .pad-roll { width: 46px; height: 118px; border-radius: 23px; display: grid; place-items: center; }
+.pad-side i { display: block; width: 54px; height: 54px; border-radius: 50%; background: rgba(255, 255, 255, .62); box-shadow: 0 1px 6px rgba(0, 0, 0, .5); } .pad-roll i { width: 36px; height: 36px; } .pad-side .on i { background: #fff; }
+.pad-fire { display: flex; align-items: flex-end; gap: 10px; } .pad-hit { display: flex; flex-direction: column; align-items: center; gap: 10px; } .pad-keys2 { display: flex; flex-direction: column; gap: 10px; }
+.pad-hit button { border-radius: 50%; width: 60px; height: 60px; line-height: 1.15; padding: 0; } .pad-hit #pad-fl { width: 84px; height: 84px; font-size: 15px; font-weight: 600; } .pad-keys2 button { min-width: 56px; height: 44px; border-radius: 22px; } .pad-side button:is(.on, :active) { background: rgba(255, 255, 255, .42); }
+#view-pad.wide.typing :is(.pad-side, .pad-top) { display: none; } #view-pad.wide.typing .pad-screen { position: relative; inset: auto; flex: 1 1 0; }
+#view-pad.wide.typing .pad-type { flex-direction: row; align-items: center; padding: 5px calc(8px + env(safe-area-inset-right)) 5px calc(8px + env(safe-area-inset-left)); background: var(--face, #ece9d8); } :root:is([data-glass], [data-light="night"]) #view-pad.wide.typing .pad-type { background: #000; } :root[data-glass][data-light="day"] #view-pad.wide.typing .pad-type { background: #f1f0f4; }
+#view-pad.wide.typing #pad-text { flex: 0 0 34%; width: 34%; } #view-pad.wide.typing #pad-keys { flex: 1 1 0; min-width: 0; }
+@media (hover: hover) and (pointer: fine) { #view-pad.wide .pad-side { display: none; } }
+:root[data-glass] #view-pad:not(.wide) .pad-screen { border: 1px solid var(--hair, rgba(128, 128, 140, .25)); border-radius: 22px; }
+@media (max-height: 340px) and (orientation: landscape) { .pad-stick { width: 108px; height: 108px; } .pad-hit #pad-fl { width: 72px; height: 72px; } .pad-hit button { width: 52px; height: 52px; } .pad-roll { height: 100px; } }
