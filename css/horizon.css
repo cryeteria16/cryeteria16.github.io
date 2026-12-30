@@ -1,4 +1,4 @@
-/* IbadOS Horizon: the modern look of the homepage (Classic is index.html + desktop.css).
+/* Horizon: the modern look of the homepage (Classic is index.html + desktop.css).
    Minimal (Dec 2026): no icons. A drawn perspective grid with a horizon, the apps as large
    words in a script font (Imperial Script, kept in fonts/), and with a mouse a bubble that bends the grid and
    wraps around anything clickable (js/horizon-fx.js). One window at a time, a small floating bar.

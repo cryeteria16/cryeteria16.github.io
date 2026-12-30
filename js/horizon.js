@@ -1,4 +1,4 @@
-// IbadOS Horizon: the modern look of the homepage (Dec 2026). Classic (index.html, js/desktop.js) stays the default.
+// Horizon: the modern look of the homepage (Dec 2026). Classic (index.html, js/desktop.js) stays the default.
 // Minimal: no icons. A drawn grid with a horizon, the apps as large words in a script font, and a bubble that bends the grid and wraps around buttons (js/horizon-fx.js).
 // The same content as Classic: the profile and the Photos folder come from the always-on helper, Film is in img/film/,
 // Videos only talk to YouTube once play is pressed. No trackers, no blur; the one font (Imperial Script) is kept on this site.
@@ -172,7 +172,7 @@ function drawHome() {
   if (as === drawnAs) return; // nothing changed: leave the words (and their entrance) alone
   if (drawnAs) home.classList.remove('arrive'); // a later change just appears, it does not replay the entrance
   drawnAs = as; penAt = 250;
-  apps.innerHTML = '<p class="mark">IbadOS Horizon</p>' + onHome().map((id, i) => {
+  apps.innerHTML = '<p class="mark">Horizon</p>' + onHome().map((id, i) => {
     const a = APPS[id];
     const inner = `<small>${String(i + 1).padStart(2, '0')}</small><span>${esc(a.title)}</span>`;
     return a.link

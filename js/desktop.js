@@ -1,4 +1,4 @@
-// The homepage, "IbadOS": a boot screen, desktop icons, windows you can move, a taskbar, a start menu,
+// The homepage in its Classic look: a boot screen, desktop icons, windows you can move, a taskbar, a start menu,
 // and a hanging bulb that switches day and night.
 // The profile and the Photos folder come from the always-on helper (api.ibadhasan.com), so they work
 // with the home PC off. No trackers, no fonts to download. Videos only talk to YouTube once opened.
@@ -192,7 +192,7 @@ APPS.about = { title: 'System Properties', icon: 'lair', w: 380, h: 470, status:
     const dxb = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Dubai', hour: '2-digit', minute: '2-digit' });
     const rows = [['Registered to', 'Guest'], ['Made by', 'Ibad Hasan, in Dubai'], ['Wallpaper', wallName()], ['Camera', 'Praktica L2, 35 mm film'],
       ['Your screen', `${innerWidth} × ${innerHeight}`], ['Time in Dubai', dxb], ['Switched on', `${mins} min ago`]];
-    return `<div class="about"><div class="about-top">${pic('bulb')}<div><b>IbadOS</b><small>Home Edition · version 12.2026</small></div></div>`
+    return `<div class="about"><div class="about-top">${pic('bulb')}<div><b>Ibad Hasan</b><small>Home Edition · version 12.2026</small></div></div>`
       + `<dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${window.xpLook ? `<h3 class="about-h">Window colours</h3>${window.xpLook.html()}<small class="about-n">Only on this device. At night everything stays black.</small>` : ''}<div class="keys"><button class="btn" type="button" data-ok>OK</button></div></div>`;
   },
   mount: (el) => el.addEventListener('click', (e) => { if (e.target.closest('[data-ok]')) closeWin('about'); }),
@@ -203,7 +203,7 @@ function toHorizon() {
   keep(localStorage, 'os.look', 'horizon');
   const veil = document.createElement('div');
   veil.className = 'to-horizon'; veil.setAttribute('role', 'status');
-  veil.innerHTML = '<p>Switching to IbadOS <b>Horizon</b>…</p>';
+  veil.innerHTML = '<p>Switching to <b>Horizon</b>…</p>';
   document.body.appendChild(veil);
   if (!calm) document.body.classList.add('crt-off');
   setTimeout(() => { location.href = '/horizon'; }, calm ? 0 : 900);
