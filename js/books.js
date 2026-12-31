@@ -178,11 +178,11 @@ function bookMenu(b) {
   const n = hlList(b.name).length;
   if (n && isEpub(b.name)) acts.push({ label: `Highlights and notes (${n})`, icon: 'edit', run: () => hlSheet(b) });
   if (pcBooks || about[b.name]) acts.push({ label: 'About this book', icon: 'doc', run: () => aboutSheet(b) });
-  acts.push({ label: web[b.name]?.on ? 'On your website…' : 'Show on your website…', icon: 'globe', run: () => webSheet(b.name) });
-  if (!pcOff) acts.push({ label: 'Choose a cover…', icon: 'image', run: () => coverSheet(b) });
+  if (!D.person) acts.push({ label: web[b.name]?.on ? 'On your website…' : 'Show on your website…', icon: 'globe', run: () => webSheet(b.name) });
+  if (!pcOff && !D.person) acts.push({ label: 'Choose a cover…', icon: 'image', run: () => coverSheet(b) });
   if (b.download) acts.push({ label: 'Download the file', icon: 'save', run: () => { const a = document.createElement('a'); a.href = D.PC + b.download; a.download = b.name; document.body.appendChild(a); a.click(); a.remove(); } });
   if (keptNames.has(b.name)) acts.push({ label: 'Take off this device', icon: 'x', run: async () => { await (await caches.open(KEPT)).delete(keptKey(b.name)); D.showToast('Taken off this device. It is still on your PC.'); loadShelf(); } });
-  if (!pcOff) acts.push({ label: 'Delete', icon: 'x', danger: true, run: async () => {
+  if (!pcOff && !D.person) acts.push({ label: 'Delete', icon: 'x', danger: true, run: async () => {
     if (!(await D.showConfirm(`Delete ${title}?`, 'The book goes to the recycle bin on your PC, and off this device.', 'Delete'))) return;
     try {
       await D.postJSON('/api/drive/delete', { path: b.path });
@@ -279,6 +279,7 @@ async function refreshCovers() {
   coversFrom(c.items); keepShelf(); paintShelf();
 }
 async function saveCover(name, blob, how) {
+  if (D.person) return; // the shelf is the owner's: somebody else reads it, and changes nothing
   const jpg = await coverJpeg(blob);
   if (covers.has(name)) await D.postJSON('/api/drive/delete', { path: `${COVERS}/${name}.jpg` }).catch(() => {});
   await ensure(DIR, 'Covers');
@@ -289,7 +290,7 @@ async function saveCover(name, blob, how) {
 }
 let autoBusy = false;
 async function autoCovers() {
-  if (autoBusy || pcBooks || pcOff || !books?.length || navigator.onLine === false) return;
+  if (D.person || autoBusy || pcBooks || pcOff || !books?.length || navigator.onLine === false) return;
   autoBusy = true; let changed = false;
   try {
     const tried = D.store.get(CV_TRY) || {}; let asked = 0;

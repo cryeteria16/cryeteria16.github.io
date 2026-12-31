@@ -36,13 +36,13 @@
 
   // What the helper would say about this person to their own sign-in
   var personOf = function (p) {
-    var o = { id: p.id, username: p.username, name: p.name, areas: p.areas || [], folders: p.folders || [], extras: p.extras || [], hide: p.hide || [] };
+    var o = { id: p.id, username: p.username, name: p.name, areas: p.areas || [], folders: p.folders || [], extras: p.extras || [], hide: p.hide || [], until: p.until || {}, albums: p.albums || [] };
     if (p.legacy && p.legacy.note) o.letter = p.legacy.note;
     return o;
   };
   // ...and what the page keeps of that answer (lair.js, checkWho)
   var whoOf = function (p) {
-    var o = { role: 'person', username: p.username, name: p.name, areas: p.areas || [], folders: p.folders || [], extras: p.extras || [] };
+    var o = { role: 'person', username: p.username, name: p.name, areas: p.areas || [], folders: p.folders || [], extras: p.extras || [], albums: p.albums || [] };
     if (p.legacy && p.legacy.note) o.letter = String(p.legacy.note);
     return o;
   };

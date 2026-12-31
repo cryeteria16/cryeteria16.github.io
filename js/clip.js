@@ -1,11 +1,13 @@
-// The Lair > Clipboard (27 Dec 2026, owner only): copy on one device, paste on another.
+// The Lair > Clipboard (27 Dec 2026): copy on one device, paste on another.
 //  - On your PC now: what was last copied on the PC (words, a picture, files), without doing anything there. Asked only
 //    while this page is on screen (lair-server hands.js, /api/clip). Copies from password apps are left alone by the PC.
 //  - Kept: the list in the helper (doc 'clipboard', newest first, up to 100, under 90 KB), so words work with the PC off.
 //    { id, text, at, from, title?, pin?, file?: { path, type, size } }   a picture or file lies in Files/Clipboard on the PC
+//  Somebody else with the Clipboard switched on has a list of their own, their pictures in their own folder (D.mine), and
+//  nothing of the PC's clipboard.
 //   init(deps)   show()   take(files)
 let D = null; let root = null; let clips = []; let known = null; let pc = null; let pcPic = ''; let pics = new Map(); let filter = 'all'; let q = '';
-const DIR = 'Files/Clipboard'; const MAX = 100; const KEY = 'lair.clip'; const $q = (s) => root.querySelector(s);
+let DIR = 'Files/Clipboard'; const MAX = 100; let KEY = 'lair.clip'; const $q = (s) => root.querySelector(s);
 const UA = navigator.userAgent; const APPLE = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
 const HERE = /iPhone/.test(UA) ? 'iPhone' : APPLE ? 'iPad' : /Android/.test(UA) ? 'Android' : /Windows/.test(UA) ? 'Windows' : /Macintosh/.test(UA) ? 'Mac' : 'Computer';
 const oneLink = (t) => { const s = String(t || '').trim(); if (!/^https?:\/\/\S+$/i.test(s)) return null; try { return new URL(s); } catch { return null; } };
@@ -44,6 +46,7 @@ async function addWords(t, from = HERE) {
 }
 // a link gets its page's own title a moment later
 async function name(id, url) {
+  if (D.person) return;
   try { const i = await D.edge('/board/peek', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) }); const title = String(i?.title || '').trim().slice(0, 140); if (title) await change((l) => l.map((c) => (c.id === id ? { ...c, title } : c))); } catch { /* the address alone */ }
 }
 let busy = 0;
@@ -51,7 +54,7 @@ export async function take(list) { // pictures and files: to the PC, with a line
   const all = [...list].filter((f) => f && f.size); if (!all.length) return;
   busy = all.length; let n = 0; note(); const made = [];
   try {
-    await D.postJSON('/api/drive/mkdir', { path: 'Files', name: 'Clipboard' }).catch((e) => { if (e.status !== 409) throw e; });
+    await D.postJSON('/api/drive/mkdir', { path: DIR.slice(0, DIR.lastIndexOf('/')), name: 'Clipboard' }).catch((e) => { if (e.status !== 409) throw e; });
     for (const f of all) { note(++n, all.length); const path = await D.sendFile(f, DIR); if (path) made.push(fresh(path.split('/').pop(), { file: { path, type: f.type || '', size: f.size } })); }
   } catch (e) { say(e); }
   busy = 0; note();
@@ -70,7 +73,7 @@ async function files(now) {
 // ---------- what is on the PC's clipboard ----------
 let pcAsk = false;
 async function lookPc() {
-  if (pcAsk) return; pcAsk = true;
+  if (pcAsk || D.person) return; pcAsk = true;
   try {
     const r = await D.api(`/api/clip${pc?.seq ? `?seen=${pc.seq}` : ''}`);
     if (!r.same) { pc = r; if (pcPic) URL.revokeObjectURL(pcPic); pcPic = ''; paintPc(); if (r.kind === 'picture') { pcPic = await picture(false).then((b) => URL.createObjectURL(b)); paintPc(); } }
@@ -116,8 +119,8 @@ async function drop(gone) {
 }
 function more(c, at) {
   const k = kind(c); const it = c.file && pics.get(c.file.path); const acts = [];
-  if (k === 'link') acts.push({ label: 'Open it on the PC', icon: 'pc', run: () => toPc(c, true) });
-  acts.push({ label: 'Ready to paste on the PC', icon: 'clip', run: () => toPc(c) });
+  if (k === 'link' && !D.person) acts.push({ label: 'Open it on the PC', icon: 'pc', run: () => toPc(c, true) });
+  if (!D.person) acts.push({ label: 'Ready to paste on the PC', icon: 'clip', run: () => toPc(c) });
   if (k === 'words') acts.push({ label: 'Show all of it', icon: 'doc', run: () => whole(c.text) });
   if (it) acts.push({ label: 'Download', icon: 'save', run: () => D.downloadItem(it) }, { label: 'Show in the Vault', icon: 'folder', run: () => D.openFolder(DIR) });
   if (navigator.share && !c.file) acts.push({ label: 'Share', icon: 'send', run: () => navigator.share(k === 'link' ? { url: c.text.trim() } : { text: c.text }).catch(() => {}) });
@@ -143,7 +146,7 @@ const VERB = { words: 'Copy', link: 'Copy', pic: 'Copy', file: 'Download' };
 function card(c) {
   const k = kind(c); const btn = (w, l, ic = '') => `<button type="button" class="${ic ? 'round' : 'pill-btn'}" data-do="${w}"${ic ? ` aria-label="${l}" title="${l}"` : ''}>${ic ? D.icon(ic) : l}</button>`;
   return `<article class="card cb-i k-${k}" data-id="${D.esc(c.id)}"><button type="button" class="cb-main" data-do="copy" aria-label="${VERB[k]}: ${D.esc(cut(c.title || c.text, 80))}">${inside(c)}</button>
-    <div class="cb-foot"><span class="soft">${c.pin ? `<i class="cb-star" title="Kept at the top">${D.icon('star')}</i>` : ''}${D.esc([c.from, D.ago(c.at || 0)].filter(Boolean).join(' · '))}</span>${btn('copy', VERB[k])}${k === 'words' ? '' : btn('open', 'Open')}${btn('pc', 'Ready to paste on the PC', 'pc')}${btn('more', 'More', 'more')}</div></article>`;
+    <div class="cb-foot"><span class="soft">${c.pin ? `<i class="cb-star" title="Kept at the top">${D.icon('star')}</i>` : ''}${D.esc([c.from, D.ago(c.at || 0)].filter(Boolean).join(' · '))}</span>${btn('copy', VERB[k])}${k === 'words' ? '' : btn('open', 'Open')}${D.person ? '' : btn('pc', 'Ready to paste on the PC', 'pc')}${btn('more', 'More', 'more')}</div></article>`;
 }
 const FILTERS = [['all', 'All'], ['words', 'Words'], ['link', 'Links'], ['pic', 'Pictures'], ['file', 'Files']];
 let drawn = '';
@@ -153,7 +156,7 @@ function paint() {
   $q('#cb-tools').hidden = clips.length < 6;
   $q('#cb-chips').innerHTML = have.size > 1 ? FILTERS.filter(([k]) => k === 'all' || have.has(k)).map(([k, l]) => `<button type="button" class="pill-btn${k === filter ? ' on' : ''}" aria-pressed="${k === filter}" data-f="${k}">${l}</button>`).join('') : '';
   const want = q.toLowerCase().split(/\s+/).filter(Boolean); const list = clips.filter((c) => (filter === 'all' || kind(c) === filter) && want.every((w) => `${c.title || ''} ${c.text}`.toLowerCase().includes(w)));
-  const html = list.length ? list.map(card).join('') : `<p class="empty">${clips.length ? 'Nothing here matches.' : known === true ? 'Nothing yet. Paste something above, or copy something on the PC.' : known ? D.esc(known.message) : 'Loading…'}</p>`;
+  const html = list.length ? list.map(card).join('') : `<p class="empty">${clips.length ? 'Nothing here matches.' : known === true ? `Nothing yet. Paste something above${D.person ? '' : ', or copy something on the PC'}.` : known ? D.esc(known.message) : 'Loading…'}</p>`;
   if (html !== drawn) { drawn = html; $q('#cb-list').innerHTML = html; }
   $q('#cb-clear').hidden = clips.filter((c) => !c.pin).length < 2;
 }
@@ -181,7 +184,7 @@ async function pcDo(what, b) {
 
 // ---------- start ----------
 export function init(deps) {
-  D = deps; root = D.$('cb-body');
+  D = deps; root = D.$('cb-body'); if (D.person) { DIR = `${D.mine}/Clipboard`; KEY = D.mineKey(KEY); }
   if (!document.querySelector('link[data-clip]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/clip.css?v=1'; l.dataset.clip = '1'; document.head.appendChild(l); }
   const mouse = matchMedia('(hover: hover) and (pointer: fine)').matches;
   root.innerHTML = `<div class="cb-side"><section class="card cb-now" id="cb-pc" aria-live="polite" hidden></section>

@@ -92,7 +92,7 @@ function paintList() {
   const el = $('ml-list'); if (!el) return; const list = threads();
   if (!list.length) {
     el.innerHTML = failed ? D.failHtml(failed) : loading || !asked ? D.shape('rows') : query ? `<p class="empty">Nothing found for “${e(query)}”.</p>`
-      : `<div class="empty ml-none"><p>${EMPTY[box]}</p>${box === 'inbox' && !only ? `<p class="soft">Yours is <b>${e(full(set.main))}</b>. Any other name before the @ arrives here too.</p>` : ''}</div>`;
+      : `<div class="empty ml-none"><p>${EMPTY[box]}</p>${box === 'inbox' && !only ? `<p class="soft">${D.person ? 'The main address' : 'Yours'} is <b>${e(full(set.main))}</b>. Any other name before the @ arrives here too.</p>` : ''}</div>`;
     return;
   }
   const people = (m) => (box === 'sent' || (m.box === 'sent' && query) ? `To ${m.to.map(nameOf).join(', ')}` : m.box === 'sent' ? 'You' : nameOf(m.from));

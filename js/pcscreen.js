@@ -13,7 +13,7 @@ export function init(deps) {
   box.addEventListener('change', (e) => { if (e.target.id === 'mon-b') held = false; if (e.target.id === 'mon-keys') setKeys(e.target.checked); if (e.target.dataset.mon) one(Number(e.target.dataset.mon), e.target.checked); });
 }
 export async function show() {
-  const k = C.api('/api/hands/keys').catch(() => null);
+  const k = C.person ? null : C.api('/api/hands/keys').catch(() => null);
   try { d = await C.api('/api/monitor'); keys = await k; paint(); } catch { d = null; C.$('ct-mon').hidden = true; }
 }
 const list = () => (d?.list?.length > 1 ? d.list : []);

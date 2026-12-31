@@ -16,7 +16,7 @@
 let D; // what lair.js hands over
 
 const DIR = 'Files/Games';
-const SAVES = 'Files/Games/Saves';
+let SAVES = 'Files/Games/Saves'; // somebody else's saves lie in their own folder (init)
 const KEPT = 'lair-games-v1';
 const META = 'lair.games'; // { [file name]: { at } }: when each game was last played on this device
 const ENGINE = 'https://cdn.jsdelivr.net/npm/nostalgist@0.23.0/dist/nostalgist.js';
@@ -39,7 +39,8 @@ const SYS = {
 };
 const ACCEPTS = 'gb, .gbc, .gba, .nes, .sfc, .smc, .md or .zip';
 const gameKey = (name) => `/_game/${encodeURIComponent(name)}`;
-const saveKey = (name) => `/_save/${encodeURIComponent(name)}`;
+const saveRoot = () => (D.person ? `/_save@${encodeURIComponent(D.mine)}/` : '/_save/');
+const saveKey = (name) => `${saveRoot()}${encodeURIComponent(name)}`;
 // "Some Game (USA, Europe) (Rev 1) [!].gba" -> "Some Game"
 const tidy = (name) => name.replace(IS_GAME, '').replace(/\s*[([][^)\]]*[)\]]/g, '').replace(/[_.]+/g, ' ').replace(/\s+/g, ' ').trim() || name.replace(IS_GAME, '');
 const hue = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
@@ -53,7 +54,7 @@ let meta = {};
 let pl = null;           // the game being played
 
 export function init(deps) {
-  D = deps;
+  D = deps; if (D.person) SAVES = `${D.mine}/Game saves`;
   meta = D.store.get(META) || {};
   $('games-add').addEventListener('click', () => $('games-input').click());
   $('games-input').addEventListener('change', (e) => { const files = [...e.target.files]; e.target.value = ''; addGames(files); });
@@ -137,7 +138,7 @@ function gameMenu(g) {
     const c = await box(); await c?.delete(gameKey(g.name)); await c?.delete(saveKey(g.name));
     D.showToast('Taken off this device. The game and its save are still on your PC.'); loadShelf();
   } });
-  if (g.path) acts.push({ label: 'Delete', icon: 'x', danger: true, run: async () => {
+  if (g.path && !D.person) acts.push({ label: 'Delete', icon: 'x', danger: true, run: async () => {
     if (!(await D.showConfirm('Delete this game?', `${tidy(g.name)} goes from your PC and this device. Its save file stays in Files › Games › Saves.`, 'Delete'))) return;
     try {
       await D.postJSON('/api/drive/delete', { path: g.path });
@@ -214,7 +215,7 @@ let sending = Promise.resolve();
 function sendSave(name) {
   sending = sending.then(async () => {
     const rec = await localSave(name); if (!rec || rec.sent) return;
-    await ensure('Files', 'Games'); await ensure(DIR, 'Saves');
+    if (D.person) await ensure(D.mine, 'Game saves'); else { await ensure('Files', 'Games'); await ensure(DIR, 'Saves'); }
     const fin = `${name}.sav`; const part = `${name}.sav.new`;
     let have = await pcSaves();
     if (have.has(part)) await D.postJSON('/api/drive/delete', { path: `${SAVES}/${part}` });
@@ -230,8 +231,8 @@ function sendSave(name) {
 async function sendWaiting() {
   const c = await box(); if (!c) return;
   for (const r of await c.keys()) {
-    const p = new URL(r.url).pathname; if (!p.startsWith('/_save/')) continue;
-    const name = decodeURIComponent(p.slice(7)); if (pl?.g.name === name) continue;
+    const p = new URL(r.url).pathname; if (!p.startsWith(saveRoot())) continue;
+    const name = decodeURIComponent(p.slice(saveRoot().length)); if (pl?.g.name === name) continue;
     const rec = await localSave(name); if (rec && !rec.sent) await sendSave(name);
   }
 }

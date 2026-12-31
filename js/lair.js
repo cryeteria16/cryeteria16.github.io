@@ -171,7 +171,7 @@ function actionSheet(title, actions, anchor) {
 // the player when the button does, so it also shows in full screen.
 let popOff = null; let popClosed = 0;
 const popClose = () => popOff?.();
-function popMenu(anchor, title, actions) {
+function popMenu(anchor, title, actions, fill = null) { // fill(el): lines of its own that stay open when pressed (who can watch)
   if (!anchor?.isConnected || !anchor.getClientRects().length || !document.documentElement.hasAttribute('data-glass')) return false;
   const swap = !!popOff; const byKey = anchor.matches(':focus-visible'); popClose(); // one menu straight after another: no second entrance
   const host = anchor.closest('.pl') || document.body; const inPl = host !== document.body;
@@ -180,7 +180,7 @@ function popMenu(anchor, title, actions) {
     const [main, ...rest] = String(a.label).split(' · '); const on = a.icon === 'check' || a.on;
     return `<button class="popm-i${on ? ' on' : ''}${a.danger ? ' danger' : ''}" role="menuitem" data-i="${i}"><span class="popm-k">${a.icon && a.icon !== 'film' ? icon(a.icon) : ''}</span><span class="popm-w"><b>${esc(main)}</b>${rest.length ? `<small>${esc(rest.join(' · '))}</small>` : ''}</span></button>`;
   }).join('');
-  host.appendChild(el);
+  fill?.(el); host.appendChild(el);
   // above the button when there is room (a player's buttons sit at the bottom), else under it; never off the edge
   const a = anchor.getBoundingClientRect(); const h = inPl ? host.getBoundingClientRect() : { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
   const line = inPl && host.querySelector('.pl-line')?.getBoundingClientRect(); const roof = line?.width ? Math.min(a.top, line.top - 6) : a.top; // clear of the film's line
@@ -191,7 +191,7 @@ function popMenu(anchor, title, actions) {
   if (up) el.style.bottom = `${Math.round(h.bottom - roof + 8)}px`; else el.style.top = `${Math.round(a.bottom - h.top + 8)}px`;
   el.style.transformOrigin = `${Math.round(a.left + a.width / 2 - left)}px ${up ? '100%' : '0'}`; el.dataset.side = up ? 'up' : 'down';
   anchor.setAttribute('aria-expanded', 'true'); if (inPl) pl?.hold?.(true);
-  const items = () => [...el.querySelectorAll('.popm-i')];
+  const items = () => [...el.querySelectorAll('.popm-i, .wc-send')];
   const close = () => {
     if (popOff !== close) return; popOff = null; popClosed = performance.now();
     document.removeEventListener('click', onClick, true); window.removeEventListener('keydown', onKey, true); window.removeEventListener('resize', close); window.removeEventListener('scroll', onScroll, true);
@@ -219,7 +219,7 @@ function popMenu(anchor, title, actions) {
     else if (e.key === ' ') e.preventDefault();
   };
   const onScroll = (e) => { if (!el.contains(e.target)) close(); };
-  el.addEventListener('click', (e) => { e.stopPropagation(); const b = e.target.closest('.popm-i'); if (!b) return; close(); actions[b.dataset.i].run(); });
+  el.addEventListener('click', (e) => { e.stopPropagation(); const b = e.target.closest('.popm-i[data-i]'); if (!b) return; close(); actions[b.dataset.i].run(); });
   el.addEventListener('dblclick', (e) => e.stopPropagation());
   popOff = close;
   document.addEventListener('click', onClick, true); window.addEventListener('keydown', onKey, true); window.addEventListener('resize', close); window.addEventListener('scroll', onScroll, true);
@@ -227,6 +227,14 @@ function popMenu(anchor, title, actions) {
   void el.offsetWidth; el.classList.add('in');
   if (byKey) (el.querySelector('.popm-i.on') || items()[0])?.focus({ preventScroll: true }); // opened from the keyboard: start on the chosen line
   return true;
+}
+// Who can watch this film, or open this folder: a tick for each person, on the thing itself (js/whocan.js)
+let whoMod = null;
+async function whoCan(what, anchor) {
+  try {
+    if (!whoMod) { whoMod = await import('./whocan.js?v=1'); whoMod.init({ esc, icon, edge, edgeJSON, haptic, toast: showToast, sheet: openSheet, pop: (at, title, fill) => popMenu(at, title, [], fill), fresh: () => postJSON('/api/people/fresh', {}).catch(() => { /* asleep: it asks again when it wakes */ }) }); }
+    await whoMod.open(what, anchor);
+  } catch { showToast('This could not be opened. Is there a connection?', 'error'); }
 }
 // where a film's option menu opens: the cinema player's own button while it is up, else the one beside the title
 const popAt = (cls, id) => (document.body.classList.contains('theatre') && $('video-card').querySelector(cls)) || $(id);
@@ -356,14 +364,15 @@ const edgeJSON = (method, path, body) => edge(path, { method, headers: { 'Conten
 // the noted changes are laid over it and it is sent. So a change another device made meanwhile to a different item is
 // kept; for the same item, the one sent last wins. The note survives Lock, or the change would be lost.
 const OUT_KEY = 'lair.outbox'; const OUT_COPY = { calendar: 'lair.cal', wishlist: 'lair.wish', clipboard: 'lair.clip', docdates: 'lair.docdates', board: 'lair.mood' };
-const outAll = () => { const o = store.get(OUT_KEY); return o && typeof o === 'object' ? o : {}; };
+// what waits belongs to whoever made it: somebody else's changes never go up as the owner's, nor the other way round
+const outAll = () => { const o = store.get(mineKey(OUT_KEY)); return o && typeof o === 'object' ? o : {}; };
 const outHas = () => Object.keys(outAll()).length > 0;
 function outNote(doc, before, after) {
   const all = outAll(); const p = all[doc] || { put: {}, del: [] };
   const was = new Map(before.map((x) => [x.id, JSON.stringify(x)])); const now = new Set(after.map((x) => x.id));
   for (const x of after) if (x.id && was.get(x.id) !== JSON.stringify(x)) { p.put[x.id] = x; p.del = p.del.filter((id) => id !== x.id); }
   for (const x of before) if (x.id && !now.has(x.id)) { delete p.put[x.id]; if (!p.del.includes(x.id)) p.del.push(x.id); }
-  all[doc] = p; store.set(OUT_KEY, all);
+  all[doc] = p; store.set(mineKey(OUT_KEY), all);
 }
 function outApply(doc, list, front = doc === 'clipboard') {
   const p = outAll()[doc]; const items = Array.isArray(list) ? list.filter((x) => x && typeof x === 'object') : [];
@@ -372,7 +381,7 @@ function outApply(doc, list, front = doc === 'clipboard') {
   const fresh = Object.values(p.put).filter((x) => !items.some((y) => y.id === x.id));
   return front ? [...fresh.sort((a, b) => (b.at || 0) - (a.at || 0)), ...out] : [...out, ...fresh];
 }
-const outDone = (doc) => { const all = outAll(); delete all[doc]; if (Object.keys(all).length) store.set(OUT_KEY, all); else store.del(OUT_KEY); };
+const outDone = (doc) => { const all = outAll(); delete all[doc]; if (Object.keys(all).length) store.set(mineKey(OUT_KEY), all); else store.del(mineKey(OUT_KEY)); };
 let outTold = 0;
 // One change to one of those lists: read the newest, change it, send it; with no connection, change the device's copy and note it
 async function docChange(doc, local, change, max) {
@@ -387,14 +396,14 @@ async function docChange(doc, local, change, max) {
 // back online: send what waited
 let outBusy = false;
 async function outFlush() {
-  if (outBusy || !outHas() || !session.get() || isPerson()) return;
+  if (outBusy || !outHas() || !session.get()) return;
   outBusy = true; let sent = 0;
   try {
     for (const doc of Object.keys(outAll())) {
       if (!OUT_COPY[doc]) { outDone(doc); continue; }
       const list = outApply(doc, (await edge(`/data/${doc}`)).value?.items).slice(0, doc === 'board' ? 900 : doc === 'calendar' ? 500 : doc === 'wishlist' ? 300 : doc === 'docdates' ? 200 : 100);
       await edgeJSON('PUT', `/data/${doc}`, { value: { items: list } });
-      outDone(doc); store.set(OUT_COPY[doc], list); sent++;
+      outDone(doc); store.set(mineKey(OUT_COPY[doc]), list); sent++;
     }
     if (sent) { showToast('Back online: your changes are saved everywhere.', 'success'); document.dispatchEvent(new CustomEvent('lair-outbox')); }
   } catch { /* still no connection, or signed out: next time */ }
@@ -422,13 +431,18 @@ let who = store.get(WHO_KEY) || { role: 'owner' };
 const isPerson = () => who.role === 'person';
 // Single folders the owner shared with them (Settings › People) open the Gallery too when they are in Photos or Backups
 const sharedGallery = () => (who.folders || []).some((f) => /^(Photos|Backups)(\/|$)/.test(f.path));
-const may = (area) => !isPerson() || (who.areas || []).includes(area) || (area === 'photos' && sharedGallery());
-const VIEW_AREA = { photos: 'photos', videos: 'movies', music: 'music', comms: 'chat' };
-const BOOK_VIEWS = ['books', 'reader']; // the owner's ebooks (js/books.js), owner only
-const viewAllowed = (v) => (v === 'radar' || v === 'clip' || v === 'study' || v === 'mail' || v === 'live' || v === 'webcam' || v === 'filmcam' || v === 'games' || v === 'control' || v === 'pc' || v === 'pad' || BOOK_VIEWS.includes(v) ? !isPerson() : !VIEW_AREA[v] || may(VIEW_AREA[v]));
+// The same for a single film or show (Watchables) and a single album (the Gallery) since 31 Dec 2026
+const sharedFilms = () => (who.folders || []).some((f) => /^Movies(\/|$)/.test(f.path));
+const wholly = (area) => !isPerson() || (who.areas || []).includes(area); // the switch itself, not one shared thing
+const may = (area) => wholly(area) || (area === 'photos' && (sharedGallery() || who.albums?.length > 0)) || (area === 'movies' && sharedFilms());
+// Every part has a switch per person (Settings › People); the PC and the helper refuse what is off
+const AREAS = ['photos', 'files', 'movies', 'documents', 'music', 'chat', 'books', 'games', 'study', 'save', 'clip', 'camera', 'backup', 'mail', 'pad', 'pc', 'control', 'radar'];
+const VIEW_AREA = { photos: 'photos', videos: 'movies', music: 'music', comms: 'chat', books: 'books', reader: 'books', games: 'games', study: 'study', clip: 'clip', mail: 'mail', live: 'camera', webcam: 'camera', filmcam: 'camera', control: 'control', pc: 'pc', pad: 'pad', radar: 'radar' };
+const BOOK_VIEWS = ['books', 'reader']; // the owner's ebooks (js/books.js)
+const viewAllowed = (v) => !VIEW_AREA[v] || may(VIEW_AREA[v]);
 function applyWho() {
   document.body.classList.toggle('person', isPerson()); pcWordsOn(isPerson());
-  for (const a of ['photos', 'files', 'movies', 'documents', 'music', 'chat']) document.body.classList.toggle(`no-${a}`, !may(a));
+  for (const a of AREAS) document.body.classList.toggle(`no-${a}`, !may(a));
   // Gallery (Dec 2026): photos and videos in one place. Someone with only videos lands on Videos.
   document.body.classList.toggle('no-gallery', !may('photos') && !may('movies'));
   // Watchables has its own dock button since 19 Dec 2026; the Gallery is photos only
@@ -464,7 +478,7 @@ async function checkWho() {
   const d = await r.json().catch(() => ({}));
   if (!d.role) return true; // the answer was cut off: whoever it was, it still is
   if (Array.isArray(d.labs)) { labs = d.labs.map(String); store.set(LABS_KEY, labs); if (booted) { showHouse(); showKeep(); } }
-  const next = d.role === 'person' && d.person ? { role: 'person', username: d.person.username, name: d.person.name, areas: d.person.areas || [], folders: d.person.folders || [], extras: d.person.extras || [], ...(d.person.letter ? { letter: String(d.person.letter) } : {}) } : { role: 'owner' };
+  const next = d.role === 'person' && d.person ? { role: 'person', username: d.person.username, name: d.person.name, areas: d.person.areas || [], folders: d.person.folders || [], extras: d.person.extras || [], albums: d.person.albums || [], ...(d.person.letter ? { letter: String(d.person.letter) } : {}) } : { role: 'owner' };
   const changed = JSON.stringify(next) !== JSON.stringify(who);
   const wasHome = vaultHome(); who = next; store.set(WHO_KEY, who); applyWho(); showLetter();
   if (vaultHome() !== wasHome) { // the page took them for somebody else until now: the Vault starts again in their own folder
@@ -494,7 +508,7 @@ const paintMode = () => document.body.classList.toggle('lw-on', winMode());
 paintMode(); bigMouse.addEventListener('change', paintMode);
 function loadWm() {
   wmReady ||= import(WINDOWS_JS).then((m) => {
-    m.init({ $, icon, store, actionSheet, openSheet, closeSheet, showConfirm, allowed: (v) => (v === 'settings' ? !isPerson() : v === 'backup' || (VIEWS.includes(v) && viewAllowed(v))),
+    m.init({ $, icon, store, actionSheet, openSheet, closeSheet, showConfirm, allowed: (v) => (v === 'settings' ? !isPerson() : v === 'backup' ? may('backup') : (VIEWS.includes(v) && viewAllowed(v))),
       small: (v) => SMALL.has(v), here: () => current, toPage: (v, cmd) => { if (cmd) runCmd(cmd); else openView(v); }, openPlain: (v, cmd) => { openView(v, { plain: true }); if (cmd) runCmd(cmd); }, vis: setShown, hush: hushMe, setMusic: (d) => { mcState = d; if (current === 'home') showResume(); },
       ownMusic: async () => { if (!musicReady) initMusic(); return musicReady.catch(() => null); }, putAwayMusic: () => (music ? music.putAway() : false), leaveVoice: () => { if (commsMod?.inVoice()) commsMod.leaveVoice(); } });
     wm = m; return m;
@@ -1020,7 +1034,7 @@ async function pollStatus() {
     const st = r.status;
     pcOnline = r.online; if (r.online) sendFilm();
     $('pc-dot').className = `dot ${r.online ? 'on' : 'off'}`;
-    $('connect-pc-card').hidden = r.paired;
+    $('connect-pc-card').hidden = r.paired || isPerson();
     $('pc-offline-note').hidden = r.online || !r.paired;
     if (!r.paired) {
       $('pc-pill-text').textContent = 'PC not connected';
@@ -1037,7 +1051,7 @@ async function pollStatus() {
       window.dispatchEvent(new Event('lair-pc'));
       renderUsage(st.usage);
     }
-    if (r.online && !isPerson()) pollTransfers(); else $('home-xfer').hidden = true;
+    if (r.online && may('control')) pollTransfers(); else $('home-xfer').hidden = true;
     if (r.online) { picLane(); if (!FRAMED) warmVideos(); if (!lastSync) { lastSync = Date.now(); syncPosSoon(1500); } }
   } catch (e) {
     if (e.offline) { $('pc-pill-text').textContent = 'No internet'; if (current !== 'home') statusTimer = setTimeout(pollStatus, 12000); } // it said so on every page until Home was opened
@@ -1121,7 +1135,7 @@ function openRemote() {
   window.open(REMOTE_URL, '_blank', 'noopener');
 }
 // The PC pill and tile open the Control room (Dec 2026; it replaced the Home PC sheet). Not connected yet: Home shows Connect PC.
-const openControl = () => { if (isPerson()) return; if (lastStatus && !lastStatus.paired) return openView('home'); openView('control'); };
+const openControl = () => { if (!may('control')) return; if (lastStatus && !lastStatus.paired) return openView('home'); openView('control'); };
 $('pc-pill').addEventListener('click', openControl);
 $('tile-pc').addEventListener('click', openControl);
 
@@ -1511,6 +1525,7 @@ function showActions(item) {
   if (item.type === 'file') acts.push({ label: 'Download original', icon: 'upload', run: () => downloadItem(item) });
   if (!isPerson()) {
     acts.push({ label: item.type === 'folder' ? 'Share link (download)' : 'Share link', icon: 'link', run: () => makeShare(item, item.type === 'folder' ? 'folder' : 'file') });
+    if (/^(Files|Photos|Movies|Backups)\//.test(item.path) && !/^(Photos\/(.*\/)?Hidden|Files\/Mail)(\/|$)/i.test(item.path) && (item.type === 'folder' || item.path.startsWith('Movies/'))) acts.push({ label: 'Who can open it', icon: 'face', run: () => whoCan({ name: item.name, paths: [item.path], what: 'open', place: 'vault' }) });
     if (item.type === 'folder') acts.push({ label: 'Drop-box link (others send files here)', icon: 'cloudup', run: () => makeShare(item, 'drop') });
   }
   if (driveCan === 'edit') {
@@ -2122,7 +2137,7 @@ let phItems = [];            // what's shown, in order
 let phNext = null; let phLoading = false; let phTotal = 0;
 let phCounts = null;         // { photos, videos } from the PC (older PCs send only the total)
 const ph = { kind: '', dir: '', hidden: false, zoom: 'all', cards: false }; // filter button, open folder, Hidden (js/gallery.js)
-const GALLERY_JS = './gallery.js?v=8'; let gal = null; let galReady = null;
+const GALLERY_JS = './gallery.js?v=9'; let gal = null; let galReady = null;
 const phQuery = () => { const q = new URLSearchParams({ view: ph.hidden ? 'hidden' : phSeg === 'favs' ? 'favs' : 'all' }); if (ph.dir) q.set('dir', ph.dir); if (ph.kind) q.set('kind', ph.kind); return q; };
 let phFrom = '';             // "2023-07" after Jump to: the Library starts at that month
 let selecting = false; const selected = new Set();
@@ -2148,7 +2163,7 @@ function initPhotos() {
   phMore = new IntersectionObserver((es) => { if (es.at(-1).isIntersecting && phNext && !phLoading && !ph.cards && current === 'photos' && phSeg !== 'site') loadPhotos(true); }, { rootMargin: '600px' });
   phMore.observe($('photos-more'));
   galReady = import(GALLERY_JS).then((m) => {
-    m.init({ $, api, edge, esc, icon, haptic, PC: TUNNEL_URL, pic: picUrl, openSheet, showToast, isPerson, ph, cancelSelect: () => { if (selecting) setSelecting(false); }, query: phQuery, from: () => phFrom, setFrom: (v) => { phFrom = v; },
+    m.init({ $, api, edge, esc, icon, haptic, PC: TUNNEL_URL, pic: picUrl, openSheet, showToast, isPerson, ph, whoCan, cancelSelect: () => { if (selecting) setSelecting(false); }, query: phQuery, from: () => phFrom, setFrom: (v) => { phFrom = v; },
       reload: () => loadPhotos(false), clear: () => { phToken++; phItems = []; phNext = null; $('photos-grid').innerHTML = ''; $('photos-sub').textContent = ''; paintPhotoFoot(); } });
     gal = m; if (phLib() && phItems.length) m.scrub(true);
   }).catch(() => {});
@@ -2670,7 +2685,7 @@ function grabSheet(opts) {
 }
 // a link copied anywhere and pasted while Watchables or Music is on screen: the panel opens with it
 document.addEventListener('paste', (e) => {
-  if (e.defaultPrevented || (current !== 'videos' && current !== 'music') || !may('movies') || document.body.classList.contains('signed-out') || document.querySelector('.overlay.active')) return;
+  if (e.defaultPrevented || (current !== 'videos' && current !== 'music') || !may('save') || document.body.classList.contains('signed-out') || document.querySelector('.overlay.active')) return;
   if (e.clipboardData?.files?.length || e.target?.closest?.('input, textarea, [contenteditable=""], [contenteditable="true"]')) return;
   const t = (e.clipboardData?.getData('text/plain') || '').trim(); if (!/^https?:\/\/\S+/i.test(t) || t.length > 4000) return;
   e.preventDefault(); grabSheet({ link: t, song: current === 'music' });
@@ -3451,7 +3466,7 @@ $('clock-dxb').addEventListener('click', openStandby);
 $('clock-dxb').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openStandby(); } });
 
 // ================= Widgets either side of Home on wide screens, and the weather (js/widgets.js) =================
-const WIDGETS_JS = './widgets.js?v=8';
+const WIDGETS_JS = './widgets.js?v=9';
 let widgetsMod = null;
 function loadWidgets() {
   const go = () => import(WIDGETS_JS).then((m) => {
@@ -3694,7 +3709,7 @@ function videoRow(v, { progress = false } = {}) {
   row.querySelector('.item-more').addEventListener('click', () => videoActions(v));
   return row;
 }
-function videoActions(v) {
+function videoActions(v, anchor) {
   const p = positions()[v.path]; const title = niceOf(v).full;
   const k = kept.get(v.path); const here = !!k?.done; const saving = vdl.active?.path === v.path || vdl.queue.some(q => q.path === v.path);
   const acts = [{ label: p ? 'Carry on watching' : 'Play', icon: 'play', run: () => playVideo(v) }];
@@ -3706,8 +3721,9 @@ function videoActions(v) {
   acts.push(isSeen(v.path) ? { label: 'Mark as not watched', icon: 'undo', run: () => setWatched([v], false) } : { label: 'Mark as watched', icon: 'check', run: () => setWatched([v], true) });
   { const w = trMod?.on() ? trWhat({ v }) : null; if (w) acts.push({ label: 'Trailer', icon: 'film', run: async () => { const t = await trMod.find(w); if (t) trMod.show({ title: w.title, pic: '' }, t.yt); else showToast('There is no trailer of this one.'); } }); }
   if (v.url) acts.push({ label: 'Get the original file', icon: 'save', run: () => downloadItem(v) });
+  if (!isPerson()) acts.push({ label: 'Who can watch it', icon: 'face', run: () => { const f = vmeta.films?.[v.path]; whoCan({ name: f?.title || title, paths: [v.path], what: 'watch', place: 'videos' }, anchor); } });
   if (!isPerson() && v.url) acts.push({ label: 'Delete from your PC', icon: 'x', danger: true, run: () => deleteItem(v, loadVideos) });
-  actionSheet(title, acts);
+  actionSheet(title, acts, anchor);
 }
 // ---- Watch together (14 Dec 2026
 // ) ----
@@ -3931,6 +3947,11 @@ function renderVideosNow() {
 // ---- a show's page (13 Dec 2026, "name the section watchables") ----
 // The big picture with where the owner is in it and Play / Resume, a button per season, then that season's episodes:
 // picture, "16. The Name", how much is left, the line of progress. Names come from the file names (epOf).
+// what a show is on the PC: its folder in Movies (a playlist's under Downloads), or the films of a series one by one
+function showPaths(show, eps) {
+  if (isSaga(show)) return eps.map((v) => v.path);
+  return [...new Set(eps.map((v) => v.path.split('/').slice(0, v.path.startsWith('Movies/Downloads/') ? 3 : 2).join('/')))];
+}
 function showPage(show) {
   const eps = episodes(show); const pos = positions();
   const seasons = [...new Set(eps.map(v => epOf(v).s))].sort((x, y) => x - y);
@@ -3958,13 +3979,15 @@ function showPage(show) {
   el.querySelectorAll('[data-season]').forEach(b => b.addEventListener('click', () => { videoSeason[show] = Number(b.dataset.season); renderVideos(); }));
   const box = el.querySelector('.ve-list');
   const inSeason = eps.filter(v => epOf(v).s === season);
-  el.querySelector('.vshow-more').addEventListener('click', () => {
+  el.querySelector('.vshow-more').addEventListener('click', (e) => {
+    const at = e.currentTarget;
     const sName = seasons.length > 1 ? (season ? `season ${season}` : 'the extras') : saga ? 'every film' : 'every episode';
     const acts = [];
     if (inSeason.some(v => !seen[v.path]?.on)) acts.push({ label: `Mark ${sName} as watched`, icon: 'check', run: () => setWatched(inSeason, true) });
     if (inSeason.some(v => seen[v.path]?.on)) acts.push({ label: `Mark ${sName} as not watched`, icon: 'undo', run: () => setWatched(inSeason.filter(v => seen[v.path]?.on), false) });
     if (seasons.length > 1 && nSeen < eps.length) acts.push({ label: 'Mark the whole show as watched', icon: 'check', run: () => setWatched(eps, true) });
-    actionSheet(name, acts);
+    if (!isPerson()) acts.push({ label: 'Who can watch it', icon: 'face', run: () => whoCan({ name, paths: showPaths(show, eps), what: 'watch', place: 'videos' }, at) });
+    actionSheet(name, acts, at);
   });
   if (canKeep && !videosOffline) { // the whole season at once
     const st = inSeason.map(dlState); const on = st.filter(x => x === 'on').length; const busy = st.filter(x => x === 'go' || x === 'wait').length;
@@ -4166,7 +4189,7 @@ function shelfHero(v, kicker) {
   el.querySelector('.vs-play').addEventListener('click', () => playVideo(v));
   el.querySelector('.vs-eps')?.addEventListener('click', () => openShow(show));
   dlWire(el, v);
-  el.querySelector('.vs-more').addEventListener('click', () => videoActions(v));
+  el.querySelector('.vs-more').addEventListener('click', (e) => videoActions(v, e.currentTarget));
   return el;
 }
 // Downloads: what is on this device, what is on its way, how much room is left
@@ -4601,10 +4624,10 @@ function initMusic() {
 // ================= Clipboard (its own file, js/clip.js, 27 Dec 2026) =================
 // Words, links, pictures and files passed between the owner's devices, and what was last copied on the PC. Owner only.
 // The list is the helper's doc 'clipboard', so words work with the PC off; pictures and files lie in Files/Clipboard on the PC.
-const CLIP_JS = './clip.js?v=2';
+const CLIP_JS = './clip.js?v=3';
 let clipReady = null;
 function loadClip() {
-  clipReady ||= import(CLIP_JS).then((m) => { m.init({ $, esc, icon, ago, fmtBytes, store, newId, api, postJSON, edge, docChange, outApply, outAll, fetchWithAuth, PC: TUNNEL_URL, picUrl, sendFile, openLightbox, downloadItem, openFolder, showToast, showConfirm, openSheet, actionSheet, draftGet, draftSet, haptic, current: () => current, awake: () => !document.hidden && !covered }); return m; });
+  clipReady ||= import(CLIP_JS).then((m) => { m.init({ $, esc, icon, ago, fmtBytes, store, newId, api, postJSON, edge, docChange, outApply, outAll, fetchWithAuth, PC: TUNNEL_URL, picUrl, sendFile, openLightbox, downloadItem, openFolder, showToast, showConfirm, openSheet, actionSheet, draftGet, draftSet, haptic, current: () => current, awake: () => !document.hidden && !covered, ...forWho() }); return m; });
   clipReady.catch(() => { clipReady = null; });
   return clipReady;
 }
@@ -4632,22 +4655,27 @@ async function sendFile(file, dir) {
   return u.path || ''; // where the PC put it (its name can differ from the file's)
 }
 // ================= Books (their own file, js/books.js, loaded the first time Books is opened) =================
-const BOOKS_JS = './books.js?v=12';
+const BOOKS_JS = './books.js?v=13';
+// Books, Games, Study, Clipboard and the Film camera keep places and notes on the device as well: somebody else signed in here
+// has their own, never the owner's
+const mineKey = (k) => (isPerson() ? `${k}@${who.username}` : k);
+const ownStore = { get: (k) => store.get(mineKey(k)), set: (k, v) => store.set(mineKey(k), v), del: (k) => store.del(mineKey(k)) };
+const forWho = () => ({ store: ownStore, mineKey, person: isPerson(), mine: myFolder() });
 let booksReady = null; let booksMod = null;
 function loadBooks() {
   booksReady ||= import(BOOKS_JS).then((m) => {
-    m.init({ $, esc, icon, store, api, postJSON, fetchWithAuth, PC: TUNNEL_URL, edge, edgeJSON, sendFile, showToast, showConfirm, openSheet, closeSheet, actionSheet, openView, shape, arriveIn });
+    m.init({ $, esc, icon, store, api, postJSON, fetchWithAuth, PC: TUNNEL_URL, edge, edgeJSON, sendFile, showToast, showConfirm, openSheet, closeSheet, actionSheet, openView, shape, arriveIn, ...forWho() });
     booksMod = m; return m;
   });
   booksReady.catch(() => { booksReady = null; });
   return booksReady;
 }
 // ================= Control room (its own file, js/control.js, loaded the first time it is opened) =================
-const CONTROL_JS = './control.js?v=16';
+const CONTROL_JS = './control.js?v=17';
 let controlReady = null;
 function loadControl() {
   controlReady ||= import(CONTROL_JS).then((m) => {
-    m.init({ $, esc, ago, fmtBytes, api, postJSON, showToast, showConfirm, askText, openSheet, openRemote, status: () => lastStatus, current: () => current });
+    m.init({ $, esc, ago, fmtBytes, api, postJSON, showToast, showConfirm, askText, openSheet, openRemote, person: isPerson(), status: () => lastStatus, current: () => current });
     return m;
   });
   controlReady.catch(() => { controlReady = null; });
@@ -4689,11 +4717,11 @@ document.addEventListener('click', (e) => { const c = e.target.closest('.listen-
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && booted && (current === 'home' || current === 'videos')) askListen(); });
 
 // ================= My Computer, Grab from PC (its own file, js/pcfiles.js, loaded the first time it is opened) =================
-const PC_JS = './pcfiles.js?v=2';
+const PC_JS = './pcfiles.js?v=3';
 let pcReady = null;
 function loadPc() {
   pcReady ||= import(PC_JS).then((m) => {
-    m.init({ $, esc, icon, fmtBytes, when: whenLabel, PC: TUNNEL_URL, api, postJSON, showToast, actionSheet, openLightbox, openFolder, current: () => current });
+    m.init({ $, esc, icon, fmtBytes, when: whenLabel, PC: TUNNEL_URL, api, postJSON, showToast, actionSheet, openLightbox, openFolder, current: () => current, person: isPerson() });
     return m;
   });
   pcReady.catch(() => { pcReady = null; });
@@ -4748,10 +4776,10 @@ async function checkComms() {
   try { const r = await edge('/chat/unread'); paintCommsTile(r.n, r.voice); } catch { /* next time */ }
 }
 // Go live (js/golive.js): a live broadcast from this device and other phones, owner only
-const LIVE_JS = './golive.js?v=3';
+const LIVE_JS = './golive.js?v=4';
 let liveReady = null;
 function loadLive() {
-  liveReady ||= import(LIVE_JS).then((m) => { m.init({ $, esc, icon, api, postJSON, showToast, showConfirm, haptic, PC: TUNNEL_URL, current: () => current }); return m; });
+  liveReady ||= import(LIVE_JS).then((m) => { m.init({ $, esc, icon, api, postJSON, showToast, showConfirm, haptic, PC: TUNNEL_URL, current: () => current, ...forWho() }); return m; });
   liveReady.catch(() => { liveReady = null; });
   return liveReady;
 }
@@ -4764,34 +4792,34 @@ function loadWebcam() {
   return webcamReady;
 }
 // Film camera (js/filmcam.js, 26 Dec 2026): pictures that look like the owner's own roll of film, owner only
-const FILMCAM_JS = './filmcam.js?v=4';
+const FILMCAM_JS = './filmcam.js?v=5';
 let filmcamReady = null;
 function loadFilmcam() {
-  filmcamReady ||= import(FILMCAM_JS).then((m) => { m.init({ esc, icon, api, postJSON, sendFile, picUrl, openLightbox, showToast, showConfirm, haptic, current: () => current }); return m; });
+  filmcamReady ||= import(FILMCAM_JS).then((m) => { m.init({ esc, icon, api, postJSON, sendFile, picUrl, openLightbox, showToast, showConfirm, haptic, current: () => current, ...forWho() }); return m; });
   filmcamReady.catch(() => { filmcamReady = null; });
   return filmcamReady;
 }
 // photos taken while the PC was off are still on this device: they go up once it answers
-function sendFilm() { if (FRAMED || isPerson()) return; try { if (localStorage.getItem('lair.film.left')) loadFilmcam().then((m) => m.send()).catch(() => {}); } catch { /* private mode */ } }
+function sendFilm() { if (FRAMED || !may('camera')) return; try { if (localStorage.getItem(mineKey('lair.film.left'))) loadFilmcam().then((m) => m.send()).catch(() => {}); } catch { /* private mode */ } }
 // Mail (js/mail.js, 27 Dec 2026): the owner's e-mail at ibadhasan.com, owner only
-const MAIL_JS = './mail.js?v=3';
+const MAIL_JS = './mail.js?v=4';
 let mailReady = null; let mailWant = ''; let mailAsked = 0;
 function loadMail() {
-  mailReady ||= import(MAIL_JS).then((m) => { m.init({ esc, icon, store, newId, edge, edgeJSON, fetchWithAuth, EDGE, PC: TUNNEL_URL, showToast, showConfirm, askText, actionSheet, openSheet, onSheetClose, openFolder, shape, arriveIn, failHtml, haptic, onUnread: paintMailTile, current: () => current }); return m; });
+  mailReady ||= import(MAIL_JS).then((m) => { m.init({ esc, icon, store, newId, edge, edgeJSON, fetchWithAuth, EDGE, PC: TUNNEL_URL, showToast, showConfirm, askText, actionSheet, openSheet, onSheetClose, openFolder, shape, arriveIn, failHtml, haptic, person: isPerson(), onUnread: paintMailTile, current: () => current }); return m; });
   mailReady.catch(() => { mailReady = null; });
   return mailReady;
 }
 // one e-mail, from a notification: #mail=<id>
-function openMailAt(id) { if (isPerson()) return; if (current === 'mail') loadMail().then((m) => m.show(id)).catch(() => {}); else { mailWant = id; openView('mail'); } }
+function openMailAt(id) { if (!may('mail')) return; if (current === 'mail') loadMail().then((m) => m.show(id)).catch(() => {}); else { mailWant = id; openView('mail'); } }
 const mailHash = (h) => (/^mail=([\w-]{8,40})$/.exec(h) || [])[1] || '';
 function paintMailTile(n) { const b = $('ml-badge'); b.hidden = !n; b.textContent = n > 99 ? '99+' : String(n || ''); const s = $('ml-sub'); s.textContent = n ? `${n} not read` : 'Your e-mail at ibadhasan.com'; s.classList.toggle('live', !!n); }
 // the count on Home: one small question when Home opens and with its own check, at most once a minute
-async function checkMail() { if (isPerson() || current !== 'home' || Date.now() - mailAsked < 55_000) return; mailAsked = Date.now(); try { const n = (await edge('/mail/unread')).n; paintMailTile(n); houseSaid.mail = n; houseTell(); } catch { /* next time */ } }
+async function checkMail() { if (!may('mail') || current !== 'home' || Date.now() - mailAsked < 55_000) return; mailAsked = Date.now(); try { const n = (await edge('/mail/unread')).n; paintMailTile(n); houseSaid.mail = n; houseTell(); } catch { /* next time */ } }
 // Games (25 Dec 2026): a shelf of the owner's own game files (Game Boy to Mega Drive, and DOS) and a player, owner only; js/games.js, loaded the first time it is opened
-const GAMES_JS = './games.js?v=4';
+const GAMES_JS = './games.js?v=5';
 let gamesReady = null;
 function loadGames() {
-  gamesReady ||= import(GAMES_JS).then((m) => { m.init({ esc, icon, ago, store, api, postJSON, fetchWithAuth, PC: TUNNEL_URL, sendFile, showToast, showConfirm, actionSheet, onSheetClose, current: () => current }); return m; });
+  gamesReady ||= import(GAMES_JS).then((m) => { m.init({ esc, icon, ago, store, api, postJSON, fetchWithAuth, PC: TUNNEL_URL, sendFile, showToast, showConfirm, actionSheet, onSheetClose, current: () => current, ...forWho() }); return m; });
   gamesReady.catch(() => { gamesReady = null; });
   return gamesReady;
 }
@@ -4799,13 +4827,13 @@ function loadGames() {
 const STUDY_JS = './study.js?v=6';
 let studyReady = null;
 function loadStudy() {
-  studyReady ||= import(STUDY_JS).then((m) => { m.init({ failHtml, $, esc, icon, fmtBytes, store, newId, dayKey, api, edge, edgeJSON, fetchWithAuth, PC: TUNNEL_URL, showToast, showConfirm, openSheet, closeSheet, openView, openFolder, current: () => current }); return m; });
+  studyReady ||= import(STUDY_JS).then((m) => { m.init({ failHtml, $, esc, icon, fmtBytes, store, newId, dayKey, api, edge, edgeJSON, fetchWithAuth, PC: TUNNEL_URL, showToast, showConfirm, openSheet, closeSheet, openView, openFolder, current: () => current, ...forWho() }); return m; });
   studyReady.catch(() => { studyReady = null; });
   return studyReady;
 }
 // Home's Study button names what is due within a week, from the dates kept on this device
 function paintStudyTile() {
-  const sub = $('st-sub'); if (!sub || isPerson()) return;
+  const sub = $('st-sub'); if (!sub || !may('study')) return;
   const t = dayKey(Date.now()); const next = (store.get('lair.study.dates') || []).filter((d) => d.date >= t).sort((a, b) => a.date.localeCompare(b.date))[0];
   const n = next ? Math.round((Date.parse(`${next.date}T00:00:00+04:00`) - Date.parse(`${t}T00:00:00+04:00`)) / 86400000) : 99;
   sub.textContent = n <= 7 ? `${next.title} · ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`}` : 'Courses, assignments and exams';
@@ -4826,7 +4854,7 @@ if (!FRAMED) navigator.serviceWorker?.addEventListener('message', (e) => { if (t
 if (!FRAMED) setTimeout(() => { try { if (localStorage.getItem('lair.push') && session.get() && !isPerson()) import('./notify.js?v=2').then((m) => m.refresh(edge)).catch(() => {}); } catch { /* private mode */ } }, 9000);
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=37';
+const SEARCH_JS = './search.js?v=38';
 // Search in a window of its own (Classic on a computer): films, photos, songs and the full-screen things it finds open in
 // The Lair behind it, not inside the small window, which goes down to the taskbar with its results still in it
 if (!FRAMED) {
@@ -4906,8 +4934,13 @@ if ('serviceWorker' in navigator && !FRAMED) {
 // Inside the Android app the page talks to the phone through js/app.js (music with the screen off, files saved into
 // the phone's Downloads). A browser never loads it.
 if (/\bTheLairApp\//.test(navigator.userAgent)) import('./app.js?v=2').catch(() => {});
+// A link somebody was sent (js/invite.js): the token leaves the address bar at once
+const inToken = !FRAMED && /^#in=(in_[\w-]{10,200})$/.exec(location.hash)?.[1];
 // A remembered session goes straight in; the helper confirms it in the background.
-if (session.get()) {
+if (inToken) {
+  history.replaceState(null, '', location.pathname);
+  import('./invite.js?v=1').then((m) => m.open(inToken, { EDGE, esc, session, forget: () => { store.del(WHO_KEY); forgetDevice(); }, fail: signedOut })).catch(() => signedOut('The link could not be opened. Check your connection and tap it again.'));
+} else if (session.get()) {
   signedIn(); if (!FRAMED) setTimeout(outFlush, 4000);
   if (!FRAMED) checkWho().then((ok) => { if (!ok) signedOut(); }).catch(() => {});
 } else signedOut();

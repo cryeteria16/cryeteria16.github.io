@@ -21,7 +21,7 @@ const CATALOG = {
   pc: { name: 'PC', note: 'CPU and memory, live', ok: () => !W.isPerson() },
   storage: { name: 'Storage', note: 'What fills the space, by folder', ok: () => !W.isPerson() },
   photos: { name: 'Latest photos', note: 'The newest in your Gallery', ok: () => W.may('photos') },
-  visitors: { name: 'Visitors', note: 'Who opened ibadhasan.com today', ok: () => !W.isPerson() },
+  visitors: { name: 'Visitors', note: 'Who opened ibadhasan.com today', ok: () => W.may('radar') },
   clipboard: { name: 'Clipboard', note: 'The last thing passed between devices', ok: () => !W.isPerson() },
 };
 const DEFAULT = { left: [], right: [] };

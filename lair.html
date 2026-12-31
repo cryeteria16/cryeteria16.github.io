@@ -56,13 +56,13 @@
 <link rel="apple-touch-startup-image" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="/icons/launch/2732x2048.png">
 <link rel="apple-touch-startup-image" media="(device-width: 1032px) and (device-height: 1376px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/icons/launch/2064x2752.png">
 <link rel="apple-touch-startup-image" media="(device-width: 1032px) and (device-height: 1376px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="/icons/launch/2752x2064.png">
-<script src="/js/lookas.js?v=1"></script>
+<script src="/js/lookas.js?v=2"></script>
 <script src="/js/icon.js?v=2"></script>
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
 <script src="/js/light.js?v=45"></script>
 <script src="/js/xp.js?v=2"></script>
-<link rel="stylesheet" href="/css/lair.css?v=141">
+<link rel="stylesheet" href="/css/lair.css?v=142">
 </head>
 <body class="auth-pending signed-out">
 <!-- 15 Dec 2026 (a smooth opening): a remembered sign-in lays The Lair out, still invisible, before its script runs, so the dock does not grow and nothing jumps when it appears -->
@@ -226,7 +226,7 @@
       <button class="btn btn-primary" id="btn-connect-pc">Connect</button>
     </div>
     <!-- Arriving on the PC (js/transfers.js): only while something is coming in; opens the Control room -->
-    <button class="card tx-home owner-only" id="home-xfer" data-go="control" hidden aria-label="Arriving on your PC. Opens the Control room.">
+    <button class="card tx-home need-control" id="home-xfer" data-go="control" hidden aria-label="Arriving on your PC. Opens the Control room.">
       <span class="memories-head"><span class="tile-label" id="home-xfer-title">Arriving on your PC</span><span class="tile-label link">Control room</span></span>
       <span id="home-xfer-list"></span>
     </button>
@@ -240,7 +240,7 @@
         <span class="ring" aria-hidden="true"><svg viewBox="0 0 44 44"><circle class="ring-track" cx="22" cy="22" r="18"/><g id="vault-ring"></g></svg><span class="ring-pct" id="vault-ring-pct"></span></span>
         <span class="tile-body"><span class="tile-big" id="tile-vault-big">--</span><span class="tile-label" id="tile-vault-label">Vault</span></span>
       </button>
-      <button class="card tile owner-only" id="tile-pc" data-hk="pc">
+      <button class="card tile need-control" id="tile-pc" data-hk="pc">
         <span class="tile-icon teal"><svg class="ic"><use href="#i-pc"/></svg></span>
         <span class="tile-body"><span class="tile-big" id="tile-pc-big">--</span><span class="tile-label" id="tile-pc-label">PC</span></span>
         <span class="tile-bar"><span class="tile-bar-fill" id="tile-pc-fill"></span></span>
@@ -288,33 +288,46 @@
         <span class="tile-icon teal"><svg class="ic"><use href="#i-chat"/></svg><b class="app-badge" id="cm-badge" hidden></b></span>
         <span class="app-name">Chat</span><span class="app-sub" id="cm-sub">Chat and the Lounge</span>
       </button>
-      <button class="app owner-only" data-go="mail" id="tile-mail" data-hk="mail">
+      <button class="app need-mail" data-go="mail" id="tile-mail" data-hk="mail">
         <span class="tile-icon blue"><svg class="ic"><use href="#i-mail"/></svg><b class="app-badge" id="ml-badge" hidden></b></span>
         <span class="app-name">Mail</span><span class="app-sub" id="ml-sub">Your e-mail at ibadhasan.com</span>
       </button>
-      <button class="app owner-only" data-go="books" id="tile-books" data-hk="books">
+      <button class="app need-books" data-go="books" id="tile-books" data-hk="books">
         <span class="tile-icon violet"><svg class="ic"><use href="#i-book"/></svg></span>
         <span class="app-name">Books</span><span class="app-sub" id="books-sub">Your ebooks, with a reader</span>
       </button>
-      <button class="app owner-only" data-go="study" id="tile-study" data-hk="study">
+      <button class="app need-study" data-go="study" id="tile-study" data-hk="study">
         <span class="tile-icon teal"><svg class="ic"><use href="#i-cap"/></svg></span>
         <span class="app-name">Study</span><span class="app-sub" id="st-sub">Courses, assignments and exams</span>
       </button>
-      <button class="app owner-only" data-go="clip" id="tile-clip" data-hk="clip">
+      <button class="app need-clip" data-go="clip" id="tile-clip" data-hk="clip">
         <span class="tile-icon blue"><svg class="ic"><use href="#i-clip"/></svg></span>
         <span class="app-name">Clipboard</span><span class="app-sub">Copy here, paste there</span>
       </button>
       <!-- 27 Dec 2026 (fewer apps): one app holds three pages; a tap lets the owner choose (GROUPS in js/lair.js) -->
-      <button class="app owner-only" data-group="camera" data-hk="camera" aria-haspopup="menu">
+      <button class="app need-camera" data-group="camera" data-hk="camera" aria-haspopup="menu">
         <span class="tile-icon amber"><svg class="ic"><use href="#i-camera"/></svg></span>
         <span class="app-name">Camera</span><span class="app-sub">Film camera, Webcam, Go live</span>
       </button>
-      <button class="app owner-only" data-go="games" data-hk="games">
+      <button class="app need-games" data-go="games" data-hk="games">
         <span class="tile-icon rose"><svg class="ic"><use href="#i-pad"/></svg></span>
         <span class="app-name">Games</span><span class="app-sub">Old consoles and DOS, with saves</span>
       </button>
       <!-- the owner finds this in the Vault, under + (27 Dec 2026); for the others it is one of the few things they have -->
-      <a class="app person-only" href="/backup" id="tile-backup" data-hk="backup">
+      <!-- the owner has these three in the Control room and in Search -->
+      <button class="app person-only need-pad" data-go="pad" data-hk="pad">
+        <span class="tile-icon blue"><svg class="ic"><use href="#i-mouse"/></svg></span>
+        <span class="app-name">Trackpad</span><span class="app-sub">Mouse and keyboard of the PC</span>
+      </button>
+      <button class="app person-only need-pc" data-go="pc" data-hk="pc">
+        <span class="tile-icon amber"><svg class="ic"><use href="#i-drive"/></svg></span>
+        <span class="app-name">My Computer</span><span class="app-sub">The PC's own folders</span>
+      </button>
+      <button class="app person-only need-radar" data-go="radar" data-hk="radar">
+        <span class="tile-icon violet"><svg class="ic"><use href="#i-radar"/></svg></span>
+        <span class="app-name">Visitors</span><span class="app-sub">Who opened the website</span>
+      </button>
+      <a class="app person-only need-backup" href="/backup" id="tile-backup" data-hk="backup">
         <span class="tile-icon teal"><svg class="ic"><use href="#i-cloudup"/></svg></span>
         <span class="app-name">Backup</span><span class="app-sub tile-label">Send photos, videos and files to the PC</span>
       </a>
@@ -480,7 +493,7 @@
   <section id="view-books" class="view" aria-label="Books">
     <div class="page-head">
       <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Books</h1></div>
-      <div class="head-actions"><button class="round accent" id="books-add" aria-label="Add books"><svg class="ic"><use href="#i-plus"/></svg></button></div>
+      <div class="head-actions"><button class="round accent owner-only" id="books-add" aria-label="Add books"><svg class="ic"><use href="#i-plus"/></svg></button></div>
     </div>
     <input type="file" id="books-input" accept=".epub,.pdf,.mobi,.azw,.azw3,.prc,.fb2,.fbz,.lit,.pdb,.lrf,.docx,.odt,.rtf,.htmlz,.txtz,.chm,.cbz,.cbr,application/epub+zip,application/pdf" multiple hidden>
     <p class="empty" id="books-note" hidden></p>
@@ -587,7 +600,7 @@
   <section id="view-games" class="view" aria-label="Games">
     <div class="page-head">
       <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Games</h1></div>
-      <div class="head-actions"><button class="round accent" id="games-add" aria-label="Add games"><svg class="ic"><use href="#i-plus"/></svg></button></div>
+      <div class="head-actions"><button class="round accent owner-only" id="games-add" aria-label="Add games"><svg class="ic"><use href="#i-plus"/></svg></button></div>
     </div>
     <input type="file" id="games-input" multiple hidden>
     <input type="file" id="games-save-input" hidden>
@@ -636,9 +649,9 @@
       <div id="ct-in-wrap" hidden><h2 class="section-title">Incoming</h2><div class="card ct-list tx-list" id="ct-in"></div></div>
       <!-- 15 Dec 2026 (tidy Home): My Computer and Remote PC moved here from Home -->
       <div class="card ct-list ct-actions ct-quick">
-        <button class="ct-act" data-go="pc"><span class="tile-icon amber"><svg class="ic"><use href="#i-drive"/></svg></span><span class="ct-app-text"><b>My Computer</b><small>Look through the PC and take files</small></span></button>
-        <button class="ct-act" id="ct-remote"><span class="tile-icon violet"><svg class="ic"><use href="#i-pc"/></svg></span><span class="ct-app-text"><b>Remote PC</b><small>Use the PC itself, in Chrome Remote Desktop</small></span></button>
-        <button class="ct-act" data-go="pad"><span class="tile-icon blue"><svg class="ic"><use href="#i-mouse"/></svg></span><span class="ct-app-text"><b>Trackpad</b><small>This phone or iPad as the PC’s trackpad and keyboard</small></span></button>
+        <button class="ct-act need-pc" data-go="pc"><span class="tile-icon amber"><svg class="ic"><use href="#i-drive"/></svg></span><span class="ct-app-text"><b>My Computer</b><small>Look through the PC and take files</small></span></button>
+        <button class="ct-act owner-only" id="ct-remote"><span class="tile-icon violet"><svg class="ic"><use href="#i-pc"/></svg></span><span class="ct-app-text"><b>Remote PC</b><small>Use the PC itself, in Chrome Remote Desktop</small></span></button>
+        <button class="ct-act need-pad" data-go="pad"><span class="tile-icon blue"><svg class="ic"><use href="#i-mouse"/></svg></span><span class="ct-app-text"><b>Trackpad</b><small>This phone or iPad as the PC’s trackpad and keyboard</small></span></button>
         <button class="ct-act" id="ct-scr" aria-pressed="false" hidden><span class="tile-icon teal"><svg class="ic"><use href="#i-phone"/></svg></span><span class="ct-app-text"><b>iPhone’s screen on the PC</b><small id="ct-scr-sub"></small></span></button>
       </div>
       <div class="card ct-list ct-mon" id="ct-mon" hidden></div>
@@ -682,7 +695,7 @@
       <div class="page-title-wrap"><button class="round" id="music-back" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title" id="music-title">Music</h1></div>
       <div class="head-actions">
         <button class="round" id="music-menu" aria-label="Playlist options" hidden><svg class="ic"><use href="#i-more"/></svg></button>
-        <button class="round need-movies" id="music-link" aria-label="Get a song from YouTube or a link" title="Get a song from YouTube or a link"><svg class="ic"><use href="#i-link"/></svg></button>
+        <button class="round need-save" id="music-link" aria-label="Get a song from YouTube or a link" title="Get a song from YouTube or a link"><svg class="ic"><use href="#i-link"/></svg></button>
         <button class="round accent owner-only" id="music-add" aria-label="Add songs from this device"><svg class="ic"><use href="#i-plus"/></svg></button>
       </div>
     </div>
@@ -849,6 +862,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=191"></script>
+<script type="module" src="/js/lair.js?v=192"></script>
 </body>
 </html>

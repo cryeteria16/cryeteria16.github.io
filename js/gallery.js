@@ -264,45 +264,12 @@ export async function openFolder(dir, hidden = false) {
   }
   if (folder.dir !== dir || folder.hidden !== hidden) return;
   const parts = hidden ? ['Hidden'] : nice(dir);
-  const head = inside ? `<div class="pf-head"><button class="round" id="pf-back" aria-label="Back">${D.icon('back')}</button><span class="pf-crumb">${parts.map((p, i) => `<span${i === parts.length - 1 ? ' class="here"' : ''}>${D.esc(p)}</span>`).join('<i>›</i>')}</span>${!D.isPerson() && dir && !hidden ? `<button class="pill-btn" id="pf-share">${D.icon('face')}Sharing</button>` : ''}</div>${hidden ? '<p class="soft pf-note">Only you see these. They stay out of the Library, On this day and every shared folder.</p>' : ''}` : '';
+  const head = inside ? `<div class="pf-head"><button class="round" id="pf-back" aria-label="Back">${D.icon('back')}</button><span class="pf-crumb">${parts.map((p, i) => `<span${i === parts.length - 1 ? ' class="here"' : ''}>${D.esc(p)}</span>`).join('<i>›</i>')}</span>${!D.isPerson() && dir && !hidden ? `<button class="pill-btn" id="pf-share">${D.icon('face')}Who can open it</button>` : ''}</div>${hidden ? '<p class="soft pf-note">Only you see these. They stay out of the Library, On this day and every shared folder.</p>' : ''}` : '';
   const card = (f) => `<button class="pf" data-dir="${D.esc(f.path)}"><span class="pf-art">${D.icon('folder')}${f.cover ? `<img src="${D.esc(gPic(f.cover))}" alt="" loading="lazy" decoding="async">` : ''}</span><span class="pf-name">${D.esc(f.name)}</span><span class="pf-count">${n(f.count)}</span></button>`;
   const hid = data.hidden && !dir ? `<button class="pf pf-hidden" data-hidden="1"><span class="pf-art">${D.icon('eye')}</span><span class="pf-name">Hidden</span><span class="pf-count">${n(data.hidden.count)}</span></button>` : '';
   box.innerHTML = head + (data.folders.length || hid ? `<div class="pf-grid">${data.folders.map(card).join('')}${hid}</div>` : inside ? '' : '<p class="ph-empty">No folders yet.</p>');
   box.querySelector('#pf-back')?.addEventListener('click', () => openFolder(hidden ? '' : data.parent));
-  box.querySelector('#pf-share')?.addEventListener('click', () => shareSheet(dir));
+  box.querySelector('#pf-share')?.addEventListener('click', (e) => D.whoCan({ name: nice(dir).pop(), paths: [dir], what: 'open', place: 'photos' }, e.currentTarget));
   box.querySelectorAll('.pf').forEach((b) => b.addEventListener('click', () => { window.scrollTo(0, 0); b.dataset.hidden ? openFolder('', true) : openFolder(b.dataset.dir); }));
 }
 
-// ---------- who sees this folder ----------
-// The same shared folders as Settings > People > Share a folder (the helper keeps them, the PC enforces them).
-const LEVELS = [['', 'No access'], ['look', 'Look only'], ['add', 'Look and add'], ['edit', 'Full']];
-const AREA = { Photos: 'photos', Backups: '' };
-async function shareSheet(dir) {
-  const body = D.openSheet(`Sharing: ${nice(dir).pop()}`, '<p class="pk-more soft">Loading…</p>');
-  let people;
-  try { people = (await D.edge('/people')).people || []; }
-  catch (e) { body.innerHTML = `<p class="pk-more soft">${D.esc(e.message)}</p>`; return; }
-  const low = dir.toLowerCase(); const area = AREA[dir.split('/')[0]];
-  const draw = () => {
-    if (!people.length) { body.innerHTML = '<p class="sheet-note">Nobody else can sign in yet. Add people in Settings › People, then share folders with them here.</p>'; return; }
-    body.innerHTML = `<p class="sheet-note">Who can open <b>${D.esc(nice(dir).join(' › '))}</b> and everything inside it.</p><div class="sheet-group">${people.map((p, i) => {
-      const own = (p.folders || []).find((f) => f.path.toLowerCase() === low);
-      const up = (p.folders || []).filter((f) => low.startsWith(`${f.path.toLowerCase()}/`)).sort((a, b) => b.path.length - a.path.length)[0];
-      const all = area && (p.areas || []).includes(area);
-      const why = own ? '' : up ? `Through ${nice(up.path).join(' › ')}: ${LEVELS.find((l) => l[0] === up.can)?.[1] || 'Look only'}` : all ? 'Sees all of Photos (look only)' : '';
-      return `<div class="sheet-row"><span class="grow"><b>${D.esc(p.name)}</b>${why ? `<br><span class="soft">${D.esc(why)}</span>` : ''}</span><select data-i="${i}" aria-label="What ${D.esc(p.name)} can do here">${LEVELS.map(([v, label]) => `<option value="${v}"${(own ? own.can : '') === v ? ' selected' : ''}>${v ? label : own || !(up || all) ? label : 'As above'}</option>`).join('')}</select></div>`;
-    }).join('')}</div><p class="sheet-note">A change reaches them within 5 minutes. To let someone see only some folders, switch off Photos for them in Settings › People and share the folders here. Hidden is never shared.</p>`;
-    body.querySelectorAll('select').forEach((sel) => sel.addEventListener('change', async () => {
-      const p = people[Number(sel.dataset.i)];
-      const folders = (p.folders || []).filter((f) => f.path.toLowerCase() !== low);
-      if (sel.value) folders.push({ path: dir, can: sel.value });
-      sel.disabled = true;
-      try {
-        await D.edge(`/people/${encodeURIComponent(p.id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: p.name, areas: p.areas || [], folders, extras: p.extras || [], legacy: p.legacy || null }) });
-        p.folders = folders; D.showToast(sel.value ? `Shared with ${p.name}` : `${p.name} no longer has this folder`, 'success');
-      } catch (e) { D.showToast(e.message, 'error'); }
-      draw();
-    }));
-  };
-  draw();
-}

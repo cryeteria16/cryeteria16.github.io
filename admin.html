@@ -14,7 +14,7 @@
 <title>Settings · The Lair</title>
 <script src="/js/light.js?v=45"></script>
 <script src="/js/xp.js?v=2"></script>
-<link rel="stylesheet" href="/css/admin.css?v=23">
+<link rel="stylesheet" href="/css/admin.css?v=24">
 </head>
 <body>
 <div class="wallpaper" aria-hidden="true"></div>
@@ -109,40 +109,48 @@
 
   </section>
   <section class="pane" id="pane-people" data-name="People">
+  <div id="people-all">
+  <h2 class="group-title">People</h2>
+  <p class="note">Everybody starts with everything off, and has a private folder of their own. You switch on what they may open, one thing at a time. Settings, this list and Keep always stay yours.</p>
+  <section class="group" id="people-list"><div class="row"><span class="soft">Loading…</span></div></section>
+  <form id="person-new" class="person-form" hidden autocomplete="off">
+    <h3>Add a person</h3>
+    <section class="group">
+      <label class="row field"><span>Name</span><input type="text" id="new-name" maxlength="40" placeholder="Sara" required></label>
+      <label class="row field"><span>Username (what they type to sign in later)</span><input type="text" id="new-username" maxlength="30" placeholder="sara" autocapitalize="none" spellcheck="false" required></label>
+    </section>
+    <p class="note">You get a link to send them. They choose their own password there.</p>
+    <p class="person-error" id="new-error" role="alert"></p>
+    <button class="btn btn-primary" type="submit" id="new-save">Make their link</button>
+    <button class="btn btn-glass" type="button" id="new-cancel">Cancel</button>
+  </form>
+  <button class="btn" id="btn-add-person">Add a person</button>
   <h2 class="group-title">Sign-in screen</h2>
   <p class="note">Anyone who opens The Lair sees these as profiles to tap, by name. Switch one off and that person types their username instead. People kept for later never show.</p>
   <section class="group" id="signin-show"><div class="row"><span class="soft">Loading…</span></div></section>
-  <h2 class="group-title">People</h2>
-  <p class="note">Let other people into The Lair with their own username and a password you choose. Each gets a private folder in the Vault and can back up their phone into it. They see nothing of yours until you give it to them: a whole area (look and play only), or single folders, each at its own level. Settings, Radar, your important dates and the PC stay yours only. Everything counts toward the same 1 TB.</p>
-  <section class="group" id="people-list"><div class="row"><span class="soft">Loading…</span></div></section>
-  <form id="person-form" class="person-form" hidden autocomplete="off">
-    <h3 id="person-form-title">Add a person</h3>
+  </div>
+  <div id="person-page" class="pw" hidden>
+    <button type="button" class="pw-back" id="person-cancel"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>All people</button>
+    <div class="pw-head"><span class="pw-initial" id="pw-initial" aria-hidden="true"></span><div class="pw-who"><h2 id="pw-name" tabindex="-1"></h2><small id="pw-count" aria-live="polite"></small></div><button type="button" class="pw-see" id="pw-see"></button></div>
+    <div class="pw-linkbox" id="pw-linkbox" hidden>
+      <p class="note" id="pw-link-note"></p>
+      <input type="text" id="pw-link" readonly aria-label="The link to send">
+      <div class="ph-two"><button type="button" class="btn btn-primary" id="pw-copy">Copy the link</button><button type="button" class="btn btn-glass" id="pw-send">Send it</button></div>
+    </div>
+    <div class="pw-tiles" id="pw-tiles"></div>
+    <button type="button" class="btn btn-glass" id="pw-newlink"></button>
+    <details class="more-group pw-more" id="pw-more"><summary>More for this person</summary>
+    <form id="person-form" autocomplete="off">
     <section class="group">
-      <label class="row field"><span>Name</span><input type="text" id="person-name" maxlength="40" placeholder="Sara" required></label>
-      <label class="row field"><span>Username (what they type to sign in)</span><input type="text" id="person-username" maxlength="30" placeholder="sara" autocapitalize="none" spellcheck="false" required></label>
-      <label class="row field"><span id="person-pass-label">Password (8 or more characters)</span><input type="text" id="person-password" maxlength="200" autocapitalize="none" spellcheck="false" autocomplete="new-password"></label>
-    </section>
-    <p class="note">Whole areas they can open (look and play only):</p>
-    <section class="group" id="person-areas">
-      <label class="row"><span>Photos</span><input type="checkbox" class="switch" value="photos"></label>
-      <label class="row"><span>Files</span><input type="checkbox" class="switch" value="files"></label>
-      <label class="row"><span>Videos</span><input type="checkbox" class="switch" value="movies"></label>
-      <label class="row"><span>Music</span><input type="checkbox" class="switch" value="music"></label>
-      <label class="row"><span class="meta"><span>Communication</span><small>Chat with you and the others ticked here, and the Lounge, where you can talk.</small></span><input type="checkbox" class="switch" value="chat"></label>
+      <label class="row field"><span>Name</span><input type="text" id="person-name" maxlength="40" required></label>
     </section>
     <section class="group" id="person-extras">
-      <label class="row"><span class="meta"><span>Resume music on their Home</span><small>Their last song, where they stopped. Needs Music above.</small></span><input type="checkbox" class="switch" value="music-resume"></label>
+      <label class="row"><span class="meta"><span>Resume music on their Home</span><small>Their last song, where they stopped. Needs Music switched on.</small></span><input type="checkbox" class="switch" value="music-resume"></label>
     </section>
-    <section class="group" id="person-legacy">
-      <label class="row"><span class="meta"><span>Keep for later (legacy access)</span><small>Their sign-in stays shut. It opens only if you haven't used The Lair for the time below, and shuts again the day you come back.</small></span><input type="checkbox" class="switch" id="legacy-on"></label>
-      <label class="row" id="legacy-months-row" hidden><span>Opens after you've been away</span><select id="legacy-months"><option value="1">1 month</option><option value="3">3 months</option><option value="6" selected>6 months</option><option value="12">1 year</option><option value="24">2 years</option></select></label>
-      <label class="row field" id="legacy-note-row" hidden><span>A letter for them (shown on their Home, optional)</span><textarea id="legacy-note" rows="5" maxlength="4000" placeholder="What you'd want them to know."></textarea></label>
-    </section>
-    <p class="note" id="legacy-hint" hidden>Give them the username and password now; it simply won't work until then. Files in the Vault need the PC to be on at that time, so the letter is the part that always works. Tick the areas and folders for them above.</p>
     <p class="note"><b>Hidden in Watchables</b>: shows and films this person never sees, in Watchables, Search or the Vault. Everyone else still does.</p>
     <section class="group" id="person-hide"></section>
     <button class="btn btn-glass" type="button" id="person-hide-pick">Choose what to hide</button>
-    <p class="note">Single folders: any folder in your Vault, phone backups too. <b>Look only</b>: open, play and download. <b>Look and add</b>: also put new files and folders in. <b>Full</b>: also rename and delete inside it. A folder inside a shared one can be given a lower level. They find these in their Vault; photos in Photos or Backups also show in their Gallery.</p>
+    <p class="note"><b>Single folders</b>: any folder in your Vault, phone backups too, without switching on the whole part. <b>Look only</b>: open, play and download. <b>Look and add</b>: also put new files and folders in. <b>Full</b>: also rename and delete inside it. A single film, album or folder can be given from its own ⋯ menu as well.</p>
     <section class="group" id="person-folders"></section>
     <button class="btn btn-glass" type="button" id="person-add-folder">Share a folder</button>
     <div class="folder-pick" id="folder-pick" hidden>
@@ -154,16 +162,21 @@
         <button class="btn btn-glass" type="button" id="fp-cancel">Cancel</button>
       </div>
     </div>
+    <section class="group" id="person-legacy">
+      <label class="row"><span class="meta"><span>Keep for later (legacy access)</span><small>Their sign-in stays shut. It opens only if you haven't used The Lair for the time below, and shuts again the day you come back.</small></span><input type="checkbox" class="switch" id="legacy-on"></label>
+      <label class="row" id="legacy-months-row" hidden><span>Opens after you've been away</span><select id="legacy-months"><option value="1">1 month</option><option value="3">3 months</option><option value="6" selected>6 months</option><option value="12">1 year</option><option value="24">2 years</option></select></label>
+      <label class="row field" id="legacy-note-row" hidden><span>A letter for them (shown on their Home, optional)</span><textarea id="legacy-note" rows="5" maxlength="4000" placeholder="What you'd want them to know."></textarea></label>
+    </section>
+    <p class="note" id="legacy-hint" hidden>Send them their link first, so they have a password; it simply won't work until then. Files in the Vault need the PC to be on at that time, so the letter is the part that always works. Switch on the things meant for them above.</p>
     <p class="person-error" id="person-error" role="alert"></p>
-    <button class="btn" type="submit" id="person-save">Add</button>
-    <div class="person-more" id="person-more" hidden>
+    <button class="btn" type="submit" id="person-save">Save</button>
+    <div class="person-more" id="person-more">
       <button class="btn btn-glass" type="button" id="person-signout">Sign them out everywhere</button>
       <button class="btn btn-glass danger" type="button" id="person-remove">Remove from The Lair</button>
     </div>
-    <button class="btn btn-glass" type="button" id="person-cancel">Cancel</button>
-  </form>
-  <button class="btn" id="btn-add-person">Add a person</button>
-
+    </form>
+    </details>
+  </div>
   </section>
   <section class="pane" id="pane-signin" data-name="Sign-in">
   <h2 class="group-title">Horizon Hub sign-in</h2>
@@ -230,6 +243,6 @@
 </main>
 <div class="a-toasts" id="a-toasts" aria-live="polite"></div>
 
-<script type="module" src="/js/admin.js?v=51"></script>
+<script type="module" src="/js/admin.js?v=52"></script>
 </body>
 </html>

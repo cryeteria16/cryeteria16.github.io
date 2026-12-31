@@ -4,7 +4,7 @@
 //   init({ esc, icon, ago, api, postJSON, sendFile, picUrl, openLightbox, openGallery, showToast, showConfirm, haptic, current })   show()   send()
 import { FILMS, LONG, lab } from './filmlook.js?v=1';
 let D = null; let root = null; let cam = null; let shots = []; let known = false; let sending = null; const urls = new Map();
-const TOP = 'Photos/Film camera'; const ROLL = 36; const KEEP = 'lair.filmcam';
+let TOP = 'Photos/Film camera'; const ROLL = 36; let KEEP = 'lair.filmcam'; let LEFT = 'lair.film.left'; // somebody else's rolls: in their own folder, and apart on the device (init)
 let set = { film: 'kleve', leaks: true, flash: false, date: false, timer: 0, face: 'environment', roll: 1, n: 0, sound: true };
 try { set = { ...set, ...JSON.parse(localStorage.getItem(KEEP) || '{}') }; } catch { /* first time */ }
 if (!FILMS[set.film]) set.film = 'kleve';
@@ -14,7 +14,7 @@ const touch = () => matchMedia('(pointer: coarse)').matches;
 
 // ---------- frames waiting on this device ----------
 let dbReady = null;
-const db = () => (dbReady ||= new Promise((ok, no) => { const r = indexedDB.open('lair-film', 1); r.onupgradeneeded = () => r.result.createObjectStore('shots', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }).catch((e) => { dbReady = null; throw e; }));
+const db = () => (dbReady ||= new Promise((ok, no) => { const r = indexedDB.open(D?.person ? `lair-film-${D.mine}` : 'lair-film', 1); r.onupgradeneeded = () => r.result.createObjectStore('shots', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }).catch((e) => { dbReady = null; throw e; }));
 const act = async (mode, fn) => { const d = await db(); return new Promise((ok, no) => { const t = d.transaction('shots', mode); const r = fn(t.objectStore('shots')); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error); }); };
 // bytes, not a Blob: some iPhones lose Blobs kept this way
 const hold = async (s) => act('readwrite', (o) => o.put({ id: s.id, name: s.name, roll: s.roll, at: s.at, bytes: s.bytes }));
@@ -22,11 +22,11 @@ const drop = (id) => act('readwrite', (o) => o.delete(id));
 // the names only; the pictures are read one at a time, a full roll at once is too much for a phone
 async function waiting() { try { const ids = await act('readonly', (o) => o.getAllKeys()); note(ids.length); return ids.sort(); } catch { return []; } }
 const held = (id) => act('readonly', (o) => o.get(id));
-const note = (n) => { try { if (n) localStorage.setItem('lair.film.left', String(n)); else localStorage.removeItem('lair.film.left'); } catch { /* private mode */ } };
+const note = (n) => { try { if (n) localStorage.setItem(LEFT, String(n)); else localStorage.removeItem(LEFT); } catch { /* private mode */ } };
 
 async function folder(roll) {
   const mk = (path, name) => D.postJSON('/api/drive/mkdir', { path, name }).catch((e) => { if (e.status !== 409 && !/already here/i.test(e.message || '')) throw e; });
-  await mk('Photos', 'Film camera'); await mk(TOP, rollName(roll));
+  const cut = TOP.lastIndexOf('/'); await mk(TOP.slice(0, cut), TOP.slice(cut + 1)); await mk(TOP, rollName(roll));
 }
 const made = new Set(); let problem = ''; // what the PC said, when it answered but did not take a photo
 /** Sends what is waiting to the PC, one at a time. Quiet: a sleeping PC just means later. */
@@ -240,6 +240,7 @@ function close() {
 // ---------- the page: the rolls as contact sheets ----------
 export function init(deps) {
   D = deps; root = document.getElementById('filmcam-body');
+  if (D.person) { TOP = `${D.mine}/Film camera`; KEEP = D.mineKey(KEEP); LEFT = D.mineKey(LEFT); try { set = { ...set, roll: 1, n: 0, ...JSON.parse(localStorage.getItem(KEEP) || '{}') }; } catch { /* first time */ } if (!FILMS[set.film]) set.film = 'kleve'; }
   if (!document.querySelector('link[data-filmcam-css]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('../css/filmcam.css?v=3', import.meta.url).href; l.setAttribute('data-filmcam-css', ''); document.head.append(l); }
   root.addEventListener('click', onPage);
   root.addEventListener('change', (e) => { if (e.target.matches('input[type=file]')) { const f = [...e.target.files]; e.target.value = ''; developAll(f); } else if (e.target.matches('[data-date]')) { set.date = e.target.checked; keep(); } });
@@ -259,9 +260,15 @@ async function tellPage() {
   const p = root?.querySelector('.fc-note'); if (!p || working) return; const n = (await waiting()).length; if (working) return;
   p.textContent = n ? `${n} ${n === 1 ? 'photo is' : 'photos are'} on this device, ${problem ? `and could not go to your PC: ${problem}` : 'waiting for your PC.'}` : '';
 }
+// the same list for somebody whose rolls are not in the Gallery: read folder by folder, the last six
+async function ownRolls() {
+  const list = async (p) => (await D.api(`/api/drive/list?path=${encodeURIComponent(p)}`).catch((e) => { if (e.status === 404) return { items: [] }; throw e; })).items;
+  const dirs = (await list(TOP)).filter((x) => x.type === 'folder' && /^Roll \d+$/.test(x.name)).sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true })).slice(0, 6);
+  return { items: (await Promise.all(dirs.map((x) => list(`${TOP}/${x.name}`)))).flat().filter((x) => x.type === 'file'), next: null };
+}
 async function load() {
   try {
-    const d = await D.api(`/api/photos/list?view=all&limit=300&dir=${encodeURIComponent(TOP)}`); const by = new Map();
+    const d = D.person ? await ownRolls() : await D.api(`/api/photos/list?view=all&limit=300&dir=${encodeURIComponent(TOP)}`); const by = new Map();
     for (const it of d.items) { const m = /\/Roll (\d+)\//.exec(it.path); if (!m) continue; const n = +m[1]; if (!by.has(n)) by.set(n, []); by.get(n).push(it); }
     rolls = [...by].sort((a, b) => b[0] - a[0]).map(([n, items]) => ({ n, items: items.sort((a, b) => a.name.localeCompare(b.name)) })); known = true;
     const top = rolls[0]; if (top && d.next === null) { const c = top.items.filter((i) => !/without the light/.test(i.name)).length; if (top.n > set.roll) { set.roll = top.n; set.n = c; keep(); } else if (top.n === set.roll && c > set.n) { set.n = Math.min(ROLL, c); keep(); } } // another device went on with the roll

@@ -152,27 +152,27 @@ function places() {
     { label: 'Vault', words: 'vault files folders drive storage', icon: 'folder', go: 'vault' },
     { label: 'Watchables', words: 'watchables videos movies films shows watch series episodes', icon: 'play', go: 'videos', ok: may('movies') },
     { label: 'Music', words: 'music songs playlists albums listen', icon: 'music', go: 'music', ok: may('music') },
-    { label: 'Books', words: 'books ebooks read reader epub', icon: 'book', go: 'books', ok: !p },
-    { label: 'Go live', words: 'go live broadcast stream streaming camera cameras film event family watch link director', icon: 'camera', go: 'live', ok: !p },
-    { label: 'Mail', words: 'mail email e-mail emails inbox post letters write send addresses address alias junk spam', icon: 'mail', go: 'mail', ok: !p },
-    { label: 'Games', words: 'games game play gameboy game boy color advance gba gbc nes nintendo super snes sega mega drive genesis dos cartridge emulator arcade saves controller', icon: 'pad', go: 'games', ok: !p },
-    { label: 'Study', words: 'study courses course university college engineering assignments exams labs formula sheet revision heat transfer', icon: 'cap', go: 'study', ok: !p },
+    { label: 'Books', words: 'books ebooks read reader epub', icon: 'book', go: 'books', ok: may('books') },
+    { label: 'Go live', words: 'go live broadcast stream streaming camera cameras film event family watch link director', icon: 'camera', go: 'live', ok: may('camera') },
+    { label: 'Mail', words: 'mail email e-mail emails inbox post letters write send addresses address alias junk spam', icon: 'mail', go: 'mail', ok: may('mail') },
+    { label: 'Games', words: 'games game play gameboy game boy color advance gba gbc nes nintendo super snes sega mega drive genesis dos cartridge emulator arcade saves controller', icon: 'pad', go: 'games', ok: may('games') },
+    { label: 'Study', words: 'study courses course university college engineering assignments exams labs formula sheet revision heat transfer', icon: 'cap', go: 'study', ok: may('study') },
     { label: 'From Google', words: 'google photos drive takeout export import bring home account gallery vault', icon: 'pc', run: () => { try { sessionStorage.setItem('lair.ct.more', '1'); } catch { /* private mode */ } L.openView('control'); }, ok: !p },
     { label: 'Electricity and low power at night', words: 'electricity power cost price dirhams aed watts kwh dewa bill low power night saver energy', icon: 'bulb', run: () => { try { sessionStorage.setItem('lair.ct.more', '1'); } catch { /* private mode */ } L.openView('control'); }, ok: !p },
-    { label: 'Trackpad', words: 'trackpad touchpad mouse keyboard remote control pc type pointer cursor', icon: 'mouse', go: 'pad', ok: !p },
-    { label: 'Monitors', words: 'monitor monitors screen screens display left right both off on brightness dim bright pc magic keyboard keys', icon: 'tv', go: 'control', ok: !p },
-    { label: 'Control room', words: 'control room iphone screen mirroring airplay pc computer health restart tunnel lair apps memory ram cpu disk drive temperature gpu', icon: 'pc', go: 'control', ok: !p },
-    { label: 'My Computer', words: 'my computer pc files grab desktop downloads drive c: d: explorer copy from pc', icon: 'drive', go: 'pc', ok: !p },
+    { label: 'Trackpad', words: 'trackpad touchpad mouse keyboard remote control pc type pointer cursor', icon: 'mouse', go: 'pad', ok: may('pad') },
+    { label: 'Monitors', words: 'monitor monitors screen screens display left right both off on brightness dim bright pc magic keyboard keys', icon: 'tv', go: 'control', ok: may('control') },
+    { label: 'Control room', words: 'control room iphone screen mirroring airplay pc computer health restart tunnel lair apps memory ram cpu disk drive temperature gpu', icon: 'pc', go: 'control', ok: may('control') },
+    { label: 'My Computer', words: 'my computer pc files grab desktop downloads drive c: d: explorer copy from pc', icon: 'drive', go: 'pc', ok: may('pc') },
     { label: 'Android app', words: 'android app samsung phone apk install download backup photos background', icon: 'phone', run: () => { location.href = '/admin#app'; }, ok: !p },
     { label: 'Labs', words: 'labs lab try out tryout experiment switch hall walk free films unfinished', icon: 'settings', run: () => { location.href = '/admin#labs'; }, ok: !p },
-    { label: 'Film camera', words: 'film camera photo picture take analog analogue 35mm roll kleve grain filter emulation develop black and white light leak selfie', icon: 'aperture', go: 'filmcam', ok: !p },
-    { label: 'Webcam', words: 'webcam camera obs phone microphone mic virtual camera zoom teams meet call stream', icon: 'camera', go: 'webcam', ok: !p },
+    { label: 'Film camera', words: 'film camera photo picture take analog analogue 35mm roll kleve grain filter emulation develop black and white light leak selfie', icon: 'aperture', go: 'filmcam', ok: may('camera') },
+    { label: 'Webcam', words: 'webcam camera obs phone microphone mic virtual camera zoom teams meet call stream', icon: 'camera', go: 'webcam', ok: may('camera') },
     { label: 'Notifications', words: 'notifications notification alerts alert push quiet do not disturb tell me iphone pc off back disk full reminder', icon: 'phone', run: () => { location.href = '/admin#alerts'; }, ok: !p },
     { label: 'Logos for the iPhone’s apps', words: 'logos logo icons icon pack iphone apps custom home screen theme mark', icon: 'phone', run: () => { location.href = '/admin?open=logos#iphone'; }, ok: !p },
     { label: 'iPhone Shortcuts and widget', words: 'iphone shortcut shortcuts share sheet send widget home screen key scriptable background lock screen action button control centre center back tap', icon: 'phone', run: () => { location.href = '/admin#iphone'; }, ok: !p },
     { label: 'Kept', words: 'keep kept to do todo list tasks reminders remind finds ideas later dates things', icon: 'check', run: () => L.openKeep(), ok: !p && !!L.keepOn?.() },
-    { label: 'Clipboard', words: 'clipboard copy copied paste text links pictures screenshot send to pc from pc share between devices', icon: 'clip', go: 'clip', ok: !p },
-    { label: 'Visitors', words: 'visitors radar website who visited', icon: 'radar', go: 'radar', ok: !p },
+    { label: 'Clipboard', words: 'clipboard copy copied paste text links pictures screenshot send to pc from pc share between devices', icon: 'clip', go: 'clip', ok: may('clip') },
+    { label: 'Visitors', words: 'visitors radar website who visited', icon: 'radar', go: 'radar', ok: may('radar') },
     { label: 'What’s new', words: 'whats new what\'s new news updates changes features latest new in the lair', icon: 'star', run: () => L.openNews() },
     { label: 'Choose the place behind', words: 'place background room grid dunes desert sea ocean stars space sky moon horizon theme wallpaper', icon: 'image', run: () => L.openPlaces(), ok: !!L.openPlaces },
     { label: 'Window colours', words: 'window colours colors mouse pointer pointers cursor cursors xp theme olive green silver blue scheme appearance', icon: 'pc', run: () => L.openXp(), ok: !!window.xpLook?.classic },
@@ -181,7 +181,7 @@ function places() {
     { label: 'Remote PC', words: 'remote desktop pc computer access control chrome screen', icon: 'pc', run: () => L.openRemote(), ok: !p },
     { label: 'Google Hub', words: 'google hub web app script work', icon: 'grid', run: () => window.open('https://script.google.com/macros/s/AKfycbzDN2HIu0VYA1UJBJ_1YKBCj8MSAF0sUC-WGwuRYzAQ6vlJIWVU3-307tbiemi9KIMRiQ/exec', '_blank', 'noopener'), ok: !p },
     { label: 'Install The Lair as an app', words: 'install app application window taskbar desktop start menu pin own window', icon: 'pc', run: () => window.lairInstall(), ok: !!window.lairInstall?.ready() },
-    { label: 'Phone backup', words: 'phone backup back up upload samsung iphone', icon: 'cloudup', href: '/backup' },
+    { label: 'Phone backup', words: 'phone backup back up upload samsung iphone', icon: 'cloudup', href: '/backup', ok: may('backup') },
     { label: 'Settings', words: 'settings wallpaper people password face id security homepage', icon: 'settings', href: '/admin', ok: !p },
     { label: document.documentElement.dataset.look === 'horizon' ? 'Switch to Classic look' : 'Switch to Horizon look', words: 'switch look classic horizon modern xp glass theme style', icon: 'pc', run: () => window.lookSwitch && window.lookSwitch() },
     { label: 'Back to the desktop', words: 'desktop homepage website ibadhasan start', icon: 'globe', href: '/' },
@@ -290,7 +290,7 @@ async function run() {
   if (r?.error) S.pcNote = r.error.offline ? 'Your PC is asleep, so files, photos, videos and songs could not be searched.' : r.error.message;
   if (r && !r.error) {
     const items = r.items || [];
-    const isBook = (it) => it.type === 'file' && /^Files\/Books\/[^/]+\.(epub|pdf)$/i.test(it.path) && !L.isPerson();
+    const isBook = (it) => it.type === 'file' && /^Files\/Books\/[^/]+\.(epub|pdf)$/i.test(it.path) && L.may('books');
     const by = { image: [], video: [], audio: [], book: [], folder: [], file: [] };
     for (const it of items) {
       if (it.kind === 'audio' && it.path.startsWith('Music/') && L.may('music') && f !== 'files') continue; // the same thing is under Songs

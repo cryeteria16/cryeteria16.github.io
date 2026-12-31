@@ -41,13 +41,13 @@ function stopMine() { const c = mine; mine = null; mineN = 0; mineState = null; 
 // ---------- nothing on: the start form ----------
 function paintStart() {
   stopAll(); stopMine(); built = '';
-  const keep = localStorage.getItem(KEEP) !== '0';
+  const keep = !D.person && localStorage.getItem(KEEP) !== '0';
   const was = !last ? '' : last.state === 'joining' ? `The film of “${D.esc(last.title)}” is being put together on your PC.`
     : last.state === 'kept' ? `The last broadcast was kept in Photos › Live as “${D.esc(last.file)}”.`
       : last.state === 'failed' ? `The film of “${D.esc(last.title)}” could not be put together. Its pieces stay on the PC for a day.` : '';
   root.innerHTML = `<div class="card pad lv-wrap"><form class="lv-start">
     <label class="field"><span>What is it called?</span><input type="text" id="lv-title" maxlength="80" autocomplete="off" placeholder="Eid dinner, the school play…"></label>
-    <label class="lv-tick"><input type="checkbox" id="lv-keep"${keep ? ' checked' : ''}><span>Keep a copy<small>The whole broadcast as one video in Photos › Live when it ends.</small></span></label>
+    <label class="lv-tick"${D.person ? ' style="display:none"' : ''}><input type="checkbox" id="lv-keep"${keep ? ' checked' : ''}><span>Keep a copy<small>The whole broadcast as one video in Photos › Live when it ends.</small></span></label>
     <div class="lv-acts"><button class="btn btn-primary" type="submit"${ready ? '' : ' disabled'}>Start a broadcast</button></div>
     </form>
     <p class="lv-note">${ready ? 'Anyone with the link watches in a browser, no sign-in. Phones film; your PC sends it out, so it must stay on. Viewers are about ten seconds behind.' : 'FFmpeg is missing on your PC, so it cannot broadcast yet.'}</p>

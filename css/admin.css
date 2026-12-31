@@ -267,3 +267,51 @@ input::placeholder, textarea::placeholder { color: var(--soft); opacity: .8; }
 .tint-own > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
 .tint > :focus-visible, .tint-own:focus-within { outline: 2px solid var(--ring); outline-offset: 1px; }
 @media (prefers-reduced-motion: reduce) { .tint > * > i { transition: none; } }
+
+/* ---------- People: what one person can open, as a wall of tiles (js/people.js, 31 Dec 2026) ---------- */
+.pw { position: relative; }
+.pw-back { display: inline-flex; align-items: center; gap: 3px; min-height: 44px; padding: 0 8px 0 0; border: 0; background: none; color: var(--link, var(--ink)); font: inherit; font-size: 14px; cursor: pointer; }
+.pw-back .ic { width: 17px; height: 17px; }
+.pw-head { display: flex; align-items: center; gap: 13px; margin: 6px 0 18px; }
+.pw-initial { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border: 1px solid var(--btnedge); border-radius: 3px; background: var(--sel); color: #fff; font: 700 19px/1 var(--head); }
+.pw-who { flex: 1; min-width: 0; }
+.pw-who h2 { font: 700 19px/1.2 var(--head); overflow-wrap: anywhere; outline: none; }
+.pw-who small { color: var(--soft); font-size: 13px; }
+.pw-see { flex: none; max-width: 42%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--link, var(--ink)); font: inherit; font-size: 13.5px; text-align: right; text-decoration: underline; cursor: pointer; }
+.pw-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.pw-tile { position: relative; min-width: 0; }
+/* Classic: a raised button is off, a pushed-in one with the selection colour is on */
+.pw-on { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; gap: 8px; width: 100%; height: 100px; padding: 11px 11px 10px; border: 1px solid var(--btnedge); border-radius: 3px; background: var(--btn); color: var(--soft); font: 700 13px/1.25 var(--ui); text-align: left; cursor: pointer; }
+.pw-on span { overflow-wrap: anywhere; }
+.pw-tile.on .pw-on { background: var(--sel); color: #fff; box-shadow: inset 1px 1px 3px rgba(0, 0, 0, .45); }
+.pw-on:active { filter: brightness(.93); }
+.pw-end { position: absolute; top: 0; right: 0; max-width: calc(100% - 36px); min-height: 40px; padding: 0 9px 0 6px; border: 0; background: none; color: #fff; font: 400 12px/1.15 var(--ui); text-align: right; text-decoration: underline; cursor: pointer; }
+.pw-menu { position: absolute; z-index: 20; display: flex; flex-direction: column; width: 190px; padding: 3px; border: 1px solid var(--btnedge); background: var(--paper); box-shadow: 2px 2px 5px rgba(0, 0, 0, .35); }
+.pw-menu button, .pw-date { position: relative; display: flex; align-items: center; min-height: 42px; padding: 0 12px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.pw-menu [aria-checked="true"], .pw-date[aria-current="true"] { background: var(--sel); color: #fff; }
+.pw-date input[type=date] { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; opacity: 0; cursor: pointer; }
+.pw-linkbox { margin: 0 0 18px; }
+.pw-linkbox .ph-two { flex-wrap: wrap; }
+.pw-more { margin-top: 18px; }
+@media (hover: hover) { .pw-menu button:not([aria-checked="true"]):hover, .pw-date:not([aria-current="true"]):hover { background: var(--well); } }
+@media (max-width: 640px) { .pw-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .pw-on { height: 104px; } .pw-end { font-size: 11.5px; padding-right: 7px; } }
+/* Horizon: white is on, a thin dark tile is off */
+html:root[data-glass] .pw-initial { border: 0; border-radius: 50%; background: #fff; color: #000; }
+html:root[data-glass] .pw-who h2 { font-size: 23px; letter-spacing: -.02em; }
+html:root[data-glass] :is(.pw-see, .pw-end, .pw-back) { text-decoration: none; }
+html:root[data-glass] .pw-see, html:root[data-glass] .pw-back { color: var(--ink); }
+html:root[data-glass] .pw-tiles { gap: 10px; }
+html:root[data-glass] .pw-on { height: 112px; padding: 14px; border: 1px solid var(--hair, rgba(255, 255, 255, .09)); border-radius: 16px; background: var(--flat, rgba(20, 20, 25, .46)); box-shadow: none; font-weight: 600; transition: background-color .22s ease, color .22s ease, transform .4s var(--spring, ease); }
+html:root[data-glass] .pw-tile.on .pw-on { background: #fff; border-color: transparent; color: #0b0b0d; box-shadow: none; }
+html:root[data-glass] .pw-on:active { filter: none; transform: scale(.96); }
+html:root[data-glass] .pw-on .ic { stroke-width: 1.6; }
+html:root[data-glass] .pw-end { color: #5b34c2; font-weight: 600; min-height: 46px; padding-right: 13px; }
+html:root[data-glass] .pw-menu { padding: 6px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 14px; background: #1b1b1f; box-shadow: 0 18px 46px rgba(0, 0, 0, .55); }
+html:root[data-glass] .pw-menu > * { border-radius: 9px; }
+html:root[data-glass] .pw-menu :is([aria-checked="true"], [aria-current="true"]) { background: var(--vv, #6a3fd6); }
+html:root[data-glass][data-light="day"] .pw-initial { background: #111; color: #fff; }
+html:root[data-glass][data-light="day"] .pw-tile.on .pw-on { background: #111; color: #fff; }
+html:root[data-glass][data-light="day"] .pw-end { color: #c9b8ff; }
+html:root[data-glass][data-light="day"] .pw-menu { background: #fff; border-color: rgba(0, 0, 0, .1); box-shadow: 0 18px 46px rgba(0, 0, 0, .18); }
+@media (max-width: 640px) { html:root[data-glass] .pw-tiles { gap: 9px; } html:root[data-glass] .pw-on { height: 104px; padding: 12px 11px; } html:root[data-glass] .pw-end { padding-right: 10px; } }
+@media (prefers-reduced-motion: reduce) { html:root[data-glass] .pw-on { transition: none; } }

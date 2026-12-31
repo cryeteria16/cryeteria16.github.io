@@ -107,7 +107,7 @@ function actions(it) {
     if (viewable(it) || ['pdf', 'text', 'audio'].includes(it.kind)) acts.push({ label: 'Open', icon: KIND_ICON[it.kind] || 'doc', run: () => open(it) });
     acts.push({ label: 'Download to this device', icon: 'down', run: () => download(it) });
   }
-  acts.push({ label: it.type === 'folder' ? 'Copy folder to the Vault' : 'Copy to the Vault', icon: 'cloudup', run: () => copy(it) });
+  if (!C.person) acts.push({ label: it.type === 'folder' ? 'Copy folder to the Vault' : 'Copy to the Vault', icon: 'cloudup', run: () => copy(it) });
   C.actionSheet(it.name, acts);
 }
 
@@ -122,7 +122,7 @@ async function copy(it) {
 // Copies running on the PC: shown above the list until an hour after they finish
 export async function pollJobs() {
   clearTimeout(jobTimer);
-  if (C.current() !== 'pc') return;
+  if (C.current() !== 'pc' || C.person) return;
   let items = [];
   try { items = (await C.api('/api/pc/copies')).items || []; } catch { return; }
   paintJobs(items);

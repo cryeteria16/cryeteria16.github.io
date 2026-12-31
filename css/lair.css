@@ -628,6 +628,8 @@ body.signed-out .player-bar { display: none; }
 /* People the owner lets in: only their parts show (the PC and the helper check it too) */
 body.person .owner-only { display: none !important; }
 body.no-photos .need-photos, body.no-movies .need-movies, body.no-gallery .need-gallery, body.no-music .need-music, body.no-chat .need-chat { display: none !important; }
+body.no-books .need-books, body.no-games .need-games, body.no-study .need-study, body.no-save .need-save, body.no-clip .need-clip, body.no-camera .need-camera, body.no-backup .need-backup,
+body.no-mail .need-mail, body.no-pad .need-pad, body.no-pc .need-pc, body.no-control .need-control, body.no-radar .need-radar { display: none !important; }
 .lookonly { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; font-size: 12px; color: var(--soft); }
 
 /* Music › Import playlists */
@@ -3541,3 +3543,55 @@ html:root:root[data-velvet][data-glass] .sheet .gs-row select { background: tran
   body:not(.w-one):not(.w-two) #view-home :is(.home-bar, .kp) { margin-bottom: clamp(24px, 3.6vh, 38px); } body:not(.w-one):not(.w-two) #view-home .tiles { gap: 22px; }
   body:not(.w-one):not(.w-two) #view-home .apps { grid-template-columns: repeat(auto-fit, minmax(124px, 1fr)); margin-top: clamp(26px, 4.2vh, 46px); }
 }
+
+/* ---------- Coming in by a link (js/invite.js, 31 Dec 2026) ---------- */
+body.inviting #signin-screen, body.inviting .app-only { display: none !important; }
+#invite { position: fixed; z-index: 90; inset: 0; display: flex; overflow-y: auto; padding: calc(env(safe-area-inset-top, 0px) + 20px) 16px calc(env(safe-area-inset-bottom, 0px) + 20px); }
+.iv-card { width: 100%; max-width: 350px; margin: auto; overflow: hidden; border: 3px solid var(--winedge); border-top: 0; border-radius: 8px 8px 0 0; background: var(--face); color: var(--ink); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35), 3px 5px 16px rgba(0, 0, 0, .45); }
+.iv-bar { padding: 7px 11px; background: var(--title); color: var(--titletext); font: 700 13.5px/1.3 var(--head); text-shadow: 1px 1px 0 var(--titleshadow); }
+.iv-in { padding: 24px 20px 20px; text-align: center; }
+.iv-mark { display: block; width: 118px; height: 100px; margin: 0 auto 16px; background: var(--headink, var(--ink)); -webkit-mask: url(/img/mark.png?v=1) center / contain no-repeat; mask: url(/img/mark.png?v=1) center / contain no-repeat; }
+.iv-words { min-height: 190px; }
+.iv-words h1 { font: 700 23px/1.2 var(--head); overflow-wrap: anywhere; }
+.iv-words p { margin-top: 6px; color: var(--soft); font-size: 14px; }
+.iv-form { margin-top: 20px; }
+.iv-user { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.iv-field { position: relative; margin-bottom: 10px; }
+.iv-field input { width: 100%; min-height: 46px; padding: 10px 62px 10px 14px; border: 1px solid var(--field); border-radius: 3px; background: var(--paper); color: var(--ink); font: inherit; font-size: 16px; }
+.iv-eye { position: absolute; top: 0; right: 0; min-width: 56px; height: 100%; border: 0; background: none; color: var(--soft); font: inherit; font-size: 13px; cursor: pointer; }
+.iv-words .iv-go { min-height: 46px; margin-top: 0; } .iv-words p + .iv-go { margin-top: 20px; }
+.iv-words .iv-small { margin-top: 12px; font-size: 12.5px; } .iv-small b { color: var(--ink); font-weight: 600; }
+.iv-words .iv-err { min-height: 20px; color: var(--err); font-size: 13.5px; }
+html:root[data-glass] .iv-card { max-width: 420px; overflow: visible; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html:root[data-glass] .iv-bar, html:root[data-glass] body.inviting .tabbar { display: none; }
+html:root[data-glass] .iv-in { padding: 0; }
+html:root[data-glass] .iv-mark { width: 218px; height: 184px; margin-bottom: 26px; background: var(--ink); }
+html:root[data-glass] .iv-words { min-height: 260px; }
+html:root[data-glass] .iv-words h1 { font: 800 42px/1.06 var(--ui); letter-spacing: -.045em; text-shadow: none; }
+html:root[data-glass] .iv-words p { font-size: 15.5px; }
+html:root[data-glass] :is(.iv-form, .iv-words > .iv-go) { max-width: 300px; margin-inline: auto; }
+html:root[data-glass] .iv-field input { min-height: 52px; padding: 10px 64px; border: 1px solid var(--hair2, rgba(255, 255, 255, .16)); border-radius: 999px; background: var(--flat, rgba(20, 20, 25, .6)); text-align: center; }
+html:root[data-glass] .iv-words .iv-go { min-height: 52px; border-radius: 999px; }
+html:root[data-glass] .iv-words .iv-small { font-size: 13px; }
+@media (min-width: 900px) { html:root[data-glass] .iv-words h1 { font-size: 50px; } }
+
+/* ---------- who can watch, or open (js/whocan.js): in the small menu, or in a sheet ---------- */
+.wc-i { justify-content: space-between; padding: 7px 12px; }
+.wc-i b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.wc-i small { flex: none; font-size: 14px; opacity: .5; }
+.wc-i .ic { flex: none; width: 18px; height: 18px; color: var(--vv-soft, var(--t2, #a98bff)); }
+.wc-send { display: block; width: 100%; min-height: 40px; margin: 6px 0 0; padding: 8px 14px; border: 0; border-radius: 10px; background: var(--vv, #6a3fd6); color: #fff; font: 500 14px/1.3 var(--ui); cursor: pointer; }
+.wc-send:disabled { opacity: .55; cursor: default; }
+.wc-send:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+.wc-none { margin: 0; padding: 6px 12px 10px; font-size: 14px; opacity: .7; }
+.popm:has(.wc) { min-width: 236px; }
+:root[data-light="day"] .popm:not(.popm-in) .wc-i .ic { color: var(--vv, var(--t3, #5b34c2)); }
+.sheet .wc-i { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 14px; border: 0; background: none; color: inherit; font: 15px/1.3 var(--ui); text-align: left; cursor: pointer; }
+html:not([data-glass]) .sheet .wc { border: 1px solid var(--rule); background: var(--paper, #fff); }
+html:not([data-glass]) .sheet .wc-i { min-height: 40px; border-radius: 0; }
+html:not([data-glass]) .sheet .wc-i + .wc-i { border-top: 1px solid var(--rule); }
+html:not([data-glass]) .sheet .wc-i .ic { color: var(--ok, #2f7d1f); }
+html:not([data-glass]) .sheet .wc-i:hover { background: var(--sel); color: var(--seltext); }
+html:not([data-glass]) .sheet .wc-send { width: auto; min-height: 32px; margin: 12px; padding: 5px 16px; border: 1px solid #003c74; border-radius: 3px; background: linear-gradient(#fff, #ecebe5 86%, #d8d0c4); color: #000; }
+html:not([data-glass])[data-light="night"] .sheet .wc { background: #000; }
+html:not([data-glass])[data-light="night"] .sheet .wc-send { border-color: #555; background: #000; color: #ddd; }

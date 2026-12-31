@@ -1,5 +1,6 @@
 // Settings for The Lair and the homepage. Everything is stored in the always-on helper.
 import { passkeySupported, registerPasskey } from './passkey.js?v=1';
+import * as wall from './people.js?v=1';
 
 const EDGE = 'https://api.ibadhasan.com';
 const $ = (id) => document.getElementById(id);
@@ -361,8 +362,7 @@ $('btn-logout-others').addEventListener('click', async (e) => {
 });
 
 // ---- People: others the owner lets into The Lair ----
-const AREA_NAMES = { photos: 'Photos', files: 'Files', movies: 'Videos', documents: 'Documents', music: 'Music', chat: 'Communication' };
-let people = []; let editing = null; // the person being changed, or null when adding
+let people = []; let editing = null; // the person whose page is open
 const monthsWord = (n) => (n === 12 ? '1 year' : n === 24 ? '2 years' : `${n} ${n === 1 ? 'month' : 'months'}`);
 function legacyShow() { const on = $('legacy-on').checked; $('legacy-months-row').hidden = !on; $('legacy-note-row').hidden = !on; $('legacy-hint').hidden = !on; }
 $('legacy-on').addEventListener('change', legacyShow);
@@ -400,28 +400,25 @@ async function loadPeople() {
     const meta = document.createElement('span'); meta.className = 'meta';
     const name = document.createElement('span'); name.textContent = `${p.name} (${p.username})`;
     const what = document.createElement('small');
-    const areas = p.areas.map((a) => AREA_NAMES[a]).filter(Boolean);
-    const nf = (p.folders || []).length;
-    if (nf) areas.push(`${nf} ${nf === 1 ? 'folder' : 'folders'}`);
-    what.textContent = `${areas.length ? areas.join(', ') : 'Only their own folder'} · ${p.devices ? `signed in on ${p.devices} ${p.devices === 1 ? 'device' : 'devices'}` : p.lastSeen ? `last in ${fmtDate(p.lastSeen)}` : 'not signed in yet'}`;
+    const away = p.waiting ? 'has not come in yet' : p.devices ? `signed in on ${p.devices} ${p.devices === 1 ? 'device' : 'devices'}` : p.lastSeen ? `last in ${fmtDate(p.lastSeen)}` : 'not signed in yet';
+    what.textContent = `${wall.summary(p)} · ${away}`;
     if (p.legacy) what.textContent = `Kept for later: ${p.legacyOpen ? 'OPEN NOW (you have been away long enough)' : `opens after ${monthsWord(p.legacy.months)} away`} · ${what.textContent}`;
     meta.append(name, what);
-    const ed = document.createElement('button'); ed.className = 'edit'; ed.textContent = 'Change';
-    ed.addEventListener('click', () => openPersonForm(p));
-    // See as (23 Dec 2026): The Lair as this person gets it, in a tab of its own (js/lookas.js takes it from there)
-    const see = document.createElement('button'); see.className = 'edit'; see.textContent = 'See as';
-    see.title = `Open The Lair as ${p.name} sees it`;
-    see.style.cssText = 'margin-left:auto;flex:none;white-space:nowrap'; ed.style.cssText = 'flex:none;white-space:nowrap'; // the two sit together at the end of the row
-    see.addEventListener('click', () => {
-      try { localStorage.setItem('lair.look', JSON.stringify({ id: p.id, who: p, at: Date.now() })); } catch { return toast('This browser would not allow that.'); }
-      const url = `/lair?as=${encodeURIComponent(p.id)}`;
-      const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; // installed on a phone: no tabs there
-      const w = app ? null : window.open(url, '_blank');
-      if (!w) (window.top || window).location.href = url;
-    });
-    row.append(meta, see, ed); box.appendChild(row);
+    const ed = document.createElement('button'); ed.className = 'edit'; ed.textContent = 'Open'; ed.setAttribute('aria-label', `What ${p.name} can open`);
+    ed.addEventListener('click', () => openPerson(p));
+    row.append(meta, ed); box.appendChild(row);
   });
 }
+// See as (23 Dec 2026): The Lair as this person gets it, in a tab of its own (js/lookas.js takes it from there)
+function seeAs(p) {
+  try { localStorage.setItem('lair.look', JSON.stringify({ id: p.id, who: p, at: Date.now() })); } catch { return toast('This browser would not allow that.'); }
+  const url = `/lair?as=${encodeURIComponent(p.id)}`;
+  const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; // installed on a phone: no tabs there
+  const w = app ? null : window.open(url, '_blank');
+  if (!w) (window.top || window).location.href = url;
+}
+// The tiles (js/people.js) save by themselves; what was saved is laid over the list here, or read back from it
+wall.init({ $, edge, pc: (...a) => pc(...a), toast, ask, seeAs, changed: (id, v) => { const p = people.find((x) => x.id === id); if (p && v) Object.assign(p, v); return p; } });
 // Hidden in Watchables (19 Dec 2026): shows and films one person never sees. Kept by
 // the helper as a list of places in Movies (a show's folder, a film's file); the PC leaves them out for that person.
 // Saved with the form's Save. Choosing needs the PC on (the titles come from it); taking one off the list does not.
@@ -459,53 +456,52 @@ $('person-hide-pick').addEventListener('click', async () => {
   } catch (e) { toast(e.message); }
   btn.disabled = false; btn.textContent = 'Choose what to hide';
 });
-function openPersonForm(p = null) {
-  editing = p;
-  $('person-form-title').textContent = p ? `Change ${p.name}` : 'Add a person';
-  $('person-name').value = p ? p.name : '';
-  $('person-username').value = p ? p.username : '';
-  $('person-username').disabled = !!p; // a username stays the same (it names their folder on the PC)
-  $('person-password').value = '';
-  $('person-password').required = !p;
-  $('person-pass-label').textContent = p ? 'New password (leave blank to keep theirs)' : 'Password (8 or more characters)';
-  document.querySelectorAll('#person-areas input').forEach((c) => { c.checked = p ? p.areas.includes(c.value) : false; });
-  shareList = p ? (p.folders || []).map((f) => ({ ...f })) : [];
-  hideList = p ? [...(p.hide || [])] : []; hideAll = null; renderHide(); $('person-hide-pick').hidden = false;
-  document.querySelectorAll('#person-extras input').forEach((c) => { c.checked = p ? (p.extras || []).includes(c.value) : false; });
-  $('legacy-on').checked = !!(p && p.legacy);
-  const lm = String(p && p.legacy ? p.legacy.months : 6);
+function openPerson(p, link = null) {
+  editing = p; wall.wall(p, link);
+  $('person-name').value = p.name;
+  shareList = (p.folders || []).map((f) => ({ ...f }));
+  hideList = [...(p.hide || [])]; hideAll = null; renderHide(); $('person-hide-pick').hidden = false;
+  document.querySelectorAll('#person-extras input').forEach((c) => { c.checked = (p.extras || []).includes(c.value); });
+  $('legacy-on').checked = !!p.legacy;
+  const lm = String(p.legacy ? p.legacy.months : 6);
   if (![...$('legacy-months').options].some((o) => o.value === lm)) $('legacy-months').add(new Option(monthsWord(Number(lm)), lm));
-  $('legacy-months').value = lm; $('legacy-note').value = p && p.legacy ? p.legacy.note || '' : '';
+  $('legacy-months').value = lm; $('legacy-note').value = p.legacy ? p.legacy.note || '' : '';
   legacyShow();
   renderShares(); $('folder-pick').hidden = true; $('person-add-folder').hidden = false;
-  $('person-save').textContent = p ? 'Save' : 'Add';
-  $('person-more').hidden = !p;
-  $('person-error').textContent = '';
-  $('person-form').hidden = false; $('btn-add-person').hidden = true;
-  $('person-form').scrollIntoView({ block: 'start', behavior: 'smooth' });
-  $('person-name').focus({ preventScroll: true });
+  $('person-error').textContent = ''; $('pw-more').open = false;
+  $('people-all').hidden = true; $('person-page').hidden = false; closeNew();
+  window.scrollTo(0, 0); $('pw-name').focus({ preventScroll: true });
 }
-function closePersonForm() { $('person-form').hidden = true; $('btn-add-person').hidden = false; editing = null; }
-$('btn-add-person').addEventListener('click', () => openPersonForm());
-$('person-cancel').addEventListener('click', closePersonForm);
+function closePerson() { if (!editing) return; editing = null; $('person-page').hidden = true; $('people-all').hidden = false; loadPeople(); window.scrollTo(0, 0); }
+$('person-cancel').addEventListener('click', closePerson);
+document.addEventListener('set-pane', () => { if (editing) closePerson(); }); // another page of Settings was opened
+// Adding: a name, and the link comes back. Everything is off until it is switched on (31 Dec 2026)
+let typedUser = false;
+const userFrom = (n) => n.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/\s+/)[0].replace(/[^a-z0-9._-]/g, '').slice(0, 30);
+function closeNew() { $('person-new').hidden = true; $('btn-add-person').hidden = false; }
+$('btn-add-person').addEventListener('click', () => { $('person-new').reset(); typedUser = false; $('new-error').textContent = ''; $('person-new').hidden = false; $('btn-add-person').hidden = true; $('new-name').focus(); });
+$('new-cancel').addEventListener('click', closeNew);
+$('new-name').addEventListener('input', () => { if (typedUser) return; let u = userFrom($('new-name').value); if (u.length === 1 || u.length === 2) u = u.padEnd(3, '1'); $('new-username').value = people.some((p) => p.username === u) ? u + (people.length + 1) : u; });
+$('new-username').addEventListener('input', () => { typedUser = true; });
+$('person-new').addEventListener('submit', async (e) => {
+  e.preventDefault(); const btn = $('new-save'); const err = $('new-error'); err.textContent = ''; btn.disabled = true;
+  try {
+    const r = await edge('/people', { method: 'POST', body: JSON.stringify({ name: $('new-name').value.trim(), username: $('new-username').value.trim(), invite: true, areas: [] }) });
+    await loadPeople(); const p = people.find((x) => x.id === r.id); if (p) openPerson(p, r.invite); else closeNew();
+  } catch (e2) { err.textContent = e2.message; }
+  btn.disabled = false;
+});
 $('person-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
+  e.preventDefault(); const p = editing; if (!p) return;
   const btn = $('person-save'); const err = $('person-error'); err.textContent = '';
-  const areas = [...document.querySelectorAll('#person-areas input:checked')].map((c) => c.value);
   const extras = [...document.querySelectorAll('#person-extras input:checked')].map((c) => c.value);
-  if (editing && (editing.extras || []).includes('hide-signin')) extras.push('hide-signin'); // set in Sign-in screen above, kept here
-  const password = $('person-password').value;
-  if (password && password.length < 8) { err.textContent = 'The password must be at least 8 characters.'; return; }
+  if ((p.extras || []).includes('hide-signin')) extras.push('hide-signin'); // set in Sign-in screen, kept here
   btn.disabled = true;
   try {
-    if (editing) {
-      const body = { name: $('person-name').value.trim(), areas, folders: shareList, extras, legacy: legacyValue(), hide: hideList };
-      if (password) body.password = password;
-      await edge(`/people/${encodeURIComponent(editing.id)}`, { method: 'PATCH', body: JSON.stringify(body) });
-    } else {
-      await edge('/people', { method: 'POST', body: JSON.stringify({ name: $('person-name').value.trim(), username: $('person-username').value.trim(), password, areas, folders: shareList, extras, legacy: legacyValue(), hide: hideList }) });
-    }
-    closePersonForm(); loadPeople();
+    const body = { name: $('person-name').value.trim(), folders: shareList, extras, legacy: legacyValue(), hide: hideList };
+    await edge(`/people/${encodeURIComponent(p.id)}`, { method: 'PATCH', body: JSON.stringify(body) });
+    pc('/api/people/fresh', { method: 'POST', body: '{}' }).catch(() => { /* asleep: it asks again when it wakes */ });
+    toast('Saved', 'ok'); await loadPeople(); const now = people.find((x) => x.id === p.id); if (now && editing === p) { const open = $('pw-more').open; editing = now; wall.wall(now); $('pw-more').open = open; }
   } catch (e2) { err.textContent = e2.message; }
   btn.disabled = false;
 });
@@ -566,11 +562,11 @@ $('fp-share').addEventListener('click', () => {
 
 $('person-signout').addEventListener('click', async () => {
   if (!editing || !await ask(`Sign ${editing.name} out on every device? They can sign in again with their password.`)) return;
-  try { await edge(`/people/${encodeURIComponent(editing.id)}/logout`, { method: 'POST', body: '{}' }); closePersonForm(); loadPeople(); } catch (e) { toast(e.message); }
+  try { await edge(`/people/${encodeURIComponent(editing.id)}/logout`, { method: 'POST', body: '{}' }); closePerson(); } catch (e) { toast(e.message); }
 });
 $('person-remove').addEventListener('click', async () => {
   if (!editing || !await ask(`Remove ${editing.name} from The Lair? They are signed out and can't come back in. Their folder stays on your PC (Vault › People) until you delete it.`)) return;
-  try { await edge(`/people/${encodeURIComponent(editing.id)}`, { method: 'DELETE' }); closePersonForm(); loadPeople(); } catch (e) { toast(e.message); }
+  try { await edge(`/people/${encodeURIComponent(editing.id)}`, { method: 'DELETE' }); closePerson(); } catch (e) { toast(e.message); }
 });
 
 // ---- Face ID devices ----
