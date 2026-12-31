@@ -169,7 +169,7 @@ function places() {
     { label: 'Webcam', words: 'webcam camera obs phone microphone mic virtual camera zoom teams meet call stream', icon: 'camera', go: 'webcam', ok: may('camera') },
     { label: 'Notifications', words: 'notifications notification alerts alert push quiet do not disturb tell me iphone pc off back disk full reminder', icon: 'phone', run: () => { location.href = '/admin#alerts'; }, ok: !p },
     { label: 'Logos for the iPhone’s apps', words: 'logos logo icons icon pack iphone apps custom home screen theme mark', icon: 'phone', run: () => { location.href = '/admin?open=logos#iphone'; }, ok: !p },
-    { label: 'iPhone Shortcuts and widget', words: 'iphone shortcut shortcuts share sheet send widget home screen key scriptable background lock screen action button control centre center back tap', icon: 'phone', run: () => { location.href = '/admin#iphone'; }, ok: !p },
+    { label: 'iPhone Shortcuts and widget', words: 'iphone files app vault connect server shortcut shortcuts share sheet send widget home screen key scriptable background lock screen action button control centre center back tap', icon: 'phone', run: () => { location.href = '/admin#iphone'; }, ok: !p },
     { label: 'Kept', words: 'keep kept to do todo list tasks reminders remind finds ideas later dates things', icon: 'check', run: () => L.openKeep(), ok: !p && !!L.keepOn?.() },
     { label: 'Clipboard', words: 'clipboard copy copied paste text links pictures screenshot send to pc from pc share between devices', icon: 'clip', go: 'clip', ok: may('clip') },
     { label: 'Visitors', words: 'visitors radar website who visited', icon: 'radar', go: 'radar', ok: may('radar') },

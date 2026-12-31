@@ -119,6 +119,17 @@ export async function mount(el, D, { section = '' } = {}) {
       <section class="group">${copyRow('Notifications quiet, or on again', 'Quiet')}${copyRow('File what is waiting into the Gallery', 'Sort Incoming')}${copyRow('Get the PC ready for this iPhone’s screen', 'Screen')}${copyRow('Switch the PC’s monitor off', 'Monitor off')}${copyRow('Switch the monitor on', 'Monitor on')}${copyRow('Is the PC on, and how full is it', 'Status')}</section>
       <p><b>One button for all of them:</b> in a new Shortcut add <b>List</b> with the words you want, then <b>Choose from List</b>, then <b>Run Script</b> with <i>Chosen Item</i> as the Parameter, then <b>Show Notification</b>.</p>`;
 
+    // The Vault in the iPhone's own Files app (31 Dec 2026): Windows' file sharing, home network only, with a sign-in of its own
+    const filesHtml = `<p>Your Files folder from the Vault, in the iPhone’s own <b>Files</b> app beside iCloud Drive. Most apps can then open from it and save into it. At home on Wi-Fi only, with the PC on.</p>
+      <ol>
+        <li>Open <b>Files</b> › <b>Browse</b>. Tap <b>•••</b> at the top › <b>Connect to Server</b>.</li>
+        <li>Server: the address below. Tap <b>Connect</b>.</li>
+        <li>Choose <b>Registered User</b>, and type the name and password made on the PC for file sharing. They are not your Lair sign-in. The iPhone remembers them.</li>
+        <li>Open <b>Files</b>. It now stays in Browse, under Shared.</li>
+      </ol>
+      <section class="group">${copyRow('Server', 'smb://home.ibadhasan.com')}</section>
+      <p><b>Deleting there is for good.</b> Something deleted in the Files app does not go to Recently deleted in the Vault.</p>`;
+
     // Keep (28 Dec 2026, a try-out in Labs, js/keep.js): the line on Home, from anywhere on the iPhone. The same script does it.
     const keepOn = (() => { try { return JSON.parse(localStorage.getItem('lair.labs') || '[]').includes('keep'); } catch { return false; } })();
     const keepHtml = `${need}<p>Say it, share it or type it, and it is in Keep on Home. “Call the garage Thursday at 5” comes back as a notification on Thursday at 5. Works with the PC off, and without signal it waits on the phone and goes the next time.</p>
@@ -144,6 +155,7 @@ export async function mount(el, D, { section = '' } = {}) {
       ${keepOn ? sec('keep', 'Keep: say it, share it, tick it off', keepHtml) : ''}
       ${sec('share', 'Share to The Lair', share)}
       ${sec('grab', 'Save a video or song from a link', grab)}
+      ${sec('files', 'The Vault in the Files app', filesHtml)}
       ${sec('throw', 'Throw to the PC', toss)}
       ${sec('backup', 'Back up photos by itself', backup)}
       ${sec('cable', 'Plug in, and it’s saved', cable)}
