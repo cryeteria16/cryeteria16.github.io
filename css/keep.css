@@ -1,13 +1,13 @@
 /* The Lair > Home: the line that keeps everything (js/keep.js, 28 Dec 2026). Classic: a plain XP box. Horizon takes its card from glass.css and velvet.css. */
-.kp { margin: 0 0 14px; padding: 0; overflow: hidden; }
-.kp.over { outline: 2px dashed var(--sel); outline-offset: -4px; }
-.kp-line { display: flex; align-items: center; gap: 6px; min-height: 46px; padding: 0 6px 0 12px; }
-.kp-plus { display: grid; color: var(--soft); } .kp-plus .ic { width: 18px; height: 18px; }
+.kp { margin: 0 0 14px; padding: 0; overflow: hidden; } .kp:not(.open):not(.has) { display: none; } /* folded into the search bar, with nothing to show */
+.kp:not(.open) .kp-line { display: none; } .kp:not(.open) .kp-ask, .kp:not(.open) #kp-ask:empty + .kp-list > .kp-row:first-child, .kp:not(.open) #kp-ask:empty + .kp-list:empty + .kp-more { border-top: 0; } .kp:not(.open) .kp-say:not([hidden]) { padding-top: 10px; }
+.kp.over, .home-bar.over { outline: 2px dashed var(--sel); outline-offset: -4px; }
+.kp-line { display: flex; align-items: center; gap: 6px; min-height: 46px; padding: 0 6px; }
 .kp-line input[type=text] { flex: 1; min-width: 0; min-height: 44px; padding: 0 4px; border: 0; background: transparent; box-shadow: none; outline: 0; font: 16px/1.3 var(--ui); color: var(--ink); }
 .kp-line input::placeholder { color: var(--soft); opacity: 1; }
 .kp:focus-within { border-color: var(--sel); }
 .kp-b { width: 40px; height: 40px; display: grid; place-items: center; color: var(--soft); flex: none; } .kp-b .ic { width: 20px; height: 20px; }
-.kp-go { display: none; flex: none; min-height: 34px; padding: 0 16px; border: 1px solid var(--btnedge); border-radius: 3px; background: var(--btn); color: var(--ink); font: 14px var(--ui); } .kp.typing .kp-go { display: block; } .kp.typing .kp-b { display: none; }
+.kp-go { display: none; flex: none; min-height: 34px; padding: 0 16px; border: 1px solid var(--btnedge); border-radius: 3px; background: var(--btn); color: var(--ink); font: 14px var(--ui); } .kp.typing .kp-go { display: block; } .kp.typing .kp-b:not(.kp-shut) { display: none; }
 .kp-say { margin: 0; padding: 0 14px 10px 14px; font-size: 13.5px; color: var(--ink); overflow-wrap: anywhere; }
 .kp-list { list-style: none; margin: 0; padding: 0; }
 .kp-row { display: flex; align-items: center; gap: 2px; min-height: 48px; padding: 0 10px 0 4px; border-top: 1px solid var(--rule); }
@@ -25,7 +25,7 @@
 .kp-big { display: block; max-width: 100%; max-height: 62vh; margin: 0 auto 12px; border-radius: 4px; }
 @media (hover: hover) { .kp-main:hover .kp-t { text-decoration: underline; } .kp-row.off .kp-main:hover .kp-t { text-decoration: line-through; } .kp-more:hover { color: var(--ink); } }
 @media (hover: hover) and (min-width: 900px) { .kp-line { min-height: 40px; } .kp-line input[type=text] { min-height: 38px; font-size: 14.5px; } .kp-row { min-height: 42px; } .kp-main { min-height: 40px; padding: 4px 0; } .kp-tick { height: 40px; } }
-:root[data-glass] .kp { margin: 0 0 12px; border-radius: 25px; } :root[data-glass] .kp-line { min-height: 50px; padding: 0 8px 0 18px; }
+:root[data-glass] .kp { margin: 0 0 12px; border-radius: 25px; } :root[data-glass] .kp-line { min-height: 50px; padding: 0 8px; }
 :root[data-glass] .kp-row { padding: 0 16px 0 7px; } :root[data-glass] .kp-more, :root[data-glass] .kp-ask, :root[data-glass] .kp-say { padding-left: 20px; padding-right: 18px; } :root[data-glass] .kp-row.wait { padding-left: 20px; }
 :root[data-glass] .kp-tick .ic { width: 22px; height: 22px; padding: 3px; border-radius: 50%; border: 1.5px solid var(--soft); background: transparent; } :root[data-glass] .kp-tick[aria-checked=true] .ic { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 :root[data-glass] .kp-go { border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 600; } :root[data-glass] .kp-pic { border-radius: 9px; } :root[data-glass] .kp-big { border-radius: 16px; }

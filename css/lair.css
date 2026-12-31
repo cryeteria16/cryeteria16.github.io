@@ -3520,3 +3520,24 @@ html:root[data-velvet][data-glass] .gs-bar #grab-url, html:root[data-velvet][dat
 html:root:root[data-velvet][data-glass] .sheet .gs-row select { background: transparent var(--arrow) no-repeat right 8px center; }
 .gs-row select { padding-right: 26px; background-image: var(--arrow); background-repeat: no-repeat; background-position: right 8px center; } /* the arrow that says there is a choice */
 @media (pointer: coarse) { .gs-row select { font-size: 16px; } }
+
+/* ---- Home with room (31 Dec 2026): no columns beside it, one bar, wider gaps. Widgets are back with Edit Home > Add widgets ---- */
+.home-bar { position: relative; margin: 0 0 14px; border-radius: 3px; } .home-bar.away { display: none; } #view-home .home-bar > .home-search { margin: 0; }
+.kp-add { position: absolute; right: 4px; top: 50%; width: 44px; height: 44px; margin-top: -22px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--soft); cursor: pointer; }
+.kp-add[hidden] { display: none; } .kp-add .ic { width: 20px; height: 20px; } .kp-add:hover { color: var(--ink); }
+.home-bar:has(> .kp-add:not([hidden])) .key-hint { margin-right: 42px; }
+:root[data-glass] .home-bar { border-radius: 999px; }
+.h-extra { display: none; } body.h-editing .h-extra:not([hidden]) { display: inline-block; } .home-end { flex-wrap: wrap; }
+.wx-word { display: none; } @media (min-width: 760px) { .wx-word { display: inline; margin-left: 3px; } :root[data-glass] body[data-view="home"] #btn-search { display: none; } }
+#view-home .hero { padding-top: 26px; padding-bottom: 24px; } #view-home .hero-sub { margin-top: 10px; }
+#view-home :is(.home-bar, .kp) { margin-bottom: 20px; } #view-home .tiles { gap: 14px; } #view-home .apps { margin-top: 22px; } #view-home #home-memories { margin-top: 24px; } #view-home .home-end { margin-top: 26px; }
+@media (min-width: 760px) {
+  #view-home .hero { padding-top: 38px; padding-bottom: 32px; } #view-home :is(.home-bar, .kp) { margin-bottom: 28px; } #view-home .tiles { gap: 18px; } #view-home .apps { margin-top: 32px; }
+}
+@media (min-width: 1100px) {
+  body:not(.w-one):not(.w-two) #view-home .home-main { max-width: 1320px; margin-inline: auto; }
+  body:not(.w-one):not(.w-two) #view-home .hero { padding-top: clamp(28px, 7vh, 84px); padding-bottom: clamp(24px, 4.6vh, 50px); }
+  body:not(.w-one):not(.w-two) #view-home .clock { font-size: clamp(76px, 10.5vh, 104px); } body:not(.w-one):not(.w-two) #view-home .hero-sub { margin-top: 14px; font-size: 16px; }
+  body:not(.w-one):not(.w-two) #view-home :is(.home-bar, .kp) { margin-bottom: clamp(24px, 3.6vh, 38px); } body:not(.w-one):not(.w-two) #view-home .tiles { gap: 22px; }
+  body:not(.w-one):not(.w-two) #view-home .apps { grid-template-columns: repeat(auto-fit, minmax(124px, 1fr)); margin-top: clamp(26px, 4.2vh, 46px); }
+}

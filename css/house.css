@@ -18,7 +18,7 @@ body:has(#view-home.house-on.active) main { max-width: 1500px; }
 #view-home.house-on .home-main > .hero { order: 0; }
 #view-home.house-on .home-main > .hs-row { order: 3; margin: 8px 0 0; }
 #view-home.house-on .hs-box { display: block; order: 2; height: calc(100dvh - var(--tb) - var(--safe-b, 0px) - 324px); min-height: 330px; max-height: 900px; margin-inline: -14px; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; }
-#view-home.house-on .home-search { max-width: 640px; width: 100%; align-self: center; margin-bottom: 4px; }
+#view-home.house-on .home-bar { max-width: 640px; width: 100%; align-self: center; margin-bottom: 4px; }
 @media (min-width: 700px) { #view-home.house-on .hs-box { margin-inline: 0; } }
 .hs-box canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .7s ease; }
 .hs-box.hs-ready canvas { opacity: 1; }
@@ -39,13 +39,13 @@ body:has(#view-home.house-on.active) main { max-width: 1500px; }
 @media (max-height: 520px) { #view-home.house-on .hs-box { height: 330px; } }
 /* a computer: search stands beside the clock and the button in the corner, so the house gets the height */
 @media (min-width: 1200px) and (min-height: 521px) {
-  #view-home.house-on .home-search { margin-top: -82px; margin-bottom: 26px; }
+  #view-home.house-on .home-bar { margin-top: -82px; margin-bottom: 26px; }
   #view-home.house-on .hs-box { height: calc(100dvh - var(--tb) - 236px); }
   #view-home.house-on .home-main > .hs-row { justify-content: flex-end; margin: -40px 0 0; position: relative; }
 }
 /* an iPad on its side: the same, with a shorter search */
 @media (min-width: 1100px) and (max-width: 1199px) and (min-height: 521px) {
-  #view-home.house-on .home-search { max-width: 430px; margin-top: -88px; margin-bottom: 32px; }
+  #view-home.house-on .home-bar { max-width: 430px; margin-top: -88px; margin-bottom: 32px; }
   #view-home.house-on .hs-box { height: calc(100dvh - var(--tb) - 236px); }
   #view-home.house-on .home-main > .hs-row { justify-content: flex-end; margin: -40px 0 0; position: relative; }
 }

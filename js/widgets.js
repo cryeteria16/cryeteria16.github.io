@@ -1,10 +1,11 @@
 // widgets.js: widgets either side of The Lair's Home on wide screens, and the Dubai weather.
 // Dec 2026, "weather is good too".
 //
-//  - 1360px and wider: a column each side of Home. 1100-1359px: one column on the right. Narrower (phones,
-//    iPads): no widgets, Home stays as it is; the weather shows as a small "24°" beside "Dubai" instead.
+//  - Since 31 Dec 2026 Home starts with none, so it has room; the weather is a few words beside "Dubai". Edit Home >
+//    Add widgets brings them back: from 1360px a column each side (one when only one side has any), from 1100px one on
+//    the right, narrower none.
 //  - Edit widgets (under the right column): widgets wiggle; drag one to move it (also to the other side),
-//    – takes it away, + Add widget brings one back, Done saves. Kept per device and person in localStorage lair.widgets:<who>.
+//    – takes it away, + Add widget brings one back, Done saves. Kept per device and person in localStorage lair.widgets2:<who>.
 //  - Nothing here asks anything on a timer: each widget refreshes when Home is opened again and its data is
 //    old (weather 30 min, photos and visitors 10 min, clipboard 2 min). PC and Storage follow lair.js's own
 //    status check (every 30 s while Home is on screen).
@@ -14,7 +15,7 @@
 let W; // helpers from lair.js
 const TWO = matchMedia('(min-width: 1360px)');
 const ONE = matchMedia('(min-width: 1100px)');
-const KEY = () => `lair.widgets:${W.who}`; // per person on a shared device
+const KEY = () => `lair.widgets2:${W.who}`; // per person on a shared device
 const CATALOG = {
   weather: { name: 'Weather', note: 'Dubai, now and the next hours', ok: () => true },
   pc: { name: 'PC', note: 'CPU and memory, live', ok: () => !W.isPerson() },
@@ -23,7 +24,7 @@ const CATALOG = {
   visitors: { name: 'Visitors', note: 'Who opened ibadhasan.com today', ok: () => !W.isPerson() },
   clipboard: { name: 'Clipboard', note: 'The last thing passed between devices', ok: () => !W.isPerson() },
 };
-const DEFAULT = { left: ['weather', 'photos', 'clipboard'], right: ['pc', 'storage', 'visitors'] };
+const DEFAULT = { left: [], right: [] };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 let layout = null; let mode = 'none'; let editing = false; let built = false;
@@ -34,24 +35,21 @@ function readLayout() {
   const ok = (a) => (Array.isArray(a) ? a.filter((k, i) => CATALOG[k] && a.indexOf(k) === i) : null);
   const l = v && ok(v.left), r = v && ok(v.right);
   const base = l && r ? { left: l, right: r.filter((k) => !l.includes(k)) } : { left: [...DEFAULT.left], right: [...DEFAULT.right] };
-  const out = { left: base.left.filter((k) => CATALOG[k].ok()), right: base.right.filter((k) => CATALOG[k].ok()) };
-  if (!(l && r)) { // the standard set: never leave one side empty (other people see fewer widgets)
-    if (!out.right.length && out.left.length > 1) out.right = out.left.splice(Math.ceil(out.left.length / 2));
-    if (!out.left.length && out.right.length > 1) out.left = out.right.splice(0, Math.floor(out.right.length / 2));
-  }
-  return out;
+  return { left: base.left.filter((k) => CATALOG[k].ok()), right: base.right.filter((k) => CATALOG[k].ok()) };
 }
 const saveLayout = () => W.store.set(KEY(), layout);
 const shownIds = () => [...layout.left, ...layout.right];
 
 // ---------- the columns ----------
 function place() {
-  mode = TWO.matches ? 'two' : ONE.matches ? 'one' : 'none';
+  const wide = TWO.matches ? 'two' : ONE.matches ? 'one' : 'none';
+  mode = !shownIds().length ? 'none' : wide === 'two' && !(layout.left.length && layout.right.length) ? 'one' : wide; // none kept: Home has the room to itself
+  W.$('home-widgets').hidden = !(editing && wide !== 'none' && mode === 'none');
   document.body.classList.toggle('w-two', mode === 'two');
   document.body.classList.toggle('w-one', mode === 'one');
   const L = W.$('wcol-left'), R = W.$('wcol-right');
   L.hidden = mode !== 'two'; R.hidden = mode === 'none';
-  if (mode === 'none') { if (editing) stopEdit(); paintChip(); return; }
+  if (mode === 'none') { L.innerHTML = ''; R.innerHTML = ''; if (editing && wide === 'none') stopEdit(); paintChip(); refresh(); return; }
   const cols = mode === 'two' ? [[L, layout.left], [R, layout.right]] : [[R, shownIds()]];
   if (mode === 'one') L.innerHTML = '';
   cols.forEach(([col, ids], c) => {
@@ -85,7 +83,8 @@ export function lend(id, body) { lent.set(id, body); paint(id); refresh(); retur
 export function freshen() { refresh(); }
 
 // ---------- edit mode, iPad style ----------
-// Edit widgets and Edit Home (js/home-edit.js) start and end together (event 'lair-edit')
+// Edit widgets and Edit Home (js/home-edit.js) start and end together (event 'lair-edit'). With no widgets on Home, Edit Home
+// offers "Add widgets" at its end.
 const tellHome = (on) => window.dispatchEvent(new CustomEvent('lair-edit', { detail: { on, from: 'widgets' } }));
 function startEdit(tell = true) { if (editing) return; editing = true; document.body.classList.add('w-editing'); place(); if (tell) tellHome(true); }
 function stopEdit(tell = true) { if (!editing) return; editing = false; document.body.classList.remove('w-editing'); fromDom(); place(); if (tell) tellHome(false); }
@@ -200,7 +199,7 @@ function paintChip() { // "24°" beside Dubai, when the Weather widget is not on
   chip.hidden = !wx || onScreen;
   if (!wx || onScreen) return;
   const c = wx.d.current;
-  chip.innerHTML = `${wxIcon(c.weather_code, c.is_day, 'wx-sm')}${deg(c.temperature_2m)}`;
+  chip.innerHTML = `${wxIcon(c.weather_code, c.is_day, 'wx-sm')}${deg(c.temperature_2m)}<span class="wx-word">${esc((WX_TEXT[c.weather_code] || '').toLowerCase())}</span>`;
   chip.setAttribute('aria-label', `Dubai weather: ${deg(c.temperature_2m)}, ${WX_TEXT[c.weather_code] || ''}. Show more`);
 }
 
@@ -278,8 +277,9 @@ export function init(helpers) {
   W.$('wx-chip').addEventListener('click', () => { W.openSheet('Dubai weather', `<div class="wx-sheet">${weatherHtml(true)}</div>`); });
   window.addEventListener('lair-pc', () => paint('pc'));
   window.addEventListener('lair-usage', () => paint('storage'));
+  W.$('home-widgets').addEventListener('click', () => addMenu('right'));
   TWO.addEventListener('change', place); ONE.addEventListener('change', place);
-  window.addEventListener('lair-edit', (e) => { if (e.detail?.from === 'widgets' || mode === 'none') return; if (e.detail?.on) startEdit(false); else stopEdit(false); });
+  window.addEventListener('lair-edit', (e) => { if (e.detail?.from === 'widgets' || !ONE.matches) return; if (e.detail?.on) startEdit(false); else stopEdit(false); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && W.current() === 'home') refresh(); });
   built = true;
   place();

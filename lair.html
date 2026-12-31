@@ -62,7 +62,7 @@
 <title>The Lair</title>
 <script src="/js/light.js?v=45"></script>
 <script src="/js/xp.js?v=2"></script>
-<link rel="stylesheet" href="/css/lair.css?v=140">
+<link rel="stylesheet" href="/css/lair.css?v=141">
 </head>
 <body class="auth-pending signed-out">
 <!-- 15 Dec 2026 (a smooth opening): a remembered sign-in lays The Lair out, still invisible, before its script runs, so the dock does not grow and nothing jumps when it appears -->
@@ -208,10 +208,13 @@
       <div class="hero-sub"><span id="today-date"></span> · Dubai<button type="button" class="wx-chip" id="wx-chip" hidden></button> <span class="hero-alt">· Pakistan <span id="clock-pkt">--:--</span></span></div>
     </div>
 
-    <button type="button" class="search card home-search" data-go="search" aria-label="Search everything">
-      <svg class="ic"><use href="#i-search"/></svg><span class="home-search-text">Search everything</span><kbd class="key-hint">Ctrl K</kbd>
-    </button>
-    <!-- One line that keeps everything (js/keep.js, a try-out in Settings > Labs) -->
+    <!-- One bar (31 Dec 2026): a tap searches, + turns it into the line that keeps everything (js/keep.js, a try-out in Settings > Labs) -->
+    <div class="home-bar" id="home-bar">
+      <button type="button" class="search card home-search" data-go="search" aria-label="Search everything">
+        <svg class="ic"><use href="#i-search"/></svg><span class="home-search-text">Search everything</span><kbd class="key-hint">Ctrl K</kbd>
+      </button>
+      <button type="button" class="kp-add owner-only" id="kp-add" aria-label="Keep a task, a date, a link or a picture" title="Keep something" hidden><svg class="ic"><use href="#i-plus"/></svg></button>
+    </div>
     <section class="card kp owner-only" id="home-keep" aria-label="Keep something" hidden></section>
 
     <button class="card notice listen-card" hidden><span class="tile-icon violet"><svg class="ic"><use href="#i-ear"/></svg></span><span class="notice-text"><strong>Listen here</strong><span></span></span><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
@@ -324,7 +327,7 @@
     </div>
 
     <!-- Dec 2026: move Home's cards and apps, like the widgets (js/home-edit.js) -->
-    <div class="home-end"><button type="button" class="h-edit-btn" id="home-edit">Edit Home</button></div>
+    <div class="home-end"><button type="button" class="h-edit-btn" id="home-edit">Edit Home</button><button type="button" class="h-edit-btn h-extra need-photos" id="home-day"></button><button type="button" class="h-edit-btn h-extra" id="home-widgets" hidden>Add widgets</button></div>
     </div>
     <aside class="wcol" id="wcol-right" aria-label="More widgets" hidden></aside>
   </section>
@@ -846,6 +849,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=190"></script>
+<script type="module" src="/js/lair.js?v=191"></script>
 </body>
 </html>

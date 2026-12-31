@@ -23,7 +23,7 @@ export function init(helpers) {
   // while editing, taps on cards and apps do not open them
   home.addEventListener('click', (e) => {
     if (!editing) return;
-    if (e.target.closest('#home-edit, .wcol')) return;
+    if (e.target.closest('.home-end, .wcol')) return;
     e.preventDefault(); e.stopPropagation();
     if (!e.target.closest('[data-hk]')) stop(); // a tap on an empty spot ends it, as on an iPhone
   }, true);

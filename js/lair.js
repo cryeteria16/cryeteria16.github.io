@@ -2556,7 +2556,13 @@ async function addSelectedToSite() {
 
 
 // ---- On this day ----
+// Off since 31 Dec 2026 (Home has room); Edit Home shows it again, per device and person
+const dayOnKey = () => `lair.day:${whoKey()}`;
+const dayText = () => { $('home-day').textContent = store.get(dayOnKey()) === 1 ? 'Hide On this day' : 'Show On this day'; };
+$('home-day').addEventListener('click', () => { if (store.get(dayOnKey()) === 1) store.del(dayOnKey()); else store.set(dayOnKey(), 1); dayText(); loadMemories(); });
 async function loadMemories() {
+  dayText();
+  if (store.get(dayOnKey()) !== 1) { $('home-memories').hidden = true; return; }
   let data;
   try { data = await api('/api/photos/memories'); } catch { $('home-memories').hidden = true; return; }
   data.items = Array.isArray(data.items) ? data.items : []; data.years = Array.isArray(data.years) ? data.years : [];
@@ -3287,10 +3293,10 @@ async function houseAsk() {
 async function showHouse() {
   const home = $('view-home'); const can = houseMay(); const on = can && houseWanted();
   if (can && !houseBox) {
-    if (!document.querySelector('link[data-house]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/house.css?v=1'; l.dataset.house = ''; document.head.append(l); await new Promise((r) => { l.onload = l.onerror = r; }); }
+    if (!document.querySelector('link[data-house]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/house.css?v=2'; l.dataset.house = ''; document.head.append(l); await new Promise((r) => { l.onload = l.onerror = r; }); }
     if (!houseBox) {
       houseBox = document.createElement('div'); houseBox.className = 'hs-box'; const row = document.createElement('div'); row.className = 'hs-row'; const b = document.createElement('button'); b.type = 'button'; b.className = 'hs-to'; b.id = 'house-to'; row.append(b);
-      home.querySelector('.home-search').after(houseBox, row);
+      $('home-bar').after(houseBox, row);
       b.addEventListener('click', () => { try { localStorage.setItem(HOUSE_KEY, houseWanted() ? '0' : '1'); } catch { /* private mode */ } showHouse(); window.scrollTo(0, 0); });
     }
   }
@@ -3312,7 +3318,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) hous
 new MutationObserver(() => { if (booted) showHouse(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-look', 'data-glass'] });
 
 // ================= Home: the order of its cards and apps, set in Edit Home (js/home-edit.js, Dec 2026) =================
-const HOME_EDIT_JS = './home-edit.js?v=3';
+const HOME_EDIT_JS = './home-edit.js?v=4';
 const HOME_BOXES = { blocks: '#view-home .home-main', tiles: '#view-home .tiles', apps: '#view-home .apps' };
 const homeKey = () => `lair.home:${whoKey()}`;
 function homeOrder() { // what is on screen now, as { blocks, tiles, apps }
@@ -3445,7 +3451,7 @@ $('clock-dxb').addEventListener('click', openStandby);
 $('clock-dxb').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openStandby(); } });
 
 // ================= Widgets either side of Home on wide screens, and the weather (js/widgets.js) =================
-const WIDGETS_JS = './widgets.js?v=7';
+const WIDGETS_JS = './widgets.js?v=8';
 let widgetsMod = null;
 function loadWidgets() {
   const go = () => import(WIDGETS_JS).then((m) => {
@@ -4605,7 +4611,7 @@ function loadClip() {
 
 // ================= Keep (its own file, js/keep.js, 28 Dec 2026): one line on Home that takes anything =================
 // A try-out (Settings > Labs), owner only. The helper keeps and sorts it, so it works with the PC off.
-const KEEP_JS = './keep.js?v=1';
+const KEEP_JS = './keep.js?v=2';
 let keepReady = null; let keepMod = null;
 const keepMay = () => labOn('keep') && !isPerson();
 function loadKeep() {
@@ -4892,7 +4898,7 @@ const STUDY_KEEP = [new URL(STUDY_JS, import.meta.url).href, '/css/study.css?v=4
 if ('serviceWorker' in navigator && !FRAMED) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(CLIP_JS, import.meta.url).href, '/css/clip.css?v=1', ...(keepMay() ? [new URL(KEEP_JS, import.meta.url).href, '/css/keep.css?v=1'] : []), new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL('./side.js?v=1', import.meta.url).href, new URL('./wall.js?v=3', import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=3', import.meta.url).href, '/css/shelf.css?v=2', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MAIL_JS, import.meta.url).href, '/css/mail.css?v=2', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=3']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(CLIP_JS, import.meta.url).href, '/css/clip.css?v=1', ...(keepMay() ? [new URL(KEEP_JS, import.meta.url).href, '/css/keep.css?v=2'] : []), new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL('./side.js?v=1', import.meta.url).href, new URL('./wall.js?v=3', import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=3', import.meta.url).href, '/css/shelf.css?v=2', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MAIL_JS, import.meta.url).href, '/css/mail.css?v=2', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=3']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
   }).catch(() => {});
 }
 

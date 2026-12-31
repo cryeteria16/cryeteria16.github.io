@@ -40,11 +40,16 @@ async function small(file) {
 async function keepPics(files) {
   const pics = [...files].filter((f) => /^image\//.test(f.type)); if (!pics.length) { D.showToast('Only pictures go in here. Files belong in the Vault.', 'error'); return; }
   const box = host.querySelector('#kp-in'); const words = box.value.trim().slice(0, 300); say('Sending the picture\u2026', true);
-  try { for (const f of pics.slice(0, 10)) { const body = await small(f); const r = await D.edge(`/keep?src=The%20Lair&id=${D.newId().slice(0, 20)}&text=${encodeURIComponent(words)}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body }); say(r.say); } box.value = ''; grow(); D.haptic('light'); }
+  try { for (const f of pics.slice(0, 10)) { const body = await small(f); const r = await D.edge(`/keep?src=The%20Lair&id=${D.newId().slice(0, 20)}&text=${encodeURIComponent(words)}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body }); say(r.say); } box.value = ''; grow(); line(false); D.haptic('light'); }
   catch (e) { say(''); fail(e); }
   load(true);
 }
-function say(t, stay) { clearTimeout(toldT); const el = host.querySelector('#kp-say'); el.textContent = t; el.hidden = !t; if (t && !stay) toldT = setTimeout(() => say(''), 7000); }
+// The line itself is folded into Home's search bar: + opens it, and it folds back once something is kept (31 Dec 2026).
+// Folded, the card is there only while it has something to show.
+const barEl = () => document.getElementById('home-bar'); const plus = () => document.getElementById('kp-add');
+const fit = () => host.classList.toggle('has', !!host.querySelector('#kp-next').children.length || !!host.querySelector('#kp-ask').children.length || !host.querySelector('#kp-more').hidden || !host.querySelector('#kp-say').hidden);
+function line(on) { host.classList.toggle('open', on); barEl().classList.toggle('away', on); if (on) host.querySelector('#kp-in').focus(); }
+function say(t, stay) { clearTimeout(toldT); const el = host.querySelector('#kp-say'); el.textContent = t; el.hidden = !t; fit(); if (t && !stay) toldT = setTimeout(() => say(''), 7000); }
 const grow = () => { const b = host.querySelector('#kp-in'); host.classList.toggle('typing', !!b.value.trim()); };
 
 // ---------- a row, on Home and in the sheet ----------
@@ -56,7 +61,7 @@ function paint() {
   host.querySelector('#kp-ask').innerHTML = o ? `<div class="kp-ask"><span><small>Still matters?</small>${esc(o.title)}</span><button type="button" class="pill-btn" data-stay="${esc(o.id)}">Keep</button><button type="button" class="pill-btn" data-letgo="${esc(o.id)}">Let go</button></div>` : '';
   host.querySelector('#kp-next').innerHTML = three.map(row).join('') + out.map((b) => `<li class="kp-row wait"><span class="kp-main"><span class="kp-t">${esc(b.text.slice(0, 120))}</span><small>Waiting for a connection</small></span></li>`).join('');
   const bits = [rest > 0 ? `${rest} more to do` : '', S.finds.length ? `${S.finds.length} find${S.finds.length === 1 ? '' : 's'}` : '', !rest && !S.finds.length && S.done.length && !three.length ? 'Ticked off' : ''].filter(Boolean);
-  const more = host.querySelector('#kp-more'); more.hidden = !bits.length; more.querySelector('span').textContent = bits.join(' \u00b7 ');
+  const more = host.querySelector('#kp-more'); more.hidden = !bits.length; more.querySelector('span').textContent = bits.join(' \u00b7 '); fit();
   pics(host);
 }
 
@@ -113,24 +118,27 @@ function click(e) {
 
 export function init(deps, el) {
   D = deps; host = el;
-  if (!document.querySelector('link[data-keep]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/keep.css?v=1'; l.dataset.keep = '1'; l.onload = l.onerror = () => { if (want) host.hidden = false; paint(); }; document.head.append(l); }
-  host.innerHTML = `<form class="kp-line" id="kp-form"><label class="sr" for="kp-in">Keep something</label><span class="kp-plus" aria-hidden="true">${D.icon('plus')}</span><input id="kp-in" type="text" maxlength="4000" autocomplete="off" enterkeyhint="done" placeholder="Keep a task, a date, a link">
+  if (!document.querySelector('link[data-keep]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/keep.css?v=2'; l.dataset.keep = '1'; l.onload = l.onerror = () => { if (want) there(); paint(); }; document.head.append(l); }
+  host.innerHTML = `<form class="kp-line" id="kp-form"><label class="sr" for="kp-in">Keep something</label><button type="button" class="kp-b kp-shut" id="kp-shut" aria-label="Back to search">${D.icon('x')}</button><input id="kp-in" type="text" maxlength="4000" autocomplete="off" enterkeyhint="done" placeholder="Keep a task, a date, a link">
     <button type="button" class="kp-b" id="kp-pic" aria-label="Keep a picture">${D.icon('image')}</button><button type="submit" class="kp-go">Keep</button><input type="file" id="kp-file" accept="image/*" multiple hidden></form>
     <p class="kp-say" id="kp-say" role="status" hidden></p><div id="kp-ask"></div><ul class="kp-list" id="kp-next" aria-label="Next"></ul><button type="button" class="kp-more" id="kp-more" hidden><span></span>${D.icon('chev')}</button>`;
   const q = (s) => host.querySelector(s); const box = q('#kp-in');
-  box.addEventListener('input', grow); q('#kp-form').addEventListener('submit', async (e) => { e.preventDefault(); const v = box.value; if (!v.trim()) return; box.value = ''; grow(); if (!(await keep(v)) && !box.value) { box.value = v; grow(); } });
+  box.addEventListener('input', grow); q('#kp-form').addEventListener('submit', async (e) => { e.preventDefault(); const v = box.value; if (!v.trim()) return; box.value = ''; grow(); if (await keep(v)) line(!!box.value); else if (!box.value) { box.value = v; grow(); } });
+  plus().addEventListener('click', () => line(true)); q('#kp-shut').addEventListener('click', () => { line(false); plus().focus(); });
+  box.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; e.preventDefault(); e.stopPropagation(); line(false); plus().focus(); });
   q('#kp-pic').addEventListener('click', () => q('#kp-file').click()); q('#kp-file').addEventListener('change', (e) => { keepPics(e.target.files); e.target.value = ''; });
   box.addEventListener('paste', (e) => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); e.stopPropagation(); keepPics(f); return; } const t = e.clipboardData?.getData('text/plain') || ''; if (t.includes('\n')) { e.preventDefault(); const a = box.selectionStart; const b = box.selectionEnd; box.setRangeText(t.replace(/\s*\n\s*/g, ' '), a, b, 'end'); grow(); } });
   const has = (e) => [...(e.dataTransfer?.types || [])].some((t) => t === 'Files' || t === 'text/uri-list' || t === 'text/plain');
-  for (const ev of ['dragenter', 'dragover']) host.addEventListener(ev, (e) => { if (has(e)) { e.preventDefault(); e.stopPropagation(); host.classList.add('over'); } });
-  host.addEventListener('dragleave', (e) => { if (!host.contains(e.relatedTarget)) host.classList.remove('over'); });
-  host.addEventListener('drop', (e) => { if (!has(e)) return; e.preventDefault(); e.stopPropagation(); host.classList.remove('over'); if (e.dataTransfer.files.length) keepPics(e.dataTransfer.files); else keep(e.dataTransfer.getData('text/uri-list').split('\n').find((l) => l && !l.startsWith('#')) || e.dataTransfer.getData('text/plain')); });
+  for (const at of [host, barEl()]) for (const ev of ['dragenter', 'dragover']) at.addEventListener(ev, (e) => { if (has(e)) { e.preventDefault(); e.stopPropagation(); at.classList.add('over'); } });
+  for (const at of [host, barEl()]) at.addEventListener('dragleave', (e) => { if (!at.contains(e.relatedTarget)) at.classList.remove('over'); });
+  for (const at of [host, barEl()]) at.addEventListener('drop', (e) => { if (!has(e)) return; e.preventDefault(); e.stopPropagation(); at.classList.remove('over'); if (e.dataTransfer.files.length) keepPics(e.dataTransfer.files); else keep(e.dataTransfer.getData('text/uri-list').split('\n').find((l) => l && !l.startsWith('#')) || e.dataTransfer.getData('text/plain')); });
   host.addEventListener('click', click); q('#kp-more').addEventListener('click', openAll);
   addEventListener('online', () => { if (waiting().length) load(true); }); document.addEventListener('visibilitychange', () => { if (!document.hidden && !host.hidden && D.current() === 'home' && Date.now() - at > 60_000) load(); });
   S = D.store.get(KEY) || null;
 }
-export function shown() { want = true; if (document.querySelector('link[data-keep]')?.sheet) host.hidden = false; paint(); load(); }
-export function hide() { want = false; host.hidden = true; }
+function there() { host.hidden = false; plus().hidden = false; }
+export function shown() { want = true; if (document.querySelector('link[data-keep]')?.sheet) there(); paint(); load(); }
+export function hide() { want = false; line(false); host.hidden = true; plus().hidden = true; }
 // from a notification, a widget or Search: that one, or all of them
 export async function open(id) { await load(true); if (id) menu(id); else openAll(); }
-export function focus() { const b = host.querySelector('#kp-in'); b.scrollIntoView({ block: 'center' }); b.focus(); }
+export function focus() { line(true); host.querySelector('#kp-in').scrollIntoView({ block: 'center' }); }
