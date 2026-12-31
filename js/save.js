@@ -23,13 +23,15 @@ const put = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private m
 // ---------- the list on the PC: asked for every 2 s while the panel is open and something moves, every 15 s closed, never when nothing does ----------
 let timer = 0; let isOpen = false; let song = false; let jobs = []; let pc = null; let paintHits = null;
 const pics = new Map(); // link -> its picture, for the rows below
+const sounds = new Set(); // taken out of a video already here: followed closely, also with the panel closed
 const moving = (j) => j.status === 'queued' || j.status === 'running';
-function schedule() { clearTimeout(timer); if (!jobs.some(moving) || document.visibilityState === 'hidden') return; timer = setTimeout(poll, isOpen ? 2000 : 15000); }
+function schedule() { clearTimeout(timer); if (!jobs.some(moving) || document.visibilityState === 'hidden') return; timer = setTimeout(poll, isOpen || sounds.size ? 2000 : 15000); }
 async function poll() {
   let d;
   try { d = await D.api('/api/grab'); } catch (e) { if (isOpen) paint(e.message); schedule(); return; }
   const was = new Map(jobs.map((j) => [j.id, j.status])); jobs = d.jobs || []; pc = d;
   const fresh = jobs.filter((j) => j.status === 'done' && was.has(j.id) && was.get(j.id) !== 'done');
+  for (const j of jobs) if (sounds.has(j.id) && !moving(j)) { sounds.delete(j.id); if (j.status === 'error' && j.error !== 'Cancelled.') D.showToast(j.error, 'error'); }
   if (fresh.length) {
     D.showToast(fresh.length === 1 ? `Saved: ${plain(fresh[0])}` : `${fresh.length} saved`, 'success');
     if (fresh.some((j) => !j.sound)) D.loadVideos(); if (fresh.some((j) => j.sound)) D.reloadMusic();
@@ -73,6 +75,16 @@ function paint(err) {
   const h = $('gs-what'); if (h && !$('grab-list').hidden) h.hidden = !html;
 }
 const EMPTY = () => `<div class="sv-none"><b>${song ? 'Paste a link to a song, or search for it' : 'Copy a video’s link, then paste it here'}</b><p class="soft">${song ? 'YouTube, SoundCloud and most other sites work.' : 'YouTube, Dailymotion, Vimeo, Instagram, TikTok, Facebook, X and most other sites work. Copy-protected ones, such as Netflix, and private videos cannot be saved.'}</p></div>`;
+
+// a video that is in The Lair already, also as a sound in Music: the PC takes it out of the file, nothing is fetched again
+export async function sound(v) {
+  try {
+    const d = await D.postJSON('/api/grab/sound', { path: v.path });
+    if (d.have) return D.showToast('Its sound is in Music already, under From links.');
+    D.showToast('Taking out the sound. It comes into Music in a moment.');
+    sounds.add(d.job.id); jobs = [d.job, ...jobs.filter((j) => j.id !== d.job.id)]; schedule();
+  } catch (e) { D.showToast(e.offline ? 'Your PC needs to be on for this.' : e.message, 'error'); }
+}
 
 async function stop(id) {
   const j = jobs.find((x) => x.id === id);
@@ -248,7 +260,7 @@ export function open(opts = {}) {
       if (b.dataset.moving && !(await D.showConfirm('Stop saving this playlist?', 'What is already saved stays. The rest is not fetched.', 'Stop'))) return;
       try { await D.postJSON('/api/grab/cancel', { lid: b.dataset.set }); await poll(); } catch (err) { D.showToast(err.message, 'error'); }
     } else if (b.dataset.job) stop(b.dataset.job);
-    else if (b.dataset.again) { const j = jobs.find((x) => x.id === b.dataset.again); if (j) { D.postJSON('/api/grab/cancel', { id: j.id }).then(poll).catch(() => {}); input.value = j.url; tools(); look(j.url); } }
+    else if (b.dataset.again) { const j = jobs.find((x) => x.id === b.dataset.again); if (j?.from) D.postJSON('/api/grab/cancel', { id: j.id }).then(() => sound({ path: j.from })).then(poll).catch(() => {}); else if (j) { D.postJSON('/api/grab/cancel', { id: j.id }).then(poll).catch(() => {}); input.value = j.url; tools(); look(j.url); } }
     else if (b.dataset.play) { const j = jobs.find((x) => x.id === b.dataset.play); if (!j) return; b.disabled = true; const v = await D.findVideo(j.path); if (v) { D.closeSheet(); D.playVideo(v); } else { b.disabled = false; D.showToast('It is not there any more. It may have been moved or renamed.'); } }
   });
   if (opts.link) { input.value = opts.link; tools(); act(); }

@@ -2673,15 +2673,17 @@ document.addEventListener('paste', async (e) => {
 
 // ================= Save a video / Get a song (its own file, js/save.js, 28 Dec 2026) =================
 // A link from any site, looked at by the PC first (name, picture, sizes), then saved into Watchables or Music.
-const GRAB_JS = './save.js?v=2';
+const GRAB_JS = './save.js?v=3';
 let grabReady = null;
-function grabSheet(opts) {
-  grabReady ||= import(GRAB_JS).then((m) => {
+function grabLoad() {
+  return grabReady ||= import(GRAB_JS).then((m) => {
     m.init({ $, esc, icon, api, postJSON, fmtBytes, ago, showToast, showConfirm, openSheet, closeSheet, onSheetClose, isPerson, haptic, loadVideos, reloadMusic: () => music?.reload?.(), playVideo: (v) => playVideo(v),
       findVideo: async (path) => { const at = () => (videos || []).find((v) => v.path === path); if (!at()) await loadVideos(true).catch(() => {}); return at(); } });
     return m;
   });
-  grabReady.then((m) => m.open(opts && (opts.song || opts.link) ? opts : {})).catch(() => { grabReady = null; showToast('Could not open that. Check your connection.', 'error'); });
+}
+function grabSheet(opts) {
+  grabLoad().then((m) => m.open(opts && (opts.song || opts.link) ? opts : {})).catch(() => { grabReady = null; showToast('Could not open that. Check your connection.', 'error'); });
 }
 // a link copied anywhere and pasted while Watchables or Music is on screen: the panel opens with it
 document.addEventListener('paste', (e) => {
@@ -2892,7 +2894,7 @@ async function saveOne(v) {
   if (prev && prev.size !== size) await Promise.all(Array.from({ length: prev.chunks || 0 }, (_, n) => cache.delete(`/_video/${id}/${n}`).catch(() => {}))); // the pieces of another size are no use
   const chunks = Math.max(1, Math.ceil(size / VCHUNK));
   const ext = (v.name.split('.').pop() || '').toLowerCase();
-  const m = { id, path: v.path, name: v.name, folder: v.folder || '', size, chunk: VCHUNK, chunks, type: v.play || q !== 'orig' ? 'video/mp4' : MIME[ext] || 'video/mp4', copy: !!v.play || q !== 'orig', q, by: whoKey(), savedAt: Date.now(), done: false, thumb: v.thumb || '' };
+  const m = { id, path: v.path, name: v.name, folder: v.folder || '', size, chunk: VCHUNK, chunks, type: v.play || q !== 'orig' ? 'video/mp4' : MIME[ext] || 'video/mp4', copy: !!v.play || q !== 'orig', q, by: whoKey(), savedAt: Date.now(), done: false, thumb: v.thumb || '', ...(v.sv ? { sv: v.sv } : {}) };
   if (v.subs?.length) { // its subtitles come along (as text, they are tiny)
     m.subs = [];
     for (const s of v.subs.slice(0, 4)) { try { m.subs.push({ label: s.label, lang: s.lang, vtt: await subText(s) }); } catch {} }
@@ -3013,8 +3015,14 @@ function niceOf(v) {
   const show = showOf(v) && showOf(v) !== SHELF_LINKS ? showOf(v) : ''; const ep = show ? epOf(v) : null;
   if (ep && ep.e) { const st = vmeta.shows[show]?.title || show; const en = epName(show, ep); return { title: st, sub: `${ep.s ? `S${ep.s} ` : ''}E${ep.e} · ${en}`, full: `${st}: ${ep.s ? `S${ep.s} ` : ''}E${ep.e} ${en}` }; }
   const fm = vmeta.films[v.path];
-  const t = fm ? fm.title : listTitle(v, v.title || videoTitle(v.name)); return { title: t, sub: show || (fm && fm.year ? String(fm.year) : ''), full: t };
+  const t = fm ? fm.title : listTitle(v, v.title || videoTitle(v.name)); return { title: t, sub: show || (fm && fm.year ? String(fm.year) : '') || v.sv?.by || '', full: t };
 }
+// Saveds (31 Dec 2026): what the PC keeps about a video saved from a link (lair-server saved.js). v.sv is the short part,
+// { by, day, secs }: the channel and the length stand on its tile. The rest comes when About this video is opened.
+const svLen = (v) => { const s = v.sv?.secs || 0; if (!s) return ''; const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
+const svDay = (v) => (v.sv?.day ? new Date(`${v.sv.day}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+const show1 = (v) => showOf(v) !== SHELF_LINKS; // not a loose video saved from a link
+const isSaved = (v) => showOf(v) === SHELF_LINKS || isList(showOf(v));
 // Smooth Watchables (19 Dec 2026): one repaint used to read these notes from the
 // device's storage once per card (a second of work on a phone with a big library). While a repaint runs (pass) they are
 // read once; outside it, always fresh.
@@ -3590,7 +3598,7 @@ async function loadVideos(quiet) { // quiet === true: only looking again, the pa
     const mine = [...kept.values()].filter(m => m.done);
     if (e.offline && mine.length) { // PC asleep or no signal: what is saved here still plays
       videosOffline = true;
-      videos = mine.map(m => ({ name: m.name, path: m.path, size: m.size, folder: m.folder, modified: m.savedAt, subs: m.subs, thumb: m.thumb }));
+      videos = mine.map(m => ({ name: m.name, path: m.path, size: m.size, folder: m.folder, modified: m.savedAt, subs: m.subs, thumb: m.thumb, sv: m.sv }));
       renderVideos(); showKeptSpace(); return;
     }
     videos = null;
@@ -3720,11 +3728,28 @@ function videoActions(v, anchor) {
   if (!isPerson() && v.url && !videosOffline) acts.push(tg?.path === v.path ? { label: 'Watching together: the link', icon: 'link', run: () => tgSheet(v, tg.id) } : { label: 'Watch together', icon: 'link', run: () => tgStart(v) });
   acts.push(isSeen(v.path) ? { label: 'Mark as not watched', icon: 'undo', run: () => setWatched([v], false) } : { label: 'Mark as watched', icon: 'check', run: () => setWatched([v], true) });
   { const w = trMod?.on() ? trWhat({ v }) : null; if (w) acts.push({ label: 'Trailer', icon: 'film', run: async () => { const t = await trMod.find(w); if (t) trMod.show({ title: w.title, pic: '' }, t.yt); else showToast('There is no trailer of this one.'); } }); }
+  if (v.sv && !videosOffline) acts.push({ label: 'About this video', icon: 'doc', run: () => svAbout(v) });
+  if (isSaved(v) && v.url && !videosOffline && may('save')) acts.push({ label: 'Also as a sound', icon: 'music', run: () => svSound(v) });
   if (v.url) acts.push({ label: 'Get the original file', icon: 'save', run: () => downloadItem(v) });
   if (!isPerson()) acts.push({ label: 'Who can watch it', icon: 'face', run: () => { const f = vmeta.films?.[v.path]; whoCan({ name: f?.title || title, paths: [v.path], what: 'watch', place: 'videos' }, anchor); } });
   if (!isPerson() && v.url) acts.push({ label: 'Delete from your PC', icon: 'x', danger: true, run: () => deleteItem(v, loadVideos) });
   actionSheet(title, acts, anchor);
 }
+// ---- Saveds: About this video, and also as a sound (31 Dec 2026) ----
+async function svAbout(v) {
+  let d; try { d = await api(`/api/videos/about?p=${encodeURIComponent(v.path)}`); } catch (e) { return showToast(e.offline ? 'Your PC needs to be on for this.' : e.message, 'error'); }
+  const day = d.day ? new Date(`${d.day}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const link = /^https?:\/\//.test(d.url || '') ? d.url : ''; const pic = wideOf(v); const at = (s) => svLen({ sv: { secs: s } }) || '0:00';
+  const words = esc(d.about || '').replace(/https?:\/\/[^\s<>"']+/g, (u) => { const end = (u.match(/(?:&amp;|&quot;|&#39;|[).,!?;:])+$/) || [''])[0]; const a = u.slice(0, u.length - end.length); return `<a href="${a}" target="_blank" rel="noopener noreferrer">${a}</a>${end}`; });
+  const body = openSheet('About this video', `<div class="sva">${pic ? `<img class="sva-pic" src="${esc(pic)}" alt="" decoding="async">` : ''}<div class="sva-t"><strong>${esc(d.title || niceOf(v).full)}</strong>${d.by ? `<span>${esc(d.by)}</span>` : ''}<span class="soft">${esc([day, d.secs ? at(d.secs) : ''].filter(Boolean).join(' · '))}</span></div></div>
+    <div class="sheet-group"><button class="sheet-btn" data-a="play">${icon('playf')}${positions()[v.path] ? 'Carry on watching' : 'Play'}</button>${isSaved(v) && may('save') ? `<button class="sheet-btn" data-a="sound">${icon('music')}Also as a sound</button>` : ''}${link ? `<a class="sheet-btn" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${icon('link')}Open it on ${esc(d.site || 'its page')}</a>` : ''}</div>
+    ${d.chapters?.length ? `<h3 class="sva-h">Chapters</h3><div class="sheet-group sva-ch">${d.chapters.map((c, i) => `<button class="sheet-btn" data-ch="${i}"><b>${at(c.t)}</b><span>${esc(c.name)}</span></button>`).join('')}</div>` : ''}
+    ${words ? `<h3 class="sva-h">What it says</h3><p class="sva-words">${words}</p>` : ''}`);
+  body.querySelector('[data-a="play"]').addEventListener('click', () => { closeSheet(); playVideo(v); });
+  body.querySelector('[data-a="sound"]')?.addEventListener('click', () => { closeSheet(); svSound(v); });
+  body.querySelectorAll('[data-ch]').forEach((b) => b.addEventListener('click', () => { closeSheet(); playVideo(v); $('video-el').dataset.resume = d.chapters[Number(b.dataset.ch)].t || ''; }));
+}
+const svSound = (v) => { grabLoad().then((m) => m.sound(v)).catch(() => { grabReady = null; showToast('Could not open that. Check your connection.', 'error'); }); };
 // ---- Watch together (14 Dec 2026
 // ) ----
 // ••• on a film or episode makes a link for that one video (the PC keeps the room a day, lair-server together.js).
@@ -3916,7 +3941,7 @@ function renderVideosNow() {
   exPeek();
 
   if (videoQuery) { // a search looks through everything, shows included
-    const hits = videos.filter(v => `${videoTitle(v.name)} ${v.name} ${v.folder}`.toLowerCase().includes(videoQuery));
+    const hits = videos.filter(v => `${videoTitle(v.name)} ${v.name} ${v.folder} ${v.sv?.by || ''}`.toLowerCase().includes(videoQuery));
     if (!hits.length) {
       list.innerHTML = `<p class="empty">Nothing called \u201c${esc(videoQuery)}\u201d here. Try fewer letters${videosOffline ? '.</p>' : ', or look for it elsewhere.</p><p class="ex-more"><button class="btn" id="v-elsewhere">Look in Explore</button></p>'}`;
       $('v-elsewhere')?.addEventListener('click', () => { const q = $('videos-search').value.trim(); $('videos-search').value = ''; videoQuery = ''; exWanted = q; videoCat = 'explore'; renderVideos(); });
@@ -4031,11 +4056,11 @@ function letGo() {
   document.addEventListener('touchend', up, { capture: true, once: true }); document.addEventListener('click', eat, true);
   setTimeout(() => { document.removeEventListener('click', eat, true); document.removeEventListener('touchend', up, true); }, 4000);
 }
-function shelfCard(v, { progress = true, note = '', still = false } = {}) {
+function shelfCard(v, { progress = true, note = '', still = false, own = false } = {}) {
   const p = progress ? positions()[v.path] : null; const nice = niceOf(v); const title = nice.title;
   const here = !!kept.get(v.path)?.done; const sn = !p && isSeen(v.path);
   const saving = vdl.active?.path === v.path || vdl.queue.some(q => q.path === v.path);
-  const meta = saving ? (vdl.active?.path === v.path ? `Downloading… ${dlPct()}%` : 'Waiting to download') : [nice.sub !== title ? nice.sub : '', p ? fmtLeft(p.d - p.t) : note].filter(Boolean).join(' · ');
+  const meta = saving ? (vdl.active?.path === v.path ? `Downloading… ${dlPct()}%` : 'Waiting to download') : v.sv && !show1(v) ? [p ? fmtLeft(p.d - p.t) : note || svLen(v), own ? svDay(v) : v.sv.by].filter(Boolean).join(' · ') : [nice.sub !== title ? nice.sub : '', p ? fmtLeft(p.d - p.t) : note].filter(Boolean).join(' · '); // saved from a link: the length first, so a long channel name never pushes it off the tile
   const el = document.createElement('div'); el.className = `vc${playing && playing.path === v.path ? ' now' : ''}${sn ? ' seen' : ''}`; el.dataset.path = v.path; el.setAttribute('role', 'listitem');
   el.innerHTML = `<button class="vc-main" title="${esc(v.name)}"><span class="vc-art">${icon('film')}${vmeta.films[v.path]?.back ? `<img src="${esc(art(vmeta.films[v.path].back, 400))}" alt="" loading="lazy" decoding="async">` : v.thumb ? `<img src="${esc(wideOf(v))}" alt="" loading="lazy" decoding="async">` : ''}${here ? `<span class="vc-here" title="Downloaded on this device">${icon('check')}<b>Downloaded</b></span>` : saving ? `<span class="vc-here vc-going">${icon('down')}<b>Downloading</b></span>` : ''}${sn ? `<span class="vc-seen" title="Watched">${icon('check')}<b>Watched</b></span>` : ''}</span>${p && p.d ? `<span class="bar vc-bar"><span class="bar-fill" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></span></span>` : ''}
     <span class="vc-title">${esc(title)}</span><span class="vc-meta">${esc(meta)}</span></button><button class="vc-more" aria-label="More for ${esc(title)}">${icon('more')}</button>`;
@@ -4234,6 +4259,26 @@ function renderDownloads(frag) {
   if (!all.length && !going.length) { const p = document.createElement('p'); p.className = 'empty dl-empty'; p.innerHTML = `Nothing downloaded on this device yet.<br>Tap the ${icon('down')} arrow beside an episode, or Download on a film, and it is kept here.`; box.appendChild(p); }
   frag.appendChild(box); showKeptSpace();
 }
+// Saveds by who made them (31 Dec 2026): a channel with two videos or more has a part of its own, the one with the newest
+// video first; then the playlists, then the rest. Until a channel has two, Saveds is one plain wall as before (false).
+function svGroups(links, card, frag, list) {
+  const by = new Map(); const lists = []; const rest = [];
+  for (const x of links) { if (x.show) { lists.push(x); continue; } const k = (x.sv?.by || '').toLowerCase(); if (!k) { rest.push(x); continue; } const l = by.get(k); if (l) l.push(x); else by.set(k, [x]); }
+  const parts = [...by.values()].filter((l) => l.length > 1).map((l) => [l[0].sv.by, l, true]); if (!parts.length) return false;
+  for (const l of by.values()) if (l.length === 1) rest.push(l[0]);
+  rest.sort((a, b) => (b.modified || 0) - (a.modified || 0));
+  if (lists.length) parts.push(['Playlists', lists]); if (rest.length) parts.push(['Everything else', rest]);
+  const box = document.createElement('div'); box.className = 'sv-by'; frag.appendChild(box);
+  const all = parts.flatMap(([name, l, own], p) => l.map((x) => ({ x, p, name, own, n: l.length }))); const grids = []; let at = 0;
+  const put = (n, late) => all.slice(at, at += n).forEach(({ x, p, name, own, n: many }, i) => {
+    if (!grids[p]) { const s = document.createElement('section'); s.className = 'sv-ch'; s.innerHTML = `<h2 class="section-title tight">${esc(name)} <small>${many}</small></h2><div class="vs-grid" role="list" aria-label="${esc(name)}"></div>`; box.appendChild(s); grids[p] = s.lastChild; }
+    const c = own ? shelfCard(x, { own }) : card(x); if (late) c.classList.add('late'); else c.style.setProperty('--i', Math.min(i, 14)); grids[p].appendChild(c);
+  });
+  put(36, false); // the first screens at once, the rest in small helpings, like the walls below
+  const more = () => { if (!box.isConnected || at >= all.length) return; const own = !pass; if (own) pass = {}; try { put(48, true); } finally { if (own) pass = null; } list._more = setTimeout(more, 60); };
+  if (all.length > 36) list._more = setTimeout(more, 120);
+  return true;
+}
 function renderShelf(frag, list) {
   if (videoCat === 'mine') return renderDownloads(frag);
   const pos = positions();
@@ -4263,6 +4308,7 @@ function renderShelf(frag, list) {
     else recent.push(shelfCard(v, { progress: false }));
   }
   if (videoCat) { // one kind only, as a wall of cards
+    if (videoCat === 'links' && svGroups(links, linkCard, frag, list)) return;
     const wall = videoCat === 'shows' && showList.some(g => vmeta.shows[g.show]?.poster);
     const src = videoCat === 'shows' ? showList : videoCat === 'films' ? sagaTiles(films) : videoCat === 'links' ? links : [];
     const make = (x) => (videoCat === 'shows' ? showCard(x, { poster: wall }) : linkCard(x));
