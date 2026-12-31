@@ -1,6 +1,6 @@
 // Settings for The Lair and the homepage. Everything is stored in the always-on helper.
 import { passkeySupported, registerPasskey } from './passkey.js?v=1';
-import * as wall from './people.js?v=1';
+import * as wall from './people.js?v=2';
 
 const EDGE = 'https://api.ibadhasan.com';
 const $ = (id) => document.getElementById(id);
@@ -707,7 +707,7 @@ async function loadKeys() {
   const draw = async () => {
     if (drawn) return; drawn = true;
     try {
-      const mod = await import('./phone.js?v=17');
+      const mod = await import('./phone.js?v=18');
       await mod.mount($('iphone-box'), { edge, pc, esc, ago }, { section: new URLSearchParams(location.search).get('open') || '' });
     } catch (e) { drawn = false; $('iphone-box').innerHTML = '<p class="note">Could not load. Check your connection and open this again.</p>'; }
   };

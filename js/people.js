@@ -23,7 +23,7 @@ const I = {
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6.5L20 7"/>',
   radar: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12 18 6"/>',
 };
-const WALL = [['photos', 'Gallery'], ['movies', 'Watchables'], ['music', 'Music'], ['books', 'Books'], ['files', 'Vault'], ['chat', 'Chat'], ['games', 'Games'], ['study', 'Study'], ['clip', 'Clipboard'], ['camera', 'Camera'], ['backup', 'Backup'], ['control', 'Control room'], ['save', 'Save from link'], ['pad', 'Trackpad'], ['pc', 'My Computer'], ['mail', 'Mail'], ['radar', 'Visitors']];
+const WALL = [['photos', 'Gallery'], ['movies', 'Watchables'], ['music', 'Music'], ['books', 'Books'], ['files', 'Vault'], ['chat', 'Chat'], ['games', 'Games'], ['study', 'Study'], ['clip', 'Send'], ['camera', 'Camera'], ['backup', 'Backup'], ['control', 'Control room'], ['save', 'Save from link'], ['pad', 'Trackpad'], ['pc', 'My Computer'], ['mail', 'Mail'], ['radar', 'Visitors']];
 const NAME = Object.fromEntries(WALL);
 // These reach the PC itself or the owner's letters, so switching one on asks twice
 const TWICE = {

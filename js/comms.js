@@ -114,6 +114,7 @@ function paint() {
   paintList();
 }
 function paintList() {
+  if (!D.$('cm-list')) return; // a message sent from the Send page, with Chat not opened yet
   if (!S.me) { D.$('cm-list').innerHTML = D.shape('rows'); return; }
   paintVoice();
   const rows = [{ room: 'all', name: 'Everyone', group: true }, ...S.people.filter(p => !p.me).map(p => ({ room: dm(p.id), name: p.name, on: p.on }))];
@@ -244,7 +245,7 @@ async function post(r, text, file, from) {
     if (!st.msgs.some(x => x.id === msg.id)) st.msgs.push(msg);
     S.top = Math.max(S.top, msg.id); S.last[r] = msg; S.quietSince = Date.now();
     if (S.cur === r && !swap(m, msg)) { m.el?.remove(); if (!D.$('cm-msgs').querySelector(`[data-id="${msg.id}"]`)) addBubble(msg); }
-    paintList(); loop();
+    paintList(); loop(); return true;
   } catch (e) {
     m.pending = false; m.failed = true;
     if (S.cur === r && m.el) { const fresh = bubble(m, null); if (m.fly) { fresh.style.visibility = 'hidden'; m.fly.el = fresh; } m.el.replaceWith(fresh); m.el = fresh; }
@@ -277,6 +278,14 @@ export function dropAt(t) {
   if (!S.me) return null;
   const row = t.closest('.cm-row[data-room]'); if (row) return { el: row, room: row.dataset.room, name: nameOf(row.dataset.room) };
   const chat = S.cur && t.closest('#cm-chat'); return chat ? { el: chat, room: S.cur, name: nameOf(S.cur) } : null;
+}
+// The Send page (js/clip.js): who there is to send to, and one message to one of them. True when it went.
+export async function contacts() {
+  if (!S.me) { const o = await D.edge('/chat/open'); S.me = o.me; S.people = o.people; S.days = o.days; S.max = o.voiceMax; S.voice = o.voice; S.unread = o.unread || {}; S.last = Object.fromEntries(o.last.map(m => [m.room, m])); }
+  return S.people.filter(p => !p.me).map(p => ({ name: p.name, room: dm(p.id) }));
+}
+export async function sendTo(r, { text = '', pic = null }) {
+  if (!pic) return !!(await post(r, text.slice(0, 4000), null)); return !!(await sendPicture(pic, r, false));
 }
 export async function sendPictures(files, r) {
   if (S.cur !== r) await openRoom(r, false);

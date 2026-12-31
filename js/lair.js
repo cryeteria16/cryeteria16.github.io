@@ -497,7 +497,7 @@ let current = 'home';
 // Windows: Classic on a computer, unless switched off in Settings (this device). Only the small pages (SMALL) open in a
 // window, over whatever is on screen; the big ones (Gallery, Watchables, Vault, Music and so on) always fill the page
 // (27 Dec 2026). If the file cannot be loaded the page simply opens as before.
-const WINDOWS_JS = './windows.js?v=10';
+const WINDOWS_JS = './windows.js?v=11';
 const SMALL = new Set(['search', 'comms', 'clip', 'radar', 'settings', 'backup']);
 let wm = null; let wmReady = null;
 const bigMouse = matchMedia('(hover: hover) and (pointer: fine) and (min-width: 1000px) and (min-height: 560px)');
@@ -594,7 +594,8 @@ function openView(target, opt = {}) {
   if (target === 'home' || target === 'videos') askListen();
   if (target === 'pc') loadPc().then((m) => { if (current === 'pc') m.show(); }).catch(() => showToast('Could not open My Computer. Check your connection.', 'error'));
   if (target === 'comms') loadComms().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Communication. Check your connection.', 'error'));
-  if (target === 'clip') loadClip().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open the Clipboard. Check your connection.', 'error'));
+  alongMod?.paint();
+  if (target === 'clip') loadClip().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Send. Check your connection.', 'error'));
   if (target === 'study') loadStudy().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Study. Check your connection.', 'error'));
   if (target === 'live') loadLive().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Go live. Check your connection.', 'error'));
   if (target === 'webcam') loadWebcam().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Webcam. Check your connection.', 'error'));
@@ -729,6 +730,7 @@ function signedIn() {
   const opening = document.body.classList.contains('auth-pending');
   document.body.classList.remove('signed-out', 'auth-pending');
   if (opening) { document.body.classList.add('lair-in'); setTimeout(() => document.body.classList.remove('lair-in'), 800); } // fades in (lair.css)
+  if (ownStore.get('lair.along') && mayAlong()) loadAlong().catch(() => {});
   if (!booted) { booted = true; boot(); homeSince = performance.now(); if (current === 'home') { showHouse(); showKeep(); } }
 }
 // Cards that arrive on Home after it is on screen (Important dates, PC asleep, Arriving on your PC, On this day) open
@@ -883,7 +885,7 @@ function draftSet(k, t) { const all = store.get(DRAFT) || {}; const key = `${who
 window.lairDraft = { get: draftGet, set: draftSet };
 function forgetDevice() {
   try { navigator.serviceWorker?.controller?.postMessage({ forget: 'pics' }); caches.delete('lair-pics-v1'); } catch {} // the kept small pictures (sw.js)
-  for (const k of ['lair.clip', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars', 'lair.comms', 'lair.docdates', 'lair.music.pass', 'lair.hand', 'lair.mail', 'lair.mail.draft', 'lair.mail.pics', 'lair.mood', 'lair.games', 'lair.games.shelf', 'lair.study', 'lair.study.dates', 'lair.study.run', 'lair.study.used', 'lair.keep', LABS_KEY, WHERE_KEY, DRAFT]) store.del(k);
+  for (const k of ['lair.clip', 'lair.along', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars', 'lair.comms', 'lair.docdates', 'lair.music.pass', 'lair.hand', 'lair.mail', 'lair.mail.draft', 'lair.mail.pics', 'lair.mood', 'lair.games', 'lair.games.shelf', 'lair.study', 'lair.study.dates', 'lair.study.run', 'lair.study.used', 'lair.keep', LABS_KEY, WHERE_KEY, DRAFT]) store.del(k);
   try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('lair.music.last') || k.startsWith('lair.videoList') || k.startsWith('lair.gal.first'))) localStorage.removeItem(k); } } catch {}
 }
 function signedOut(message = '') {
@@ -1268,6 +1270,7 @@ function initDrive() {
   $('drive-places').addEventListener('click', (e) => { const b = e.target.closest('[data-p], [data-do]'); if (!b) return; if (b.dataset.p) return loadDrive(b.dataset.p); if (b.dataset.do === 'links') sharesSheet(); else vaultMore((m) => m.bin()); });
   $('dsel-all').addEventListener('click', () => { const all = sortedItems(); const every = all.length && all.every((i) => drivePicked.has(i.path)); drivePicked.clear(); if (!every) all.forEach((i) => drivePicked.add(i.path)); drivePaintPick(); });
   $('dsel-move').addEventListener('click', () => { const l = drivePickItems(); if (l.length) vaultMore((m) => m.move(l)); });
+  $('dsel-along').addEventListener('click', () => { const l = drivePickItems(); if (l.length) { drivePick(false); takeAlong(l); } });
   $('dsel-del').addEventListener('click', () => { const l = drivePickItems(); if (l.length) vaultMore((m) => m.remove(l)); });
   $('dsel-end').addEventListener('click', () => drivePick(false));
   document.addEventListener('visibilitychange', () => { if (!document.hidden && current === 'vault') driveStale(); }); // links to pictures run out after a day or two
@@ -1279,7 +1282,7 @@ function initDrive() {
       { label: 'Take a photo or video', icon: 'camera', run: () => $('drive-camera-input').click() },
       { label: 'New folder', icon: 'newfolder', run: newFolder },
       { label: 'Back up a phone', icon: 'cloudup', run: () => { if (winMode()) inWindow('backup'); else location.href = '/backup'; } }, // was an app on Home until 27 Dec 2026
-      ...(isPerson() ? [] : [{ label: 'Drop-box link: let someone send files here', icon: 'cloudup', run: () => makeShare(here, 'drop') }]),
+      ...(isPerson() ? [] : [{ label: 'Ask for files: a link where others put theirs in here', icon: 'cloudup', run: () => makeShare(here, 'drop') }]),
     ]);
   });
   $('drive-file-input').addEventListener('change', (e) => { queueUploads([...e.target.files], drivePath); e.target.value = ''; });
@@ -1449,7 +1452,7 @@ const drivePickItems = () => driveItems.filter((i) => drivePicked.has(i.path));
 function driveMark(el) { const on = drivePicked.has(el._it.path); el.classList.toggle('picked', on); el.querySelector('.item-main').setAttribute('aria-pressed', String(on)); }
 function drivePaintPick() {
   document.querySelectorAll('#drive-list .item').forEach(driveMark); const n = drivePicked.size;
-  $('dsel-count').textContent = n ? `${n.toLocaleString()} selected` : 'Tap what you want'; $('dsel-move').disabled = $('dsel-del').disabled = !n;
+  $('dsel-count').textContent = n ? `${n.toLocaleString()} selected` : 'Tap what you want'; $('dsel-move').disabled = $('dsel-del').disabled = $('dsel-along').disabled = !n; $('dsel-along').hidden = !mayAlong();
 }
 function drivePick(on, item) {
   drivePicking = on; drivePicked.clear(); driveLastPick = ''; if (item) { drivePicked.add(item.path); driveLastPick = item.path; }
@@ -1523,10 +1526,10 @@ const inPhotosRoot = (item) => item.path.startsWith('Photos/') && item.kind === 
 function showActions(item) {
   const acts = [{ label: 'Open', icon: item.type === 'folder' ? 'folder' : 'image', run: () => openItem(item) }];
   if (item.type === 'file') acts.push({ label: 'Download original', icon: 'upload', run: () => downloadItem(item) });
+  if (item.path.includes('/')) acts.push(...alongActs([item]));
   if (!isPerson()) {
-    acts.push({ label: item.type === 'folder' ? 'Share link (download)' : 'Share link', icon: 'link', run: () => makeShare(item, item.type === 'folder' ? 'folder' : 'file') });
     if (/^(Files|Photos|Movies|Backups)\//.test(item.path) && !/^(Photos\/(.*\/)?Hidden|Files\/Mail)(\/|$)/i.test(item.path) && (item.type === 'folder' || item.path.startsWith('Movies/'))) acts.push({ label: 'Who can open it', icon: 'face', run: () => whoCan({ name: item.name, paths: [item.path], what: 'open', place: 'vault' }) });
-    if (item.type === 'folder') acts.push({ label: 'Drop-box link (others send files here)', icon: 'cloudup', run: () => makeShare(item, 'drop') });
+    if (item.type === 'folder') acts.push({ label: 'Ask for files: a link where others put theirs in here', icon: 'cloudup', run: () => makeShare(item, 'drop') });
   }
   if (driveCan === 'edit') {
     acts.push({ label: 'Move to…', icon: 'folder', run: () => vaultMore((m) => m.move([item])) });
@@ -1558,9 +1561,9 @@ const SHARE_WHAT = {
   pics: 'Anyone with the link can look through these photos and videos as a gallery and download them.', // 20 Dec 2026
 };
 const runsOut = (s) => (s.expires ? `until ${new Date(s.expires).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : 'with no end date');
-function makeShare(item, kind) {
+function makeShare(item, kind, done) { // done(url): the Send page notes it in its list
   const body = openSheet(kind === 'drop' ? `Drop box: ${item.name}` : `Share ${item.name}`, `<p class="sheet-note">${SHARE_WHAT[kind]}</p>
-    ${kind === 'pics' ? '<label class="field"><span>Name shown on the page (optional)</span><input type="text" id="sh-name" maxlength="80" autocomplete="off" placeholder="Photos"></label>' : ''}
+    ${kind === 'pics' ? '<label class="field"><span>Name shown on the page (optional)</span><input type="text" id="sh-name" maxlength="80" autocomplete="off" placeholder="Photos" value="${done ? esc(item.name) : ""}"></label>' : ''}
     <label class="field"><span>Link works for</span><select id="sh-days"><option value="1">1 day</option><option value="7" selected>7 days</option><option value="30">30 days</option><option value="0">Until I remove it</option></select></label>
     <label class="field"><span>Password (optional)</span><input type="text" id="sh-pass" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="No password"></label>
     <button class="btn btn-primary btn-block" id="sh-make">${icon('link')}Make the link</button>`);
@@ -1569,7 +1572,7 @@ function makeShare(item, kind) {
     const password = body.querySelector('#sh-pass').value.trim();
     try {
       const { share } = await postJSON('/api/shares', { kind, path: item.path, paths: item.paths, name: kind === 'pics' ? (body.querySelector('#sh-name')?.value || '').trim() : undefined, days: Number(body.querySelector('#sh-days').value), password });
-      showShare(share, password);
+      showShare(share, password); done?.(shareUrl(share.id));
     } catch (err) { b.disabled = false; showToast(err.message, 'error'); }
   });
 }
@@ -1592,7 +1595,7 @@ async function sharesSheet() {
   let list;
   try { list = (await api('/api/shares')).shares; } catch (e) { if (wait.isConnected) body.innerHTML = `<p class="sheet-note">${esc(e.message)}</p>`; return; }
   if (!wait.isConnected) return; // another sheet is there by now
-  if (!list.length) { body.innerHTML = '<p class="sheet-note">No links yet. In the Vault, tap ⋯ next to a file or folder and choose Share link or Drop-box link.</p>'; return; }
+  if (!list.length) { body.innerHTML = '<p class="sheet-note">No links yet. Send › Anybody makes one.</p>'; return; }
   body.innerHTML = `<p class="sheet-note">Removing a link stops it at once. The files stay on your PC.</p><div class="sheet-group">${list.map((s, i) => `<div class="sh-row">
       <span class="sh-ic">${icon(s.kind === 'drop' ? 'cloudup' : 'link')}</span>
       <span class="sh-text"><b>${esc(s.name)}</b><span class="soft">${s.kind === 'drop' ? `Drop box · ${s.uploads} received` : `${s.kind === 'pics' ? `${s.count || ''} photos` : s.kind === 'folder' ? 'Folder' : 'File'} · ${s.downloads} download${s.downloads === 1 ? '' : 's'}`} · ${runsOut(s)}${s.hasPassword ? ' · password' : ''}</span></span>
@@ -1816,7 +1819,7 @@ async function saveToDevice(items, btn) {
   if (!sheet || (items.length === 1 && total > 300 * 2 ** 20)) { // computers, and one very big video: a plain download
     if (items.length > 20) return showToast('Pick up to 20 at a time.', 'error');
     for (const it of items) { link(it); await new Promise((r) => setTimeout(r, 400)); }
-    return showToast(items.length === 1 ? 'Saving to your downloads' : `Saving ${items.length} to your downloads`, 'success');
+    showToast(items.length === 1 ? 'Saving to your downloads' : `Saving ${items.length} to your downloads`, 'success'); return true;
   }
   if (items.length > 30 || total > 300 * 2 ** 20) return showToast('Pick up to 30 at a time, 300 MB together.', 'error');
   const key = items.map((i) => i.path).join('|');
@@ -1831,8 +1834,8 @@ async function saveToDevice(items, btn) {
       saveReady = { key, files };
     } catch (e) { showToast(e instanceof TypeError ? (noNet() ? 'No internet connection on this device.' : 'Your PC did not answer. It may be asleep.') : e.message, 'error'); return; } finally { delete btn.dataset.busy; btn.disabled = false; say('Save'); }
   }
-  if (!navigator.canShare({ files: saveReady.files })) { saveReady = null; items.slice(0, 1).forEach(link); return; }
-  try { await navigator.share({ files: saveReady.files }); saveReady = null; say('Save'); }
+  if (!navigator.canShare({ files: saveReady.files })) { saveReady = null; items.slice(0, 1).forEach(link); return true; }
+  try { await navigator.share({ files: saveReady.files }); saveReady = null; say('Save'); return true; }
   catch (e) {
     if (e.name === 'AbortError') return; // the owner closed the sheet: the files stay ready
     say('Tap to save'); showToast(items.length === 1 ? 'Ready. Tap Save once more.' : `${items.length} ready. Tap Save once more.`);
@@ -2156,7 +2159,7 @@ function initPhotos() {
   $('sel-save').addEventListener('click', () => saveToDevice(selItems(), $('sel-save')));
   $('sel-site').addEventListener('click', addSelectedToSite);
   $('sel-fav').addEventListener('click', () => { const items = selItems(); if (items.length) setFavs(items, !items.every((i) => i.fav)).then((ok) => { if (ok) setSelecting(false); }); });
-  $('sel-share').addEventListener('click', () => { const items = selItems().slice(0, 500); if (items.length) makeShare({ name: `${items.length} photo${items.length === 1 ? '' : 's'}`, paths: items.map(i => i.path) }, 'pics'); });
+  for (const [id, send] of [['sel-share', true], ['sel-along', false]]) $(id).addEventListener('click', () => { const items = selItems(); if (!items.length) return; setSelecting(false); takeAlong(items, send); });
   $('site-add').addEventListener('click', () => $('site-input').click());
   $('site-input').addEventListener('change', (e) => { uploadToSite([...e.target.files]); e.target.value = ''; });
   // Load more as you scroll near the bottom
@@ -2300,7 +2303,7 @@ function photoActs(it, b, right) {
   if (right && selecting) { // several ticked: the menu is for all of them
     if (!selected.has(it.path)) toggleSelect(it.path, b);
     const n = selected.size; const all = n === 1 ? '' : ` ${n}`;
-    return [{ label: `Save${all} to this device`, run: () => $('sel-save').click() }, ...(isPerson() ? [] : [{ label: `Share${all} as a link`, run: () => $('sel-share').click() }, { label: selItems().every((i) => i.fav) ? `Take${all} off Favourites` : `Add${all} to Favourites`, run: () => $('sel-fav').click() }, { label: `Show${all} on homepage`, run: () => $('sel-site').click() }]),
+    return [{ label: `Save${all} to this device`, run: () => $('sel-save').click() }, ...(mayAlong() ? [{ label: `Send${all}`, run: () => $('sel-share').click() }, { label: `Take${all} along`, run: () => $('sel-along').click() }] : []), ...(isPerson() ? [] : [{ label: selItems().every((i) => i.fav) ? `Take${all} off Favourites` : `Add${all} to Favourites`, run: () => $('sel-fav').click() }, { label: `Show${all} on homepage`, run: () => $('sel-site').click() }]),
       { label: 'Stop selecting', run: () => setSelecting(false) }, ...(isPerson() ? [] : [{ label: `Delete${all}`, danger: true, run: deleteSelected }])];
   }
   const pick = () => { setSelecting(true); toggleSelect(it.path, b); };
@@ -2308,7 +2311,7 @@ function photoActs(it, b, right) {
     ...(right ? [{ label: 'Open', run: () => b.click() }] : []),
     ...(isPerson() ? [] : [{ label: it.fav ? 'Take off Favourites' : 'Add to Favourites', icon: 'heart', run: () => setFavs([it], !it.fav) }]),
     { label: 'Save to this device', icon: 'down', run: () => { pick(); $('sel-save').click(); } },
-    ...(isPerson() ? [] : [{ label: 'Share as a link', icon: 'link', run: () => makeShare({ name: '1 photo', paths: [it.path] }, 'pics') }]),
+    ...alongActs([it]),
     ...(isPerson() || it.kind === 'video' ? [] : [{ label: 'Show on homepage', icon: 'star', run: () => { pick(); addSelectedToSite(); } }]),
     ...(right && !isPerson() ? [{ label: 'Show in the Vault', run: () => openFolder(it.path.split('/').slice(0, -1).join('/')) }] : []),
     { label: 'Select', icon: 'check', run: pick },
@@ -2418,7 +2421,7 @@ function toggleSelect(p, el) { selected.has(p) ? selected.delete(p) : selected.a
 function paintSelectBar() {
   const n = selected.size;
   $('select-count').textContent = n ? `${n} selected` : 'Tap photos to select';
-  ['sel-save', 'sel-share', 'sel-fav', 'sel-site', 'sel-delete'].forEach(id => { $(id).disabled = !n; });
+  ['sel-save', 'sel-share', 'sel-along', 'sel-fav', 'sel-site', 'sel-delete'].forEach(id => { $(id).disabled = !n; });
   const all = n > 0 && selItems().every((i) => i.fav); $('sel-fav').classList.toggle('on', all); $('sel-fav').title = all ? 'Take off Favourites' : 'Add to Favourites'; $('sel-fav').setAttribute('aria-label', $('sel-fav').title);
 }
 const selItems = () => phItems.filter(i => selected.has(i.path));
@@ -2638,8 +2641,7 @@ window.lairInstall = Object.assign(async () => {
 }, { ready: () => !!installAsk });
 
 // Ctrl+V with a picture (a screenshot just taken) or with files copied on the computer: into the open Vault folder;
-// into the open chat (pictures, asked first); with the Clipboard open, into Vault › Files › Clipboard with a line
-// there that says so (the Clipboard itself keeps words only).
+// into the open chat (pictures, asked first); with Send open, onto the pile (a copy goes to Vault › Files › Clipboard).
 const pasteName = (f) => {
   if (!/^image\.\w+$/i.test(f.name)) return f;
   const d = new Date(); const p = (n) => String(n).padStart(2, '0');
@@ -2668,7 +2670,7 @@ document.addEventListener('paste', async (e) => {
     showToast(list.length > 1 ? `Pasting ${list.length} files here` : `Pasting ${list[0].name}`);
     return;
   }
-  if (pics.length && !field) showToast('Open the Clipboard, a Vault folder or a chat, then paste the picture there.');
+  if (pics.length && !field) showToast('Open Send, a Vault folder or a chat, then paste the picture there.');
 });
 
 // ================= Save a video / Get a song (its own file, js/save.js, 28 Dec 2026) =================
@@ -3417,7 +3419,7 @@ const wallKept = () => { try { return localStorage.getItem('lair.wall.on') === '
 function openWall() {
   if (current !== 'home') openView('home'); // the PC's figures are looked at while Home is the page
   if (may('movies') && !videos) warmVideos();
-  import('./wall.js?v=3').then((m) => { wallMod = m; m.open({ $, icon, play: PLAY_SVG, store, api, postJSON, PC: TUNNEL_URL, may, isPerson, who: whoKey(), haptic, showToast, actionSheet, openView, widgets: () => widgetsMod,
+  import('./wall.js?v=4').then((m) => { wallMod = m; m.open({ $, icon, play: PLAY_SVG, store, api, postJSON, PC: TUNNEL_URL, may, isPerson, who: whoKey(), haptic, showToast, actionSheet, openView, widgets: () => widgetsMod,
     music: () => mcState || store.get(musicKey()), canNext: () => !!mcState, playMusic: () => $('mc-play').click(), nextSong: () => $('mc-next').click(),
     carry: () => { const l = lastWatched(); if (!l || !l.d) return null; const v = (videos || store.get(vlistKey())?.items || []).find((x) => x.path === l.path); return { title: l.title || videoTitle(l.path.split('/').pop()), left: fmtLeft(l.d - l.t), pct: Math.round(Math.min(100, (l.t / l.d) * 100)), pic: v ? frameUrl(v, l.t) : '' }; },
     playCarry: () => { const l = lastWatched(); openView('videos'); whenVideos(() => { const v = l && videos.find((x) => x.path === l.path); if (v) playVideo(v); }); } }); }).catch(() => showToast('Could not open the wall panel. Check your connection.', 'error'));
@@ -3432,7 +3434,7 @@ function openWall() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=105';
+const NEWS_JS = './news.js?v=106';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -3474,7 +3476,7 @@ $('clock-dxb').addEventListener('click', openStandby);
 $('clock-dxb').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openStandby(); } });
 
 // ================= Widgets either side of Home on wide screens, and the weather (js/widgets.js) =================
-const WIDGETS_JS = './widgets.js?v=9';
+const WIDGETS_JS = './widgets.js?v=10';
 let widgetsMod = null;
 function loadWidgets() {
   const go = () => import(WIDGETS_JS).then((m) => {
@@ -3730,6 +3732,7 @@ function videoActions(v, anchor) {
   { const w = trMod?.on() ? trWhat({ v }) : null; if (w) acts.push({ label: 'Trailer', icon: 'film', run: async () => { const t = await trMod.find(w); if (t) trMod.show({ title: w.title, pic: '' }, t.yt); else showToast('There is no trailer of this one.'); } }); }
   if (v.sv && !videosOffline) acts.push({ label: 'About this video', icon: 'doc', run: () => svAbout(v) });
   if (isSaved(v) && v.url && !videosOffline && may('save')) acts.push({ label: 'Also as a sound', icon: 'music', run: () => svSound(v) });
+  if (v.url && !videosOffline) acts.push(...alongActs([{ ...v, name: v.path.split('/').pop(), kind: 'video', type: 'file' }]));
   if (v.url) acts.push({ label: 'Get the original file', icon: 'save', run: () => downloadItem(v) });
   if (!isPerson()) acts.push({ label: 'Who can watch it', icon: 'face', run: () => { const f = vmeta.films?.[v.path]; whoCan({ name: f?.title || title, paths: [v.path], what: 'watch', place: 'videos' }, anchor); } });
   if (!isPerson() && v.url) acts.push({ label: 'Delete from your PC', icon: 'x', danger: true, run: () => deleteItem(v, loadVideos) });
@@ -4654,26 +4657,45 @@ async function tvList() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=31';
+const MUSIC_JS = './music.js?v=32';
 let music = null; let musicReady = null;
 function initMusic() {
   if (musicReady) return musicReady; // already started from Home's Resume music
   delete onOpen.music;
   musicReady = import(MUSIC_JS).then(async (m) => {
     music = m;
-    await m.init({ carryOn, $, esc, icon, fmtBytes, api, postJSON, fetchWithAuth, PC: TUNNEL_URL, showToast, showConfirm, askText, openSheet, closeSheet, actionSheet, openView, queueUploads, lookOnly: isPerson(), who: whoKey(), haptic, getSong: () => grabSheet({ song: true }) });
+    await m.init({ carryOn, $, esc, icon, fmtBytes, api, postJSON, fetchWithAuth, PC: TUNNEL_URL, showToast, showConfirm, askText, openSheet, closeSheet, actionSheet, openView, queueUploads, lookOnly: isPerson(), who: whoKey(), haptic, getSong: () => grabSheet({ song: true }), alongSongs: !isPerson() && mayAlong() ? alongSongs : null });
     return m;
   });
   musicReady.catch(() => { onOpen.music = initMusic; musicReady = null; showToast('Could not open Music. Check your connection.', 'error'); });
 }
 
-// ================= Clipboard (its own file, js/clip.js, 27 Dec 2026) =================
-// Words, links, pictures and files passed between the owner's devices, and what was last copied on the PC. Owner only.
+// ================= Send (its own file, js/clip.js; the Clipboard page until 31 Dec 2026) =================
+// One place to send from: the pile, where it can go, and what was sent last on every device.
 // The list is the helper's doc 'clipboard', so words work with the PC off; pictures and files lie in Files/Clipboard on the PC.
-const CLIP_JS = './clip.js?v=3';
+const CLIP_JS = './clip.js?v=4'; const ALONG_JS = './along.js?v=1';
+// Take along (js/along.js, 31 Dec 2026): a pile that goes from page to page, then to Send or into a Vault folder
+let alongMod = null; let alongReady = null;
+const mayAlong = () => may('clip');
+function loadAlong() {
+  alongReady ||= import(ALONG_JS).then((m) => { m.init({ esc, icon, newId, postJSON, picUrl, showToast, haptic, actionSheet, openView, store: ownStore, may: mayAlong,
+    shows: () => (!FRAMED || current === 'vault') && !['clip', 'reader', 'pad', 'live', 'filmcam'].includes(current),
+    here: () => { if (current !== 'vault' || driveReadOnly || driveCan !== 'edit' || !drivePath) return null; const t = driveTrail(drivePath); return { path: drivePath, name: t.length ? t[t.length - 1].name : isPerson() ? 'My folder' : 'Files' }; },
+    changed: () => { peekShut(); driveKept.clear(); loadDrive(); } }); alongMod = m; return m; });
+  alongReady.catch(() => { alongReady = null; });
+  return alongReady;
+}
+const slimThing = (i) => ({ path: i.path, name: i.name || i.path.split('/').pop(), kind: i.type === 'folder' ? 'folder' : i.kind, type: i.type, size: i.size, thumb: i.thumb });
+function takeAlong(items, send) { // onto the pile; send: straight on to the Send page
+  loadAlong().then((m) => { const n = m.add(items.map(slimThing)); if (send) openView('clip'); else showToast(n ? `${n === 1 ? 'Taken along' : `${n} taken along`}. It waits at the bottom of the page.` : 'That is on the pile already.'); }).catch(() => showToast('Could not do that. Check your connection.', 'error'));
+}
+async function alongSongs(songs, send) { // a song knows only its number here; the PC says where its file lies
+  try { const at = await Promise.all(songs.map((t) => api(`/api/music/tracks/${t.id}/where`))); takeAlong(songs.map((t, i) => ({ path: at[i].path, name: at[i].path.split('/').pop(), kind: 'audio', type: 'file', size: t.size })), send); } catch (e) { showToast(e.offline ? 'Your PC is asleep.' : e.message, 'error'); }
+}
+const alongActs = (items) => (mayAlong() ? [{ label: 'Send', icon: 'send', run: () => takeAlong(items, true) }, { label: 'Take along', icon: 'stack', run: () => takeAlong(items) }] : []);
 let clipReady = null;
 function loadClip() {
-  clipReady ||= import(CLIP_JS).then((m) => { m.init({ $, esc, icon, ago, fmtBytes, store, newId, api, postJSON, edge, docChange, outApply, outAll, fetchWithAuth, PC: TUNNEL_URL, picUrl, sendFile, openLightbox, downloadItem, openFolder, showToast, showConfirm, openSheet, actionSheet, draftGet, draftSet, haptic, current: () => current, awake: () => !document.hidden && !covered, ...forWho() }); return m; });
+  clipReady ||= Promise.all([import(CLIP_JS), loadAlong()]).then(([m, along]) => { m.init({ along, makeShare, saveToDevice, closeSheet, touch: TOUCHY, chat: loadComms, chatOk: () => may('chat'), $, esc, icon, ago, fmtBytes, store, newId, api, postJSON, edge, docChange, outApply, outAll, fetchWithAuth, PC: TUNNEL_URL, picUrl, sendFile, openLightbox, downloadItem, openFolder, showToast, showConfirm, openSheet, actionSheet, draftGet, draftSet, haptic, current: () => current, awake: () => !document.hidden && !covered, ...forWho() }); return m; });
   clipReady.catch(() => { clipReady = null; });
   return clipReady;
 }
@@ -4795,7 +4817,7 @@ if (!TOUCHY && matchMedia('(any-hover: hover) and (any-pointer: fine)').matches)
 }).catch(() => {}), FRAMED ? 200 : 900);
 
 // Communication (15 Dec 2026): chat and the voice room, js/comms.js, loaded the first time it is opened
-const COMMS_JS = './comms.js?v=22';
+const COMMS_JS = './comms.js?v=23';
 let commsReady = null; let commsMod = null;
 function loadComms() {
   commsReady ||= import(COMMS_JS).then((m) => {
@@ -4900,7 +4922,7 @@ if (!FRAMED) navigator.serviceWorker?.addEventListener('message', (e) => { if (t
 if (!FRAMED) setTimeout(() => { try { if (localStorage.getItem('lair.push') && session.get() && !isPerson()) import('./notify.js?v=2').then((m) => m.refresh(edge)).catch(() => {}); } catch { /* private mode */ } }, 9000);
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=39';
+const SEARCH_JS = './search.js?v=40';
 // Search in a window of its own (Classic on a computer): films, photos, songs and the full-screen things it finds open in
 // The Lair behind it, not inside the small window, which goes down to the taskbar with its results still in it
 if (!FRAMED) {
@@ -4972,7 +4994,7 @@ const STUDY_KEEP = [new URL(STUDY_JS, import.meta.url).href, '/css/study.css?v=4
 if ('serviceWorker' in navigator && !FRAMED) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(CLIP_JS, import.meta.url).href, '/css/clip.css?v=1', ...(keepMay() ? [new URL(KEEP_JS, import.meta.url).href, '/css/keep.css?v=2'] : []), new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL('./side.js?v=1', import.meta.url).href, new URL('./wall.js?v=3', import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=3', import.meta.url).href, '/css/shelf.css?v=2', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MAIL_JS, import.meta.url).href, '/css/mail.css?v=2', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=3']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(CLIP_JS, import.meta.url).href, new URL(ALONG_JS, import.meta.url).href, '/css/clip.css?v=2', ...(keepMay() ? [new URL(KEEP_JS, import.meta.url).href, '/css/keep.css?v=2'] : []), new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL('./side.js?v=1', import.meta.url).href, new URL('./wall.js?v=4', import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=3', import.meta.url).href, '/css/shelf.css?v=2', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MAIL_JS, import.meta.url).href, '/css/mail.css?v=2', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=3']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
   }).catch(() => {});
 }
 

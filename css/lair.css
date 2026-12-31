@@ -3611,3 +3611,13 @@ html:not([data-glass])[data-light="night"] .sheet .wc-send { border-color: #555;
 .sva-ch span { min-width: 0; overflow-wrap: anywhere; padding: 6px 0; }
 .sva-words { margin: 0 2px 14px; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 :root[data-glass] .sva-pic { border: 0; border-radius: 12px; }
+
+/* Take along (js/along.js): the small stack above the taskbar, the last two pictures and how many things there are */
+.along { position: fixed; z-index: 40; right: 14px; bottom: calc(var(--tb) + var(--safe-b) + 12px); display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 14px 0 8px; color: var(--ink); background: var(--paper); border: 1px solid var(--field); border-radius: 4px; box-shadow: 0 2px 8px rgba(0, 0, 0, .35); transition: bottom .25s ease; }
+.along[hidden], body.signed-out .along, body.selecting-photos .along, body.theatre .along, body:has(#lightbox.active, .m-pickbar:not([hidden]), .dsel:not([hidden]), .np.active) .along { display: none; }
+.along b { font: 700 16px/1 var(--ui); font-variant-numeric: tabular-nums; }
+.al-st { position: relative; flex: none; width: 44px; height: 38px; display: grid; place-items: center; } .al-st .ic { width: 22px; height: 22px; }
+.al-st img { position: absolute; left: 4px; top: 3px; width: 34px; height: 32px; object-fit: cover; border-radius: 3px; transform: rotate(4deg); box-shadow: 0 1px 4px rgba(0, 0, 0, .4); } .al-st img:first-child:not(:only-child) { transform: rotate(-9deg); }
+body:has(.player-bar:not([hidden])) .along { bottom: calc(var(--tb) + var(--safe-b) + 74px); }
+:root[data-glass] .along { height: 54px; border-radius: 18px; background: var(--glass-shine), var(--glass-bar); border-color: var(--glass-edge); box-shadow: var(--glass-shadow); } :root[data-glass] .al-st img { border-radius: 8px; } :root[data-glass] .along b { font-weight: 500; }
+@media (prefers-reduced-motion: reduce) { .along { transition: none; } }

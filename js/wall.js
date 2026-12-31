@@ -21,7 +21,7 @@ const KINDS = {
   keys: { name: 'PC buttons', size: 'w', ok: own },
   pc: { name: 'PC', size: 's', w: 1, ok: own },
   storage: { name: 'Storage', size: 'w', w: 1, ok: own },
-  clipboard: { name: 'Clipboard', size: 's', w: 1, ok: own },
+  clipboard: { name: 'Sent last', size: 's', w: 1, ok: own },
   visitors: { name: 'Visitors', size: 's', w: 1, ok: own },
 };
 const FIRST = [['clock', 'w'], ['photo', 'l'], ['weather', 'w'], ['keys', 'w'], ['clipboard', 's'], ['music', 's']]; // fills an iPad held wide exactly

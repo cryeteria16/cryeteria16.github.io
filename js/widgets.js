@@ -22,7 +22,7 @@ const CATALOG = {
   storage: { name: 'Storage', note: 'What fills the space, by folder', ok: () => !W.isPerson() },
   photos: { name: 'Latest photos', note: 'The newest in your Gallery', ok: () => W.may('photos') },
   visitors: { name: 'Visitors', note: 'Who opened ibadhasan.com today', ok: () => W.may('radar') },
-  clipboard: { name: 'Clipboard', note: 'The last thing passed between devices', ok: () => !W.isPerson() },
+  clipboard: { name: 'Sent last', note: 'The last thing passed between devices', ok: () => !W.isPerson() },
 };
 const DEFAULT = { left: [], right: [] };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -262,7 +262,7 @@ const PAINT = {
     if (!clips) { b.innerHTML = '<p class="w-soft">Loading…</p>'; return; }
     const c = clips.reduce((a, x) => (!a || (x.at || 0) > (a.at || 0) ? x : a), null); // the newest: what is kept at the top is listed first
     if (!c) { b.innerHTML = '<p class="w-soft">Nothing yet. Add text on your phone, copy it here.</p>'; return; }
-    b.innerHTML = `<p class="w-clip">${esc((c.title || c.text).slice(0, 220))}${(c.title || c.text).length > 220 ? '…' : ''}</p><div class="w-row">${c.file ? '' : '<button type="button" class="pill-btn w-copy">Copy</button>'}<button type="button" class="pill-btn w-more">All</button></div>`;
+    b.innerHTML = `<p class="w-clip">${esc((c.title || c.text).slice(0, 220))}${(c.title || c.text).length > 220 ? '…' : ''}</p><div class="w-row">${c.file || c.files ? '' : '<button type="button" class="pill-btn w-copy">Copy</button>'}<button type="button" class="pill-btn w-more">All</button></div>`;
     b.querySelector('.w-copy')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText(c.text); W.showToast('Copied', 'success'); } catch { W.showToast('Could not copy.', 'error'); } });
     b.querySelector('.w-more').addEventListener('click', () => W.openView('clip'));
   },

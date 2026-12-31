@@ -11,7 +11,7 @@ let D = null;
 const PAGES = {
   home: ['Home', 'home'], photos: ['Gallery', 'photos', 1040, 720], videos: ['Watchables', 'film', 1120, 740], vault: ['Vault', 'folder', 900, 640],
   music: ['Music', 'music', 760, 680], comms: ['Chat', 'chat', 760, 640], books: ['Books', 'book', 860, 700],
-  clip: ['Clipboard', 'clip', 620, 700], study: ['Study', 'cap', 1000, 740], games: ['Games', 'pad', 1000, 760],
+  clip: ['Send', 'send', 940, 740], study: ['Study', 'cap', 1000, 740], games: ['Games', 'pad', 1000, 760],
   live: ['Go live', 'camera', 960, 720], webcam: ['Webcam', 'camera', 860, 760], filmcam: ['Film camera', 'aperture', 900, 760],
   control: ['Control room', 'pc', 960, 720], pc: ['My Computer', 'drive', 960, 660], radar: ['Visitors', 'radar', 760, 640],
   mail: ['Mail', 'mail', 1040, 720], pad: ['Trackpad', 'mouse', 720, 640],

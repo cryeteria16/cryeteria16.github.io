@@ -171,7 +171,7 @@ function places() {
     { label: 'Logos for the iPhone’s apps', words: 'logos logo icons icon pack iphone apps custom home screen theme mark', icon: 'phone', run: () => { location.href = '/admin?open=logos#iphone'; }, ok: !p },
     { label: 'iPhone Shortcuts and widget', words: 'iphone files app vault connect server shortcut shortcuts share sheet send widget home screen key scriptable background lock screen action button control centre center back tap', icon: 'phone', run: () => { location.href = '/admin#iphone'; }, ok: !p },
     { label: 'Kept', words: 'keep kept to do todo list tasks reminders remind finds ideas later dates things', icon: 'check', run: () => L.openKeep(), ok: !p && !!L.keepOn?.() },
-    { label: 'Clipboard', words: 'clipboard copy copied paste text links pictures screenshot send to pc from pc share between devices', icon: 'clip', go: 'clip', ok: may('clip') },
+    { label: 'Send', words: 'send clipboard copy copied paste text links pictures screenshot to pc from pc share between devices airdrop link take along pile drop box ask for files', icon: 'send', go: 'clip', ok: may('clip') },
     { label: 'Visitors', words: 'visitors radar website who visited', icon: 'radar', go: 'radar', ok: may('radar') },
     { label: 'What’s new', words: 'whats new what\'s new news updates changes features latest new in the lair', icon: 'star', run: () => L.openNews() },
     { label: 'Choose the place behind', words: 'place background room grid dunes desert sea ocean stars space sky moon horizon theme wallpaper', icon: 'image', run: () => L.openPlaces(), ok: !!L.openPlaces },
@@ -213,7 +213,7 @@ const S = { q: null, filter: 'all', seq: 0, groups: [], flat: [], sel: -1, open:
 let ctrl = null; let timer = 0;
 // which groups each filter button keeps
 const TAB_GROUPS = { image: ['photos', 'jump'], video: ['videos'], audio: ['songs', 'files'], files: ['folders', 'files', 'books'], doc: ['docs', 'files'], notes: ['clip', 'kept'] };
-const FILTERS = [['all', 'All'], ['image', 'Photos'], ['video', 'Videos'], ['audio', 'Music'], ['files', 'Files'], ['doc', 'Documents'], ['notes', 'Clipboard']];
+const FILTERS = [['all', 'All'], ['image', 'Photos'], ['video', 'Videos'], ['audio', 'Music'], ['files', 'Files'], ['doc', 'Documents'], ['notes', 'Sent']];
 
 export function init(deps) {
   L = deps;
@@ -316,7 +316,7 @@ async function run() {
     const kp = n.kept.map((k) => ({ type: 'kept', k, s: scoreText(p.tokens, p.phrase, k.title, `${k.text} ${k.site}`) })).filter((h) => h.s >= 40).sort((a, b) => b.s - a.s);
     if (kp.length) groups.push({ key: 'kept', title: 'Kept', hits: kp });
     const cl = n.clip.map((c) => ({ type: 'clip', c, s: scoreText(p.tokens, p.phrase, c.text, c.title || '') })).filter((h) => h.s >= 40).sort((a, b) => b.s - a.s);
-    if (cl.length) groups.push({ key: 'clip', title: 'Clipboard', hits: cl });
+    if (cl.length) groups.push({ key: 'clip', title: 'Sent', hits: cl });
   }
   for (const g of groups) if (g.top == null) g.top = Math.max(...g.hits.map((h) => h.s));
   const keep = TAB_GROUPS[f];
@@ -360,7 +360,7 @@ function row(h, tokens, i) {
     title = hl(snippet(h.k.title, tokens, 90)); meta = L.esc(['Kept', h.k.when || h.k.site].filter(Boolean).join(' \u00b7 '));
   } else if (h.type === 'clip') {
     thumb = `<span class="thumb sx-blue">${L.icon('clip')}</span>`;
-    title = hl(snippet(h.c.title ? `${h.c.title} · ${h.c.text}` : h.c.text, tokens, 90)); meta = `Clipboard${h.c.file ? '' : ' · tap to copy'}${h.c.at ? ` · ${L.ago(h.c.at)}` : ''}`;
+    title = hl(snippet(h.c.title ? `${h.c.title} · ${h.c.text}` : h.c.text, tokens, 90)); meta = `Sent${h.c.file || h.c.files ? '' : ' · tap to copy'}${h.c.at ? ` · ${L.ago(h.c.at)}` : ''}`;
     if (/^https?:\/\/\S+$/.test(h.c.text.trim())) extra = `<button type="button" class="item-more" data-link="${i}" aria-label="Open the link">${L.icon('link')}</button>`;
   }
   return wrapRow(i, thumb, title, meta, '', extra, side);
@@ -405,7 +405,7 @@ function paintEmpty() {
   L.$('sx-empty').innerHTML = `${recent.length ? `<div class="toolbar"><h2 class="section-title tight">Recent</h2></div><div class="drive list">${recent.map((q) => `<div class="item"><button type="button" class="item-main" data-q="${L.esc(q)}"><span class="thumb">${L.icon('search')}</span><span class="item-text"><span class="item-name">${L.esc(q)}</span></span></button><button type="button" class="item-more" data-forget="${L.esc(q)}" aria-label="Forget ${L.esc(q)}">${L.icon('x')}</button></div>`).join('')}</div>` : ''}
     <div class="toolbar"><h2 class="section-title tight">Try</h2></div>
     <div class="sx-tips">${tips.map((t) => `<button type="button" class="chip" data-q="${L.esc(t)}">${L.esc(t)}</button>`).join('')}</div>
-    <p class="sx-help soft">Searches file and folder names in the Vault, your photos, videos and songs, the words inside documents${L.isPerson() ? '' : ', and your Clipboard'}. Small typos are fine. Add “photos”, “videos”, “songs”, “pdf” or a date (“march 2024”, “last week”) to narrow it down.${window.matchMedia('(hover: hover)').matches ? ' Press Ctrl+K or / to search from anywhere in The Lair.' : ''}</p>`;
+    <p class="sx-help soft">Searches file and folder names in the Vault, your photos, videos and songs, the words inside documents${L.isPerson() ? '' : ', and what you sent last'}. Small typos are fine. Add “photos”, “videos”, “songs”, “pdf” or a date (“march 2024”, “last week”) to narrow it down.${window.matchMedia('(hover: hover)').matches ? ' Press Ctrl+K or / to search from anywhere in The Lair.' : ''}</p>`;
   L.$('sx-empty').hidden = false;
 }
 function paintSel() {
@@ -454,8 +454,8 @@ async function openHit(h) {
     case 'doc': return window.open(L.PC + h.it.url + (h.it.page && /\.pdf$/i.test(h.it.name) ? `#page=${h.it.page}` : ''), '_blank', 'noopener');
     case 'kept': L.openKeep(h.k.id); return;
     case 'clip': {
-      if (h.c.file) { L.openView('clip'); return; }
-      try { await navigator.clipboard.writeText(h.c.text); L.showToast('Copied', 'success'); } catch { L.showToast('Could not copy here. Open Clipboard instead.', 'error'); }
+      if (h.c.file || h.c.files) { L.openView('clip'); return; }
+      try { await navigator.clipboard.writeText(h.c.text); L.showToast('Copied', 'success'); } catch { L.showToast('Could not copy here. Open Send instead.', 'error'); }
       return;
     }
   }

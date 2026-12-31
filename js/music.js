@@ -1363,6 +1363,7 @@ function trackMenu(t) {
     if (i >= 0 && i < list.tracks.length - 1) a.push({ label: 'Move down', icon: 'down', run: () => changeList(list, move(1)) });
     a.push({ label: 'Remove from this playlist', icon: 'x', danger: true, run: () => changeList(list, (x) => x.filter((id) => id !== t.id)) });
   }
+  if (S.pcOn !== false && L.alongSongs) a.push({ label: 'Send', icon: 'send', run: () => L.alongSongs([t], true) }, { label: 'Take along', icon: 'stack', run: () => L.alongSongs([t]) });
   if (S.pcOn !== false && !L.lookOnly) a.push({ label: 'Fix song details', icon: 'edit', run: () => editTrack(t) });
   const times = playsOf(t.id);
   L.actionSheet(times.n ? `${t.title} · ${plural(times.n, 'play')}` : t.title, a);
