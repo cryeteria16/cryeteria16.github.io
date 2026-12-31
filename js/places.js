@@ -110,7 +110,7 @@ export function make(kind, box, { night, calm }) {
 
 // ---------- choosing one: four small pictures, in The Lair and in Settings ----------
 export const now = () => { try { const k = localStorage.getItem('lair.place'); return PLACES[k] ? k : 'grid'; } catch { return 'grid'; } };
-function small(cv, kind, night) {
+export function small(cv, kind, night) {
   const w = 320; const h = 200; cv.width = w * 2; cv.height = h * 2; const g = cv.getContext('2d'); g.scale(2, 2); g.fillStyle = `rgb(${BG[night ? 'night' : 'day']})`; g.fillRect(0, 0, w, h);
   if (kind === 'grid') { const hy = 62; const ink = INK[night ? 'night' : 'day']; const f = g.createLinearGradient(0, hy, 0, h); f.addColorStop(0, `rgba(${ink},.8)`); f.addColorStop(1, `rgba(${ink},.3)`); g.strokeStyle = f; g.beginPath(); for (let n = -14; n <= 14; n++) { g.moveTo(w / 2, hy); g.lineTo(w / 2 + n * 60, h); } for (let d = 4; d < h; d *= 1.36) { g.moveTo(0, hy + d); g.lineTo(w, hy + d); } g.stroke(); return; }
   const z = kind === 'stars' ? 1 : 0.36; g.scale(z, z); for (const l of DRAW[kind](w / z, h / z, night).layers) { g.save(); g.translate(l.x, l.y); g.beginPath(); g.rect(0, 0, l.w, l.h); g.clip(); l.draw(g); g.restore(); }

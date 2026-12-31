@@ -6,9 +6,10 @@
 import * as more from './pcmore.js?v=6';
 import * as care from './pccare.js?v=2';
 import * as power from './pcpower.js?v=1';
-import * as screen from './pcscreen.js?v=4';
+import * as screen from './pcscreen.js?v=5';
 import { render as txRender, wire as txWire, busy as txBusy } from './transfers.js?v=6';
 
+const tell = (detail) => window.dispatchEvent(new CustomEvent('lair-ct', { detail })); // Horizon's big words at the top (js/looks.js)
 let C; // what lair.js hands over
 let timer = null; let data = null; let bound = false;
 
@@ -44,7 +45,7 @@ export function init(deps) {
 }
 export function show() {
   try { if (sessionStorage.getItem('lair.ct.more')) { sessionStorage.removeItem('lair.ct.more'); C.$('ct-fold').open = true; } } catch { /* private mode */ } // Search › Electricity and the like are in there
-  foldWatch(); paintFromHelper(); load(); loadXfer(); more.show(); care.show(); power.show(); screen.show(); }
+  tell({ open: true }); foldWatch(); paintFromHelper(); load(); loadXfer(); more.show(); care.show(); power.show(); screen.show(); }
 
 // More (27 Dec 2026): the parts needed now and then are folded away. What needs a look is still said, on the line under
 // More: a drive that is not healthy, a job or a program update that failed, the tunnel not running.
@@ -58,6 +59,7 @@ function foldSay() {
   const names = [...box.querySelectorAll('.pcc-disk:is(.watch, .fail) b, .pm-job.failed b, .pcc-prog.failed:not(.pcc-was) b')].map((b) => b.textContent);
   if (data && data.tunnel.state !== 'Running') names.unshift('the tunnel');
   const text = names.length ? `Needs a look: ${names.slice(0, 2).join(', ')}${names.length > 2 ? ` and ${names.length - 2} more` : ''}` : 'Restarts, open apps, electricity, disks, updates, Wi-Fi';
+  tell({ look: names });
   if (sub.textContent !== text) sub.textContent = text; // only when it differs: writing it is itself a change here
   box.classList.toggle('look', names.length > 0);
 }
@@ -103,7 +105,7 @@ function paintFromHelper() {
 }
 function paintAsleep() {
   const r = C.status(); const st = r?.status;
-  C.$('ct-asleep').hidden = false;
+  C.$('ct-asleep').hidden = false; tell({ asleep: true, seen: st?.lastSeen ? C.ago(st.lastSeen) : '' });
   C.$('ct-asleep-text').textContent = st?.lastSeen ? `Last seen ${C.ago(st.lastSeen)}. Everything here comes back when it's on.` : "Everything here comes back when it's on.";
   C.$('ct-body').hidden = true;
   C.$('ct-remote-asleep').hidden = false;
@@ -117,7 +119,7 @@ function row(k, v, cls = '') { return `<div class="kv ${cls}"><span>${C.esc(k)}<
 
 function paint() {
   const d = data;
-  C.$('ct-asleep').hidden = true; C.$('ct-body').hidden = false;
+  C.$('ct-asleep').hidden = true; C.$('ct-body').hidden = false; tell({ data: d });
   paintFromHelper();
   const memUsed = d.memory.total - d.memory.free;
   const g = [gauge('CPU', `${d.cpu ?? '--'}%`, Number(d.cpu) || 0, 'In use right now'),

@@ -3,6 +3,7 @@
 //   TUNNEL_URL: the home PC itself (Vault files, videos, music). Only when the PC is on.
 import { passkeySupported, registerPasskey, loginWithPasskey } from './passkey.js?v=1';
 import { carryOn } from './carry.js?v=1';
+import * as LK from './looks.js?v=1'; // how Horizon's pages are laid out (31 Dec 2026)
 
 const EDGE = "https://api.ibadhasan.com";
 const TUNNEL_URL = "https://vault.ibadhasan.com";
@@ -935,6 +936,7 @@ async function showSignin(again) {
 }
 $('pf-list').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-pf]'); const p = b && profiles()[Number(b.dataset.pf)]; if (!p) return;
+  for (const x of $('pf-list').children) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); }
   $('signin-error').textContent = ''; $('signin-user').value = p.u; $('signin-pass').value = '';
   pfMode('one');
   const av = document.createElement('span'); av.innerHTML = pfAv(p); av.firstChild.id = 'pf-av'; $('pf-av').replaceWith(av.firstChild);
@@ -1126,6 +1128,7 @@ function renderUsage(u) {
     $('tile-vault-big').textContent = 'Vault';
     $('tile-vault-label').textContent = `Your files · ${fmtBytes(u.used)}`;
   }
+  if (LK.on) { if (pct <= 90) $('drive-usage-fill').style.background = 'var(--ink)'; $('drive-usage-text').textContent = `${fmtBytes(u.used)} used, ${fmtBytes(Math.max(0, u.quota - u.used))} left${u.counting ? ' (counting…)' : ''}`; return; }
   $('drive-usage-text').textContent = `${fmtBytes(u.used)} of ${fmtBytes(u.quota)}${u.counting ? ' (counting…)' : ''}`;
 }
 
@@ -1184,7 +1187,7 @@ async function loadRadar() {
 let drivePath = store.get('lair.drivePath') || '';
 let driveItems = [];
 let driveSort = store.get('lair.driveSort') || 'name';
-let driveLayout = store.get('lair.driveLayout') || 'list';
+let driveLayout = store.get('lair.driveLayout') || (LK.on ? 'grid' : 'list');
 let driveQuery = '';
 let driveShown = null; let driveAt = 0; // the folder on the screen, and when the PC was last asked about it
 let driveReadOnly = false; // a person looking in one of the owner's areas
@@ -1362,7 +1365,7 @@ async function loadDrive(path = drivePath) {
     if ((e.status === 404 || e.status === 403) && path !== vaultHome()) { driveKept.delete(path); showToast('That folder is not there any more.'); return loadDrive(vaultHome()); }
     if (!e.offline && driveShown === path && driveItems.length) { showToast(e.message, 'error'); return; } // the list stays
     driveItems = []; driveShown = null; driveKept.clear(); if (drivePicking) drivePick(false);
-    list.className = 'drive list'; $('drive-words')?.remove(); $('drive-count').textContent = ''; $('drive-select').hidden = true;
+    LK.last(false); list.className = 'drive list'; $('drive-words')?.remove(); $('drive-count').textContent = ''; $('drive-select').hidden = true;
     $('drive-add').disabled = !!e.offline;
     if (e.offline) { $('drive-usage-text').textContent = 'PC asleep'; $('drive-places').hidden = true; }
     list.innerHTML = e.offline
@@ -1396,6 +1399,7 @@ function driveHead() {
 }
 function drivePaintPlaces() {
   const box = $('drive-places'); const front = drivePath === vaultHome();
+  if (LK.on) { box.hidden = true; return lkPlaces(); }
   if (!front || !drivePlaces || driveQuery) { box.hidden = true; return; }
   const tile = (attr, ic, name, sub) => `<button type="button" class="dp-b" ${attr}><span class="dp-ic">${icon(ic)}</span><span class="dp-t"><b>${esc(name)}</b><span>${esc(sub)}</span></span></button>`;
   const html = drivePlaces.filter((i) => i.path !== vaultHome()).map((i) => tile(`data-p="${esc(i.path)}"`, PLACE_ICONS[i.path] || 'folder', PLACE_NAMES[i.path] || i.name, i.shared ? `Shared with you · ${CAN_WORD[i.can].toLowerCase()}` : i.used != null ? fmtBytes(i.used) : 'Look only')).join('')
@@ -1403,31 +1407,43 @@ function drivePaintPlaces() {
   box.hidden = !html; if (box._html !== html) { box._html = html; box.innerHTML = html; }
 }
 
+// Horizon: on the front page the places stand among the folders, as tiles that show what is in them
+function lkPlaces() {
+  const list = $('drive-list'); list.querySelectorAll('.lk-place').forEach((el) => el.remove()); const br = list.querySelector('.lk-br'); if (!br || !drivePlaces) return;
+  for (const p of drivePlaces) { if (p.path === vaultHome()) continue; const el = LK.place(p, PLACE_NAMES[p.path] || p.name, PLACE_ICONS[p.path] || 'folder'); el.addEventListener('click', () => loadDrive(p.path)); br.before(el); }
+  LK.look(drivePath, list, true);
+}
 let driveDrawn = 0; let driveEnd = null; // how many rows are on the page; the rest follow as the end comes near
 const extOf = (n) => { const m = /\.([a-z0-9]{1,4})$/i.exec(n); return m ? m[1].toUpperCase() : ''; };
 function driveRow(item) {
   const el = document.createElement('div'); el.className = 'item'; el._it = item;
-  const folder = item.type === 'folder'; const ext = folder || item.thumb ? '' : extOf(item.name);
+  const folder = item.type === 'folder'; const ext = folder || item.thumb ? '' : extOf(item.name); const tiles = LK.on && $('drive-list').classList.contains('grid'); const page = tiles ? LK.pageOf(item) : '';
+  if (tiles && folder) el.classList.add('lk-f');
   const thumb = item.thumb
     ? `<span class="thumb${item.kind === 'video' ? ' k-video' : ''}">${item.kind === 'video' ? icon('film') : ''}<img src="${esc(picUrl(item.thumb))}" alt="" loading="lazy" decoding="async"></span>`
-    : folder ? folderArt(item) : `<span class="thumb k-${esc(item.kind || 'other')}${ext ? ' has-ext' : ''}">${icon(KIND_ICON[item.kind] || 'box')}${ext ? `<b class="ext">${esc(ext)}</b>` : ''}</span>`;
+    : folder ? (tiles ? LK.folderPeek(folderArt(item)) : folderArt(item)) : `<span class="thumb k-${esc(item.kind || 'other')}${ext ? ' has-ext' : ''}">${icon(KIND_ICON[item.kind] || 'box')}${ext ? `<b class="ext">${esc(ext)}</b>` : ''}${page ? `<img class="lk-page" src="${esc(picUrl(page))}" alt="" loading="lazy" decoding="async">` : ''}</span>`;
   const meta = folder ? (item.used != null ? fmtBytes(item.used) : item.count != null ? (item.count === 0 ? 'Empty' : `${item.count.toLocaleString()} item${item.count === 1 ? '' : 's'}`) : 'Folder') : [fmtBytes(item.size), item.modified ? whenLabel(item.modified) : ''].filter(Boolean).join(' · ');
   el.innerHTML = `<button class="item-main" title="${esc(item.name)}">${thumb}<span class="item-text"><span class="item-name">${esc(item.name)}</span><span class="item-meta">${esc(meta)}</span></span></button><button class="item-more" aria-label="More for ${esc(item.name)}">${icon('more')}</button><span class="item-tick" aria-hidden="true">${icon('check')}</span>`;
   el.querySelector('.item-main').addEventListener('click', (e) => { if (drivePicking) driveToggle(item, el, e.shiftKey); else openItem(item); });
   el.querySelector('.item-more').addEventListener('click', () => showActions(item));
-  el.querySelector('img')?.addEventListener('error', (e) => { e.target.parentElement.className = `thumb k-${item.kind || 'image'}`; e.target.replaceWith(Object.assign(document.createElement('span'), { innerHTML: icon('image') }).firstChild); });
+  el.querySelector('img')?.addEventListener('error', (e) => { if (!e.target.parentElement) return; if (e.target.classList.contains('lk-page')) return e.target.remove(); e.target.parentElement.className = `thumb k-${item.kind || 'image'}`; e.target.replaceWith(Object.assign(document.createElement('span'), { innerHTML: icon('image') }).firstChild); });
   if (TOUCHY) holdFor(el.querySelector('.item-main'), () => { if (drivePicking) driveToggle(item, el); else showActions(item); });
   if (drivePicking) driveMark(el);
   return el;
 }
 function driveFill(items, upTo) {
   const list = $('drive-list'); const frag = document.createDocumentFragment();
-  for (const it of items.slice(driveDrawn, upTo)) frag.appendChild(driveRow(it));
+  const tiled = LK.on && list.classList.contains('grid'); const driveOf = (...l) => l.some((x) => x.querySelector('.lk-f')); // files start on a line of their own after the folders
+  const lkFront = LK.on && drivePath === vaultHome() && !driveQuery; const br = () => { const b = document.createElement('i'); b.className = 'lk-br'; return b; };
+  for (const it of items.slice(driveDrawn, upTo)) { if ((lkFront || (tiled && driveOf(frag, list))) && it.type !== 'folder' && !list.querySelector('.lk-br') && !frag.querySelector('.lk-br')) frag.append(br()); frag.appendChild(driveRow(it)); }
   driveDrawn = Math.min(items.length, upTo); list.appendChild(frag);
+  if (lkFront && driveDrawn >= items.length && !list.querySelector('.lk-br')) list.append(br());
+  if (LK.on) { if (lkFront) lkPlaces(); else if (list.classList.contains('grid')) LK.look(drivePath, list); }
 }
 function renderDrive() {
   driveHead();
-  const grid = driveLayout === 'grid'; const list = $('drive-list'); const items = sortedItems(); const inside = wordsBlock(list);
+  if (LK.on) { $('view-vault').classList.toggle('lk-search', !!driveQuery); LK.last(drivePath === vaultHome() && !driveQuery); }
+  const grid = driveLayout === 'grid' || (LK.on && drivePath === vaultHome() && !driveQuery); const list = $('drive-list'); const items = sortedItems(); const inside = wordsBlock(list);
   $('drive-view-toggle').innerHTML = icon(grid ? 'list' : 'grid');
   $('drive-view-toggle').setAttribute('aria-label', grid ? 'Show as list' : 'Show as grid');
   const front = drivePath === vaultHome(); const n = items.length;
@@ -1437,7 +1453,7 @@ function renderDrive() {
   const keep = Math.max(60, driveQuery ? 0 : driveDrawn); driveDrawn = 0; // a repaint keeps as much on the page as there was
   list.className = `drive ${grid ? 'grid' : 'list'}${drivePicking ? ' picking' : ''}`; list.innerHTML = '';
   if (!n) { list.innerHTML = inside ? '' : `<div class="empty">${driveQuery ? 'Nothing matches that search.' : driveReadOnly ? 'This folder is empty.' : `<strong>${front ? 'Your files go here' : 'This folder is empty'}</strong><span>${matchMedia('(pointer: fine)').matches ? 'Drop files on this page, or press the button.' : 'Send anything from this phone.'}</span><button type="button" class="btn" id="drive-empty-add">${icon('upload')}Upload files</button>`}</div>`; list.querySelector('#drive-empty-add')?.addEventListener('click', () => $('drive-file-input').click()); return; }
-  driveFill(items, keep);
+  if (n || !LK.on) driveFill(items, keep); else if (front && !driveQuery) driveFill([], 0);
   arriveIn(list, `drive|${drivePath}|${driveLayout}`, '.item', 18);
   if (driveDrawn < n) {
     const end = document.createElement('div'); end.className = 'drive-end'; list.appendChild(end);
@@ -1445,6 +1461,8 @@ function renderDrive() {
     driveEnd.observe(end);
   }
 }
+
+// js/looks.js: the last files used, and what stands beside the page's name
 
 // ---- several at once: Select, then Move or Delete ----
 let drivePicking = false; const drivePicked = new Set(); let driveLastPick = '';
@@ -1469,7 +1487,7 @@ function vaultMore(run) {
   import('./vaultmore.js?v=2').then((m) => {
     m.init({ $, esc, icon, api, postJSON, openSheet, closeSheet, askText, showConfirm, showToast, fmtBytes, folderArt, unpack: driveUnpack, places: placesList, home: vaultHome, isPerson,
       title: (p) => { const t = driveTrail(p); return t.length || !p ? t : [{ name: isPerson() ? 'My folder' : 'Files', path: p }]; },
-      changed: () => { peekShut(); driveKept.clear(); drivePlacesAt = 0; if (drivePicking) drivePick(false); loadDrive(); } });
+      changed: () => { LK.forget(); peekShut(); driveKept.clear(); drivePlacesAt = 0; if (drivePicking) drivePick(false); loadDrive(); } });
     run(m);
   }).catch(() => showToast('Could not open that. Check your connection.', 'error'));
 }
@@ -1491,6 +1509,7 @@ function openItem(item) {
   openFile(item);
 }
 function openFile(item) {
+  if (LK.on && current === 'vault') LK.used(item);
   // films in Movies keep the full player (subtitles, carry on watching); other videos play in the viewer like photos
   if (item.kind === 'video' && item.path.startsWith('Movies/')) return playVideo(item);
   if (item.preview || item.kind === 'video') return openLightbox(item);
@@ -2140,7 +2159,7 @@ let phItems = [];            // what's shown, in order
 let phNext = null; let phLoading = false; let phTotal = 0;
 let phCounts = null;         // { photos, videos } from the PC (older PCs send only the total)
 const ph = { kind: '', dir: '', hidden: false, zoom: 'all', cards: false }; // filter button, open folder, Hidden (js/gallery.js)
-const GALLERY_JS = './gallery.js?v=9'; let gal = null; let galReady = null;
+const GALLERY_JS = './gallery.js?v=10'; let gal = null; let galReady = null;
 const phQuery = () => { const q = new URLSearchParams({ view: ph.hidden ? 'hidden' : phSeg === 'favs' ? 'favs' : 'all' }); if (ph.dir) q.set('dir', ph.dir); if (ph.kind) q.set('kind', ph.kind); return q; };
 let phFrom = '';             // "2023-07" after Jump to: the Library starts at that month
 let selecting = false; const selected = new Set();
@@ -2167,6 +2186,7 @@ function initPhotos() {
   phMore.observe($('photos-more'));
   galReady = import(GALLERY_JS).then((m) => {
     m.init({ $, api, edge, esc, icon, haptic, PC: TUNNEL_URL, pic: picUrl, openSheet, showToast, isPerson, ph, whoCan, cancelSelect: () => { if (selecting) setSelecting(false); }, query: phQuery, from: () => phFrom, setFrom: (v) => { phFrom = v; },
+      rows: LK.on, sharper: (tall) => LK.sharper($('photos-grid'), tall), onMonths: (l) => { LK.setMonths(l); galTop(); }, onLevel: () => galTop(),
       reload: () => loadPhotos(false), clear: () => { phToken++; phItems = []; phNext = null; $('photos-grid').innerHTML = ''; $('photos-sub').textContent = ''; paintPhotoFoot(); } });
     gal = m; if (phLib() && phItems.length) m.scrub(true);
   }).catch(() => {});
@@ -2185,7 +2205,7 @@ function setSeg(seg) {
   $('photos-folders').hidden = seg !== 'folders'; $('photos-filters').hidden = !phLib();
   if (seg !== 'all') gal?.scrub(false);
   document.querySelectorAll('#photos-seg .seg').forEach(b => { const on = b.dataset.seg === seg; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
-  $('photos-title').textContent = 'Gallery';
+  $('photos-title').textContent = 'Gallery'; if (LK.on && !phLib()) LK.photoTop([], {});
   setSelecting(false);
   $('site-photos').hidden = seg !== 'site';
   if (seg === 'site') { $('photos-grid').hidden = true; $('photos-select').hidden = true; loadSitePhotos(); return; }
@@ -2202,6 +2222,8 @@ function moreAgain(failed) {
   clearTimeout(phAgain); phFails = failed ? phFails + 1 : 0; if (!phNext) return;
   phAgain = setTimeout(() => { const end = $('photos-more'); phMore?.unobserve(end); phMore?.observe(end); }, failed ? Math.min(60_000, 4000 * 2 ** (phFails - 1)) : 0);
 }
+// Horizon: the newest month shown opens with one of its photographs (js/looks.js)
+const galTop = () => { if (LK.on) LK.photoTop(phItems, { show: phLib() && !ph.hidden && !ph.cards, kind: ph.kind }); };
 let phToken = 0; // only the newest load paints (Search can start one while the first is still on its way)
 // The Library's first 120 as last shown are kept on the device (16 Dec 2026), so it
 // opens at once; the PC's answer replaces them. Forgotten on Lock (forgetDevice).
@@ -2217,7 +2239,7 @@ async function loadPhotos(more) {
     if (plain) { try { kept = JSON.parse(localStorage.getItem(galFirstKey()) || 'null'); } catch {} }
     if (kept && Array.isArray(kept.items) && kept.items.length && Date.now() - kept.at < 7 * 864e5) {
       grid.innerHTML = ''; phTotal = kept.total || 0; phCounts = kept.counts || null;
-      appendPhotos(kept.items); phItems = kept.items.slice(); arriveIn(grid, phKey(), '.ph-month, .ph', 28);
+      appendPhotos(kept.items); phItems = kept.items.slice(); galTop(); arriveIn(grid, phKey(), '.ph-month, .ph', 28);
       $('photos-sub').textContent = phTotal ? countText() : '';
     } else { kept = null; grid.innerHTML = shape('grid', 'Loading…', 'ph-empty'); }
   }
@@ -2231,7 +2253,7 @@ async function loadPhotos(more) {
     phCounts = Number.isFinite(data.photos) && Number.isFinite(data.videos) ? { photos: data.photos, videos: data.videos } : null;
     if (plain) { try { localStorage.setItem(galFirstKey(), JSON.stringify({ at: Date.now(), items: data.items, total: phTotal, counts: phCounts })); } catch {} }
     // the same photos as shown from the device, links less than 20 hours old: keep the grid, take the fresh list
-    if (kept && Date.now() - kept.at < 20 * 36e5 && kept.items.length === data.items.length && kept.items.every((x, i) => x.path === data.items[i].path && !x.fav === !data.items[i].fav && x.dur === data.items[i].dur)) {
+    if (kept && Date.now() - kept.at < 20 * 36e5 && kept.items.length === data.items.length && kept.items.every((x, i) => x.path === data.items[i].path && !x.fav === !data.items[i].fav && x.dur === data.items[i].dur && x.r === data.items[i].r)) {
       phItems = data.items.slice();
       if (phSeg !== 'site') $('photos-sub').textContent = phTotal ? countText() + (data.scanning ? ' · still reading dates…' : '') : '';
       paintPhotoFoot(); gal?.scrub(true);
@@ -2245,7 +2267,7 @@ async function loadPhotos(more) {
     }
     appendPhotos(data.items);
     if (!more) arriveIn(grid, phKey(), '.ph-month, .ph', 28);
-    phItems.push(...data.items);
+    phItems.push(...data.items); if (!more) galTop();
     if (phSeg !== 'site') $('photos-sub').textContent = phTotal ? countText() + (data.scanning ? ' · still reading dates…' : '') : '';
     if (!phItems.length) grid.innerHTML = ph.kind || ph.dir || ph.hidden ? '<p class="ph-empty">Nothing here.</p>' : phFrom && phSeg === 'favs' ? '<p class="ph-empty">Nothing older than this.</p>' : emptyPhotos();
     paintPhotoFoot();
@@ -2328,9 +2350,10 @@ function photoTile(it) {
   const b = document.createElement('button');
   b.className = `ph${selected.has(it.path) ? ' sel' : ''}${it.fav ? ' fav' : ''}`; b.dataset.path = it.path; b._it = it;
   if (it.c) b.style.backgroundImage = picTint(it.c);
+  const whole = LK.on ? LK.rowPic(it) : ''; const tall = !!$('photos-grid').dataset.tall; if (LK.on) b.style.setProperty('--r', LK.shapeOf(it));
   b.setAttribute('aria-label', `${it.kind === 'video' ? 'Video' : 'Photo'}, ${takenLabel(it.taken)}${it.dur ? `, ${lenWords(it.dur)}` : ''}${it.fav ? ', favourite' : ''}`);
   b.innerHTML = (it.kind === 'video' || !it.thumb ? `<span class="ph-vid">${icon(it.kind === 'video' ? 'film' : 'image')}</span>` : '')
-    + (it.thumb ? `<img src="${esc(picUrl(it.thumb))}" alt="" loading="lazy" decoding="async">` : '')
+    + (it.thumb ? `<img src="${esc(picUrl(whole && tall ? whole : it.thumb))}"${whole && !tall ? ` data-row="${esc(picUrl(whole))}"` : ''} alt="" loading="lazy" decoding="async">` : '')
     + (it.kind === 'video' && it.dur ? `<span class="ph-len" aria-hidden="true">${lenText(it.dur)}</span>` : it.kind === 'video' ? `<span class="ph-badge"><svg class="ic" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></span>` : '')
     + `<span class="ph-heart" aria-hidden="true">${icon('heart')}</span>`
     + `<span class="ph-check" aria-hidden="true">${icon('check')}</span>`;
@@ -3434,7 +3457,7 @@ function openWall() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=106';
+const NEWS_JS = './news.js?v=107';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -3467,7 +3490,7 @@ function checkNews() {
   import(NEWS_JS).then((m) => m.check(newsDeps())).catch(() => {});
 }
 // The place behind Horizon (js/places.js, 22 Dec 2026): grid, dunes, night sea or stars, on this device
-const PLACES_JS = './places.js?v=1'; const hasPlaces = () => document.documentElement.hasAttribute('data-glass');
+const PLACES_JS = './places.js?v=2'; const hasPlaces = () => document.documentElement.hasAttribute('data-glass');
 function openPlaces() { import(PLACES_JS).then((m) => { m.picker(openSheet('Choose the place', '<div id="pl-box"></div><p class="sheet-note">On this device only. It rests by itself on a phone, like the grid.</p>').querySelector('#pl-box')); }).catch(() => showToast('Could not open that. Check your connection.', 'error')); }
 // The Windows XP colour (js/xp.js, 22 Dec 2026): blue, olive green or silver, Classic only
 function openXp() { if (window.xpLook) openSheet('Window colours', `${window.xpLook.html()}<p class="sheet-note">On this device only; the homepage follows. At night everything stays black.</p>`); }
@@ -4063,11 +4086,11 @@ function shelfCard(v, { progress = true, note = '', still = false, own = false }
   const p = progress ? positions()[v.path] : null; const nice = niceOf(v); const title = nice.title;
   const here = !!kept.get(v.path)?.done; const sn = !p && isSeen(v.path);
   const saving = vdl.active?.path === v.path || vdl.queue.some(q => q.path === v.path);
-  const meta = saving ? (vdl.active?.path === v.path ? `Downloading… ${dlPct()}%` : 'Waiting to download') : v.sv && !show1(v) ? [p ? fmtLeft(p.d - p.t) : note || svLen(v), own ? svDay(v) : v.sv.by].filter(Boolean).join(' · ') : [nice.sub !== title ? nice.sub : '', p ? fmtLeft(p.d - p.t) : note].filter(Boolean).join(' · '); // saved from a link: the length first, so a long channel name never pushes it off the tile
+  const meta = saving ? (vdl.active?.path === v.path ? `Downloading… ${dlPct()}%` : 'Waiting to download') : v.sv && !show1(v) ? [p ? fmtLeft(p.d - p.t) : note || svLen(v), own ? svDay(v) : v.sv.by].filter(Boolean).join(' · ') : [nice.sub !== title && !(LK.on && still && /^\d{4}$/.test(nice.sub)) ? nice.sub : '', p ? fmtLeft(p.d - p.t) : note].filter(Boolean).join(' · '); // saved from a link: the length first, so a long channel name never pushes it off the tile
   const el = document.createElement('div'); el.className = `vc${playing && playing.path === v.path ? ' now' : ''}${sn ? ' seen' : ''}`; el.dataset.path = v.path; el.setAttribute('role', 'listitem');
   el.innerHTML = `<button class="vc-main" title="${esc(v.name)}"><span class="vc-art">${icon('film')}${vmeta.films[v.path]?.back ? `<img src="${esc(art(vmeta.films[v.path].back, 400))}" alt="" loading="lazy" decoding="async">` : v.thumb ? `<img src="${esc(wideOf(v))}" alt="" loading="lazy" decoding="async">` : ''}${here ? `<span class="vc-here" title="Downloaded on this device">${icon('check')}<b>Downloaded</b></span>` : saving ? `<span class="vc-here vc-going">${icon('down')}<b>Downloading</b></span>` : ''}${sn ? `<span class="vc-seen" title="Watched">${icon('check')}<b>Watched</b></span>` : ''}</span>${p && p.d ? `<span class="bar vc-bar"><span class="bar-fill" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></span></span>` : ''}
     <span class="vc-title">${esc(title)}</span><span class="vc-meta">${esc(meta)}</span></button><button class="vc-more" aria-label="More for ${esc(title)}">${icon('more')}</button>`;
-  const at = still && p ? frameUrl(v, p.t) : ''; const pic = at && el.querySelector('.vc-art > img');
+  const at = still && p && !(LK.on && vmeta.films[v.path]?.back) ? frameUrl(v, p.t) : ''; const pic = at && el.querySelector('.vc-art > img');
   if (pic) { const was = pic.src; pic.onerror = () => { pic.onerror = null; pic.src = was; }; pic.src = at; }
   el.querySelector('.vc-main').addEventListener('click', () => playVideo(v));
   el.querySelector('.vc-more').addEventListener('click', () => videoActions(v));
@@ -4200,7 +4223,7 @@ function peekWire(list) {
 function shelfHero(v, kicker) {
   const p = positions()[v.path]; const nice = niceOf(v); const title = nice.title;
   const show = showOf(v) && showOf(v) !== SHELF_LINKS ? showOf(v) : '';
-  const el = document.createElement('div'); el.className = 'vs-hero';
+  const el = document.createElement('div'); el.className = `vs-hero${LK.on ? ' lk-one' : ''}`;
   const sm = show ? vmeta.shows[show] : null; const fm = vmeta.films[v.path]; const info = sm || fm;
   const pic = (info && art(info.back)) || (v.preview ? picUrl(v.preview) : wideOf(v));
   const facts = info ? [info.year ? (sm && sm.endYear && sm.endYear !== sm.year ? `${sm.year}–${sm.endYear}` : String(info.year)) : '', (info.genres || []).slice(0, 3).join(', '), fm && fm.min ? fmtLeft(fm.min * 60).replace(/ left$/, '') : '', info.rating ? `★ ${info.rating}` : ''].filter(Boolean).join('  ·  ') : '';
@@ -4212,7 +4235,12 @@ function shelfHero(v, kicker) {
     ${info && info.summary ? `<span class="vs-about">${esc(info.summary)}</span>` : ''}
     ${p && p.d ? `<span class="bar vs-hero-prog"><span class="bar-fill" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></span></span>` : ''}
     <span class="vs-hero-btns"><button class="btn btn-primary vs-play">${icon('playf')}${p ? 'Resume' : 'Play'}</button>${show ? `<button class="btn vs-eps">${icon('list')}Episodes</button>` : ''}${videosOffline ? '' : dlButton(v, true)}<button class="round vs-more" aria-label="More for ${esc(title)}">${icon('more')}</button></span></div></div>`;
-  const at = p && p.d ? frameUrl(v, p.t) : ''; const big = at && el.querySelector('.vs-hero-img'); // where it was stopped, over the film's own picture once it is there
+  if (LK.on) { // one line under the name, and one button; the rest is in the menu (press and hold, or right-click)
+    const e = show && !isSaga(show) ? epOf(v) : null; const len = fm?.min ? fmtLeft(fm.min * 60).replace(/ left$/, '') : '';
+    el.querySelector('.vs-hero-meta').textContent = [e?.e ? `${e.s ? `Season ${e.s}, e` : 'E'}pisode ${e.e}` : nice.sub && nice.sub !== title && nice.sub !== String(fm?.year || '') ? nice.sub : '', p ? fmtLeft(p.d - p.t) : kicker === 'Up next' ? 'Up next' : len].filter(Boolean).join(' · ');
+    el.addEventListener('contextmenu', (ev) => { ev.preventDefault(); if (!TOUCHY) videoActions(v); }); if (TOUCHY) holdFor(el.querySelector('.vs-hero-body'), () => videoActions(v));
+  }
+  const at = !LK.on && p && p.d ? frameUrl(v, p.t) : ''; const big = at && el.querySelector('.vs-hero-img'); // where it was stopped, over the film's own picture once it is there
   if (big) { const img = new Image(); img.onload = () => { if (big.isConnected) big.src = at; }; img.src = at; }
   el.querySelector('.vs-play').addEventListener('click', () => playVideo(v));
   el.querySelector('.vs-eps')?.addEventListener('click', () => openShow(show));
@@ -4324,7 +4352,8 @@ function renderShelf(frag, list) {
   }
   const hero = going[0] || newest[0];
   if (hero) frag.appendChild(shelfHero(hero, !going[0] ? 'Newest' : upAt.has(hero.path) ? 'Up next' : 'Continue watching'));
-  if (going.length) frag.appendChild(shelfRow('Continue watching', going.map(v => shelfCard(v, { still: true, note: upAt.has(v.path) ? 'Up next' : '' }))));
+  const goOn = LK.on && going.length > 1 ? going.slice(1) : going; // Horizon: the first of them is the big picture itself
+  if (going.length) frag.appendChild(shelfRow('Continue watching', goOn.map(v => shelfCard(v, { still: true, note: upAt.has(v.path) ? 'Up next' : '' }))));
   // Not the same films twice on one screen (19 Dec 2026): Films leaves out what Recently added just showed, when at
   // least four are left; with a small library Recently added steps aside instead, since Shows and Films already hold it all.
   const inRecent = new Set(recent.map(c => c.dataset.path).filter(Boolean));
@@ -4657,7 +4686,7 @@ async function tvList() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=32';
+const MUSIC_JS = './music.js?v=33';
 let music = null; let musicReady = null;
 function initMusic() {
   if (musicReady) return musicReady; // already started from Home's Resume music
@@ -4723,7 +4752,7 @@ async function sendFile(file, dir) {
   return u.path || ''; // where the PC put it (its name can differ from the file's)
 }
 // ================= Books (their own file, js/books.js, loaded the first time Books is opened) =================
-const BOOKS_JS = './books.js?v=13';
+const BOOKS_JS = './books.js?v=14';
 // Books, Games, Study, Clipboard and the Film camera keep places and notes on the device as well: somebody else signed in here
 // has their own, never the owner's
 const mineKey = (k) => (isPerson() ? `${k}@${who.username}` : k);
@@ -4739,7 +4768,7 @@ function loadBooks() {
   return booksReady;
 }
 // ================= Control room (its own file, js/control.js, loaded the first time it is opened) =================
-const CONTROL_JS = './control.js?v=17';
+const CONTROL_JS = './control.js?v=18';
 let controlReady = null;
 function loadControl() {
   controlReady ||= import(CONTROL_JS).then((m) => {
@@ -5004,6 +5033,9 @@ if ('serviceWorker' in navigator && !FRAMED) {
 if (/\bTheLairApp\//.test(navigator.userAgent)) import('./app.js?v=2').catch(() => {});
 // A link somebody was sent (js/invite.js): the token leaves the address bar at once
 const inToken = !FRAMED && /^#in=(in_[\w-]{10,200})$/.exec(location.hash)?.[1];
+// Horizon's page layouts (js/looks.js) first: a remembered session opens its page right below
+if (LK.on) LK.init({ toast: showToast, menu: actionSheet, openView, view: () => current, api, postJSON, picUrl, fmtBytes, tint: picTint, store: ownStore, openSearch: () => openSearch(), openItem, showActions, openPhoto: (it) => openLightbox(it, phItems, 'photos'),
+  vault: (v) => (v === 'links' ? sharesSheet() : v === 'bin' ? vaultMore((m) => m.bin()) : loadDrive(vaultHome())) });
 // A remembered session goes straight in; the helper confirms it in the background.
 if (inToken) {
   history.replaceState(null, '', location.pathname);

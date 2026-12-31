@@ -7,7 +7,7 @@
 // Since Dec 2026 computers get the gliding room too, with the bubble on top of it.
 {
   const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'css/glass.css?v=21'; document.head.append(css);
-  const room = import('./glass.js?v=21');
+  const room = import('./glass.js?v=22');
   if (matchMedia('(hover: hover) and (pointer: fine)').matches) room.then(() => import('./horizon-fx.js?v=6'));
 }
 

@@ -479,6 +479,10 @@ function jumpItems(albums) {
 }
 const albumTile = (a, note) => `<button class="album" data-album="${L.esc(a.key)}" data-title="${L.esc(a.title)}" data-artist="${L.esc(a.artist)}">${art(a.cover, 'album-cover', tplay('album', a.key, a.title))}<span class="album-name">${L.esc(a.title)}</span><span class="album-count">${L.esc(note || a.artist)}</span></button>`;
 const listTile = (l) => `<button class="album m-pl" data-list="${L.esc(l.id)}">${listArt(l, 'album-cover', tplay('list', l.id, l.name))}<span class="album-name">${L.esc(l.name)}</span><span class="album-count"><span>${plural(l.tracks.filter((id) => S.byId.has(id)).length, 'song')}</span></span></button>`;
+// Horizon: the first songs of the top item stand beside its picture (css/looks.css)
+const wide = document.documentElement.hasAttribute('data-glass') && document.documentElement.hasAttribute('data-velvet');
+const heroSongs = () => (wide ? `<ol class="m-hero-songs">${frontIds.slice(0, 6).map((id, i) => { const t = S.byId.get(id); return t ? `<li><button data-act="front-song" data-i="${i}" data-id="${L.esc(id)}"${current()?.id === id ? ' class="playing"' : ''}><i>${i + 1}</i><b>${L.esc(t.title)}</b><span>${t.dur ? fmtDur(t.dur) : ''}</span></button></li>` : ''; }).join('')}</ol>` : '');
+const frontLong = () => { const m = Math.round(frontIds.reduce((n, id) => n + (S.byId.get(id)?.dur || 0), 0) / 60); return !wide || !m ? '' : m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
 const strip = (key, name, go, tiles) => (tiles.length ? `<section class="m-row" data-row="${key}"><div class="m-row-h">${go ? `<button class="m-row-name" data-act="go" data-go="${go}">${name}${L.icon('chev')}</button>` : `<span class="m-row-name">${name}</span>`}<span class="m-row-arrows"><button data-act="row" data-dir="-1" aria-label="Scroll ${name} back">${L.icon('back')}</button><button data-act="row" data-dir="1" aria-label="Scroll ${name} on">${L.icon('chev')}</button></span></div><div class="m-strip">${tiles.join('')}</div></section>` : '');
 let frontIds = []; let frontOf = null; const stripAt = new Map(); // the top item's songs; where each row was scrolled to
 function front() {
@@ -492,7 +496,7 @@ function front() {
     frontOf = isList ? { type: 'list', id: x.id } : { type: 'album', key: x.key, title: x.title, artist: x.artist };
     const open = isList ? `data-list="${L.esc(x.id)}"` : `data-album="${L.esc(x.key)}" data-title="${L.esc(x.title)}" data-artist="${L.esc(x.artist)}"`;
     const name = isList ? x.name : x.title;
-    head = `<div class="m-hero m-fronthero"${tintOf(isList ? listPics(x)[0] : coverUrl(x.cover))}><button class="m-hero-pic" ${open} aria-label="Open ${L.esc(name)}">${isList ? listArt(x, 'album-cover') : art(x.cover, 'album-cover')}</button><div class="m-hero-text"><span class="m-hero-kicker">Last played</span><strong class="m-hero-name">${L.esc(name)}</strong><span class="m-hero-meta">${L.esc([isList ? 'Playlist' : x.artist, plural(frontIds.length, 'song')].join(' · '))}</span><div class="m-actions"><button class="btn btn-primary" data-act="front-play">${L.icon('playf', 'fill')}Play</button><button class="btn" data-act="front-shuffle">${L.icon('shuffle')}Shuffle</button></div></div></div>`;
+    head = `<div class="m-hero m-fronthero"${tintOf(isList ? listPics(x)[0] : coverUrl(x.cover))}><button class="m-hero-pic" ${open} aria-label="Open ${L.esc(name)}">${isList ? listArt(x, 'album-cover') : art(x.cover, 'album-cover')}</button><div class="m-hero-text"><span class="m-hero-kicker">Last played</span><strong class="m-hero-name">${L.esc(name)}</strong><span class="m-hero-meta">${L.esc([isList ? 'Playlist' : x.artist, plural(frontIds.length, 'song'), frontLong()].filter(Boolean).join(' · '))}</span><div class="m-actions"><button class="btn btn-primary" data-act="front-play">${L.icon('playf', 'fill')}Play</button><button class="btn" data-act="front-shuffle">${L.icon('shuffle')}Shuffle</button></div></div>${heroSongs()}</div>`;
   } else { frontIds = []; frontOf = null; head = `<div class="m-actions"><button class="btn btn-primary" data-act="shuffle-library">${L.icon('shuffle')}Shuffle all songs</button></div>`; }
   const fresh = [...albums].sort((a, b) => b.added - a.added || byText(a.title, b.title)).slice(0, 14);
   const lists = [...S.lists].sort((a, b) => (b.updated || 0) - (a.updated || 0) || byText(a.name, b.name)).slice(0, 14);
@@ -1478,6 +1482,7 @@ function bind() {
     else if (act === 'add') $('music-input').click();
     else if (act === 'play-all') { mark(S.detail); playList(S.shown, S.shown[0]); }
     else if (act === 'shuffle-all') { mark(S.detail); playList(S.shown, null, true); }
+    else if (act === 'front-song') { mark(frontOf); playList(frontIds, frontIds[Number(el.dataset.i)]); }
     else if (act === 'front-play' || act === 'front-shuffle') { mark(frontOf); if (act === 'front-play') playList(frontIds, S.pcOn === false ? frontIds.find((id) => S.saved.has(id)) : frontIds[0]); else playList(frontIds, null, true); }
     else if (act === 'shuffle-library') playList(S.tracks.map((t) => t.id), null, true);
     else if (act === 'go') { if (el.dataset.go === 'top') S.detail = { type: 'auto', key: 'top', title: AUTO.top }; else { S.seg = el.dataset.go; try { localStorage.setItem('lair.music.seg', S.seg); } catch {} } S.limit = PAGE; render(); window.scrollTo(0, 0); }

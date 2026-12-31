@@ -67,6 +67,7 @@ export async function scrub(show) {
     scrubKey = key;
     try { months = (await D.api(`/api/photos/months?${q}`)).months || []; } catch { if (key === scrubKey) { scrubKey = ''; months = []; s.hidden = true; } return; } // asked again next time
     if (key !== scrubKey) return;
+    D.onMonths?.(months);
     years = [...new Set(months.map((m) => m.ym.slice(0, 4)).filter((y) => /^\d{4}$/.test(y)))];
     s.innerHTML = years.map((y) => `<button type="button" class="pill-btn" data-y="${y}" aria-pressed="false">${y}</button>`).join('');
     shownYear = '';
@@ -88,16 +89,20 @@ const STOPS = [0, 25, 50, 75, 100];
 const monthOf = (ym, month = 'long') => new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1)).toLocaleDateString('en-GB', { month, timeZone: 'UTC' });
 // the picture size in px for a slider value: phones by how many fit across, bigger screens by a fixed range
 function tilePx(v) {
+  if (D.rows) { const [lo, hi] = rowEnds(); return lo * (hi / lo) ** (v / 100); }
   const phone = window.innerWidth < 760; const gap = phone ? 2 : 4;
   // on phones the grid runs 12px past each side of the page (.ph-grid margin)
   const g = D.$('photos-grid'); const w = g.querySelector('.ph-grid')?.clientWidth || (g.clientWidth ? g.clientWidth + (phone ? 24 : 0) : window.innerWidth);
   const lo = phone ? (w - 9 * gap) / 10 - 0.5 : 48; const hi = phone ? (w - gap) / 2 - 0.5 : 340;
   return lo * (hi / lo) ** (v / 100);
 }
+// Horizon lays whole photographs in rows (js/looks.js): there the size is how tall a row is
+function rowEnds() { const w = window.innerWidth; return w < 760 ? [w * 0.16, w] : [90, 540]; }
 function paintSize() {
   const g = D.$('photos-grid'); const px = tilePx(size); const phone = window.innerWidth < 760;
   g.style.setProperty('--ph-tile', `${px.toFixed(1)}px`);
-  g.style.setProperty('--ph-gap', `${phone ? (px < 50 ? 1 : 2) : px < 70 ? 2 : px < 110 ? 3 : 4}px`);
+  if (D.rows) { g.style.setProperty('--ph-h', `${px.toFixed(1)}px`); D.sharper(px >= 105); }
+  g.style.setProperty('--ph-gap', D.rows ? `${px < 80 ? 2 : px < 130 ? 4 : 6}px` : `${phone ? (px < 50 ? 1 : 2) : px < 70 ? 2 : px < 110 ? 3 : 4}px`);
   // badges and headings follow the size (z0 large ... z3 tiny, as before the slider)
   const z = px >= 150 ? 0 : px >= 90 ? 1 : px >= 56 ? 2 : 3;
   g.classList.remove('z0', 'z1', 'z2', 'z3'); g.classList.add(`z${z}`);
@@ -132,6 +137,7 @@ export function setLevel(l, from = '', year = '') {
   grid.hidden = D.ph.cards; box.hidden = !D.ph.cards;
   D.$('photos-jump').hidden = D.ph.cards; if (!D.isPerson()) D.$('photos-select').hidden = D.ph.cards;
   paintZoom();
+  D.onLevel?.();
   if (D.ph.cards) { D.cancelSelect(); D.$('photos-foot').hidden = true; again(box); drawCards(year); }
   else { cardsToken++; D.setFrom(from); again(grid); D.reload(); window.scrollTo(0, 0); }
 }
@@ -166,12 +172,13 @@ function step(dir) {
   }
   resize(next); keep();
 }
-const keep = () => { try { localStorage.setItem('lair.gal.size', String(Math.round(size))); } catch { /* private mode */ } };
+const keep = () => { try { localStorage.setItem(sizeKey(), String(Math.round(size))); } catch { /* private mode */ } };
+const sizeKey = () => (D.rows ? 'lair.gal.rows' : 'lair.gal.size');
 function initZoom(box) {
   // the size kept on this device; before the slider it was one of four steps (lair.gal.z: 0 large ... 3 tiny)
-  const kept = localStorage.getItem('lair.gal.size'); const old = localStorage.getItem('lair.gal.z');
+  const kept = localStorage.getItem(sizeKey()); const old = localStorage.getItem('lair.gal.z');
   if (kept !== null && Number.isFinite(Number(kept))) size = Math.max(0, Math.min(100, Number(kept)));
-  else if (old !== null && [0, 1, 2, 3].includes(Number(old))) size = [75, 50, 25, 0][Number(old)];
+  else if (!D.rows && old !== null && [0, 1, 2, 3].includes(Number(old))) size = [75, 50, 25, 0][Number(old)];
   const z = document.createElement('span'); z.className = 'ph-zoom'; z.id = 'ph-zoom';
   z.innerHTML = `${LEVELS_Z.map(([k, label]) => `<button class="pill-btn" data-level="${k}">${label}</button>`).join('')}<span class="ph-sz"><button class="pill-btn ph-zb" data-z="-1" aria-label="Zoom out" title="Zoom out">−</button><input class="ph-size" type="range" min="0" max="100" step="1" value="${size}" aria-label="Picture size" title="Picture size"><button class="pill-btn ph-zb" data-z="1" aria-label="Zoom in" title="Zoom in">+</button></span>`;
   box.appendChild(z);
@@ -202,7 +209,7 @@ function initZoom(box) {
   let d0 = 0; let last = 0; let pz = null;
   const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
   const grid = D.$('photos-grid');
-  const span = () => { const phone = window.innerWidth < 760; const w = grid.querySelector('.ph-grid')?.clientWidth || window.innerWidth; const gap = phone ? 2 : 4; return Math.log(phone ? ((w - gap) / 2 - 0.5) / ((w - 9 * gap) / 10 - 0.5) : 340 / 48); };
+  const span = () => { if (D.rows) { const [lo, hi] = rowEnds(); return Math.log(hi / lo); } const phone = window.innerWidth < 760; const w = grid.querySelector('.ph-grid')?.clientWidth || window.innerWidth; const gap = phone ? 2 : 4; return Math.log(phone ? ((w - gap) / 2 - 0.5) / ((w - 9 * gap) / 10 - 0.5) : 340 / 48); };
   // the tiles at a new size, with the photo that was under (x, y) still under it
   const settle = (v, x, y) => {
     const el = document.elementFromPoint(x, y)?.closest?.('#photos-grid .ph'); const r = el?.getBoundingClientRect(); const part = r ? (y - r.top) / (r.height || 1) : 0;

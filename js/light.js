@@ -10,9 +10,9 @@
   // Two looks (Dec 2026): Classic, and Horizon for a visitor who switched to it on the homepage (localStorage os.look).
   // Horizon is a skin laid over the page's own styles, plus the grid and the bubble (js/horizon-fx.js).
   var horizon = false;
-  var SKIN = '/css/horizon-skin.css?v=5', GLASS_CSS = '/css/glass.css?v=21', GLASS_JS = '/js/glass.js?v=21', FX_JS = '/js/horizon-fx.js?v=6', VELVET = '/css/velvet.css?v=18';
+  var SKIN = '/css/horizon-skin.css?v=5', GLASS_CSS = '/css/glass.css?v=21', GLASS_JS = '/js/glass.js?v=22', FX_JS = '/js/horizon-fx.js?v=6', VELVET = '/css/velvet.css?v=18', LOOKS = '/css/looks.css?v=1';
   // Horizon's own files, so The Lair can keep them on the device while it is in Classic (the look switch works offline)
-  window.__lookFiles = [SKIN, VELVET, GLASS_CSS, GLASS_JS, FX_JS, '/js/room-open.js?v=1', '/fonts/imperial-script.woff2', '/fonts/inter.woff2?v=1'];
+  window.__lookFiles = [SKIN, VELVET, LOOKS, GLASS_CSS, GLASS_JS, FX_JS, '/js/room-open.js?v=1', '/fonts/imperial-script.woff2', '/fonts/inter.woff2?v=1'];
   // The owner's own pick on this device wins (os.look); otherwise the site's default from Settings, as last seen (os.look.default).
   try { var mine = localStorage.getItem('os.look'); horizon = mine === 'horizon' || (!mine && localStorage.getItem('os.look.default') === 'horizon'); } catch (e) {}
   // The Lair's glass look (Dec 2026): frosted glass over a moving grid (css/glass.css, js/glass.js)
@@ -54,6 +54,8 @@
     root.setAttribute('data-velvet', '');
     var vv = document.createElement('link'); vv.rel = 'stylesheet'; vv.href = VELVET; vv.setAttribute('blocking', 'render');
     document.head.appendChild(vv);
+    // how The Lair's pages are laid out in Horizon (31 Dec 2026)
+    if (glass) { var lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = LOOKS; lk.setAttribute('blocking', 'render'); document.head.appendChild(lk); }
   }
   // Horizon's accent colour (27 Dec 2026): kept per device in localStorage os.tint ('' = the violet it was made with).
   // One colour is picked; its shades are worked out here so that white words on it, and it as words on black, stay easy to

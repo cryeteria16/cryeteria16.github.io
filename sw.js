@@ -10,7 +10,7 @@
 // Vault, Watchables and Music are kept on this device once seen ("lair-pics-v1"), so they show at once next time. Their links
 // change every day (the signed pass t=), so they are kept under the link without it. Lock or signing out deletes them.
 
-const SHELL = 'lair-os-v150';
+const SHELL = 'lair-os-v151';
 const VIDEOS = 'lair-videos-v1';
 const VIDEO_PATH = /^\/_video\/([a-f0-9]{32})\/play$/;
 // Fourth job (19 Dec 2026): the public pages too. The
@@ -239,7 +239,8 @@ let picPuts = 0;
 // poster's link says when it was saved (v), so a better one found later is not hidden by the kept one.
 function picKey(url) {
   const q = (k) => url.searchParams.get(k) || ''; const at = 'https://vault.ibadhasan.com';
-  if (url.pathname === '/api/drive/preview' && /^(thumb|wide)$/.test(q('size')) && q('p')) return `${at}${url.pathname}?p=${encodeURIComponent(q('p'))}&v=${q('v')}&size=${q('size')}`;
+  if (url.pathname === '/api/drive/preview' && /^(thumb|wide|row)$/.test(q('size')) && q('p')) return `${at}${url.pathname}?p=${encodeURIComponent(q('p'))}&v=${q('v')}&size=${q('size')}`;
+  if (url.pathname === '/api/drive/page' && q('p')) return `${at}${url.pathname}?p=${encodeURIComponent(q('p'))}&v=${q('v')}`;
   if (url.pathname === '/api/videos/art' && q('p')) return `${at}${url.pathname}?p=${encodeURIComponent(q('p'))}&v=${q('v')}&w=${q('w')}`;
   if (url.pathname === '/api/music/cover' && q('k') && q('t')) return `${at}${url.pathname}?k=${encodeURIComponent(q('k'))}`;
   return '';

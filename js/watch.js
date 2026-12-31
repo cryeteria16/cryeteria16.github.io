@@ -19,8 +19,8 @@ function nice(name) {
   return y && y[1].trim() ? `${y[1].trim()} (${y[2]})` : s || 'Video';
 }
 const say = (title, text, again) => {
-  video.hidden = true; card.hidden = false; card.style.backgroundImage = '';
-  card.innerHTML = `<h1>${esc(title)}</h1><p>${esc(text)}</p>${again ? '<button class="btn ghost" id="again">Try again</button>' : ''}`;
+  clearInterval(looking); video.hidden = true; card.hidden = false; card.style.backgroundImage = '';
+  card.innerHTML = `<div class="words"><h1>${esc(title)}</h1><p>${esc(text)}</p>${again ? '<button class="btn ghost" id="again">Try again</button>' : ''}</div>`;
   if (again) $('again').onclick = start;
 };
 // subtitles: .srt or .vtt text from the PC, turned into the kind browsers read
@@ -35,13 +35,24 @@ async function subs(list) {
   }
 }
 
-let room = null; let here = []; let flash = 0;
+let room = null; let here = []; let flash = 0; let looking = 0;
+// before joining: who is there and where in the film they are. How long it is comes from the film's own first bytes.
+const names = (l) => (l.length < 2 ? `${l[0]} is here` : `${l.length === 2 ? l.join(' and ') : `${l.slice(0, l.length === 3 ? 2 : 1).join(', ')} and ${l.length === 3 ? l[2] : `${l.length - 1} others`}`} are here`);
+const span = (s) => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
+function paintFilm(d, got) {
+  const box = $('film'); if (!box) return;
+  const s = d.state || {}; const t = Math.max(0, (Number(s.t) || 0) + (s.playing ? (d.now - s.at + Date.now() - got) / 1000 : 0));
+  const len = Number.isFinite(video.duration) ? video.duration : 0; const part = len ? Math.min(1, t / len) : 0; const l = (d.here || []).filter(Boolean);
+  box.classList.toggle('bare', !len);
+  box.innerHTML = `<i style="width:${(part * 100).toFixed(2)}%"></i>${l.length ? `<b>${esc(names(l))}</b>` : ''}<em>${t < 30 ? 'At the start' : `${span(t)} in`}</em>${len ? `<small>${span(len)}</small>` : ''}`;
+  const b = box.querySelector('b'); if (b) b.style.left = `${Math.max(0, Math.min(box.clientWidth - b.offsetWidth, part * box.clientWidth - b.offsetWidth / 2))}px`; // over the spot, never off the screen
+}
 const who = () => { $('who').hidden = !room; $('who-text').textContent = here.length <= 1 ? 'Only you here yet' : `${here.length} watching`; };
 const note = (text) => { $('note').textContent = text; clearTimeout(flash); flash = setTimeout(() => { $('note').textContent = 'Play, pause or move the film: it does the same for everyone on this link.'; }, 4500); };
 
 async function start() {
   if (!/^[A-Za-z0-9_-]{22,40}$/.test(id)) return say('This link is not complete', 'Check that the whole link was copied, including the part after #.');
-  card.innerHTML = '<p>Opening…</p>';
+  card.innerHTML = '<div class="words"><p>Opening…</p></div>';
   let res;
   try { res = await fetch(`${PC}/api/together/${id}`, { cache: 'no-store' }); }
   catch { return navigator.onLine === false ? say('No internet connection', 'This device is not connected to the internet. Connect it, then try again.', true) : say('Can’t reach it right now', 'This video is kept on a home computer that is asleep or offline at the moment. Try again later.', true); }
@@ -51,14 +62,20 @@ async function start() {
   $('name').textContent = title; document.title = `${title} · Watch together`;
   if (v.preview) card.style.backgroundImage = `url("${PC + v.preview}")`;
   let mine = ''; try { mine = localStorage.getItem('wt.name') || ''; } catch { /* private mode */ }
-  card.innerHTML = `<h1>${esc(title)}</h1><p>You are invited to watch this together. When anyone plays, pauses or moves the film, it does the same for everyone.</p>
-    <input id="me" type="text" maxlength="24" autocomplete="given-name" placeholder="Your name (optional)" value="${esc(mine)}"><button class="btn" id="go">Join</button>`;
+  card.innerHTML = `<div class="words"><h1>${esc(title.replace(/ \(\d{4}\)$/, ''))}</h1><p>Ibad asked you to watch along. No sign-in needed.</p>
+    <div class="join"><button class="btn" id="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg>Join them</button><input id="me" type="text" maxlength="24" autocomplete="given-name" aria-label="Your name" placeholder="Your name" value="${esc(mine)}"></div></div><div class="film" id="film"></div>`;
+  let at = d; let got = Date.now(); const paint = () => paintFilm(at, got); paint();
+  video.addEventListener('loadedmetadata', paint, { once: true }); window.addEventListener('resize', paint); video.src = PC + (v.play || v.url);
+  clearInterval(looking); let turn = 0;
+  looking = setInterval(async () => { // the line moves on; who is there is asked every 30 seconds, only while this is on screen
+    if (document.hidden || card.hidden) return; if (++turn % 3 === 0) { try { const r = await fetch(`${PC}/api/together/${id}`, { cache: 'no-store' }); if (r.ok) { at = await r.json(); got = Date.now(); } } catch { /* the next time */ } } paint();
+  }, 10_000);
   $('go').onclick = () => {
     const name = $('me').value.trim().slice(0, 24); try { localStorage.setItem('wt.name', name); } catch { /* fine */ }
-    card.hidden = true; video.hidden = false;
+    clearInterval(looking); card.hidden = true; video.hidden = false;
     bgPlay(title, v.preview ? PC + v.preview : '');
     if (v.preview) video.poster = PC + v.preview;
-    video.src = PC + (v.play || v.url); subs(v.subs);
+    subs(v.subs);
     room = join({ base: PC, id, video, name: name || 'Guest', onEvent: (e) => {
       if (e.here) { here = e.here; who(); }
       if (e.joined) note(`${e.joined} joined`);

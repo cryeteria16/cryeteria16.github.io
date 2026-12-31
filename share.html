@@ -62,6 +62,23 @@
   .v-nav { position: absolute; top: 50%; width: 44px; height: 64px; margin-top: -32px; border: 0; background: rgba(0, 0, 0, .45); color: #fff; font-size: 30px; cursor: pointer; }
   .v-prev { left: 0; } .v-next { right: 0; }
   @media (hover: none) { .v-nav { display: none; } }
+  /* a set of photos: the first one large, the rest in rows under it */
+  @font-face { font-family: Inter; src: url(/fonts/inter.woff2?v=1) format("woff2"); font-weight: 100 900; font-display: swap; }
+  body.ph { display: block; padding: 0; background: #000; color: #fff; font: 400 17px/1.4 Inter, system-ui, sans-serif; }
+  .ph .win { max-width: none; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; } .ph .bar { display: none; } .ph main { padding: 0; }
+  .ph .first { position: relative; height: calc(100vh - 190px); height: calc(100svh - 190px); min-height: 460px; }
+  .first .big { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; background: #000; cursor: pointer; } .first .big img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
+  .first .big::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, #000, rgba(0, 0, 0, .25) 50%, transparent), linear-gradient(to right, rgba(0, 0, 0, .45), transparent 60%); }
+  .first .mark { position: absolute; right: max(58px, env(safe-area-inset-right)); top: calc(44px + env(safe-area-inset-top)); width: 130px; filter: brightness(0) invert(1); pointer-events: none; }
+  .first .words { position: absolute; left: 60px; right: 60px; bottom: 34px; pointer-events: none; } .first .words > * { pointer-events: auto; }
+  .first h1 { font: 300 clamp(62px, 7.3vw, 116px)/1.06 Inter, system-ui, sans-serif; letter-spacing: -.03em; margin: 0; } .first p { margin: 26px 0 24px; }
+  .go { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 26px; border-radius: 99px; background: #fff; color: #000; font: 600 16px/1 Inter, system-ui, sans-serif; text-decoration: none; } .go svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .go:active { transform: scale(.97); }
+  .ph .pics { --h: 180px; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: 0; background: none; } .ph .pics::after { content: ""; flex: 1000 1 0; }
+  .ph .pic { flex: var(--r, 1.33) 1 calc(var(--r, 1.33) * var(--h) * var(--k, 1)); height: var(--h); aspect-ratio: auto; border: 0; background: #141416; color: #bbb; }
+  .ph .pic i { background: none; right: 10px; bottom: 8px; font-size: 14px; text-shadow: 0 1px 4px #000; } .ph :is(.pic, .big, .go):focus-visible { outline: 2px solid #a98bff; outline-offset: -2px; }
+  .ph .end { margin: 0; padding: 26px 60px calc(34px + env(safe-area-inset-bottom)); color: rgba(255, 255, 255, .5); font-size: 13px; }
+  .ph .viewer .btn { min-height: 44px; border: 0; border-radius: 99px; background: rgba(255, 255, 255, .12); color: #fff; font: 600 14px/1 Inter, system-ui, sans-serif; } .ph .v-nav { background: none; border-radius: 99px; }
+  @media (max-width: 700px) { .ph .first { height: calc(100vh - 300px); height: calc(100svh - 300px); min-height: 400px; } .first .mark { width: 86px; right: 22px; top: calc(26px + env(safe-area-inset-top)); } .first .words { left: 20px; right: 20px; bottom: 24px; } .first p { margin: 18px 0 18px; font-size: 16px; } .ph .pics { --h: 144px; --k: .8; } .ph .end { padding: 22px 20px calc(28px + env(safe-area-inset-bottom)); } }
 </style>
 </head>
 <body>
@@ -69,6 +86,6 @@
   <div class="bar"><span id="bar">Shared with you</span></div>
   <main id="box"><p class="soft">Opening…</p></main>
 </div>
-<script src="js/share.js?v=6"></script>
+<script src="js/share.js?v=7"></script>
 </body>
 </html>

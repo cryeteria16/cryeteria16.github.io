@@ -1,6 +1,7 @@
 // Settings for The Lair and the homepage. Everything is stored in the always-on helper.
 import { passkeySupported, registerPasskey } from './passkey.js?v=1';
 import * as wall from './people.js?v=2';
+import * as SL from './set-looks.js?v=1'; // Horizon: Settings opens on tiles that show what each is set to
 
 const EDGE = 'https://api.ibadhasan.com';
 const $ = (id) => document.getElementById(id);
@@ -71,9 +72,11 @@ function showPane(id, quiet) {
     document.addEventListener('click', (e) => { const a = e.target.closest('a[data-lair]'); if (!a || window.parent === window || !window.parent.__lairWM) return; e.preventDefault(); if (!window.parent.__lairWM.page(window, a.dataset.lair)) location.href = '/lair?f=1#' + a.dataset.lair; });
     document.documentElement.classList.add('set-js');
     const fromHash = () => location.hash.slice(1);
-    let first = fromHash(); if (!PANES.includes(first)) { try { first = sessionStorage.getItem('admin.pane') || 'look'; } catch { first = 'look'; } }
-    showPane(first, true);
-    window.addEventListener('hashchange', () => { if (PANES.includes(fromHash())) showPane(fromHash(), true); });
+    let first = fromHash(); const tiles = SL.on && !PANES.includes(first); if (!PANES.includes(first)) { try { first = sessionStorage.getItem('admin.pane') || 'look'; } catch { first = 'look'; } }
+    const plain = () => location.pathname + location.search;
+    if (SL.on) SL.init({ panes: SECTIONS, front: () => { history.replaceState(null, '', plain()); SL.front(); window.scrollTo(0, 0); }, open: (id) => { SL.away(); history.pushState(null, '', plain() + '#' + id); showPane(id); } });
+    showPane(first, true); if (tiles) SL.front();
+    window.addEventListener('hashchange', () => { if (PANES.includes(fromHash())) { SL.away(); showPane(fromHash(), true); } else if (SL.on && !fromHash()) SL.front(); });
   }
 }
 
@@ -126,7 +129,7 @@ if (window.xpLook?.classic) { $('xp-pick').innerHTML = window.xpLook.html(); $('
 // Horizon's accent colour (js/light.js, 27 Dec 2026)
 if (window.tintLook?.on) { $('tint-pick').innerHTML = window.tintLook.html(); $('tint-row').hidden = false; window.tintLook.ready(); }
 // The place behind Horizon (js/places.js, 22 Dec 2026): only with the glass look, the only one that has a room
-if (document.documentElement.hasAttribute('data-glass')) import('./places.js?v=1').then((m) => { m.picker($('place-pick')); $('place-row').hidden = false; }).catch(() => {});
+if (document.documentElement.hasAttribute('data-glass')) import('./places.js?v=2').then((m) => { m.picker($('place-pick')); $('place-row').hidden = false; }).catch(() => {});
 
 // Saving the homepage or website parts only after they were read (Dec 2026: a failed read left blank boxes, and Save
 // would then have hidden everything on the homepage and emptied the bio and links)
@@ -144,7 +147,7 @@ const notLoaded = () => { if (profileLoaded) return false; toast('Settings did n
   wallChoice = typeof profile.wallpaper === 'string' ? profile.wallpaper : 'default';
   drawWalls();
   const look = profile.look === 'horizon' ? 'horizon' : 'classic';
-  document.querySelectorAll('#look-pick input').forEach((r) => { r.checked = r.value === look; });
+  document.querySelectorAll('#look-pick input').forEach((r) => { r.checked = r.value === look; }); SL.tell('look', look);
   const hidden = Array.isArray(profile.hide) ? profile.hide : [];
   document.querySelectorAll('#show-list input').forEach((c) => { c.checked = !hidden.includes(c.value); });
   $('edit-bio').value = profile.bio || '';
@@ -193,7 +196,7 @@ $('btn-reset-hub').addEventListener('click', async () => {
 async function loadSessions() {
   const box = $('session-list');
   try {
-    const { sessions } = await edge('/auth/sessions');
+    const { sessions } = await edge('/auth/sessions'); SL.tell('sessions', sessions);
     box.innerHTML = '';
     sessions.forEach((s) => {
       const row = document.createElement('div'); row.className = 'row';
@@ -232,15 +235,17 @@ async function drawWalls() {
   }
   const up = document.createElement('button'); up.type = 'button'; up.className = 'wall-opt wall-add'; up.textContent = ownWall ? 'Change your photo' : 'Use your own photo';
   up.addEventListener('click', () => $('wall-input').click());
-  grid.appendChild(up);
+  grid.appendChild(up); tellWall();
 }
 async function pickWall(id) {
   const before = wallChoice; wallChoice = id; drawWallMarks();
   try { const current = await getValue('profile'); await edge('/data/profile', { method: 'PUT', body: JSON.stringify({ value: { ...current, wallpaper: id } }) }); }
   catch (e) { wallChoice = before; drawWallMarks(); toast(e.message); }
 }
+// the small picture on the Website tile
+const tellWall = () => { const o = [...$('wall-grid').querySelectorAll('.wall-opt[role=radio]')].find((b) => b.dataset.id === wallChoice); if (o) SL.tell('wall', wallChoice.startsWith('color:') ? wallChoice.slice(6) : (o.style.backgroundImage.match(/url\("?(.+?)"?\)/) || [])[1] || ''); };
 function drawWallMarks() {
-  $('wall-grid').querySelectorAll('.wall-opt[role=radio]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.id === wallChoice)));
+  tellWall(); $('wall-grid').querySelectorAll('.wall-opt[role=radio]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.id === wallChoice)));
 }
 // A picture from this phone, shrunk here first (the helper keeps up to 1.9 MB)
 function shrink(file, longSide, quality = 0.85) {
@@ -348,7 +353,7 @@ $('btn-icon-reset').addEventListener('click', async () => {
       toast('Saved', 'ok');
     } catch (e) { toast('Not saved: ' + e.message); }
   };
-  for (const id of ['look-pick', 'show-list']) $(id).addEventListener('change', () => { clearTimeout(t); t = setTimeout(save, 600); });
+  for (const id of ['look-pick', 'show-list']) $(id).addEventListener('change', () => { SL.tell('look', document.querySelector('#look-pick input:checked')?.value); clearTimeout(t); t = setTimeout(save, 600); });
 }
 $('btn-save-site').addEventListener('click', (e) => !notLoaded() && merge('profile', {
   look: document.querySelector('#look-pick input:checked')?.value === 'horizon' ? 'horizon' : 'classic',
@@ -391,7 +396,7 @@ function drawSigninShow(me) {
 }
 async function loadPeople() {
   const box = $('people-list');
-  let got; try { got = await edge('/people'); people = got.people || []; } catch { box.innerHTML = '<div class="row"><span class="soft">Could not load.</span></div>'; return; }
+  let got; try { got = await edge('/people'); people = got.people || []; SL.tell('people', people.filter((p) => !p.legacy)); if (got.me) SL.tell('me', got.me); } catch { box.innerHTML = '<div class="row"><span class="soft">Could not load.</span></div>'; return; }
   drawSigninShow(got.me);
   box.innerHTML = '';
   if (!people.length) box.innerHTML = '<div class="row"><span class="soft">Only you for now.</span></div>';

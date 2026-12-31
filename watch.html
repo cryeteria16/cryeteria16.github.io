@@ -21,16 +21,24 @@
   .dot.off { background: #c9a227; }
   .stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; position: relative; }
   video { width: 100%; height: 100%; max-height: calc(100dvh - 96px); background: #000; display: block; }
-  .card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; background: #000 center / cover no-repeat; }
-  .card::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .55), rgba(0, 0, 0, .9)); }
-  .card > * { position: relative; }
-  .card h1 { margin: 0; font-size: clamp(22px, 5vw, 38px); line-height: 1.15; max-width: 22ch; overflow-wrap: anywhere; }
-  .card p { margin: 0; max-width: 44ch; color: #cfd2d8; }
-  .card input { width: min(100%, 300px); min-height: 46px; padding: 0 16px; border: 1px solid #3a3a40; border-radius: 99px; background: #111; color: #fff; font: inherit; font-size: 16px; text-align: center; }
-  .card input:focus { outline: none; border-color: #7fb0ff; }
-  .btn { min-height: 50px; padding: 0 30px; border: 0; border-radius: 99px; background: #fff; color: #000; font: 700 16px/1 inherit; cursor: pointer; }
-  .btn:active { transform: scale(.97); }
-  .btn.ghost { background: #26262a; color: #fff; }
+  @font-face { font-family: Inter; src: url(/fonts/inter.woff2?v=1) format("woff2"); font-weight: 100 900; font-display: swap; }
+  /* before joining: the film large, who is there, and where in it they are */
+  .card { position: fixed; inset: 0; z-index: 2; background: #000 60% 30% / cover no-repeat; font-family: Inter, system-ui, sans-serif; }
+  .card::before { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, #000, rgba(0, 0, 0, .2) 60%), linear-gradient(to right, rgba(0, 0, 0, .6), transparent 65%); }
+  .words { position: absolute; left: 64px; right: 64px; bottom: 210px; }
+  .card h1 { margin: 0; max-width: 16ch; font-size: clamp(46px, 5.6vw, 88px); font-weight: 800; line-height: 1.02; letter-spacing: -.03em; overflow-wrap: anywhere; text-wrap: balance; }
+  .card p { margin: 26px 0 24px; max-width: 46ch; font-size: 17px; }
+  .join { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 30px; }
+  .card input { width: 210px; min-height: 48px; padding: 0; border: 0; border-bottom: 1.5px solid rgba(255, 255, 255, .4); border-radius: 0; background: none; color: #fff; font: 400 16px/1 Inter, system-ui, sans-serif; }
+  .card input::placeholder { color: rgba(255, 255, 255, .62); } .card input:focus { outline: none; border-color: #a98bff; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 26px; border: 0; border-radius: 99px; background: #fff; color: #000; font: 600 16px/1 Inter, system-ui, sans-serif; cursor: pointer; }
+  .btn svg { width: 16px; height: 16px; fill: currentColor; } .btn:active { transform: scale(.97); } .btn:focus-visible { outline: 2px solid #a98bff; outline-offset: 3px; }
+  .btn.ghost { background: rgba(255, 255, 255, .14); color: #fff; }
+  .film { position: absolute; left: 64px; right: 64px; bottom: calc(74px + env(safe-area-inset-bottom)); height: 5px; border-radius: 9px; background: rgba(255, 255, 255, .25); } .film.bare { background: none; }
+  .film i { position: absolute; inset: 0 auto 0 0; border-radius: 9px; background: #8b63f0; } .film b { position: absolute; bottom: 15px; font-size: 15px; font-weight: 600; line-height: 1; white-space: nowrap; }
+  .film small, .film em { position: absolute; top: 16px; font-size: 13px; font-style: normal; color: rgba(255, 255, 255, .65); font-variant-numeric: tabular-nums; } .film small { right: 0; } .film em { left: 0; }
+  @media (max-width: 700px) { .words { left: 20px; right: 20px; bottom: calc(170px + env(safe-area-inset-bottom)); } .film { left: 20px; right: 20px; bottom: calc(60px + env(safe-area-inset-bottom)); } .film b { font-size: 14px; } .card p { margin: 18px 0; font-size: 16px; } }
+  @media (max-height: 480px) { .words { bottom: 110px; } .card h1 { font-size: 36px; } .card p { margin: 10px 0; } .film { bottom: 44px; } }
   .note { padding: 8px 14px max(10px, env(safe-area-inset-bottom)); min-height: 38px; color: #9a9da5; font-size: 12.5px; text-align: center; }
   [hidden] { display: none !important; }
 </style>
@@ -39,9 +47,9 @@
 <div class="top"><b id="name">Watch together</b><span class="who" id="who" hidden><i class="dot" id="dot"></i><span id="who-text"></span></span></div>
 <div class="stage">
   <video id="video" controls playsinline preload="metadata" hidden></video>
-  <div class="card" id="card"><p>Opening…</p></div>
+  <div class="card" id="card"><div class="words"><p>Opening…</p></div></div>
 </div>
 <p class="note" id="note"></p>
-<script type="module" src="/js/watch.js?v=5"></script>
+<script type="module" src="/js/watch.js?v=6"></script>
 </body>
 </html>

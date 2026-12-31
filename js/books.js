@@ -126,6 +126,8 @@ function stateHtml(b, m) {
   if (m.pct > 0) { const p = Math.max(1, Math.round(m.pct * 100)); return `<span class="bk-prog"><span class="bar"><span class="bar-fill" style="width:${p}%"></span></span><span>${p}%</span></span>`; }
   return '<span class="bk-new">New</span>';
 }
+const wide = document.documentElement.hasAttribute('data-glass') && document.documentElement.hasAttribute('data-velvet'); // Horizon's own layout (css/looks.css)
+const onDay = (ms) => { const at = (t) => Date.parse(new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' })); const n = Math.round((at(Date.now()) - at(ms)) / 864e5); return n <= 0 ? 'today' : n === 1 ? 'yesterday' : `on ${new Date(ms).toLocaleDateString('en-GB', { ...(n < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'long' }), timeZone: 'Asia/Dubai' })}`; };
 function paintShelf() {
   const box = D.$('books-grid'); const note = D.$('books-note'); const now = D.$('books-now'); const head = D.$('books-head');
   note.classList.toggle('gsk-word', !books);
@@ -141,18 +143,19 @@ function paintShelf() {
     : (marks[y.name]?.at || 0) - (marks[x.name]?.at || 0) || titleOf(x).localeCompare(titleOf(y)));
   // Continue reading: the book read last that isn't finished
   const cur = [...books].filter((x) => isEpub(x.name) && marks[x.name]?.pct > 0 && marks[x.name].pct < 0.99).sort((x, y) => (marks[y.name].at || 0) - (marks[x.name].at || 0))[0];
-  now.hidden = !cur;
+  now.hidden = !cur; D.$('view-books').classList.toggle('none-open', !cur);
   if (cur) {
     const m = marks[cur.name]; const title = titleOf(cur); const p = Math.max(1, Math.round(m.pct * 100));
+    if (wide) { const c = covers.get(cur.name); if (c) now.style.setProperty('--m-pic', `url("${c}")`); else now.style.removeProperty('--m-pic'); }
     now.innerHTML = `<div class="bk-now-h">Continue reading</div>
       <div class="bk-now-in" data-name="${D.esc(cur.name)}">
         <button class="bk-cover bk-now-cover" data-open aria-label="Carry on reading ${D.esc(title)}" style="--bk-h:${hue(cur.name)}">${coverHtml(cur, title, m.author)}</button>
         <div class="bk-now-text">
           <span class="bk-now-kicker">Continue reading</span>
           <span class="bk-now-title">${D.esc(title)}</span>
-          ${m.author ? `<span class="bk-now-author">${D.esc(m.author)}</span>` : ''}
+          ${wide ? `<span class="bk-now-author">${D.esc([m.author, m.wh, m.at ? `you stopped ${onDay(m.at)}` : ''].filter(Boolean).join(' · '))}</span>` : m.author ? `<span class="bk-now-author">${D.esc(m.author)}</span>` : ''}
           <span class="bk-now-prog"><span class="bar"><span class="bar-fill" style="width:${p}%"></span></span><span>${p}%</span></span>
-          <button class="btn btn-primary bk-now-go" data-open>Continue</button>
+          <button class="btn btn-primary bk-now-go" data-open>${wide ? 'Read on' : 'Continue'}</button>
         </div>
       </div>`;
   }
@@ -162,7 +165,7 @@ function paintShelf() {
     + (pcBooks && !pcOff ? `<button class="pill-btn bk-web-btn" data-find aria-label="Find free books">${D.icon('search')}<span>Free books</span></button>` : '');
   box.innerHTML = list.map((x) => {
     const m = { ...(marks[x.name] || {}), author: byOf(x.name) }; const title = titleOf(x);
-    return `<div class="bk" data-name="${D.esc(x.name)}">
+    return `<div class="bk${x === cur ? ' cur' : ''}" data-name="${D.esc(x.name)}">
       <button class="bk-cover" data-open aria-label="Open ${D.esc(title)}" style="--bk-h:${hue(x.name)}">${coverHtml(x, title, m.author)}${web[x.name]?.on ? `<span class="bk-pub" title="On your website">${D.icon('globe')}</span>` : ''}</button>
       <div class="bk-meta"><span class="bk-text"><span class="bk-title">${D.esc(title)}</span>${m.author ? `<span class="bk-sub">${D.esc(m.author)}</span>` : ''}<span class="bk-state">${stateHtml(x, m)}</span></span>
         <button class="bk-more" data-more aria-label="More for ${D.esc(title)}">${D.icon('more')}</button></div>
@@ -1006,7 +1009,7 @@ function notePlace() {
   const frac = Math.round(fracNow() * 1000) / 1000; const pct = Math.round(pctNow() * 1000) / 1000;
   const m = marks[rd.name] || {};
   if (m.ch === rd.cur.idx && m.frac === frac) return;
-  mark(rd.name, { ch: rd.cur.idx, frac, pct });
+  mark(rd.name, { ch: rd.cur.idx, frac, pct, wh: labelAt(rd.cur.idx, true).slice(0, 60) });
   clearTimeout(pushTimer); pushTimer = setTimeout(push, 20000); // up to the helper now and then, not on every page
 }
 

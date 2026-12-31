@@ -171,7 +171,7 @@ let place = wanted(); let scene = null; let placeN = 0;
 async function usePlace(opening) {
   const n = ++placeN; place = wanted(); let next = null;
   if (place !== 'grid') {
-    try { const m = await import('./places.js?v=1'); if (n !== placeN) return; next = m.make(place, world, { night: night(), calm }); if (!opening) for (const el of next.els) el.style.visibility = 'hidden'; await next.ready; } catch { next = null; }
+    try { const m = await import('./places.js?v=2'); if (n !== placeN) return; next = m.make(place, world, { night: night(), calm }); if (!opening) for (const el of next.els) el.style.visibility = 'hidden'; await next.ready; } catch { next = null; }
     if (n !== placeN) { next?.end(); return; }
   }
   scene?.end(); for (const a of anims) a.cancel(); anims = []; scene = next;

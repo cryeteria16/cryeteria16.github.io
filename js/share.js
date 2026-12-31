@@ -65,13 +65,21 @@
   // ---- a set of photos and videos as a gallery (20 Dec 2026) ----
   function showPics(d) {
     bar.textContent = 'Photos for you';
-    document.querySelector('.win').classList.add('wide');
+    document.body.classList.add('ph');
     const files = d.files || [];
     const pic = (f, s) => `${base}/pic?${q(`i=${f.i}&size=${s}`)}`; const raw = (f, view) => `${base}/file?${q(`i=${f.i}${view ? '&view=1' : ''}`)}`;
-    box.innerHTML = `<h1>${esc(d.name)}</h1><p class="soft">${files.length} item${files.length === 1 ? '' : 's'}, ${size(d.size)}. ${until(d.expires)}</p>
-      ${d.size <= 3.9 * 1024 ** 3 && files.length > 1 ? `<a class="btn primary block" href="${base}/zip?${q()}" download>Download all (.zip)</a>` : ''}
-      <div class="pics">${files.map((f, n) => `<button class="pic" data-n="${n}" aria-label="${esc(f.name)}">${f.pic ? `<img src="${pic(f, 'thumb')}" alt="" loading="lazy" decoding="async">` : `<span>${esc(f.name)}</span>`}${f.video ? '<i>▶</i>' : ''}</button>`).join('')}</div>
-      <footer>Sent from Ibad’s home computer.</footer>`;
+    const vids = files.filter((f) => f.video).length; const pics = files.length - vids; const n = (k, w) => (k ? `${k} ${w}${k === 1 ? '' : 's'}` : '');
+    const what = [n(pics, 'photo'), n(vids, 'video')].filter(Boolean).join(' and ');
+    const day = d.expires ? new Date(d.expires).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) : '';
+    const named = d.name && !/^\d+ (photo|video|item|file|picture)/i.test(d.name) && d.name !== 'Photos'; // a count is not a name, and the line under it says it anyway
+    const first = files.find((f) => f.pic && !f.video) || files.find((f) => f.pic); const all = d.size <= 3.9 * 1024 ** 3;
+    const save = files.length === 1 ? raw(files[0]) : all ? `${base}/zip?${q()}` : '';
+    box.innerHTML = `<div class="first">${first ? `<button class="big" data-n="${files.indexOf(first)}" aria-label="Open ${esc(first.name)}"><img src="${pic(first, 'preview')}" alt="" decoding="async"></button>` : ''}<img class="mark" src="/img/mark.png?v=1" alt="">
+      <div class="words"><h1>${esc(named ? d.name : 'For you')}</h1><p>${what} from Ibad${day ? ` · open until ${day.replace(" ", "\u00a0")}` : ''}</p>${save ? `<a class="go" href="${save}" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.500l5 5 5-5M5 20h14"/></svg>${files.length === 1 ? 'Save' : 'Save all'}</a>` : '<p>Too big to save all at once: open one and press Download.</p>'}</div></div>
+      <div class="pics">${files.map((f, i) => (f === first ? '' : `<button class="pic" data-n="${i}" aria-label="${esc(f.name)}">${f.pic ? `<img src="${pic(f, 'row')}" alt="" loading="lazy" decoding="async">` : `<span>${esc(f.name)}</span>`}${f.video ? '<i>▶</i>' : ''}</button>`)).join('')}</div>
+      <p class="end">${size(d.size)}, sent from Ibad’s home computer.</p>`;
+    const shape = (im) => { if (im.naturalHeight) im.parentNode.style.setProperty('--r', Math.min(2.4, Math.max(0.6, im.naturalWidth / im.naturalHeight)).toFixed(3)); };
+    for (const im of box.querySelectorAll('.pic img')) { if (im.complete) shape(im); im.onload = () => shape(im); }
     let at = -1; let view = null;
     const close = () => { if (view) { view.remove(); view = null; at = -1; document.body.style.overflow = ''; } };
     const show = (n) => {
@@ -81,7 +89,7 @@
         <div class="v-stage">${f.video ? `<video controls playsinline autoplay ${f.pic ? `poster="${pic(f, 'preview')}"` : ''} src="${raw(f, true)}"></video>` : f.pic ? `<img src="${pic(f, 'preview')}" alt="${esc(f.name)}">` : `<p>${esc(f.name)}</p>`}</div>
         ${files.length > 1 ? '<button class="v-nav v-prev" data-v="-1" aria-label="Before">‹</button><button class="v-nav v-next" data-v="1" aria-label="Next">›</button>' : ''}`;
     };
-    box.querySelector('.pics').onclick = (e) => { const b = e.target.closest('.pic'); if (b) show(Number(b.dataset.n)); };
+    box.onclick = (e) => { const b = e.target.closest('.pic, .big'); if (b) show(Number(b.dataset.n)); };
     document.addEventListener('click', (e) => { if (!view) return; const b = e.target.closest('[data-v]'); if (b) return b.dataset.v === 'x' ? close() : show(at + Number(b.dataset.v)); if (e.target.classList.contains('v-stage')) close(); });
     document.addEventListener('keydown', (e) => { if (!view) return; if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight') show(at + 1); else if (e.key === 'ArrowLeft') show(at - 1); });
     let x0 = null; document.addEventListener('touchstart', (e) => { x0 = view && !e.target.closest('video') ? e.touches[0].clientX : null; }, { passive: true });
