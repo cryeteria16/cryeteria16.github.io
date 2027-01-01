@@ -25,6 +25,11 @@ function span(ms) {
   const h = Math.floor(m / 60); if (h < 48) return `${h} hour${h === 1 ? '' : 's'}${h < 10 && m % 60 ? ` ${m % 60} min` : ''}`;
   return `${Math.floor(h / 24)} days`;
 }
+// When something was mended: "today 14:02", "yesterday 14:02", else the day
+const when = (ms) => {
+  const d = (x) => new Date(x).toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' }); const t = new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Dubai' });
+  return d(ms) === d(Date.now()) ? `Today ${t}` : d(ms) === d(Date.now() - 864e5) ? `Yesterday ${t}` : day(ms);
+};
 const day = (ms) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Dubai' });
 // The tunnel's one-time OK (see lair-server control.js), pasted into PowerShell run as administrator on the PC. It names the
 // Windows user The Lair runs as (sent by the PC), so it is right even when the admin window belongs to another account.
@@ -140,6 +145,11 @@ function paint() {
     row('Last phone backup', d.lastBackup?.at ? `${C.ago(d.lastBackup.at)}${d.lastBackup.phone ? ` · ${d.lastBackup.phone}` : ''}` : 'None yet'),
   ];
   if (d.usage) rows.push(row('Lair storage', `${C.fmtBytes(d.usage.used)} of ${C.fmtBytes(d.usage.quota)}`, pct(d.usage.used, d.usage.quota) > 90 ? 'warn' : ''));
+  // The Lair looks after itself (lair-server heal.js): what it could not mend, and the last thing it did mend
+  if (d.heal) {
+    for (const x of d.heal.now) rows.unshift(row(x.title, x.text, 'warn'));
+    const m = d.heal.mended.find((x) => Date.now() - x.at < 30 * 864e5); rows.push(row('Mended by itself', m ? `${when(m.at)}: ${m.text}` : 'Nothing needed it in 30 days'));
+  }
   C.$('ct-health').innerHTML = rows.join('');
 
   C.$('ct-apps').innerHTML = d.apps.length ? d.apps.map((a) => `<div class="ct-app"><span class="ct-app-text"><b>${C.esc(a.label)}</b><small>${C.esc(C.fmtBytes(a.mem))} of memory${a.count > 1 ? ` · ${a.count} parts` : ''}</small></span>

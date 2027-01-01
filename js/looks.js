@@ -111,6 +111,7 @@ if (on) {
   function wrong(d) { // what is not as it should be, worst first: [big words, small words]
     const l = [];
     if (d.tunnel.state !== 'Running') l.push(['The tunnel is down', 'Restart it with the button below']);
+    for (const x of d.heal?.now || []) if (x.id !== 'tunnel' || d.tunnel.state === 'Running') l.push([x.title, x.text]);
     if (d.gpu?.temp >= 85) l.push(['The PC is hot', `${Math.round(d.gpu.temp)} degrees`]);
     for (const k of d.disks) if (k.size && k.free / k.size < 0.1) l.push([`${k.name || k.id} is nearly full`, `${D.fmtBytes(k.free)} left`]);
     if (d.shutdowns?.count && Date.now() - d.shutdowns.last < 2 * 864e5) l.push(['The PC went off by itself', zone(d.shutdowns.last, { weekday: 'long', hour: '2-digit', minute: '2-digit' })]);
@@ -123,6 +124,7 @@ if (on) {
     const d = S.data; if (!d) return put('\u00a0', 'Asking your PC…');
     const l = wrong(d); face.classList.toggle('bad', l.length > 0); if (l.length === 1) return put(...l[0]);
     if (l.length) return put(`${l.length} things need a look`, l.map((x) => x[0]).join(' · '));
+    const m = d.heal?.mended?.[0]; if (m && Date.now() - m.at < 864e5) return put('All is well', m.text); // mended by itself in the last day
     put('All is well', [d.lastBackup?.at ? backed(d.lastBackup.at) : '', d.gpu?.temp != null ? `${Math.round(d.gpu.temp)} degrees` : '', d.updatesWaiting ? 'Windows waits for a restart' : ''].filter(Boolean).join(' · '));
   }
   function screens() {
