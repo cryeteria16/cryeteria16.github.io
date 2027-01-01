@@ -133,7 +133,7 @@ function refresh(force = false) {
   for (const id of want) {
     if (!STALE[id] || (!force && Date.now() - (fresh[id] || 0) < STALE[id])) continue;
     fresh[id] = Date.now();
-    LOAD[id]().then(() => paint(id)).catch(() => { fresh[id] = 0; });
+    LOAD[id]().then(() => paint(id)).catch(() => { fresh[id] = 0; if (id === 'weather') paint(id); }); // no answer: what is kept now says from when it is
   }
 }
 function paint(id) {
@@ -169,16 +169,26 @@ const WX_SVG = {
   snow: `<g transform="translate(0 -3)">${CLOUD}</g><g class="wx-drops"><path d="M9 20.5h.01"/><path d="M13 21h.01"/><path d="M17 20.5h.01"/></g>`,
 };
 const wxIcon = (code, day, cls = '') => `<svg class="wx-ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${WX_SVG[wxKind(code, day)]}</svg>`;
+// Open-Meteo gets eight seconds, the answer's body included. A call that hangs is let go; it is asked again the next time
+// Home is opened. While it does not answer the kept weather stays: over three hours old it says from when it is, and over
+// a day old it is not shown at all (no weather is better than last week's).
+let wxDown = false;
 async function loadWeather() {
-  const r = await fetch(WX_URL);
-  if (!r.ok) throw new Error('weather');
-  const d = await r.json();
-  if (!d.current) throw new Error('weather');
-  wx = { at: Date.now(), d }; W.store.set('lair.weather', wx);
+  const stop = new AbortController(); const t = setTimeout(() => stop.abort(), 8000);
+  try {
+    const r = await fetch(WX_URL, { signal: stop.signal });
+    if (!r.ok) throw new Error('weather');
+    const d = await r.json();
+    if (!d.current) throw new Error('weather');
+    wx = { at: Date.now(), d }; W.store.set('lair.weather', wx); wxDown = false;
+  } catch (e) { wxDown = true; throw e; } finally { clearTimeout(t); }
 }
+const wxGone = () => !!wx && Date.now() - wx.at > 24 * 3600e3;
+const wxOld = () => wxDown && !!wx && Date.now() - wx.at > 3 * 3600e3;
+const wxAsOf = () => { const at = new Date(wx.at); const o = { timeZone: 'Asia/Dubai' }; return `As of ${at.toLocaleDateString('en-GB', { ...o, weekday: 'long' })}, ${at.toLocaleTimeString('en-GB', { ...o, hour: '2-digit', minute: '2-digit' })}`; };
 const deg = (n) => `${Math.round(n)}°`;
 function weatherHtml(full = false) {
-  if (!wx) return '<p class="w-soft">Getting the weather…</p>';
+  if (!wx || wxGone()) return `<p class="w-soft">${wxDown ? 'The weather is not answering right now.' : 'Getting the weather…'}</p>`;
   const { current: c, hourly: h, daily: dd } = wx.d;
   const now = String(c.time).slice(0, 13);
   const start = Math.max(0, h.time.findIndex((t) => t.slice(0, 13) === now));
@@ -187,7 +197,7 @@ function weatherHtml(full = false) {
     return `<span class="wx-h"><small>${t.slice(11, 13)}</small>${wxIcon(h.weather_code[k], h.is_day[k], 'wx-hr')}<b>${deg(h.temperature_2m[k])}</b></span>`;
   }).join('');
   const hm = (iso) => String(iso).slice(11, 16);
-  return `<div class="wx-now">${wxIcon(c.weather_code, c.is_day, 'wx-big')}<div><div class="wx-temp">${deg(c.temperature_2m)}</div><div class="wx-text">${esc(WX_TEXT[c.weather_code] || 'Weather')} · feels ${deg(c.apparent_temperature)}</div></div></div>
+  return `${wxOld() ? `<p class="w-soft">${wxAsOf()}</p>` : ''}<div class="wx-now">${wxIcon(c.weather_code, c.is_day, 'wx-big')}<div><div class="wx-temp">${deg(c.temperature_2m)}</div><div class="wx-text">${esc(WX_TEXT[c.weather_code] || 'Weather')} · feels ${deg(c.apparent_temperature)}</div></div></div>
     <div class="wx-meta">H ${deg(dd.temperature_2m_max[0])} · L ${deg(dd.temperature_2m_min[0])} · Humidity ${Math.round(c.relative_humidity_2m)}% · Wind ${Math.round(c.wind_speed_10m)} km/h</div>
     <div class="wx-hours">${hours}</div>
     <div class="wx-meta">Sunrise ${hm(dd.sunrise[0])} · Sunset ${hm(dd.sunset[0])}${full ? ` · Tomorrow ${deg(dd.temperature_2m_max[1])} / ${deg(dd.temperature_2m_min[1])}, ${esc((WX_TEXT[dd.weather_code[1]] || '').toLowerCase())}` : ''}</div>
@@ -196,11 +206,12 @@ function weatherHtml(full = false) {
 function paintChip() { // "24°" beside Dubai, when the Weather widget is not on screen
   const chip = W.$('wx-chip'); if (!chip) return;
   const onScreen = mode !== 'none' && shownIds().includes('weather');
-  chip.hidden = !wx || onScreen;
-  if (!wx || onScreen) return;
+  chip.hidden = !wx || onScreen || wxGone();
+  if (chip.hidden) return;
   const c = wx.d.current;
   chip.innerHTML = `${wxIcon(c.weather_code, c.is_day, 'wx-sm')}${deg(c.temperature_2m)}<span class="wx-word">${esc((WX_TEXT[c.weather_code] || '').toLowerCase())}</span>`;
-  chip.setAttribute('aria-label', `Dubai weather: ${deg(c.temperature_2m)}, ${WX_TEXT[c.weather_code] || ''}. Show more`);
+  chip.setAttribute('aria-label', `Dubai weather: ${deg(c.temperature_2m)}, ${WX_TEXT[c.weather_code] || ''}. ${wxOld() ? `${wxAsOf()}. ` : ''}Show more`);
+  if (wxOld()) chip.title = wxAsOf(); else chip.removeAttribute('title');
 }
 
 // ---------- the other widgets ----------
@@ -289,6 +300,6 @@ export function shown() { if (built) refresh(); }
 // StandBy (js/standby.js, 16 Dec 2026) shows the same weather: a fresh look only when the kept one is over 30 minutes old
 export async function weatherNow() {
   if (!wx || Date.now() - wx.at > 30 * 60e3) { try { await loadWeather(); paintChip(); } catch { /* keep the old one */ } }
-  return wx;
+  return wxGone() ? null : wx;
 }
 export { wxIcon, WX_TEXT };

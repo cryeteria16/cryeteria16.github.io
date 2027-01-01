@@ -14,6 +14,14 @@ const esc = (s) => ctx.esc(s);
 const wanted = (key) => wl.items.find((x) => x.key === key && !x.got);
 const mine = (it) => it.by.some((y) => y.who === wl.me);
 const waiting = () => wl.items.filter((x) => !x.got);
+// A picture that does not come (the film list's or the archive's picture server is down) is taken out of the way, so its
+// tile or sheet shows the title on its plain back, as one without a poster does, and never a broken-picture mark.
+const noPic = (box) => box?.querySelectorAll('img').forEach((im) => im.addEventListener('error', () => { im.style.display = 'none'; }, { once: true }));
+// The PC marks an answer "old" when the service did not answer and this is what it said last
+const oldLine = () => {
+  const o = st.tab === 'free' ? (fr.q ? fr.old : fr.home?.old) : st.tab === 'explore' ? (st.q || st.kind ? st.old : home?.old) : 0;
+  return o ? `<p class="ex-note">${st.tab === 'free' ? 'The Internet Archive is not answering. This is what it said last.' : 'The film list is not answering. This is what it said last.'}</p>` : '';
+};
 
 function card(x) {
   byKey.set(x.key, x);
@@ -51,7 +59,7 @@ function paint(arrive) {
     body = home.rows.map((r) => row(r.t, r.items)).join('')
       + `<section class="ex-genres"><h2 class="section-title tight">Films by genre</h2>${chips('movie', home.genres.movie)}<h2 class="section-title tight">Shows by genre</h2>${chips('tv', home.genres.tv)}</section>`;
   }
-  root.innerHTML = head() + `<p class="ex-note">${st.tab === 'list' ? (ctx.owner ? 'What people would like to watch. Tick one when it is in the Lair.' : 'What you and the others asked for. Ibad adds them when he can.') : st.tab === 'free' ? 'Old films and shorts the Internet Archive keeps free for everyone. Tap + and your PC saves it into Watchables.' : 'Tap + on anything you would like to watch here. It goes on the watchlist for Ibad to get.'}</p>` + body;
+  root.innerHTML = head() + `<p class="ex-note">${st.tab === 'list' ? (ctx.owner ? 'What people would like to watch. Tick one when it is in the Lair.' : 'What you and the others asked for. Ibad adds them when he can.') : st.tab === 'free' ? 'Old films and shorts the Internet Archive keeps free for everyone. Tap + and your PC saves it into Watchables.' : 'Tap + on anything you would like to watch here. It goes on the watchlist for Ibad to get.'}</p>` + oldLine() + body;
   if (keepQ) { const q = root.querySelector('.ex-q'); q?.focus(); q?.setSelectionRange(q.value.length, q.value.length); }
 }
 
@@ -144,16 +152,17 @@ function sheet(key) {
     <p class="ex-sheet-a">${esc(x.about || 'No description.')}</p>
     ${on ? `<p class="ex-sheet-m">Asked for by ${esc(on.by.map((y) => (y.who === wl.me ? 'you' : y.name)).join(', '))}.</p>` : ''}
     <div class="sheet-group">${here ? '<button class="sheet-btn" data-find>Already in the Lair: show it</button>' : `<button class="sheet-btn" data-tog>${on && mine(on) ? 'Take off the watchlist' : on ? 'I would like this too' : 'Add to the watchlist'}</button>`}</div></div>`);
+  noPic(body);
   body.querySelector('[data-tog]')?.addEventListener('click', () => { ctx.closeSheet(); toggle(key); });
   body.querySelector('[data-find]')?.addEventListener('click', () => { ctx.closeSheet(); ctx.find(x.title); });
 }
 
 let qTimer = 0; let ask = 0;
 async function load() {
-  const n = ++ask; st.busy = true; if (st.q) { st.list = []; findFree(n); } paint();
+  const n = ++ask; st.busy = true; st.old = false; if (st.q) { st.list = []; findFree(n); } paint();
   try {
-    if (st.q) { const d = await ctx.api(`/api/explore?q=${encodeURIComponent(st.q)}`); if (n !== ask) return; st.list = d.items || []; }
-    else if (st.kind) { const d = await ctx.api(`/api/explore?kind=${st.kind}&genre=${st.genre}&page=${st.page}`); if (n !== ask) return; st.list = st.page > 1 ? st.list.concat(d.items.filter((x) => !st.list.some((y) => y.key === x.key))) : d.items; st.pages = d.pages || 1; }
+    if (st.q) { const d = await ctx.api(`/api/explore?q=${encodeURIComponent(st.q)}`); if (n !== ask) return; st.list = d.items || []; st.old = !!d.old; }
+    else if (st.kind) { const d = await ctx.api(`/api/explore?kind=${st.kind}&genre=${st.genre}&page=${st.page}`); if (n !== ask) return; st.old = !!d.old; st.list = st.page > 1 ? st.list.concat(d.items.filter((x) => !st.list.some((y) => y.key === x.key))) : d.items; st.pages = d.pages || 1; }
   } catch (e) { if (n === ask) ctx.toast(e.message, 'error'); }
     if (n === ask) { st.busy = false; paint(st.page === 1 && !st.q); }
 }
@@ -167,6 +176,7 @@ function about(c) {
     buttons: [here ? { label: 'In the Lair: show it', run: () => ctx.find(x.title) } : { label: isMine ? 'Take off the watchlist' : '+ Watchlist', run: () => toggle(x.key) }, { label: 'More', run: () => sheet(x.key) }] };
 }
 function wire() {
+  root.addEventListener('error', (e) => { if (e.target?.tagName === 'IMG') e.target.remove(); }, true); // pictures do not bubble: caught on the way down
   ctx.trailer?.attach(root, '.ex-c[data-key], .ex-c[data-lib]', about, { always: true, hover: () => root.classList.contains('ex'), hold: true });
   root.addEventListener('click', (e) => {
     const t = (sel) => e.target.closest(sel);
@@ -276,8 +286,8 @@ async function freeOpen() {
   if (st.tab === 'free') paint(true);
 }
 async function freeFind() {
-  const n = ++frAsk; fr.busy = true; paint();
-  try { const d = await ctx.api(`/api/classics?q=${encodeURIComponent(fr.q)}`); if (n !== frAsk) return; fr.list = d.items || []; }
+  const n = ++frAsk; fr.busy = true; fr.old = false; paint();
+  try { const d = await ctx.api(`/api/classics?q=${encodeURIComponent(fr.q)}`); if (n !== frAsk) return; fr.list = d.items || []; fr.old = !!d.old; }
   catch (e) { if (n === frAsk) { fr.list = []; ctx.toast(e.message, 'error'); } }
   if (n === frAsk) { fr.busy = false; paint(); }
 }
@@ -296,6 +306,7 @@ async function freeSheet(id) {
     <div class="sheet-group">${x.have ? '<button class="sheet-btn" data-find>In the Lair: show it</button>' : jobOf(id) ? '<button class="sheet-btn" disabled>Being saved to Watchables</button>' : `<button class="sheet-btn" data-save${d && !d.size ? ' disabled' : ''}>${d && !d.size ? 'The archive has no copy that plays here' : 'Save to Watchables'}</button>`}</div></div>`;
   const body = ctx.sheet(x.title, draw(null));
   const hook = () => {
+    noPic(body); // hidden, not removed: the lines below tell by this picture whether the sheet still shows this film
     body.querySelector('[data-save]')?.addEventListener('click', () => { ctx.closeSheet(); freeSave(id); });
     body.querySelector('[data-find]')?.addEventListener('click', () => { ctx.closeSheet(); ctx.find(x.title); });
   };

@@ -71,6 +71,7 @@ function open(from, x) {
   const r = from.getBoundingClientRect(); const W = Math.round(Math.max(320, Math.min(420, r.width * 1.5)));
   const left = Math.max(12, Math.min(innerWidth - W - 12, r.left + r.width / 2 - W / 2));
   el.style.cssText = `width:${W}px;left:${Math.round(left)}px;top:0;transform-origin:${Math.round(r.left + r.width / 2 - left)}px 40%`;
+  el.querySelector('.vpk-art img')?.addEventListener('error', (e) => { e.target.outerHTML = C.icon('film'); }, { once: true }); // no picture: the drawn one
   document.body.append(el);
   const top = Math.max(12, Math.min(innerHeight - el.offsetHeight - 80, r.top + r.height / 2 - el.offsetHeight / 2)); el.style.top = `${Math.round(top)}px`;
   el.querySelector('.vpk-art').addEventListener('click', () => { close(true); x.run(); });
@@ -88,6 +89,7 @@ export function show(x, yt) {
   closeBig(); close(true);
   const el = document.createElement('div'); el.className = 'tr-big'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', `Trailer: ${x.title}`);
   el.innerHTML = `<div class="tr-big-in"><div class="tr-big-t"><b>${C.esc(x.title)}</b><button class="round" aria-label="Close">${C.icon('x')}</button></div><div class="tr-big-v">${x.pic ? `<img src="${C.esc(x.pic)}" alt="">` : ''}</div></div>`;
+  el.querySelector('.tr-big-v img')?.addEventListener('error', (e) => e.target.remove(), { once: true });
   document.body.append(el); const back = document.activeElement; const born = Date.now();
   el.addEventListener('click', (e) => { if (Date.now() - born < 500) return; if (!e.target.closest('.tr-big-v') || e.target.closest('button')) closeBig(); }); // the finger that held is still coming up
   big = { el, back, stop: play(el.querySelector('.tr-big-v'), yt, { controls: true }) };

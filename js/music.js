@@ -561,7 +561,7 @@ async function moveInList(list, id, before) {
 }
 
 // Explore and the Wanted list (19 Dec 2026): js/music-explore.js, loaded when first opened. Needs the PC on.
-const MX_JS = './music-explore.js?v=1'; let mxMod = null;
+const MX_JS = './music-explore.js?v=2'; let mxMod = null;
 const mxNorm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/\s*[\[(][^\])]*[\])]/g, '').replace(/\s+-\s+(single|ep)$/i, '').replace(/[^a-z0-9]+/g, '');
 const mxWho = (a, b) => { a = mxNorm(a); b = mxNorm(b); return !a || !b || a.includes(b) || b.includes(a); };
 function mxHave(x) { // is it in the owner's music already? by name and artist

@@ -139,6 +139,14 @@ function panel(body, { song = false, inline = false }) {
   P.end = () => { P.open = false; P.hits = null; turn++; clearTimeout(soon); };
   if (!inline) poll();
   const busy = () => { if (inline) D.onBusy(!card.hidden || !hits.hidden); }; // the page's own tiles step aside for a card or results
+  // A still that does not come (the video site's picture server is down, or blocks it) is taken away and not asked for again:
+  // a result keeps its name and length, a row or card gets the drawn icon it has without a picture.
+  const noStill = (e) => {
+    const im = e.target; if (im?.tagName !== 'IMG') return; const box = im.parentElement; const src = im.getAttribute('src');
+    for (const [k, v] of pics) if (v === src) pics.delete(k);
+    im.remove(); if (box?.matches('.sv-pic, .sv-head .gs-pic')) box.insertAdjacentHTML('afterbegin', icon(song ? 'music' : 'film'));
+  };
+  for (const el of [card, hits, list]) el?.addEventListener('error', noStill, true); // on the panel's own boxes: the sheet's body is shared by every sheet
 
   const tools = () => { q('#grab-clear').hidden = !input.value; const p = q('#grab-paste'); if (p) p.hidden = !!input.value; };
   const rest = () => { turn++; now = ''; L = null; found = []; asked = ''; back = null; P.hits = null; card.hidden = true; card.innerHTML = ''; hits.hidden = true; hits.innerHTML = ''; list.hidden = false; q('#gs-what').textContent = 'Lately'; if (inline) q('#gs-what').hidden = true; delete list.dataset.k; paint(P); busy(); };

@@ -259,13 +259,21 @@ const CV = 'lair.books.cv'; const CV_TRY = 'lair.books.cvtry';
 const cvOf = (name) => (D.store.get(CV) || {})[name];
 function cvSet(name, how) { const all = D.store.get(CV) || {}; if (how) all[name] = how; else delete all[name]; D.store.set(CV, all); }
 const plain = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[:([]/)[0].replace(/[^a-z0-9]+/g, ' ').trim();
+// Open Library gets ten seconds for a list and fifteen for a picture, the answer's body included. One that hangs is let
+// go and counts as no answer (null), so the sheet says so and the quiet look for covers moves on to the next book.
+async function olGet(url, how, ms = 10000) {
+  const stop = new AbortController(); const t = setTimeout(() => stop.abort(), ms);
+  try { const r = await fetch(url, { signal: stop.signal }); return r.ok ? await r[how]() : null; }
+  catch (e) { if (e.name === 'AbortError') return null; throw e; }
+  finally { clearTimeout(t); }
+}
 async function olFind(title, author, n = 9) {
   const ask = async (withAuthor) => {
     const q = new URLSearchParams({ title, limit: '20', fields: 'cover_i,title,author_name,first_publish_year' });
     if (withAuthor) q.set('author', author);
-    const r = await fetch(`${OL}?${q}`);
-    if (!r.ok) throw new Error('Open Library did not answer. Try again in a moment.');
-    return ((await r.json()).docs || []).filter((d) => d.cover_i);
+    const d = await olGet(`${OL}?${q}`, 'json');
+    if (!d) throw new Error('Open Library did not answer. Try again in a moment.');
+    return (d.docs || []).filter((x) => x.cover_i);
   };
   let docs = author ? await ask(true) : [];
   if (!docs.length) docs = await ask(false);
@@ -303,10 +311,10 @@ async function autoCovers() {
       tried[b.name] = Date.now(); D.store.set(CV_TRY, tried);
       const title = nameOf(b.name); const want = plain(title);
       if (want.length < 2) continue;
-      const docs = await olFind(title, byOf(b.name), 20).catch(() => []);
+      let docs; try { docs = await olFind(title, byOf(b.name), 20); } catch { delete tried[b.name]; D.store.set(CV_TRY, tried); break; } // no answer: not counted as tried, and no more asking this time
       const hit = docs.find((d) => plain(d.title) === want) || docs.find((d) => { const t = plain(d.title); return t.length > 3 && (t.startsWith(`${want} `) || want.startsWith(`${t} `)); });
       if (!hit) continue;
-      try { const res = await fetch(OL_IMG(hit.cover_i, 'L')); if (!res.ok) continue; await saveCover(b.name, await res.blob(), 'auto'); changed = true; } catch { /* try again in 30 days */ }
+      try { const pic = await olGet(OL_IMG(hit.cover_i, 'L'), 'blob', 15000); if (!pic) continue; await saveCover(b.name, pic, 'auto'); changed = true; } catch { /* try again in 30 days */ }
     }
   } finally { autoBusy = false; }
   if (changed) { await refreshCovers(); publishSoon(); }
@@ -340,8 +348,8 @@ function coverSheet(b) {
       if (grid.classList.contains('busy')) return;
       grid.classList.add('busy'); c.classList.add('on');
       try {
-        const res = await fetch(OL_IMG(c.dataset.id, 'L')); if (!res.ok) throw new Error('That cover could not be fetched. Try another.');
-        await saveCover(b.name, await res.blob(), 'mine');
+        const pic = await olGet(OL_IMG(c.dataset.id, 'L'), 'blob', 15000); if (!pic) throw new Error('That cover could not be fetched. Try another.');
+        await saveCover(b.name, pic, 'mine');
         D.closeSheet(); await refreshCovers(); publishSoon(); D.showToast('Cover changed', 'success');
       } catch (err) { D.showToast(err.offline ? 'Your PC is asleep.' : err.message, 'error'); grid.classList.remove('busy'); c.classList.remove('on'); }
       return;

@@ -14,6 +14,8 @@ const mine = (it) => it.by.some((y) => y.who === wl.me);
 const waiting = () => wl.items.filter((x) => !x.got);
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const kindOf = (x) => (x.kind === 'album' ? 'Album' : 'Song');
+// The PC marks an answer "old" when Apple did not answer and this is what it said last
+const oldLine = () => ((st.tab === 'explore' && (st.q || st.genre ? st.old : home?.old)) ? '<p class="ex-note">Apple’s lists are not answering. This is what they said last.</p>' : '');
 
 function card(x) {
   byKey.set(x.key, x);
@@ -49,7 +51,7 @@ function paint(arrive) {
     body = home.rows.map((r) => row(r.t, r.items)).join('')
       + `<section class="ex-genres"><h2 class="section-title tight">By genre</h2><div class="ex-chips">${home.genres.map((g) => `<button class="pill-btn" data-genre="${g.id}" data-name="${esc(g.name)}">${esc(g.name)}</button>`).join('')}</div></section>`;
   }
-  root.innerHTML = head() + `<p class="ex-note">${st.tab === 'list' ? (ctx.owner ? 'Songs and albums to get. Tick one when it is in the Music folder.' : 'What you and the others asked for. Ibad adds them when he can.') : (ctx.owner ? 'Tap + on anything you want. It goes on your Wanted list, to get later.' : 'Tap + on anything you would like to hear here. It goes on the list for Ibad to get.')}</p>` + body;
+  root.innerHTML = head() + `<p class="ex-note">${st.tab === 'list' ? (ctx.owner ? 'Songs and albums to get. Tick one when it is in the Music folder.' : 'What you and the others asked for. Ibad adds them when he can.') : (ctx.owner ? 'Tap + on anything you want. It goes on your Wanted list, to get later.' : 'Tap + on anything you would like to hear here. It goes on the list for Ibad to get.')}</p>` + oldLine() + body;
   if (keepQ) { const q = root.querySelector('.ex-q'); q?.focus(); q?.setSelectionRange(q.value.length, q.value.length); }
 }
 
@@ -117,21 +119,24 @@ function sheet(key) {
     <div class="sheet-group">${here ? '<button class="sheet-btn" data-find>Already in the Lair: show it</button>' : `<button class="sheet-btn" data-tog>${on && mine(on) ? 'Take off the list' : on ? 'I would like this too' : 'Add to the list'}</button>`}
     ${x.artist ? '<button class="sheet-btn" data-more>More by this artist</button>' : ''}</div></div>`);
   body.querySelector('[data-tog]')?.addEventListener('click', () => { ctx.closeSheet(); toggle(key); });
+  body.querySelector('.ex-sheet-pic')?.addEventListener('error', (e) => e.target.remove(), { once: true });
   body.querySelector('[data-find]')?.addEventListener('click', () => { ctx.closeSheet(); ctx.find(x); });
   body.querySelector('[data-more]')?.addEventListener('click', () => { ctx.closeSheet(); st.tab = 'explore'; st.q = x.artist.split(/,| & | feat/i)[0].trim(); load(); });
 }
 
 let qTimer = 0; let ask = 0;
 async function load() {
-  const n = ++ask; st.busy = true; paint();
+  const n = ++ask; st.busy = true; st.old = false; paint();
   try {
-    if (st.q) { const d = await ctx.api(`/api/music/explore?q=${encodeURIComponent(st.q)}`); if (n !== ask) return; st.list = d.items || []; }
-    else if (st.genre) { const d = await ctx.api(`/api/music/explore?genre=${st.genre}&kind=${st.kind}`); if (n !== ask) return; st.list = d.items || []; }
+    if (st.q) { const d = await ctx.api(`/api/music/explore?q=${encodeURIComponent(st.q)}`); if (n !== ask) return; st.list = d.items || []; st.old = !!d.old; }
+    else if (st.genre) { const d = await ctx.api(`/api/music/explore?genre=${st.genre}&kind=${st.kind}`); if (n !== ask) return; st.list = d.items || []; st.old = !!d.old; }
   } catch (e) { if (n === ask) ctx.toast(e.message, 'error'); }
   if (n === ask) { st.busy = false; paint(!st.q); }
 }
 
 function wire() {
+  // a cover that does not come (Apple's picture server is down) is taken away: the tile keeps its name on its plain back
+  root.addEventListener('error', (e) => { if (e.target?.tagName === 'IMG') e.target.remove(); }, true);
   root.addEventListener('click', (e) => {
     const t = (sel) => e.target.closest(sel);
     let b;

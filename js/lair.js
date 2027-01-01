@@ -2723,7 +2723,7 @@ document.addEventListener('paste', async (e) => {
 
 // ================= Save a video / Get a song (its own file, js/save.js, 28 Dec 2026) =================
 // A link from any site, looked at by the PC first (name, picture, sizes), then saved into Watchables or Music.
-const GRAB_JS = './save.js?v=6';
+const GRAB_JS = './save.js?v=7';
 let grabReady = null;
 function grabLoad() {
   return grabReady ||= import(GRAB_JS).then((m) => {
@@ -3576,7 +3576,7 @@ $('clock-dxb').addEventListener('click', openStandby);
 $('clock-dxb').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openStandby(); } });
 
 // ================= Widgets either side of Home on wide screens, and the weather (js/widgets.js) =================
-const WIDGETS_JS = './widgets.js?v=10';
+const WIDGETS_JS = './widgets.js?v=11';
 let widgetsMod = null;
 function loadWidgets() {
   const go = () => import(WIDGETS_JS).then((m) => {
@@ -3778,7 +3778,7 @@ const shelfSeen = 'IntersectionObserver' in window ? new IntersectionObserver((l
 let videoCat = ''; // Watchables' buttons: '' (everything, in rows) | shows | films | links | mine | explore
 // Explore and the watchlist (19 Dec 2026): js/explore.js, loaded the first time it is opened. What is out there
 // (the PC asks the film list), and one watchlist everyone adds to so the owner knows what to get.
-const EXPLORE_JS = './explore.js?v=4'; let exMod = null; let exN = 0; let exAsked = false; let exWanted = '';
+const EXPLORE_JS = './explore.js?v=5'; let exMod = null; let exN = 0; let exAsked = false; let exWanted = '';
 const exNorm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '');
 function exHave(title, kind) { // is it in the Lair already? by name
   const t = exNorm(title); if (!t || !videos) return false;
@@ -4223,7 +4223,7 @@ function shelfRow(title, cards) {
 // Opacity and transform only. Phones, tablets and Classic never see it.
 // Trailers (27 Dec 2026): js/trailer.js, loaded when Watchables opens. What to look for: a film or show the PC knows by name
 // (a home video or something from YouTube has none).
-const TRAILER_JS = './trailer.js?v=1'; let trMod = null; let trReady = null;
+const TRAILER_JS = './trailer.js?v=2'; let trMod = null; let trReady = null;
 function trLoad() { return trReady ||= import(TRAILER_JS).then((m) => { m.setup({ api, esc, icon, haptic, hush: () => { if (mcState?.playing) (wm?.musicModule() || music)?.resume(); } }); trMod = m; return m; }, () => { trReady = null; return null; }); }
 function trWhat({ show = '', v = null }) {
   if (videosOffline) return null;
@@ -4813,7 +4813,7 @@ async function tvList() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=33';
+const MUSIC_JS = './music.js?v=34';
 let music = null; let musicReady = null;
 function initMusic() {
   if (musicReady) return musicReady; // already started from Home's Resume music
@@ -4879,7 +4879,7 @@ async function sendFile(file, dir) {
   return u.path || ''; // where the PC put it (its name can differ from the file's)
 }
 // ================= Books (their own file, js/books.js, loaded the first time Books is opened) =================
-const BOOKS_JS = './books.js?v=14';
+const BOOKS_JS = './books.js?v=15';
 // Books, Games, Study, Clipboard and the Film camera keep places and notes on the device as well: somebody else signed in here
 // has their own, never the owner's
 const mineKey = (k) => (isPerson() ? `${k}@${who.username}` : k);
