@@ -3482,7 +3482,7 @@ body.wall-on { overflow: hidden; }
 }
 @media (min-width: 1500px) { body[data-view="comms"] .cm { grid-template-columns: 380px minmax(0, 1fr); } }
 
-/* ---- Get a song / Saveds (28 Dec 2026): one box, one small button a result ---- */
+/* ---- Get a song / Stash (28 Dec 2026): one box, one small button a result ---- */
 .gs-bar { display: flex; align-items: center; gap: 2px; min-height: 46px; padding: 0 5px; border: 1px solid var(--field); border-radius: 3px; background: var(--paper); }
 .gs-bar:focus-within { border-color: var(--ring, var(--link)); }
 .gs-bar #grab-url { flex: 1; min-width: 0; height: 44px; margin: 0; padding: 0 4px; border: 0; outline: 0; background: none; box-shadow: none; color: var(--ink); font: 16px var(--ui); }
@@ -3596,7 +3596,7 @@ html:not([data-glass]) .sheet .wc-send { width: auto; min-height: 32px; margin: 
 html:not([data-glass])[data-light="night"] .sheet .wc { background: #000; }
 html:not([data-glass])[data-light="night"] .sheet .wc-send { border-color: #555; background: #000; color: #ddd; }
 
-/* Saveds (31 Dec 2026): parts by channel, and the About this video sheet */
+/* Stash (31 Dec 2026): parts by channel, and the About this video sheet */
 .sv-ch { margin: 4px 0 22px; }
 .sv-ch .section-title small { font-size: .72em; font-weight: 500; color: var(--soft); margin-left: 4px; }
 .sva { display: flex; gap: 12px; align-items: center; margin: 0 2px 14px; }
@@ -3622,6 +3622,6 @@ body:has(.player-bar:not([hidden])) .along { bottom: calc(var(--tb) + var(--safe
 :root[data-glass] .along { height: 54px; border-radius: 18px; background: var(--glass-shine), var(--glass-bar); border-color: var(--glass-edge); box-shadow: var(--glass-shadow); } :root[data-glass] .al-st img { border-radius: 8px; } :root[data-glass] .along b { font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { .along { transition: none; } }
 
-/* Saveds starts with a tile that saves another (1 Jan 2027) */
+/* Stash starts with a tile that saves another (1 Jan 2027) */
 .vc-save .vc-art .ic { position: static; width: 30px; height: 30px; color: inherit; opacity: 1; }
 #saved-dock:not([hidden]):empty { min-height: 48px; max-width: 760px; margin: 4px 0 20px; }

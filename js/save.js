@@ -1,16 +1,16 @@
 // The Lair > Save a video / Get a song (28 Dec 2026, its own file; before that it sat in lair.js).
 // One box. A link from any site is looked at by the PC first (lair-server grab.js, POST /api/grab/look): its picture, name,
-// length and sizes come up on a card, where the name can be changed and a place chosen: Saveds, Films, or an episode of a
+// length and sizes come up on a card, where the name can be changed and a place chosen: Stash, Films, or an episode of a
 // show. Words are looked up on YouTube (/api/grab/find). Below: what is being saved, and what was saved lately, with Play.
-// From Music (song: true): sound only. People the owner lets in see their own links and always save to Saveds.
-// Since 1 Jan 2027 the box stands on the Saveds page itself (dock), so nobody has to look for a button; Get a song is still
+// From Music (song: true): sound only. People the owner lets in see their own links and always save to Stash.
+// Since 1 Jan 2027 the box stands on the Stash page itself (dock), so nobody has to look for a button; Get a song is still
 // a sheet. Words are searched while they are typed, and a result's card is there at once: what the PC finds out about it
 // (sizes, other qualities) is filled in when it comes.
 //   init(deps)   open({ song?, link? })   dock(el) -> { show(on), use(link), focus() }
 let D = null; let esc; let icon; let $;
 export function init(deps) {
   D = deps; ({ esc, icon, $ } = deps);
-  if (!document.querySelector('link[data-save-css]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/save.css?v=2'; l.dataset.saveCss = '1'; document.head.append(l); }
+  if (!document.querySelector('link[data-save-css]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/save.css?v=3'; l.dataset.saveCss = '1'; document.head.append(l); }
 }
 const KINDS = [['mp4', 1080], ['mp4-720', 720], ['mp4-480', 480], ['mp3', 0], ['m4a', 0]];
 const SOUND = (k) => k === 'mp3' || k === 'm4a';
@@ -48,7 +48,7 @@ async function poll() {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && jobs.some(moving)) poll(); });
 const plain = (j) => String(j.name || j.want || j.title || '').replace(/\.(mp4|m4v|mov|webm|mkv|mp3|m4a|opus|ogg)$/i, '') || j.url.replace(/^https?:\/\/(www\.)?/, '');
-const placeOf = (j) => { if (j.sound) return 'Music › From links'; const p = String(j.path || '').split('/'); return p[1] === 'Downloads' || !j.path ? 'Saveds' : p.length > 2 ? p[1] : 'Films'; };
+const placeOf = (j) => { if (j.sound) return 'Music › From links'; const p = String(j.path || '').split('/'); return p[1] === 'Downloads' || !j.path ? 'Stash' : p.length > 2 ? p[1] : 'Films'; };
 
 function paintAll(err) { for (const p of panels) if (p.open) paint(p, err); }
 function paint(P, err) {
@@ -60,7 +60,7 @@ function paint(P, err) {
     P.hits?.();
   }
   if (err && !jobs.length) { box.innerHTML = `<p class="pk-more soft">${esc(err)}</p>`; return; }
-  // on the Saveds page only what is on its way, or went wrong: what is done stands on the page itself
+  // on the Stash page only what is on its way, or went wrong: what is done stands on the page itself
   const going = new Set(jobs.filter((j) => j.lid && moving(j)).map((j) => j.lid));
   const list = song ? jobs.filter((j) => j.sound || SOUND(j.as)) : P.inline ? jobs.filter((j) => moving(j) || (j.lid && going.has(j.lid)) || (j.status === 'error' && j.error !== 'Cancelled.')) : jobs;
   const sets = new Map(); list.forEach((j) => { if (j.lid) sets.set(j.lid, [...(sets.get(j.lid) || []), j]); });
@@ -72,7 +72,7 @@ function paint(P, err) {
   const setRow = (set) => {                                              // a playlist: one row, one bar for all of it
     const j = set[0]; const of = j.of || set.length; const ok = set.filter((i) => i.status === 'done').length; const bad = set.filter((i) => i.status === 'error').length; const now = set.find((i) => i.status === 'running'); const go = set.some(moving);
     return row({ key: j.lid, url: '', sound: SOUND(j.as), name: j.list || 'Playlist', state: go ? 'on' : ok ? 'done' : 'failed', pct: go ? (ok + bad + (now ? (now.pct || 0) / 100 : 0)) / of * 100 : null,
-      line: `${ok} of ${of} saved${bad ? `, ${bad} could not be` : ''}${go && now ? ` · now: ${plain(now)}` : go ? '' : ` in ${SOUND(j.as) ? 'Music › From links' : 'Saveds'}`}`, acts: x(go ? 'Stop the rest' : 'Take off the list', `data-set="${esc(j.lid)}" data-moving="${go ? 1 : ''}"`) });
+      line: `${ok} of ${of} saved${bad ? `, ${bad} could not be` : ''}${go && now ? ` · now: ${plain(now)}` : go ? '' : ` in ${SOUND(j.as) ? 'Music › From links' : 'Stash'}`}`, acts: x(go ? 'Stop the rest' : 'Take off the list', `data-set="${esc(j.lid)}" data-moving="${go ? 1 : ''}"`) });
   };
   const one = (j) => {
     const by = j.by ? ` · by ${j.by}` : ''; const go = moving(j); const left = j.eta && !/unknown/i.test(j.eta) ? ` · ${j.eta} left` : '';
@@ -111,7 +111,7 @@ export function open(opts = {}) {
   D.onSheetClose(() => { P.end(); panels.delete(P); schedule(); });
   if (opts.link) P.use(opts.link); else if (matchMedia('(hover: hover) and (pointer: fine)').matches) setTimeout(() => P.focus(), 60);
 }
-// the box that stands on the Saveds page. Shown and hidden by the page; what was typed or found stays meanwhile
+// the box that stands on the Stash page. Shown and hidden by the page; what was typed or found stays meanwhile
 export function dock(el) {
   el.innerHTML = FORM(false, true); const P = panel(el, { inline: true });
   return { show(on) { if (on === P.open) return; P.open = on; if (on) poll(); else schedule(); }, use: P.use, focus: P.focus };
@@ -196,7 +196,7 @@ function panel(body, { song = false, inline = false }) {
       : `<div class="sv-head"><span class="gs-pic">${d.pic ? `<img src="${esc(d.pic)}" alt="">` : icon(song ? 'music' : 'film')}${d.secs ? `<span class="gs-len">${clock(d.secs)}</span>` : ''}</span><span class="gs-t"><b>${esc(d.list ? d.list.title : d.title)}</b><span class="gs-by soft">${esc(d.list ? `${d.list.n}${d.list.more ? ' or more' : ''} ${song ? 'songs' : 'videos'} · ${d.site}` : bits)}</span></span></div>`;
     card.innerHTML = `${backRow()}${head}${extras(d)}
       <div class="sv-f">${quality()}</div>
-      ${!d.list && !many ? `<div class="sv-f" id="sv-where"${d.places && !song ? '' : ' hidden'}><span class="sv-l">Put it in</span>${seg('Where', [['here', 'Saveds'], ['film', 'Films'], ['show', 'A show']], L.place)}</div>
+      ${!d.list && !many ? `<div class="sv-f" id="sv-where"${d.places && !song ? '' : ' hidden'}><span class="sv-l">Put it in</span>${seg('Where', [['here', 'Stash'], ['film', 'Films'], ['show', 'A show']], L.place)}</div>
       <label class="sv-f" id="sv-named"><span class="sv-l">Name</span><input type="text" id="sv-name" autocomplete="off" maxlength="120" value="${esc(d.name || d.title)}"></label>
       <div class="sv-ep" id="sv-ep" hidden><label class="sv-f"><span class="sv-l">Show</span><input type="text" id="sv-show" autocomplete="off" maxlength="80" list="sv-shows" placeholder="Name of the show" value="${esc(g ? g.show : '')}"></label><datalist id="sv-shows">${showOptions(d)}</datalist>
         <label class="sv-f sv-num"><span class="sv-l">Season</span><input type="text" inputmode="numeric" pattern="[0-9]*" id="sv-s" maxlength="2" autocomplete="off" value="${g ? g.s : 1}"></label><label class="sv-f sv-num"><span class="sv-l">Episode</span><input type="text" inputmode="numeric" pattern="[0-9]*" id="sv-e" maxlength="3" autocomplete="off" value="${g ? g.e : ''}"></label></div>` : ''}

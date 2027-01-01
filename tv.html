@@ -196,7 +196,7 @@ h2 { margin: 26px 4% 4px; font-size: 24px; font-weight: normal; color: #c9cdd8; 
       going.sort(function (a, b) { return pos[b.path].at - pos[a.path].at; });
       var g = []; for (i = 0; i < going.length && i < 8; i++) g.push(card(going[i], pos));
       var sc = []; for (i = 0; i < order.length; i++) sc.push(showCard(order[i], episodes(order[i])));
-      html = row('Continue watching', g) + row('Shows', sc) + row('Films', films) + row('Saveds', links);
+      html = row('Continue watching', g) + row('Shows', sc) + row('Films', films) + row('Stash', links);
       if (!videos.length) return message('<div class="big">No videos yet</div><div class="soft">Put them in the Movies folder on the PC.</div>');
     }
     $('list').innerHTML = html;

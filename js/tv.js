@@ -64,7 +64,7 @@ function home(focusPath) {
   const links = newest.filter((v) => D.showOf(v) === D.LINKS);
   const body = root.querySelector('.tv-body');
   body.innerHTML = videos.length ? row('Continue watching', going.map((v) => card(v))) + row('Shows', all.filter((n) => !anime(n)).map((n) => showCard(n, shows.get(n))))
-    + row('Films', films.map((v) => card(v))) + row('Anime', [...all.filter(anime).map((n) => showCard(n, shows.get(n))), ...newest.filter((v) => !D.showOf(v) && D.isAnime(v)).map((v) => card(v))]) + row('Saveds', links.map((v) => card(v)))
+    + row('Films', films.map((v) => card(v))) + row('Anime', [...all.filter(anime).map((n) => showCard(n, shows.get(n))), ...newest.filter((v) => !D.showOf(v) && D.isAnime(v)).map((v) => card(v))]) + row('Stash', links.map((v) => card(v)))
     : '<p class="tv-empty">No videos to show. They live on your PC, so it has to be on.</p>';
   focus(focusPath);
 }

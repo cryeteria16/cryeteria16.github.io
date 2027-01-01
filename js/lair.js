@@ -875,7 +875,7 @@ if (TOUCHY) {
   const SHORT = {
     home: () => [{ label: 'Search everything', icon: 'search', run: () => openSearch() }, { label: 'StandBy clock', icon: 'moon', run: openStandby }, { label: 'Lock The Lair', icon: 'lock', run: () => $('btn-signout').click() }],
     photos: () => [{ label: 'Library', icon: 'photos', run: () => toSeg('all') }, ...(isPerson() ? [] : [{ label: 'Favourites', icon: 'heart', run: () => toSeg('favs') }]), { label: 'Folders', icon: 'folder', run: () => toSeg('folders') }, ...(isPerson() ? [] : [{ label: 'Homepage photos', icon: 'star', run: () => toSeg('site') }])],
-    videos: () => [...((videos || []).some(isAnime) ? [{ label: 'Anime', icon: 'film', run: () => toCat('anime') }] : []), { label: 'Downloads', icon: 'down', run: () => toCat('mine') }, { label: 'Saveds', icon: 'link', run: () => toCat('links') }, { label: 'Explore', icon: 'globe', run: () => toCat('explore') }],
+    videos: () => [...((videos || []).some(isAnime) ? [{ label: 'Anime', icon: 'film', run: () => toCat('anime') }] : []), { label: 'Downloads', icon: 'down', run: () => toCat('mine') }, { label: 'Stash', icon: 'link', run: () => toCat('links') }, { label: 'Explore', icon: 'globe', run: () => toCat('explore') }],
     vault: () => [...(mayShare() ? [{ label: 'Shared links', icon: 'link', run: () => { openView('vault'); sharesSheet(); } }] : []), ...(isPerson() ? [] : [{ label: 'Recently deleted', icon: 'undo', run: () => { openView('vault'); vaultMore((m) => m.bin()); } }]), { label: 'Search everything', icon: 'search', run: () => openSearch() }],
   };
   document.querySelectorAll('.tab[data-target]').forEach((t) => { const mk = SHORT[t.dataset.target]; if (mk) holdFor(t, () => actionSheet(t.textContent.trim(), mk())); });
@@ -2703,7 +2703,7 @@ document.addEventListener('paste', async (e) => {
 
 // ================= Save a video / Get a song (its own file, js/save.js, 28 Dec 2026) =================
 // A link from any site, looked at by the PC first (name, picture, sizes), then saved into Watchables or Music.
-const GRAB_JS = './save.js?v=4';
+const GRAB_JS = './save.js?v=5';
 let grabReady = null;
 function grabLoad() {
   return grabReady ||= import(GRAB_JS).then((m) => {
@@ -2716,7 +2716,7 @@ function grabLoad() {
 function grabSheet(opts) {
   grabLoad().then((m) => m.open(opts && (opts.song || opts.link) ? opts : {})).catch(() => { grabReady = null; showToast('Could not open that. Check your connection.', 'error'); });
 }
-// The box on the Saveds page (1 Jan 2027): search YouTube or paste a link right there, above what was saved. The sheet is
+// The box on the Stash page (1 Jan 2027): search YouTube or paste a link right there, above what was saved. The sheet is
 // for Music now, and for Watchables only while its list has not come yet.
 let dock = null; let dockWant = null; let dockSoon = 0;
 const dockOn = () => !!videos && !videosOffline && !videoQuery && !videoShow && may('save') && (videoCat === 'links' || !videos.length);
@@ -3065,7 +3065,7 @@ function niceOf(v) {
   const fm = vmeta.films[v.path];
   const t = fm ? fm.title : listTitle(v, v.title || videoTitle(v.name)); return { title: t, sub: show || (fm && fm.year ? String(fm.year) : '') || v.sv?.by || '', full: t };
 }
-// Saveds (31 Dec 2026): what the PC keeps about a video saved from a link (lair-server saved.js). v.sv is the short part,
+// Stash (31 Dec 2026): what the PC keeps about a video saved from a link (lair-server saved.js). v.sv is the short part,
 // { by, day, secs }: the channel and the length stand on its tile. The rest comes when About this video is opened.
 const svLen = (v) => { const s = v.sv?.secs || 0; if (!s) return ''; const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
 const svDay = (v) => (v.sv?.day ? new Date(`${v.sv.day}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
@@ -3480,7 +3480,7 @@ function openWall() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=108';
+const NEWS_JS = './news.js?v=109';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -3787,7 +3787,7 @@ function videoActions(v, anchor) {
   if (!isPerson() && v.url) acts.push({ label: 'Delete from your PC', icon: 'x', danger: true, run: () => deleteItem(v, loadVideos) });
   actionSheet(title, acts, anchor);
 }
-// ---- Saveds: About this video, and also as a sound (31 Dec 2026) ----
+// ---- Stash: About this video, and also as a sound (31 Dec 2026) ----
 async function svAbout(v) {
   let d; try { d = await api(`/api/videos/about?p=${encodeURIComponent(v.path)}`); } catch (e) { return showToast(e.offline ? 'Your PC needs to be on for this.' : e.message, 'error'); }
   const day = d.day ? new Date(`${d.day}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
@@ -3984,7 +3984,7 @@ function renderVideosNow() {
   if (!cats.hidden) {
     const has = { shows: videos.some(v => showOf(v) && showOf(v) !== SHELF_LINKS && !isList(showOf(v)) && !isAnime(v)), films: videos.some(v => !showOf(v) && !isAnime(v)), anime: videos.some(isAnime), links: (!videosOffline && may('save')) || videos.some(v => showOf(v) === SHELF_LINKS || isList(showOf(v))), mine: !videosOffline && canKeep, explore: !videosOffline && may('movies') };
     if (videoCat && !has[videoCat]) videoCat = '';
-    cats.innerHTML = [['', 'All'], ['shows', 'Shows'], ['films', 'Films'], ['anime', 'Anime'], ['links', 'Saveds'], ['mine', 'Downloads'], ['explore', 'Explore']].filter(([k]) => !k || has[k]).map(([k, label]) => `<button class="pill-btn${k === videoCat ? ' on' : ''}${k === 'mine' ? ' dl-cat' : ''}" data-cat="${k}">${k === 'mine' ? icon('down') : ''}${label}${k === 'mine' && [...kept.values()].some(m => m.done) ? `<b class="dl-n">${[...kept.values()].filter(m => m.done).length}</b>` : ''}${k === 'explore' && exN ? `<b class="dl-n">${exN}</b>` : ''}</button>`).join('') + `<button class="pill-btn vs-lucky" data-cat="?">${icon('shuffle')}Surprise me</button>`;
+    cats.innerHTML = [['', 'All'], ['shows', 'Shows'], ['films', 'Films'], ['anime', 'Anime'], ['links', 'Stash'], ['mine', 'Downloads'], ['explore', 'Explore']].filter(([k]) => !k || has[k]).map(([k, label]) => `<button class="pill-btn${k === videoCat ? ' on' : ''}${k === 'mine' ? ' dl-cat' : ''}" data-cat="${k}">${k === 'mine' ? icon('down') : ''}${label}${k === 'mine' && [...kept.values()].some(m => m.done) ? `<b class="dl-n">${[...kept.values()].filter(m => m.done).length}</b>` : ''}${k === 'explore' && exN ? `<b class="dl-n">${exN}</b>` : ''}</button>`).join('') + `<button class="pill-btn vs-lucky" data-cat="?">${icon('shuffle')}Surprise me</button>`;
     const on = cats.querySelector('.on'); if (on && cats.scrollWidth > cats.clientWidth) cats.scrollLeft = Math.max(0, on.offsetLeft - cats.offsetLeft - 24); // phones: the chosen kind in sight
   }
   }
@@ -4317,8 +4317,8 @@ function renderDownloads(frag) {
   if (!all.length && !going.length) { const p = document.createElement('p'); p.className = 'empty dl-empty'; p.innerHTML = `Nothing downloaded on this device yet.<br>Tap the ${icon('down')} arrow beside an episode, or Download on a film, and it is kept here.`; box.appendChild(p); }
   frag.appendChild(box); showKeptSpace();
 }
-// Saveds by who made them (31 Dec 2026): a channel with two videos or more has a part of its own, the one with the newest
-// video first; then the playlists, then the rest. Until a channel has two, Saveds is one plain wall as before (false).
+// Stash by who made them (31 Dec 2026): a channel with two videos or more has a part of its own, the one with the newest
+// video first; then the playlists, then the rest. Until a channel has two, Stash is one plain wall as before (false).
 function svGroups(links, card, frag, list) {
   const by = new Map(); const lists = []; const rest = [];
   for (const x of links) { if (x.show) { lists.push(x); continue; } const k = (x.sv?.by || '').toLowerCase(); if (!k) { rest.push(x); continue; } const l = by.get(k); if (l) l.push(x); else by.set(k, [x]); }
@@ -4396,10 +4396,10 @@ function renderShelf(frag, list) {
   const showRecent = recent.length > 1 && !videosOffline && (split || !films.length);
   if (showRecent) frag.appendChild(shelfRow('Recently added', recent));
   const allCard = (cat, label, poster) => { const el = document.createElement('div'); el.className = `vc vc-all${poster ? ' vc-poster' : ''}`; el.setAttribute('role', 'listitem'); el.innerHTML = `<button class="vc-main"><span class="vc-art"><b>${esc(label)}</b></span><span class="vc-title">See all</span><span class="vc-meta">&nbsp;</span></button>`; el.querySelector('button').addEventListener('click', () => { videoCat = cat; shelfIntro = true; vSwap(() => { renderVideos(); window.scrollTo({ top: 0 }); }); }); return el; };
-  // Saveds stands near the top, and starts with a tile that saves another (1 Jan 2027; it used to be the very last row)
+  // Stash stands near the top, and starts with a tile that saves another (1 Jan 2027; it used to be the very last row)
   const canSave = !videosOffline && may('save');
   if (links.length || canSave) {
-    const cards = links.slice(0, 24).map(linkCard); if (links.length > 24) cards.push(allCard('links', `All ${links.length} Saveds`)); if (canSave) cards.unshift(saveCard()); frag.appendChild(shelfRow('Saveds', cards)); }
+    const cards = links.slice(0, 24).map(linkCard); if (links.length > 24) cards.push(allCard('links', `All ${links.length} in Stash`)); if (canSave) cards.unshift(saveCard()); frag.appendChild(shelfRow('Stash', cards)); }
   // a long row stops at 24 with a card that opens the whole wall (a row of 150 was slow to build and to scroll)
   const ROW = 24;
   if (showList.length) { const posters = showList.length >= 6 && showList.some(g => vmeta.shows[g.show]?.poster); // a few shows sit tighter as wide tiles (19 Dec 2026)
@@ -4696,7 +4696,7 @@ function closeVideo() {
 }
 
 // ================= TV mode (its own file, js/tv.js): Videos laid out for a TV, driven with the arrow keys =================
-const TV_JS = './tv.js?v=6';
+const TV_JS = './tv.js?v=7';
 async function openTv() {
   if (!videos) { try { await loadVideos(); } catch {} }
   if (playing) closeVideo();
@@ -4891,7 +4891,7 @@ if (!TOUCHY && matchMedia('(any-hover: hover) and (any-pointer: fine)').matches)
 }).catch(() => {}), FRAMED ? 200 : 900);
 
 // Communication (15 Dec 2026): chat and the voice room, js/comms.js, loaded the first time it is opened
-const COMMS_JS = './comms.js?v=23';
+const COMMS_JS = './comms.js?v=24';
 let commsReady = null; let commsMod = null;
 function loadComms() {
   commsReady ||= import(COMMS_JS).then((m) => {
