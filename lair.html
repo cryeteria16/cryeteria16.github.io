@@ -673,6 +673,8 @@
           <div class="card ct-list ct-actions">
             <button class="ct-act" id="ct-lair"><span class="tile-icon blue"><svg class="ic"><use href="#i-repeat"/></svg></span><span class="ct-app-text"><b>Restart Lair</b><small>If music, videos or files stop answering</small></span></button>
             <button class="ct-act" id="ct-tunnel"><span class="tile-icon teal"><svg class="ic"><use href="#i-globe"/></svg></span><span class="ct-app-text"><b>Restart tunnel</b><small id="ct-tunnel-sub">If The Lair is slow or keeps dropping from outside</small></span></button>
+            <!-- 1 Jan 2027: places for parts that may be missing (PLUGS in js/control.js). Each stays hidden until its part fills it -->
+            <div class="ct-slot" id="ct-slot-freeze" hidden></div><div class="ct-slot" id="ct-slot-gold" hidden></div>
           </div>
           <div id="ct-pw-wrap" hidden><h2 class="section-title">Electricity</h2><div class="card ct-list" id="ct-pw"></div></div>
         </div>
@@ -682,6 +684,7 @@
           <div id="ct-jobs-wrap" hidden><h2 class="section-title">Jobs</h2><div class="card ct-list" id="ct-jobs"></div></div>
         </div>
       </div>
+      <div id="ct-doctor-wrap" hidden><h2 class="section-title">Doctor</h2><div class="card ct-list" id="ct-doctor"></div></div>
       <div id="ct-net-wrap" hidden>
         <div class="pm-head"><h2 class="section-title">Who's on your Wi-Fi</h2><span class="pm-head-btns"><button class="pill-btn" id="ct-net-speed">Test speed</button><button class="pill-btn" id="ct-net-again">Look again</button></span></div>
         <p class="soft pm-sum" id="ct-net-sum"></p>
@@ -883,6 +886,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=211"></script>
+<script type="module" src="/js/lair.js?v=212"></script>
 </body>
 </html>

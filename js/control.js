@@ -9,6 +9,22 @@ import * as power from './pcpower.js?v=2';
 import * as screen from './pcscreen.js?v=5';
 import { sum } from './arriving.js?v=1';
 
+// Parts that may be missing (1 Jan 2027). Everything above is needed for the Control room to open at all. A part listed
+// here is fetched on its own after the page is up, so one that is not there, does not load or breaks while starting is
+// simply left out and the rest works as before. A new part is one line here, './name.js?v=1', never an import above.
+// The part gives init(C) (once, with what lair.js hands over) and may give show() (each time the page opens or comes back
+// on screen). It has three places in lair.html, each hidden until the part fills it and sets hidden = false:
+//   #ct-slot-freeze, #ct-slot-gold  rows in the Fix things card, after Restart tunnel. A row is a .ct-app or .ct-act with
+//                                   .ct-app-text (<b> name, <small> state in words). Class 'warn' on the place itself
+//                                   puts its <b> (or data-name) on the line under More.
+//   #ct-doctor-wrap / #ct-doctor    a list of its own before Wi-Fi. A row that fails carries class 'warn'; its <b>
+//                                   (or data-name) is what the line under More says.
+const PLUGS = [];
+const plugs = []; // those that started
+const shown = (m) => { try { Promise.resolve(m.show?.()).catch(() => { /* its own trouble */ }); } catch { /* its own trouble */ } };
+const plug = (p) => import(p).then((m) => { m.init(C); plugs.push(m); if (C.current() === 'control') shown(m); }).catch(() => { /* left out */ });
+function plugShow() { for (const m of plugs) shown(m); }
+
 const tell = (detail) => window.dispatchEvent(new CustomEvent('lair-ct', { detail })); // Horizon's big words at the top (js/looks.js)
 let C; // what lair.js hands over
 let timer = null; let data = null; let bound = false;
@@ -44,26 +60,33 @@ export function init(deps) {
   C.$('ct-remote').addEventListener('click', () => C.openRemote());
   C.$('ct-remote-asleep').addEventListener('click', () => C.openRemote());
   more.init(C); care.init(C); power.init(C); screen.init(C);
+  for (const p of PLUGS) plug(p);
   C.$('ct-apps').addEventListener('click', (e) => { const b = e.target.closest('[data-close]'); if (b) closeApp(b.dataset.close); });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && C.current() === 'control') { load(); loadComing(); more.show(); care.show(); power.show(); screen.show(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && C.current() === 'control') { load(); loadComing(); more.show(); care.show(); power.show(); screen.show(); plugShow(); } });
 }
 export function show() {
   try { if (sessionStorage.getItem('lair.ct.more')) { sessionStorage.removeItem('lair.ct.more'); C.$('ct-fold').open = true; } } catch { /* private mode */ } // Search › Electricity and the like are in there
-  tell({ open: true }); foldWatch(); paintFromHelper(); load(); loadComing(); more.show(); care.show(); power.show(); screen.show(); }
+  tell({ open: true }); foldWatch(); paintFromHelper(); load(); loadComing(); more.show(); care.show(); power.show(); screen.show(); plugShow(); }
 
 // More (27 Dec 2026): the parts needed now and then are folded away. What needs a look is still said, on the line under
 // More: a drive that is not healthy, a job or a program update that failed, the tunnel not running.
-let foldT = null; let foldOn = false;
+// 1 Jan 2027: the whole Control room is watched and searched, not the fold alone, so this holds wherever a block sits on
+// the page, and a part's own place (see PLUGS above) can say it needs a look too.
+const LOOK = '.pcc-disk:is(.watch, .fail) b, .pm-job.failed b, .pcc-prog.failed:not(.pcc-was) b, #ct-doctor .warn, .ct-slot.warn';
+let foldT = null; let foldOn = false; let foldWas = null;
 function foldWatch() {
+  foldWas = null; // every opening says it afresh
   if (foldOn) return; foldOn = true;
-  new MutationObserver(() => { foldT ||= setTimeout(foldSay, 150); }).observe(C.$('ct-fold'), { childList: true, subtree: true });
+  new MutationObserver(() => { foldT ||= setTimeout(foldSay, 150); }).observe(C.$('view-control'), { childList: true, subtree: true });
 }
 function foldSay() {
   foldT = null; const box = C.$('ct-fold'); const sub = C.$('ct-fold-sub');
-  const names = [...box.querySelectorAll('.pcc-disk:is(.watch, .fail) b, .pm-job.failed b, .pcc-prog.failed:not(.pcc-was) b')].map((b) => b.textContent);
+  const names = [...C.$('view-control').querySelectorAll(LOOK)].map((x) => (x.dataset.name || (x.matches('b') ? x : x.querySelector('b') || x).textContent).trim()).filter(Boolean);
   if (data && data.tunnel.state !== 'Running') names.unshift('the tunnel');
   const text = names.length ? `Needs a look: ${names.slice(0, 2).join(', ')}${names.length > 2 ? ` and ${names.length - 2} more` : ''}` : 'Restarts, open apps, electricity, disks, updates, Wi-Fi';
-  tell({ look: names });
+  // told only when it differs: the page outside the fold changes every few seconds, and a listener that writes to the
+  // page on hearing it would bring this round again without end
+  const now = names.join('\n'); if (now !== foldWas) { foldWas = now; tell({ look: names }); }
   if (sub.textContent !== text) sub.textContent = text; // only when it differs: writing it is itself a change here
   box.classList.toggle('look', names.length > 0);
 }
