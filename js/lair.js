@@ -582,7 +582,8 @@ function openView(target, opt = {}) {
   if (current === 'comms' && target !== 'comms') { commsMod?.hidden(); commsAsked = 0; } // stops asking for new messages (the voice room carries on)
   if (target === 'videos' && current !== 'videos') { videosFrom = current; shelfIntro = true; } // Watchables' Back goes where the owner came from
   const from = current; if (from !== target) { placeY[from] = { y: scrollY, at: Date.now() }; viewGen++; }
-  const grown = grow.before(from, target);
+  try { mapMod?.stop(); } catch { /* as before */ } const grown = grow.before(from, target);
+  let slid = null; try { slid = grown ? null : mapMod?.before(from, target, { ghost: grow.ghost, view: (v) => $(`view-${v}`) }); } catch { /* as before */ } // not opened from Home: it moves sideways by the map (js/map.js)
   current = target;
   document.body.dataset.view = target;
   if (FRAMED) SHELL?.viewed(window, target);
@@ -617,6 +618,7 @@ function openView(target, opt = {}) {
   window.scrollTo(0, 0);
   if (from !== target) placeBack(target);
   grow.after(grown, target);
+  try { mapMod?.after(slid, target, { view: (v) => $(`view-${v}`) }); } catch { /* as before */ }
 }
 // Pages grow out of what was tapped on Home, and shrink back into it (22 Dec 2026; Horizon only). Home steps
 // back and fades, a plain card and the page on it grow together from the icon to the whole screen, then the card fades and
@@ -641,6 +643,7 @@ const grow = (() => {
   const small = (r) => { const s = Math.max(0.06, r.width / innerWidth); return `translate3d(${(r.left + r.width / 2 - innerWidth / 2).toFixed(1)}px, ${(r.top + r.height / 2 - innerHeight / 2).toFixed(1)}px, 0) scale(${s.toFixed(4)})`; };
   const from = (el) => { const r = el.getBoundingClientRect(); return `${(innerWidth / 2 - r.left).toFixed(1)}px ${(innerHeight / 2 - r.top).toFixed(1)}px`; };
   return {
+    ghost,
     from(el) { tap = { el: el.querySelector('.tile-icon') || el, at: Date.now() }; }, // chosen from a menu at this app
     before(was, to) { // asked just before the page changes
       end?.(); if (was === to || !can()) return null;
@@ -668,6 +671,10 @@ const grow = (() => {
     },
   };
 })();
+// A fixed map (js/map.js, 1 Jan 2027; Horizon only): the pages sit in one order, left to right, and a change that is not
+// an opening from Home moves sideways by it. Without the file, or if it throws, pages arrive as before.
+let mapMod = null;
+if (document.documentElement.hasAttribute('data-glass')) import('./map.js?v=1').then((m) => { mapMod = m; }).catch(() => {});
 // Each page keeps its place: leaving a page notes how far down it was, and coming back within half an hour returns there
 // (until The Lair is closed). Tapping the page's own button again still goes to the top. Nothing is stored or fetched for it.
 const placeY = {};
