@@ -177,7 +177,7 @@ function places() {
   for (const d of names) out.push({ id: `dev:${d}`, icon: /phone/i.test(d) ? 'phone' : /pad|tablet/i.test(d) ? 'tablet' : 'pc', name: d, note: devices.some((x) => x.device.startsWith(d)) ? 'an alert there, one tap saves it' : 'waits on this page there', off: none });
   if (D.person) out.push({ id: 'mine', icon: 'phone', name: 'My other devices', note: 'waits on this page there', off: none });
   for (const p of team) out.push({ id: `chat:${p.room}`, name: p.name, note: 'in Chat', off: none || (D.person && files.some((x) => x.kind !== 'image')) });
-  if (!D.person) out.push({ id: 'link', icon: 'link', name: 'Anybody', note: dirs && files.length > 1 ? 'a folder goes on its own' : files.length ? 'a link, open for a week' : 'through this device’s Share', off: none || (dirs > 0 && files.length > 1) }, { id: 'ask', icon: 'down', name: 'Ask for files', note: 'a link where others put theirs' });
+  if (D.share) out.push({ id: 'link', icon: 'link', name: 'Anybody', note: dirs && files.length > 1 ? 'a folder goes on its own' : files.length ? 'a link, open for a week' : 'through this device’s Share', off: none || (dirs > 0 && files.length > 1) }, { id: 'ask', icon: 'down', name: 'Ask for files', note: 'a link where others put theirs' });
   return out;
 }
 function paintTo() {
@@ -223,8 +223,9 @@ async function sendTo(id, btn) {
       const one = files.length === 1 ? files[0] : null; const thing = one ? { name: one.name, path: one.path } : { name: A.says(files), paths: files.map((x) => x.path) };
       D.makeShare(thing, one ? (one.folder ? 'folder' : 'file') : 'pics', (url) => { noted(l, 'anybody, a link', { link: url }).catch(say); sent(''); });
     } else if (id === 'ask') {
-      await D.postJSON('/api/drive/mkdir', { path: 'Files', name: 'Received' }).catch((e) => { if (e.status !== 409) throw e; });
-      D.makeShare({ name: 'Received', path: 'Files/Received' }, 'drop', (url) => { addWords(url, HERE, { title: 'A link where others put their files' }).catch(say); });
+      const home = D.person ? D.mine : 'Files'; // someone else's files arrive in their own folder
+      await D.postJSON('/api/drive/mkdir', { path: home, name: 'Received' }).catch((e) => { if (e.status !== 409) throw e; });
+      D.makeShare({ name: 'Received', path: `${home}/Received` }, 'drop', (url) => { addWords(url, HERE, { title: 'A link where others put their files' }).catch(say); });
     }
   } catch (e) { pcSay(e); } finally { going = false; btn.classList.remove('busy'); }
 }

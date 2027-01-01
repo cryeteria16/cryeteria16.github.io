@@ -22,11 +22,13 @@ const I = {
   pc: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6.5L20 7"/>',
   radar: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12 18 6"/>',
+  share: '<path d="M10 13a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.2 1.2"/><path d="M14 11a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7.1l1.2-1.2"/>',
 };
-const WALL = [['photos', 'Gallery'], ['movies', 'Watchables'], ['music', 'Music'], ['books', 'Books'], ['files', 'Vault'], ['chat', 'Chat'], ['games', 'Games'], ['study', 'Study'], ['clip', 'Send'], ['camera', 'Camera'], ['backup', 'Backup'], ['control', 'Control room'], ['save', 'Save from link'], ['pad', 'Trackpad'], ['pc', 'My Computer'], ['mail', 'Mail'], ['radar', 'Visitors']];
+const WALL = [['photos', 'Gallery'], ['movies', 'Watchables'], ['music', 'Music'], ['books', 'Books'], ['files', 'Vault'], ['chat', 'Chat'], ['games', 'Games'], ['study', 'Study'], ['clip', 'Send'], ['camera', 'Camera'], ['backup', 'Backup'], ['control', 'Control room'], ['save', 'Save from link'], ['pad', 'Trackpad'], ['pc', 'My Computer'], ['mail', 'Mail'], ['radar', 'Visitors'], ['share', 'Share links']];
 const NAME = Object.fromEntries(WALL);
 // These reach the PC itself or the owner's letters, so switching one on asks twice
 const TWICE = {
+  share: (n) => [`Give ${n} Share links? They can send anybody a link to files they can open, and to folders in their own folder.`, `Whoever gets such a link needs no sign-in. You see ${n}'s links in the Vault under Shared links and can remove them. Really let them?`],
   control: (n) => [`Give ${n} the Control room? They can restart The Lair, close programs and turn off the screens.`, 'This is your own PC. Really let them?'],
   pad: (n) => [`Give ${n} the Trackpad? They can see your screen and use your mouse and keyboard from anywhere.`, `With this ${n} can do on your PC whatever you can. Really let them?`],
   pc: (n) => [`Give ${n} My Computer? They can look through every folder on your PC and take files from it.`, 'That is far more than the Vault. Really let them?'],

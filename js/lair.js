@@ -437,7 +437,9 @@ const sharedFilms = () => (who.folders || []).some((f) => /^Movies(\/|$)/.test(f
 const wholly = (area) => !isPerson() || (who.areas || []).includes(area); // the switch itself, not one shared thing
 const may = (area) => wholly(area) || (area === 'photos' && (sharedGallery() || who.albums?.length > 0)) || (area === 'movies' && sharedFilms());
 // Every part has a switch per person (Settings › People); the PC and the helper refuse what is off
-const AREAS = ['photos', 'files', 'movies', 'documents', 'music', 'chat', 'books', 'games', 'study', 'save', 'clip', 'camera', 'backup', 'mail', 'pad', 'pc', 'control', 'radar'];
+const AREAS = ['photos', 'files', 'movies', 'documents', 'music', 'chat', 'books', 'games', 'study', 'save', 'clip', 'camera', 'backup', 'mail', 'pad', 'pc', 'control', 'radar', 'share'];
+// Share links (1 Jan 2027): links to files for anybody. Someone with the switch shares files they can open, and folders only from their own folder.
+const mayShare = () => wholly('share');
 const VIEW_AREA = { photos: 'photos', videos: 'movies', music: 'music', comms: 'chat', books: 'books', reader: 'books', games: 'games', study: 'study', clip: 'clip', mail: 'mail', live: 'camera', webcam: 'camera', filmcam: 'camera', control: 'control', pc: 'pc', pad: 'pad', radar: 'radar' };
 const BOOK_VIEWS = ['books', 'reader']; // the owner's ebooks (js/books.js)
 const viewAllowed = (v) => !VIEW_AREA[v] || may(VIEW_AREA[v]);
@@ -873,7 +875,7 @@ if (TOUCHY) {
     home: () => [{ label: 'Search everything', icon: 'search', run: () => openSearch() }, { label: 'StandBy clock', icon: 'moon', run: openStandby }, { label: 'Lock The Lair', icon: 'lock', run: () => $('btn-signout').click() }],
     photos: () => [{ label: 'Library', icon: 'photos', run: () => toSeg('all') }, ...(isPerson() ? [] : [{ label: 'Favourites', icon: 'heart', run: () => toSeg('favs') }]), { label: 'Folders', icon: 'folder', run: () => toSeg('folders') }, ...(isPerson() ? [] : [{ label: 'Homepage photos', icon: 'star', run: () => toSeg('site') }])],
     videos: () => [{ label: 'Downloads', icon: 'down', run: () => toCat('mine') }, { label: 'Saveds', icon: 'link', run: () => toCat('links') }, { label: 'Explore', icon: 'globe', run: () => toCat('explore') }],
-    vault: () => [...(isPerson() ? [] : [{ label: 'Shared links', icon: 'link', run: () => { openView('vault'); sharesSheet(); } }, { label: 'Recently deleted', icon: 'undo', run: () => { openView('vault'); vaultMore((m) => m.bin()); } }]), { label: 'Search everything', icon: 'search', run: () => openSearch() }],
+    vault: () => [...(mayShare() ? [{ label: 'Shared links', icon: 'link', run: () => { openView('vault'); sharesSheet(); } }] : []), ...(isPerson() ? [] : [{ label: 'Recently deleted', icon: 'undo', run: () => { openView('vault'); vaultMore((m) => m.bin()); } }]), { label: 'Search everything', icon: 'search', run: () => openSearch() }],
   };
   document.querySelectorAll('.tab[data-target]').forEach((t) => { const mk = SHORT[t.dataset.target]; if (mk) holdFor(t, () => actionSheet(t.textContent.trim(), mk())); });
 }
@@ -1194,6 +1196,7 @@ let driveReadOnly = false; // a person looking in one of the owner's areas
 let driveCan = 'edit'; // what a person may do here: look, add (new things only) or edit (Settings › People)
 const CAN_WORD = { look: 'Look only', add: 'Can add', edit: 'Can change' };
 const myFolder = () => (isPerson() ? `People/${who.username}` : '');
+const inMine = (p) => isPerson() && (p === myFolder() || String(p).startsWith(`${myFolder()}/`));
 // The Vault opens on the owner's own files (a person: on their own folder). The PC's other folders are the row of places above them.
 const vaultHome = () => myFolder() || 'Files';
 const PLACE_NAMES = { Movies: 'Videos', Backups: 'Phone backups' };
@@ -1285,7 +1288,7 @@ function initDrive() {
       { label: 'Take a photo or video', icon: 'camera', run: () => $('drive-camera-input').click() },
       { label: 'New folder', icon: 'newfolder', run: newFolder },
       { label: 'Back up a phone', icon: 'cloudup', run: () => { if (winMode()) inWindow('backup'); else location.href = '/backup'; } }, // was an app on Home until 27 Dec 2026
-      ...(isPerson() ? [] : [{ label: 'Ask for files: a link where others put theirs in here', icon: 'cloudup', run: () => makeShare(here, 'drop') }]),
+      ...(mayShare() && (!isPerson() || inMine(here.path)) ? [{ label: 'Ask for files: a link where others put theirs in here', icon: 'cloudup', run: () => makeShare(here, 'drop') }] : []),
     ]);
   });
   $('drive-file-input').addEventListener('change', (e) => { queueUploads([...e.target.files], drivePath); e.target.value = ''; });
@@ -1403,7 +1406,7 @@ function drivePaintPlaces() {
   if (!front || !drivePlaces || driveQuery) { box.hidden = true; return; }
   const tile = (attr, ic, name, sub) => `<button type="button" class="dp-b" ${attr}><span class="dp-ic">${icon(ic)}</span><span class="dp-t"><b>${esc(name)}</b><span>${esc(sub)}</span></span></button>`;
   const html = drivePlaces.filter((i) => i.path !== vaultHome()).map((i) => tile(`data-p="${esc(i.path)}"`, PLACE_ICONS[i.path] || 'folder', PLACE_NAMES[i.path] || i.name, i.shared ? `Shared with you · ${CAN_WORD[i.can].toLowerCase()}` : i.used != null ? fmtBytes(i.used) : 'Look only')).join('')
-    + (isPerson() ? '' : tile('data-do="links"', 'link', 'Shared links', 'Links you sent') + tile('data-do="bin"', 'undo', 'Recently deleted', 'Kept 30 days'));
+    + (mayShare() ? tile('data-do="links"', 'link', 'Shared links', 'Links you sent') : '') + (isPerson() ? '' : tile('data-do="bin"', 'undo', 'Recently deleted', 'Kept 30 days'));
   box.hidden = !html; if (box._html !== html) { box._html = html; box.innerHTML = html; }
 }
 
@@ -1550,6 +1553,7 @@ function showActions(item) {
     if (/^(Files|Photos|Movies|Backups)\//.test(item.path) && !/^(Photos\/(.*\/)?Hidden|Files\/Mail)(\/|$)/i.test(item.path) && (item.type === 'folder' || item.path.startsWith('Movies/'))) acts.push({ label: 'Who can open it', icon: 'face', run: () => whoCan({ name: item.name, paths: [item.path], what: 'open', place: 'vault' }) });
     if (item.type === 'folder') acts.push({ label: 'Ask for files: a link where others put theirs in here', icon: 'cloudup', run: () => makeShare(item, 'drop') });
   }
+  if (isPerson() && mayShare() && item.type === 'folder' && inMine(item.path)) acts.push({ label: 'Ask for files: a link where others put theirs in here', icon: 'cloudup', run: () => makeShare(item, 'drop') });
   if (driveCan === 'edit') {
     acts.push({ label: 'Move to…', icon: 'folder', run: () => vaultMore((m) => m.move([item])) });
     if (!drivePicking) acts.push({ label: 'Select', icon: 'check', run: () => drivePick(true, item) });
@@ -1617,7 +1621,7 @@ async function sharesSheet() {
   if (!list.length) { body.innerHTML = '<p class="sheet-note">No links yet. Send › Anybody makes one.</p>'; return; }
   body.innerHTML = `<p class="sheet-note">Removing a link stops it at once. The files stay on your PC.</p><div class="sheet-group">${list.map((s, i) => `<div class="sh-row">
       <span class="sh-ic">${icon(s.kind === 'drop' ? 'cloudup' : 'link')}</span>
-      <span class="sh-text"><b>${esc(s.name)}</b><span class="soft">${s.kind === 'drop' ? `Drop box · ${s.uploads} received` : `${s.kind === 'pics' ? `${s.count || ''} photos` : s.kind === 'folder' ? 'Folder' : 'File'} · ${s.downloads} download${s.downloads === 1 ? '' : 's'}`} · ${runsOut(s)}${s.hasPassword ? ' · password' : ''}</span></span>
+      <span class="sh-text"><b>${esc(s.name)}</b><span class="soft">${s.kind === 'drop' ? `Drop box · ${s.uploads} received` : `${s.kind === 'pics' ? `${s.count || ''} photos` : s.kind === 'folder' ? 'Folder' : 'File'} · ${s.downloads} download${s.downloads === 1 ? '' : 's'}`} · ${runsOut(s)}${s.hasPassword ? ' · password' : ''}${s.by && !isPerson() ? ` · made by ${esc(s.by)}` : ''}</span></span>
       <button class="btn" data-copy="${i}" aria-label="Copy link for ${esc(s.name)}">${icon('link')}</button>
       <button class="btn danger-text" data-del="${i}" aria-label="Remove link for ${esc(s.name)}">${icon('x')}</button>
     </div>`).join('')}</div>`;
@@ -4731,7 +4735,7 @@ function initMusic() {
 // ================= Send (its own file, js/clip.js; the Clipboard page until 31 Dec 2026) =================
 // One place to send from: the pile, where it can go, and what was sent last on every device.
 // The list is the helper's doc 'clipboard', so words work with the PC off; pictures and files lie in Files/Clipboard on the PC.
-const CLIP_JS = './clip.js?v=4'; const ALONG_JS = './along.js?v=1';
+const CLIP_JS = './clip.js?v=5'; const ALONG_JS = './along.js?v=1';
 // Take along (js/along.js, 31 Dec 2026): a pile that goes from page to page, then to Send or into a Vault folder
 let alongMod = null; let alongReady = null;
 const mayAlong = () => may('clip');
@@ -4753,7 +4757,7 @@ async function alongSongs(songs, send) { // a song knows only its number here; t
 const alongActs = (items) => (mayAlong() ? [{ label: 'Send', icon: 'send', run: () => takeAlong(items, true) }, { label: 'Take along', icon: 'stack', run: () => takeAlong(items) }] : []);
 let clipReady = null;
 function loadClip() {
-  clipReady ||= Promise.all([import(CLIP_JS), loadAlong()]).then(([m, along]) => { m.init({ along, makeShare, saveToDevice, closeSheet, touch: TOUCHY, chat: loadComms, chatOk: () => may('chat'), $, esc, icon, ago, fmtBytes, store, newId, api, postJSON, edge, docChange, outApply, outAll, fetchWithAuth, PC: TUNNEL_URL, picUrl, sendFile, openLightbox, downloadItem, openFolder, showToast, showConfirm, openSheet, actionSheet, draftGet, draftSet, haptic, current: () => current, awake: () => !document.hidden && !covered, ...forWho() }); return m; });
+  clipReady ||= Promise.all([import(CLIP_JS), loadAlong()]).then(([m, along]) => { m.init({ along, makeShare, saveToDevice, closeSheet, touch: TOUCHY, chat: loadComms, chatOk: () => may('chat'), share: mayShare(), $, esc, icon, ago, fmtBytes, store, newId, api, postJSON, edge, docChange, outApply, outAll, fetchWithAuth, PC: TUNNEL_URL, picUrl, sendFile, openLightbox, downloadItem, openFolder, showToast, showConfirm, openSheet, actionSheet, draftGet, draftSet, haptic, current: () => current, awake: () => !document.hidden && !covered, ...forWho() }); return m; });
   clipReady.catch(() => { clipReady = null; });
   return clipReady;
 }
