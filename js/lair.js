@@ -4994,7 +4994,7 @@ function loadFilmcam() {
 // photos taken while the PC was off are still on this device: they go up once it answers
 function sendFilm() { if (FRAMED || !may('camera')) return; try { if (localStorage.getItem(mineKey('lair.film.left'))) loadFilmcam().then((m) => m.send()).catch(() => {}); } catch { /* private mode */ } }
 // Mail (js/mail.js, 27 Dec 2026): the owner's e-mail at ibadhasan.com, owner only
-const MAIL_JS = './mail.js?v=4';
+const MAIL_JS = './mail.js?v=5';
 let mailReady = null; let mailWant = ''; let mailAsked = 0;
 function loadMail() {
   mailReady ||= import(MAIL_JS).then((m) => { m.init({ esc, icon, store, newId, edge, edgeJSON, fetchWithAuth, EDGE, PC: TUNNEL_URL, showToast, showConfirm, askText, actionSheet, openSheet, onSheetClose, openFolder, shape, arriveIn, failHtml, haptic, person: isPerson(), onUnread: paintMailTile, current: () => current }); return m; });
@@ -5016,7 +5016,7 @@ function loadGames() {
   return gamesReady;
 }
 // Study (24 Dec 2026): a path through each course, assignments, labs and exams, owner only; js/study.js, loaded the first time it is opened
-const STUDY_JS = './study.js?v=6';
+const STUDY_JS = './study.js?v=7';
 let studyReady = null;
 function loadStudy() {
   studyReady ||= import(STUDY_JS).then((m) => { m.init({ failHtml, $, esc, icon, fmtBytes, store, newId, dayKey, api, edge, edgeJSON, fetchWithAuth, PC: TUNNEL_URL, showToast, showConfirm, openSheet, closeSheet, openView, openFolder, current: () => current, ...forWho() }); return m; });
@@ -5111,7 +5111,7 @@ function paintBooksTile() {
 }
 paintBooksTile(); paintStudyTile();
 // Study's own files, kept for no signal on the owner's devices only (nobody else can open it)
-const STUDY_KEEP = [new URL(STUDY_JS, import.meta.url).href, '/css/study.css?v=4', '/js/vendor/katex/katex.min.js?v=1', '/js/vendor/katex/katex.min.css?v=1', ...['Main-Regular', 'Main-Bold', 'Main-Italic', 'Math-Italic', 'Size1-Regular', 'Size2-Regular', 'Size3-Regular', 'Size4-Regular', 'AMS-Regular'].map((f) => `/js/vendor/katex/fonts/KaTeX_${f}.woff2`)];
+const STUDY_KEEP = [new URL(STUDY_JS, import.meta.url).href, '/css/study.css?v=5', '/js/vendor/katex/katex.min.js?v=1', '/js/vendor/katex/katex.min.css?v=1', ...['Main-Regular', 'Main-Bold', 'Main-Italic', 'Math-Italic', 'Size1-Regular', 'Size2-Regular', 'Size3-Regular', 'Size4-Regular', 'AMS-Regular'].map((f) => `/js/vendor/katex/fonts/KaTeX_${f}.woff2`)];
 
 // Keeps The Lair's own page, styles and scripts on this device, so it still opens with no signal
 // (for songs saved on the phone). Nothing private is kept by it: only the files anyone can load.

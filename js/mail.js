@@ -43,7 +43,7 @@ const say = (er) => D.showToast(er?.message || 'That did not work. Try again.', 
 
 export function init(deps) { D = deps; }
 export function show(id) {
-  if (!document.querySelector('link[data-mail]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/mail.css?v=2'; l.dataset.mail = '1'; document.head.append(l); }
+  if (!document.querySelector('link[data-mail]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/mail.css?v=3'; l.dataset.mail = '1'; document.head.append(l); }
   if (!wired) wire();
   if (!items.length && box === 'inbox' && !query && !only) { const k = D.store.get(LIST); if (k?.items) { items = k.items; set = { ...set, ...k.set }; unread = k.unread || 0; } }
   draft ||= D.store.get(DRAFT);

@@ -165,7 +165,7 @@
 .st-tabs::-webkit-scrollbar { display: none; }
 .st-tabs .seg { flex: none; white-space: nowrap; }
 @media (max-width: 640px) {
-  #view-study .page-title { font-size: 19px; }
+  #view-study:not([data-at="home"]) .page-title { font-size: 19px; }
   .st-eq .katex { font-size: .96em; }
   .st-read { padding: 14px; font-size: 15px; }
   .st-steps { grid-template-columns: repeat(2, 1fr); }

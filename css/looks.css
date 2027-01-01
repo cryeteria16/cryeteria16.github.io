@@ -4,15 +4,15 @@
 
 /* ---------- the line at the top ---------- */
 html:root[data-velvet][data-glass] { --lk-x: 20px; --lk-bar: 60px; --lk-room: #000; }
-html:root[data-velvet][data-glass][data-light="day"] { --lk-room: #f1f1f3; }
+html:root[data-velvet][data-glass][data-light="day"] { --lk-room: #f1f1f3; --lk-top: #f2efe8; }
 @media (min-width: 760px) { html:root[data-velvet][data-glass] { --lk-x: clamp(28px, 4.6vw, 88px); --lk-bar: 72px; } }
 html:root[data-velvet][data-glass] body:is([data-view="videos"], [data-view="photos"], [data-view="vault"], [data-view="control"], [data-view="music"], [data-view="books"]) .topbar { display: none; }
 html:root[data-velvet][data-glass] body:is([data-view="videos"], [data-view="photos"], [data-view="vault"], [data-view="control"], [data-view="music"], [data-view="books"]) main { max-width: 2200px; padding: 0 var(--lk-x) calc(var(--safe-b) + var(--tb) + 36px); }
 html:root[data-velvet][data-glass] body.has-player:is([data-view="videos"], [data-view="photos"], [data-view="vault"], [data-view="control"], [data-view="music"], [data-view="books"]) main { padding-bottom: calc(var(--safe-b) + 170px); }
 html:root[data-velvet][data-glass] body[data-view] .lk > .lk-head { position: sticky; top: 0; z-index: 30; display: flex; flex-wrap: nowrap; align-items: center; gap: 26px; min-height: calc(var(--safe-t) + var(--lk-bar)); margin: 0 calc(50% - 50vw); padding: var(--safe-t) var(--lk-x) 0; background: none; animation: none; }
 html:root[data-velvet][data-glass] body[data-view] .lk > .lk-head::after { content: none; }
-html:root[data-velvet][data-glass] .lk > .lk-head::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--lk-room); opacity: 0; transition: opacity .25s ease; pointer-events: none; }
-html:root[data-velvet][data-glass] body.gl-scrolled .lk > .lk-head::before { opacity: .94; }
+html:root[data-velvet][data-glass] .lk > .lk-head::before { content: ""; position: absolute; inset: 0 0 -16px; z-index: -1; background: linear-gradient(to bottom, var(--lk-top, var(--lk-room)) calc(100% - 16px), transparent); opacity: 0; transition: opacity .25s ease; pointer-events: none; }
+html:root[data-velvet][data-glass] body.gl-scrolled .lk > .lk-head::before { opacity: 1; }
 html:root[data-velvet][data-glass] body[data-view] .lk-head .page-title-wrap { flex: none; order: 0; gap: 8px; min-width: 0; margin-right: 14px; }
 html:root[data-velvet][data-glass] body[data-view] .lk-head .page-title-wrap > .round { margin-left: -12px; }
 html:root[data-velvet][data-glass] body[data-view] .lk-head .page-title { flex: 0 1 auto; padding: 0; font: 300 27px/1.2 var(--ui); letter-spacing: -.025em; text-transform: none; color: var(--ink); text-shadow: none; }
@@ -121,7 +121,7 @@ html:root[data-velvet][data-glass] body[data-view="videos"] .vshow > .vs-hero .v
 html:root[data-velvet][data-glass] body[data-view="videos"] .vshow-back { display: none; } html:root[data-velvet][data-glass] .vshow > .vs-hero .btn-primary .ic { fill: currentColor; }
 html:root[data-velvet][data-glass] body[data-view="videos"] .vshow > .vs-hero .vs-hero-btns { justify-content: flex-start; }
 /* white words over a picture, also by day, until the page moves */
-html:root[data-velvet][data-glass][data-light="day"] body:not(.gl-scrolled):is([data-view="videos"]:has(#video-list > .vs-hero, .vshow), [data-view="photos"]:has(#view-photos.lk-top)) .lk-head:not(:has(.lk-panel:not([hidden]))) { --ink: #fff; color: #fff; }
+html:root[data-velvet][data-glass][data-light="day"] body:not(.gl-scrolled):is([data-view="videos"]:has(#video-list > .vs-hero, .vshow):not(:has(#view-videos > :is(.player-card, .listen-card, #videos-asleep, .saved-dock):not([hidden]))), [data-view="photos"]:has(#view-photos.lk-top)) .lk-head:not(:has(.lk-panel:not([hidden]))) { --ink: #fff; color: #fff; }
 html:root[data-velvet][data-glass] .lk-head { color: var(--ink); }
 
 /* ---------- Gallery ---------- */
@@ -250,7 +250,7 @@ html:root[data-velvet][data-glass] .st-lit { animation: st-lit 1.6s ease; } @key
 
 /* ---------- Music ---------- */
 html:root[data-velvet][data-glass] body[data-view] #music-seg > :is([data-seg="saved"], [data-seg="explore"]):not(.active) { display: none; }
-html:root[data-velvet][data-glass] body[data-view="music"] #view-music > .lk-head { z-index: 30; } html:root[data-velvet][data-glass] #view-music:has([data-seg="front"].active) #music-sub, html:root[data-velvet][data-glass] #music-sub:empty { display: none; }
+html:root[data-velvet][data-glass] body[data-view="music"] #view-music > .lk-head { position: sticky; z-index: 30; } html:root[data-velvet][data-glass] #view-music:has([data-seg="front"].active) #music-sub, html:root[data-velvet][data-glass] #music-sub:empty { display: none; }
 html:root[data-velvet][data-glass] .m-hero[style]::before, html:root[data-velvet][data-glass] .bk-now[style]::before { content: ""; position: absolute; z-index: -1; left: calc(50% - 50vw); right: calc(50% - 50vw); top: calc(-1 * (var(--safe-t) + var(--lk-bar))); bottom: -60px; background: var(--m-pic) center / cover no-repeat; filter: blur(60px) saturate(1.3); opacity: .5; -webkit-mask-image: linear-gradient(#000 40%, transparent); mask-image: linear-gradient(#000 40%, transparent); pointer-events: none; animation: m-glow .8s ease both; }
 html:root[data-velvet][data-glass][data-light="day"] .m-hero[style]::before, html:root[data-velvet][data-glass][data-light="day"] .bk-now[style]::before { opacity: .34; }
 html:root[data-velvet][data-glass] .m-front { gap: 34px; } html:root[data-velvet][data-glass] .m-hero, html:root[data-velvet][data-glass] .m-fronthero { gap: 60px; align-items: flex-start; margin: 32px 0 26px; } html:root[data-velvet][data-glass] .m-front > .m-hero { margin: 32px 0 10px; }
@@ -312,3 +312,34 @@ html:root[data-velvet][data-glass] #view-music:has(#music-seg[hidden]):has(#musi
 /* the bar while ticking: by day its words were white on a light bar */
 html:root[data-velvet][data-glass][data-light="day"] .select-bar, html:root[data-velvet][data-glass][data-light="day"] .select-bar :is(button, span, b) { color: var(--ink); text-shadow: none; }
 html:root[data-velvet][data-glass] .page-title { word-spacing: normal; }
+
+/* ---------- nothing lies over anything (1 Jan 2027) ----------
+   The big picture reaches up behind the line at the top. With something standing in between (a film that plays on the page,
+   as on an iPhone, or a notice) it stays below that instead; while a film plays the page is its name, its buttons and the episodes. */
+html:root[data-velvet][data-glass] body[data-view="videos"] #view-videos > :is(.player-card, .listen-card, #videos-asleep, .saved-dock):not([hidden]) ~ #video-list > .vs-hero.lk-one, html:root[data-velvet][data-glass] body[data-view="videos"] #view-videos > :is(.player-card, .listen-card, #videos-asleep, .saved-dock):not([hidden]) ~ #video-list > .vshow > .vs-hero { margin-top: 14px; }
+html:root[data-velvet][data-glass] body[data-view="videos"]:not(.theatre) .player-card:not([hidden]) ~ #video-list > .vs-hero.lk-one { display: none; }
+html:root[data-velvet][data-glass] body[data-view="videos"]:not(.theatre) .player-card:not([hidden]) ~ #video-list > .vs-hero.lk-one + .vs-row { margin-top: 20px; }
+html:root[data-velvet][data-glass] body[data-view="videos"]:not(.theatre) .player-card:not([hidden]) ~ #video-list > .vshow > .vs-hero { display: block; width: auto; height: auto; min-height: 0; max-height: none; aspect-ratio: auto; margin: 16px 0 10px; background: none; box-shadow: none; }
+html:root[data-velvet][data-glass] body[data-view="videos"]:not(.theatre) .player-card:not([hidden]) ~ #video-list > .vshow > .vs-hero :is(.vs-hero-pic, .vshow-poster, .vs-facts, .vs-about, .vs-hero-prog, .vs-play) { display: none; }
+html:root[data-velvet][data-glass] body[data-view="videos"]:not(.theatre) .player-card:not([hidden]) ~ #video-list > .vshow > .vs-hero .vs-hero-text { max-width: none; padding: 0; color: var(--ink); }
+html:root[data-velvet][data-glass] body[data-view="videos"]:not(.theatre) .player-card:not([hidden]) ~ #video-list > .vshow > .vs-hero :is(.vs-hero-title, .vs-hero-meta, .btn, .round) { color: var(--ink); text-shadow: none; }
+html:root[data-velvet][data-glass] body[data-view="videos"]:not(.theatre) .player-card:not([hidden]) ~ #video-list > .vshow > .vs-hero .vs-hero-title { font-size: 26px; }
+html:root[data-velvet][data-glass] body[data-view="videos"]:not(.theatre) .player-card:not([hidden]) ~ #video-list > .vshow > .vs-hero .vs-hero-btns { margin-left: -14px; }
+/* a show's picture grows with its words, which always start below the line at the top */
+html:root[data-velvet][data-glass] body[data-view="videos"] .vshow > .vs-hero { height: auto; max-height: none; aspect-ratio: auto; min-height: max(300px, min(50vh, 43vw)); }
+html:root[data-velvet][data-glass][data-light="night"] body[data-view="videos"] .vshow > .vs-hero { min-height: max(300px, min(60vh, 62vw)); }
+@media (min-width: 900px) { html:root[data-velvet][data-glass][data-light="night"] body[data-view="videos"] .vshow > .vs-hero { min-height: max(480px, min(88vh, 58vw)); } }
+@media (max-width: 560px) { html:root[data-velvet][data-glass] body[data-view="videos"] .vshow > .vs-hero, html:root[data-velvet][data-glass][data-light="night"] body[data-view="videos"] .vshow > .vs-hero { min-height: 66svh; } }
+html:root[data-velvet][data-glass] body[data-view="videos"] .vshow > .vs-hero .vs-hero-text { padding-top: calc(var(--safe-t) + var(--lk-bar) + 14px); }
+html:root[data-velvet][data-glass][data-light="day"] body[data-view="videos"] .vshow > .vs-hero + * { margin-top: 14px; }
+/* a little air between the line at the top, or a page's name, and what starts under it */
+html:root[data-velvet][data-glass] body[data-view="vault"] #view-vault > .lk-head, html:root[data-velvet][data-glass] body[data-view="music"] #view-music:not(:has([data-seg="front"].active)) > .lk-head { margin-bottom: 12px; }
+html:root[data-velvet][data-glass] body[data-view="videos"] #video-list:not(:has(> .vs-hero, > .vshow)) { margin: 12px 0 0; }
+html:root[data-velvet][data-glass] .view:not(.lk) > .page-head { margin-bottom: 14px; }
+@media (max-width: 759.98px) {
+  html:root[data-velvet][data-glass] body[data-view="videos"]:not(.theatre) #video-card, html:root[data-velvet][data-glass] body[data-view="videos"]:not(.theatre) #video-card .video-el { border-radius: 0; }
+  html:root[data-velvet][data-glass] body[data-view="videos"]:not(.theatre) .player-card { margin-left: calc(-1 * var(--lk-x)); margin-right: calc(-1 * var(--lk-x)); border: 0; border-radius: 0; background: none; box-shadow: none; }
+  html:root[data-velvet][data-glass] body[data-view="videos"]:not(.theatre) .player-card .video-now { padding: 8px 12px 4px var(--lk-x); }
+  /* rows that go sideways run to the edge of the screen */
+  html:root[data-velvet][data-glass] body:is([data-view="music"], [data-view="videos"]) :is(.m-strip, .ex-track) { margin-left: calc(-1 * var(--lk-x)); margin-right: calc(-1 * var(--lk-x)); padding-left: var(--lk-x); padding-right: var(--lk-x); scroll-padding-left: var(--lk-x); }
+}
