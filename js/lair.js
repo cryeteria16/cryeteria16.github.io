@@ -875,7 +875,7 @@ if (TOUCHY) {
   const SHORT = {
     home: () => [{ label: 'Search everything', icon: 'search', run: () => openSearch() }, { label: 'StandBy clock', icon: 'moon', run: openStandby }, { label: 'Lock The Lair', icon: 'lock', run: () => $('btn-signout').click() }],
     photos: () => [{ label: 'Library', icon: 'photos', run: () => toSeg('all') }, ...(isPerson() ? [] : [{ label: 'Favourites', icon: 'heart', run: () => toSeg('favs') }]), { label: 'Folders', icon: 'folder', run: () => toSeg('folders') }, ...(isPerson() ? [] : [{ label: 'Homepage photos', icon: 'star', run: () => toSeg('site') }])],
-    videos: () => [{ label: 'Downloads', icon: 'down', run: () => toCat('mine') }, { label: 'Saveds', icon: 'link', run: () => toCat('links') }, { label: 'Explore', icon: 'globe', run: () => toCat('explore') }],
+    videos: () => [...((videos || []).some(isAnime) ? [{ label: 'Anime', icon: 'film', run: () => toCat('anime') }] : []), { label: 'Downloads', icon: 'down', run: () => toCat('mine') }, { label: 'Saveds', icon: 'link', run: () => toCat('links') }, { label: 'Explore', icon: 'globe', run: () => toCat('explore') }],
     vault: () => [...(mayShare() ? [{ label: 'Shared links', icon: 'link', run: () => { openView('vault'); sharesSheet(); } }] : []), ...(isPerson() ? [] : [{ label: 'Recently deleted', icon: 'undo', run: () => { openView('vault'); vaultMore((m) => m.bin()); } }]), { label: 'Search everything', icon: 'search', run: () => openSearch() }],
   };
   document.querySelectorAll('.tab[data-target]').forEach((t) => { const mk = SHORT[t.dataset.target]; if (mk) holdFor(t, () => actionSheet(t.textContent.trim(), mk())); });
@@ -3480,7 +3480,7 @@ function openWall() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=107';
+const NEWS_JS = './news.js?v=108';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -3705,14 +3705,16 @@ let epFor = null; let epMap = null; // each show's episodes in order, worked out
 const byName = (a, b) => `${a.folder}/${a.name}`.localeCompare(`${b.folder}/${b.name}`, undefined, { numeric: true, sensitivity: 'base' });
 const episodes = (show) => {
   if (isSaga(show)) return (sagas().get(show) || []).slice();
-  if (epFor !== videos) { epFor = videos; epMap = new Map(); for (const v of videos || []) { const s = showOf(v); if (!s) continue; const l = epMap.get(s); if (l) l.push(v); else epMap.set(s, [v]); } for (const l of epMap.values()) l.sort(byName); }
+  if (epFor !== videos) { epFor = videos; epMap = new Map(); for (const v of videos || []) { const s = showOf(v); if (!s) continue; const l = epMap.get(s); if (l) l.push(v); else epMap.set(s, [v]); } for (const l of epMap.values()) { const ex = l.some(v => epOf(v).s) ? (v) => (epOf(v).s ? 0 : 1) : () => 0; l.sort((a, b) => ex(a) - ex(b) || byName(a, b)); } } // a show starts with season 1, its extras come last
   return (epMap.get(show) || []).slice();
 };
 function nextEpisode(path) {
   const v = (videos || []).find(x => x.path === path); if (!v || !(showOf(v) || sagaOf(v))) return null;
   const eps = episodes(showOf(v) || sagaOf(v)); const i = eps.findIndex(x => x.path === path);
-  return i >= 0 && i < eps.length - 1 ? eps[i + 1] : null;
+  return i >= 0 && i < eps.length - 1 && !(epOf(v).s && !epOf(eps[i + 1]).s) ? eps[i + 1] : null; // after the last episode no extra starts by itself
 }
+// Anime (1 Jan 2027) has a part of its own beside Shows and Films: what the PC found to be an animation from Japan
+const isAnime = (v) => { const s = showOf(v); return !!(s ? vmeta.shows[s] : vmeta.films[v.path])?.anime; };
 let videoShow = ''; // the show that is open, '' for the top list
 let videosFrom = ''; // the page Watchables was opened from
 let shelfIntro = true; // the tiles come in one after another when the owner arrives, not on every repaint
@@ -3980,9 +3982,9 @@ function renderVideosNow() {
   function paintCats() {
   const cats = $('videos-cats'); cats.hidden = !!videoQuery || !!videoShow || !videos.length;
   if (!cats.hidden) {
-    const has = { shows: videos.some(v => showOf(v) && showOf(v) !== SHELF_LINKS && !isList(showOf(v))), films: videos.some(v => !showOf(v)), links: (!videosOffline && may('save')) || videos.some(v => showOf(v) === SHELF_LINKS || isList(showOf(v))), mine: !videosOffline && canKeep, explore: !videosOffline && may('movies') };
+    const has = { shows: videos.some(v => showOf(v) && showOf(v) !== SHELF_LINKS && !isList(showOf(v)) && !isAnime(v)), films: videos.some(v => !showOf(v) && !isAnime(v)), anime: videos.some(isAnime), links: (!videosOffline && may('save')) || videos.some(v => showOf(v) === SHELF_LINKS || isList(showOf(v))), mine: !videosOffline && canKeep, explore: !videosOffline && may('movies') };
     if (videoCat && !has[videoCat]) videoCat = '';
-    cats.innerHTML = [['', 'All'], ['shows', 'Shows'], ['films', 'Films'], ['links', 'Saveds'], ['mine', 'Downloads'], ['explore', 'Explore']].filter(([k]) => !k || has[k]).map(([k, label]) => `<button class="pill-btn${k === videoCat ? ' on' : ''}${k === 'mine' ? ' dl-cat' : ''}" data-cat="${k}">${k === 'mine' ? icon('down') : ''}${label}${k === 'mine' && [...kept.values()].some(m => m.done) ? `<b class="dl-n">${[...kept.values()].filter(m => m.done).length}</b>` : ''}${k === 'explore' && exN ? `<b class="dl-n">${exN}</b>` : ''}</button>`).join('') + `<button class="pill-btn vs-lucky" data-cat="?">${icon('shuffle')}Surprise me</button>`;
+    cats.innerHTML = [['', 'All'], ['shows', 'Shows'], ['films', 'Films'], ['anime', 'Anime'], ['links', 'Saveds'], ['mine', 'Downloads'], ['explore', 'Explore']].filter(([k]) => !k || has[k]).map(([k, label]) => `<button class="pill-btn${k === videoCat ? ' on' : ''}${k === 'mine' ? ' dl-cat' : ''}" data-cat="${k}">${k === 'mine' ? icon('down') : ''}${label}${k === 'mine' && [...kept.values()].some(m => m.done) ? `<b class="dl-n">${[...kept.values()].filter(m => m.done).length}</b>` : ''}${k === 'explore' && exN ? `<b class="dl-n">${exN}</b>` : ''}</button>`).join('') + `<button class="pill-btn vs-lucky" data-cat="?">${icon('shuffle')}Surprise me</button>`;
     const on = cats.querySelector('.on'); if (on && cats.scrollWidth > cats.clientWidth) cats.scrollLeft = Math.max(0, on.offsetLeft - cats.offsetLeft - 24); // phones: the chosen kind in sight
   }
   }
@@ -4030,7 +4032,7 @@ function showPaths(show, eps) {
 }
 function showPage(show) {
   const eps = episodes(show); const pos = positions();
-  const seasons = [...new Set(eps.map(v => epOf(v).s))].sort((x, y) => x - y);
+  const seasons = [...new Set(eps.map(v => epOf(v).s))].sort((x, y) => (x || 999) - (y || 999));
   const going = eps.filter(v => pos[v.path]).sort((x, y) => pos[y.path].at - pos[x.path].at)[0];
   const seen = seenAll(); const nSeen = eps.filter(v => seen[v.path]?.on).length;
   const up = going || eps.find(v => !seen[v.path]?.on) || eps[0]; const ui = epOf(up); const p = pos[up.path];
@@ -4044,7 +4046,7 @@ function showPage(show) {
   el.innerHTML = `<div class="vs-hero"><div class="vs-hero-head">${icon('film')}${esc(plainShow(show))}</div><div class="vs-hero-body"><span class="vs-hero-pic">${icon('film')}${pic ? `<img class="vs-hero-img" src="${esc(pic)}" alt="" decoding="async" fetchpriority="high">` : ''}</span><div class="vs-hero-text">
     <button class="vshow-back">${icon('back')}Watchables</button>${sm?.poster ? `<img class="vshow-poster" src="${esc(art(sm.poster, 400))}" alt="" decoding="async">` : ''}<h2 class="vs-hero-title">${esc(name)}</h2>
     ${facts ? `<span class="vs-facts">${esc(facts)}</span>` : ''}
-    <span class="vs-hero-meta">${esc([seasons.length > 1 ? `${seasons.length} seasons` : '', `${eps.length} ${saga ? 'films' : isList(show) ? (eps.length === 1 ? 'video' : 'videos') : eps.length === 1 ? 'episode' : 'episodes'}`, nSeen ? (nSeen === eps.length ? 'all watched' : `${nSeen} watched`) : '', p ? `${saga ? (fmOf(up)?.title || ui.name) : tag(ui)} · ${fmtLeft(p.d - p.t)}` : ''].filter(Boolean).join(' · '))}</span>
+    <span class="vs-hero-meta">${esc([seasons.filter(Boolean).length > 1 ? `${seasons.filter(Boolean).length} seasons` : '', `${eps.length} ${saga ? 'films' : isList(show) ? (eps.length === 1 ? 'video' : 'videos') : eps.length === 1 ? 'episode' : 'episodes'}`, nSeen ? (nSeen === eps.length ? 'all watched' : `${nSeen} watched`) : '', p ? `${saga ? (fmOf(up)?.title || ui.name) : tag(ui)} · ${fmtLeft(p.d - p.t)}` : ''].filter(Boolean).join(' · '))}</span>
     ${sm?.summary ? `<span class="vs-about">${esc(sm.summary)}</span>` : ''}
     ${p && p.d ? `<span class="bar vs-hero-prog"><span class="bar-fill" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></span></span>` : ''}
     <span class="vs-hero-btns"><button class="btn btn-primary vs-play">${icon('playf')}${p ? 'Resume' : 'Play'}${tag(ui) ? ` ${esc(tag(ui))}` : ''}</button><span class="vs-season-dl"></span><button class="round vs-more vshow-more" aria-label="More for ${esc(name)}">${icon('more')}</button></span></div></div></div>
@@ -4348,8 +4350,10 @@ function renderShelf(frag, list) {
     const s = showOf(v); if (!s || s === SHELF_LINKS) continue;
     const g = shows.get(s) || { show: s, n: 0, modified: 0 }; g.n++; g.modified = Math.max(g.modified, v.modified || 0); shows.set(s, g);
   }
-  const showList = [...shows.values()].filter(g => !isList(g.show)).sort((a, b) => b.modified - a.modified);
-  const films = newest.filter(v => !showOf(v));
+  const everyShow = [...shows.values()].filter(g => !isList(g.show)).sort((a, b) => b.modified - a.modified); const everyFilm = newest.filter(v => !showOf(v));
+  const drawn = (g) => !!vmeta.shows[g.show]?.anime;
+  const showList = everyShow.filter(g => !drawn(g)); const films = everyFilm.filter(v => !isAnime(v));
+  const animeShows = everyShow.filter(drawn); const animeFilms = everyFilm.filter(isAnime);
   // From links: loose videos and playlists (one tile each), newest first
   const links = [...newest.filter(v => showOf(v) === SHELF_LINKS), ...[...shows.values()].filter(g => isList(g.show))].sort((a, b) => (b.modified || 0) - (a.modified || 0));
   const linkCard = (x) => (x.show ? showCard(x) : shelfCard(x));
@@ -4365,6 +4369,11 @@ function renderShelf(frag, list) {
   }
   if (videoCat) { // one kind only, as a wall of cards
     if (videoCat === 'links' && svGroups(links, linkCard, frag, list)) return;
+    if (videoCat === 'anime') { // its series first, then its films; a film series is one tile here as well
+      const box = document.createElement('div'); box.className = 'sv-by'; frag.appendChild(box); let i = 0; const upright = animeShows.some(g => vmeta.shows[g.show]?.poster);
+      const part = (name, l, make, posters) => { if (!l.length) return; const s = document.createElement('section'); s.className = 'sv-ch'; s.innerHTML = `<h2 class="section-title tight">${name} <small>${l.length}</small></h2><div class="vs-grid${posters ? ' vs-posters' : ''}" role="list" aria-label="${name}"></div>`; l.forEach((x) => { const c = make(x); c.style.setProperty('--i', Math.min(i++, 14)); s.lastChild.appendChild(c); }); box.appendChild(s); };
+      part('Series', animeShows, (g) => showCard(g, { poster: upright }), upright); part('Films', sagaTiles(animeFilms), linkCard, false); return;
+    }
     const wall = videoCat === 'shows' && showList.some(g => vmeta.shows[g.show]?.poster);
     const src = videoCat === 'shows' ? showList : videoCat === 'films' ? sagaTiles(films) : videoCat === 'links' ? links : [];
     const make = (x) => (videoCat === 'shows' ? showCard(x, { poster: wall }) : linkCard(x));
@@ -4396,8 +4405,10 @@ function renderShelf(frag, list) {
   if (showList.length) { const posters = showList.length >= 6 && showList.some(g => vmeta.shows[g.show]?.poster); // a few shows sit tighter as wide tiles (19 Dec 2026)
     const cards = showList.slice(0, ROW).map(g => showCard(g, { poster: posters })); if (showList.length > ROW) cards.push(allCard('shows', `All ${showList.length} shows`, posters)); const row = shelfRow('Shows', cards); if (posters) row.classList.add('vs-posters'); frag.appendChild(row); }
   if (films.length) { const rowFilms = showRecent && split ? restFilms : films; const cards = sagaTiles(rowFilms).slice(0, ROW).map(linkCard); if (films.length > ROW) cards.push(allCard('films', `All ${films.length} films`)); frag.appendChild(shelfRow('Films', cards)); }
+  const anime = [...animeShows, ...sagaTiles(animeFilms)].sort((a, b) => (b.modified || 0) - (a.modified || 0));
+  if (anime.length) { const cards = anime.slice(0, ROW).map(linkCard); if (anime.length > ROW) cards.push(allCard('anime', 'All anime')); frag.appendChild(shelfRow('Anime', cards)); }
   // Rows by rating and genre (19 Dec 2026), from what the PC looked up: shows and films together
-  const known = [...showList.map(g => ({ g, m: vmeta.shows[g.show] })), ...films.map(v => ({ v, m: vmeta.films[v.path] }))].filter(x => x.m).filter(function (x) { const k = String(x.m.title || '').toLowerCase() + '|' + (x.m.year || ''); if (x.m.title && this.has(k)) return false; this.add(k); return true; }, new Set()); // a film kept twice shows once here
+  const known = [...everyShow.map(g => ({ g, m: vmeta.shows[g.show] })), ...everyFilm.map(v => ({ v, m: vmeta.films[v.path] }))].filter(x => x.m).filter(function (x) { const k = String(x.m.title || '').toLowerCase() + '|' + (x.m.year || ''); if (x.m.title && this.has(k)) return false; this.add(k); return true; }, new Set()); // a film kept twice shows once here
   const cardOf = (x) => (x.g ? showCard(x.g) : shelfCard(x.v));
   // Less on the page (20 Dec 2026): after Shows and Films a title is
   // suggested once only. Top rated (12), one Because you watched, at most three genres, each of at least four titles the
@@ -4685,13 +4696,13 @@ function closeVideo() {
 }
 
 // ================= TV mode (its own file, js/tv.js): Videos laid out for a TV, driven with the arrow keys =================
-const TV_JS = './tv.js?v=5';
+const TV_JS = './tv.js?v=6';
 async function openTv() {
   if (!videos) { try { await loadVideos(); } catch {} }
   if (playing) closeVideo();
   try {
     const m = await import(TV_JS);
-    m.open({ carryOn, esc, fmtBytes, showToast, videoTitle, wideOf, showOf, episodes, positions, savePos, LINKS: SHELF_LINKS, videos: () => videos,
+    m.open({ carryOn, esc, fmtBytes, showToast, videoTitle, wideOf, showOf, isAnime, episodes, positions, savePos, LINKS: SHELF_LINKS, videos: () => videos,
       srcOf: async (v) => { const k = kept.get(v.path); if (k?.done && navigator.serviceWorker?.controller) return `/_video/${k.id}/play`; if (k?.done) return keptSrc(k); return v.url ? TUNNEL_URL + playSrc(v) : null; },
       subsOf: async (v) => { const out = []; for (const s of (v.subs?.length ? v.subs : kept.get(v.path)?.subs) || []) { try { out.push({ vtt: await subText(s), label: s.label || 'Subtitles', lang: s.lang || 'en' }); } catch {} } return out; },
       subsOn: () => store.get(SUBS_KEY) !== 'off',

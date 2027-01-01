@@ -7,6 +7,7 @@
 // who: 'owner' for the owner's things only; area: one of photos/movies/music/chat/files (or a list: any of them);
 // mouse: true for things only a computer has (not told to phones).
 const NEWS = [
+  { id: 'anime', date: '2027-01-01', area: 'movies', title: 'Anime has its own place', text: 'Watchables has a part for anime now, beside Shows and Films: the series first, then the films. It fills itself.', go: 'videos' },
   { id: 'looks', date: '2026-12-31', area: ['movies', 'photos', 'music', 'files'], horizon: true, title: 'New pages in Horizon', text: 'Watchables, Gallery, Vault, Music and Books have a new look. Beside a page’s name are its parts; everything else waits under •••. For a film’s own menu, right-click its picture, or press and hold it on a phone.', go: 'home' },
   { id: 'send', date: '2026-12-31', area: 'clip', title: 'One Send for everything', text: 'Choose Take along on photos, files, films or folders, on any page. They wait in a small stack at the bottom. Then send them all at once: to the PC, an iPhone, someone in Chat, or as a link. It took the place of the Clipboard.', go: 'clip' },
   { id: 'desk', date: '2026-12-30', who: 'owner', title: 'Your PC’s screen on your phone', text: 'Control room › Trackpad shows the PC’s screen now, live. Tap it to click right there, two fingers zoom. Lay the phone on its side for a big picture with a joystick, click buttons and a keyboard button.', go: 'pad' },

@@ -59,11 +59,12 @@ function home(focusPath) {
   const newest = [...videos].sort((a, b) => (b.modified || 0) - (a.modified || 0));
   const shows = new Map();
   for (const v of videos) { const s = D.showOf(v); if (!s || s === D.LINKS) continue; if (!shows.has(s)) shows.set(s, D.episodes(s)); }
-  const films = newest.filter((v) => !D.showOf(v));
+  const anime = (n) => D.isAnime(shows.get(n)[0]); const all = [...shows.keys()];
+  const films = newest.filter((v) => !D.showOf(v) && !D.isAnime(v));
   const links = newest.filter((v) => D.showOf(v) === D.LINKS);
   const body = root.querySelector('.tv-body');
-  body.innerHTML = videos.length ? row('Continue watching', going.map((v) => card(v))) + row('Shows', [...shows].map(([n, eps]) => showCard(n, eps)))
-    + row('Films', films.map((v) => card(v))) + row('Saveds', links.map((v) => card(v)))
+  body.innerHTML = videos.length ? row('Continue watching', going.map((v) => card(v))) + row('Shows', all.filter((n) => !anime(n)).map((n) => showCard(n, shows.get(n))))
+    + row('Films', films.map((v) => card(v))) + row('Anime', [...all.filter(anime).map((n) => showCard(n, shows.get(n))), ...newest.filter((v) => !D.showOf(v) && D.isAnime(v)).map((v) => card(v))]) + row('Saveds', links.map((v) => card(v)))
     : '<p class="tv-empty">No videos to show. They live on your PC, so it has to be on.</p>';
   focus(focusPath);
 }
