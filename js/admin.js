@@ -394,7 +394,41 @@ function drawSigninShow(me) {
     });
   }
 }
+// ---- Guest (1 Jan 2027): one code for visitors, look only. Kept by the helper (GET/PUT /guest); the PC is told to ask again. ----
+const GUEST_NAMES = { movies: ['Watchables', 'films and shows'], photos: ['Gallery', 'photos and videos'], music: ['Music', 'your library, to listen'], books: ['Books', 'to read'], study: ['Study', 'the courses'] };
+async function loadGuest(got) {
+  const box = $('guest-box'); if (!box) return;
+  let g = got; if (!g) { try { g = await edge('/guest'); } catch { box.innerHTML = '<div class="row"><span class="soft">This arrives in a few minutes. Reload the page then.</span></div>'; return; } }
+  const put = async (body, said = 'Saved') => { try { const next = await edge('/guest', { method: 'PUT', body: JSON.stringify(body) }); toast(said, 'ok'); pc('/api/people/fresh', { method: 'POST', body: '{}' }).catch(() => { /* asleep: it asks again when it wakes */ }); loadGuest(next); } catch (e) { toast(e.message); loadGuest(); } };
+  box.innerHTML = '';
+  const sw = (label, small, on, save, off = false) => {
+    const l = document.createElement('label'); l.className = 'row';
+    const meta = document.createElement('span'); meta.className = 'meta'; const a = document.createElement('span'); a.textContent = label; const b = document.createElement('small'); b.textContent = small; meta.append(a, b);
+    const c = document.createElement('input'); c.type = 'checkbox'; c.className = 'switch'; c.checked = on; c.disabled = off;
+    c.addEventListener('change', () => { c.disabled = true; save(c.checked); });
+    l.append(meta, c); box.appendChild(l);
+  };
+  sw('Guest', !g.hasCode ? 'set a code first' : !g.on ? 'off: the code opens nothing' : g.devices ? `${g.devices} ${g.devices === 1 ? 'device is' : 'devices are'} in now` : 'on: nobody is in right now', g.on, (on) => put({ on }, on ? 'Guest is on' : 'Guest is off, and everyone is out'), !g.hasCode);
+  const f = document.createElement('form'); f.className = 'row field'; f.autocomplete = 'off';
+  const s = document.createElement('span'); s.textContent = g.hasCode ? 'New code (the one you set is not shown again)' : 'Code (6 characters or more)';
+  const i = document.createElement('input'); i.type = 'text'; i.id = 'guest-code'; i.maxLength = 64; i.autocapitalize = 'none'; i.spellcheck = false; i.autocomplete = 'off';
+  const b = document.createElement('button'); b.type = 'submit'; b.className = 'btn btn-glass'; b.textContent = g.hasCode ? 'Change the code' : 'Set the code';
+  f.append(s, i, b); box.appendChild(f);
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault(); const code = i.value.trim();
+    if (code.length < 6) return toast('The guest code needs 6 characters or more.');
+    if (g.hasCode && g.devices && !(await ask(`Change the guest code? ${g.devices === 1 ? 'The guest who is' : 'The guests who are'} in now will be signed out.`, 'Change it'))) return;
+    b.disabled = true; put(g.hasCode ? { code } : { code, on: true }, g.hasCode ? 'New code set' : 'Code set, and Guest is on');
+  });
+  for (const a of g.allowed || []) { const n = GUEST_NAMES[a] || [a, '']; sw(n[0], n[1], g.areas.includes(a), (on) => put({ areas: on ? [...g.areas, a] : g.areas.filter((x) => x !== a) })); }
+  if (g.devices) {
+    const r = document.createElement('div'); r.className = 'row'; const out = document.createElement('button'); out.type = 'button'; out.className = 'btn btn-glass'; out.textContent = 'Sign every guest out';
+    out.addEventListener('click', async () => { out.disabled = true; try { const next = await edge('/guest/logout', { method: 'POST', body: '{}' }); toast('Every guest is out', 'ok'); pc('/api/people/fresh', { method: 'POST', body: '{}' }).catch(() => {}); loadGuest(next); } catch (e) { toast(e.message); out.disabled = false; } });
+    r.appendChild(out); box.appendChild(r);
+  }
+}
 async function loadPeople() {
+  loadGuest();
   const box = $('people-list');
   let got; try { got = await edge('/people'); people = got.people || []; SL.tell('people', people.filter((p) => !p.legacy)); if (got.me) SL.tell('me', got.me); } catch { box.innerHTML = '<div class="row"><span class="soft">Could not load.</span></div>'; return; }
   drawSigninShow(got.me);

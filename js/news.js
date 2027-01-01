@@ -150,9 +150,9 @@ const forMe = (n) => (!n.horizon || document.documentElement.hasAttribute('data-
 // Someone signing in for the first time on a device: a welcome with what they can open, instead of "and 51 more new things"
 // (23 Dec 2026). On a new device of the owner's own: the newest two, without the pile.
 function welcome() {
-  const has = [['photos', 'the Gallery'], ['movies', 'films and shows in Watchables'], ['music', 'Music'], ['files', 'Files in the Vault'], ['chat', 'Chat']].filter(([a]) => L.may(a)).map(([, t]) => t);
+  const has = [['photos', 'the Gallery'], ['movies', 'films and shows in Watchables'], ['music', 'Music'], ['books', 'Books'], ['files', 'Files in the Vault'], ['chat', 'Chat']].filter(([a]) => L.may(a)).map(([, t]) => t);
   const list = has.length > 1 ? `${has.slice(0, -1).join(', ')} and ${has[has.length - 1]}` : has[0] || '';
-  return { id: 'welcome', title: `Welcome${L.name?.() ? `, ${L.name()}` : ''}`, text: `${list ? `You can open ${list}. ` : ''}My folder in the Vault is your own space for files, and Backup copies the photos on your phone into it.`, go: 'home' };
+  return { id: 'welcome', title: `Welcome${L.name?.() ? `, ${L.name()}` : ''}`, text: `${list ? `You can open ${list}. ` : ''}${L.isGuest?.() ? 'You are here as a guest: look around, watch and listen as you like. Nothing can be changed.' : 'My folder in the Vault is your own space for files, and Backup copies the photos on your phone into it.'}`, go: 'home' };
 }
 const glass = () => document.documentElement.dataset.look === 'horizon';
 const dayLabel = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });

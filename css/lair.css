@@ -3625,3 +3625,8 @@ body:has(.player-bar:not([hidden])) .along { bottom: calc(var(--tb) + var(--safe
 /* Stash starts with a tile that saves another (1 Jan 2027) */
 .vc-save .vc-art .ic { position: static; width: 30px; height: 30px; color: inherit; opacity: 1; }
 #saved-dock:not([hidden]):empty { min-height: 48px; max-width: 760px; margin: 4px 0 20px; }
+
+/* A guest (came in with the guest code): looks only, and has no folder of their own */
+body.guest #tile-vault, body.guest #tab-vault, body.guest #home-edit, body.guest #home-widgets, body.guest #videos-link, body.guest #videos-tv,
+body.guest #view-music .seg[data-seg="lists"], body.guest #view-music .seg[data-seg="saved"], body.guest #view-music .seg[data-seg="explore"] { display: none !important; }
+body.guest .tiles > .wide { grid-column: 1 / -1; }

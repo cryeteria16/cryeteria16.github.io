@@ -430,6 +430,8 @@ tickClock();
 const WHO_KEY = 'lair.who';
 let who = store.get(WHO_KEY) || { role: 'owner' };
 const isPerson = () => who.role === 'person';
+// A guest (1 Jan 2027): came in with the owner's guest code. Looks only, has no folder of their own, changes nothing.
+const isGuest = () => isPerson() && who.guest === true;
 // Single folders the owner shared with them (Settings › People) open the Gallery too when they are in Photos or Backups
 const sharedGallery = () => (who.folders || []).some((f) => /^(Photos|Backups)(\/|$)/.test(f.path));
 // The same for a single film or show (Watchables) and a single album (the Gallery) since 31 Dec 2026
@@ -443,9 +445,9 @@ const AREAS = ['photos', 'files', 'movies', 'documents', 'music', 'chat', 'books
 const mayShare = () => wholly('share');
 const VIEW_AREA = { photos: 'photos', videos: 'movies', music: 'music', comms: 'chat', books: 'books', reader: 'books', games: 'games', study: 'study', clip: 'clip', mail: 'mail', live: 'camera', webcam: 'camera', filmcam: 'camera', control: 'control', pc: 'pc', pad: 'pad', radar: 'radar' };
 const BOOK_VIEWS = ['books', 'reader']; // the owner's ebooks (js/books.js)
-const viewAllowed = (v) => !VIEW_AREA[v] || may(VIEW_AREA[v]);
+const viewAllowed = (v) => (isGuest() && v === 'vault' ? false : !VIEW_AREA[v] || may(VIEW_AREA[v])); // the Vault of a person is their own folder, and a guest has none
 function applyWho() {
-  document.body.classList.toggle('person', isPerson()); pcWordsOn(isPerson());
+  document.body.classList.toggle('person', isPerson()); document.body.classList.toggle('guest', isGuest()); pcWordsOn(isPerson());
   for (const a of AREAS) document.body.classList.toggle(`no-${a}`, !may(a));
   // Gallery (Dec 2026): photos and videos in one place. Someone with only videos lands on Videos.
   document.body.classList.toggle('no-gallery', !may('photos') && !may('movies'));
@@ -482,7 +484,7 @@ async function checkWho() {
   const d = await r.json().catch(() => ({}));
   if (!d.role) return true; // the answer was cut off: whoever it was, it still is
   if (Array.isArray(d.labs)) { labs = d.labs.map(String); store.set(LABS_KEY, labs); if (booted) { showHouse(); showKeep(); } }
-  const next = d.role === 'person' && d.person ? { role: 'person', username: d.person.username, name: d.person.name, areas: d.person.areas || [], folders: d.person.folders || [], extras: d.person.extras || [], albums: d.person.albums || [], ...(d.person.letter ? { letter: String(d.person.letter) } : {}) } : { role: 'owner' };
+  const next = d.role === 'person' && d.person ? { role: 'person', ...(d.person.guest === true ? { guest: true } : {}), username: d.person.username, name: d.person.name, areas: d.person.areas || [], folders: d.person.folders || [], extras: d.person.extras || [], albums: d.person.albums || [], ...(d.person.letter ? { letter: String(d.person.letter) } : {}) } : { role: 'owner' };
   const changed = JSON.stringify(next) !== JSON.stringify(who);
   const wasHome = vaultHome(); who = next; store.set(WHO_KEY, who); applyWho(); showLetter();
   if (vaultHome() !== wasHome) { // the page took them for somebody else until now: the Vault starts again in their own folder
@@ -714,9 +716,10 @@ $('signin-form').addEventListener('submit', async (e) => {
   const btn = $('signin-btn'); const err = $('signin-error');
   const username = $('signin-user').value.trim(); const password = $('signin-pass').value;
   if (!username || !password) return;
+  const guest = username.toLowerCase() === 'guest'; // the guest comes in with the owner's code, not a password
   btn.disabled = true; btn.textContent = 'Signing in…'; err.textContent = '';
   try {
-    const res = await fetch(`${EDGE}/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) });
+    const res = await fetch(`${EDGE}/auth/${guest ? 'guest' : 'login'}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(guest ? { code: password } : { username, password }) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Sign-in failed.');
     session.set(data.token);
@@ -875,7 +878,7 @@ if (TOUCHY) {
   const SHORT = {
     home: () => [{ label: 'Search everything', icon: 'search', run: () => openSearch() }, { label: 'StandBy clock', icon: 'moon', run: openStandby }, { label: 'Lock The Lair', icon: 'lock', run: () => $('btn-signout').click() }],
     photos: () => [{ label: 'Library', icon: 'photos', run: () => toSeg('all') }, ...(isPerson() ? [] : [{ label: 'Favourites', icon: 'heart', run: () => toSeg('favs') }]), { label: 'Folders', icon: 'folder', run: () => toSeg('folders') }, ...(isPerson() ? [] : [{ label: 'Homepage photos', icon: 'star', run: () => toSeg('site') }])],
-    videos: () => [...((videos || []).some(isAnime) ? [{ label: 'Anime', icon: 'film', run: () => toCat('anime') }] : []), { label: 'Downloads', icon: 'down', run: () => toCat('mine') }, { label: 'Stash', icon: 'link', run: () => toCat('links') }, { label: 'Explore', icon: 'globe', run: () => toCat('explore') }],
+    videos: () => [...((videos || []).some(isAnime) ? [{ label: 'Anime', icon: 'film', run: () => toCat('anime') }] : []), { label: 'Downloads', icon: 'down', run: () => toCat('mine') }, { label: 'Stash', icon: 'link', run: () => toCat('links') }, ...(isGuest() ? [] : [{ label: 'Explore', icon: 'globe', run: () => toCat('explore') }])],
     vault: () => [...(mayShare() ? [{ label: 'Shared links', icon: 'link', run: () => { openView('vault'); sharesSheet(); } }] : []), ...(isPerson() ? [] : [{ label: 'Recently deleted', icon: 'undo', run: () => { openView('vault'); vaultMore((m) => m.bin()); } }]), { label: 'Search everything', icon: 'search', run: () => openSearch() }],
   };
   document.querySelectorAll('.tab[data-target]').forEach((t) => { const mk = SHORT[t.dataset.target]; if (mk) holdFor(t, () => actionSheet(t.textContent.trim(), mk())); });
@@ -915,7 +918,7 @@ function profiles() { try { const l = JSON.parse(localStorage.getItem(PROFILES_K
 async function keepProfiles() {
   try {
     const r = await fetch(`${EDGE}/public/profiles`); if (!r.ok) return false;
-    const list = ((await r.json()).profiles || []).slice(0, 40).map((p) => ({ u: String(p.username || ''), n: String(p.name || p.username || '').slice(0, 40), o: p.owner ? 1 : 0 })).filter((p) => p.u);
+    const list = ((await r.json()).profiles || []).slice(0, 40).map((p) => ({ u: String(p.username || ''), n: String(p.name || p.username || '').slice(0, 40), o: p.owner ? 1 : 0, ...(p.guest ? { g: 1 } : {}) })).filter((p) => p.u);
     const was = localStorage.getItem(PROFILES_KEY) || '[]'; const next = JSON.stringify(list);
     localStorage.setItem(PROFILES_KEY, next);
     return was !== next;
@@ -941,14 +944,17 @@ $('pf-list').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-pf]'); const p = b && profiles()[Number(b.dataset.pf)]; if (!p) return;
   for (const x of $('pf-list').children) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); }
   $('signin-error').textContent = ''; $('signin-user').value = p.u; $('signin-pass').value = '';
+  guestField(!!p.g);
   pfMode('one');
   const av = document.createElement('span'); av.innerHTML = pfAv(p); av.firstChild.id = 'pf-av'; $('pf-av').replaceWith(av.firstChild);
   $('pf-name').textContent = p.n || p.u; $('pf-back').textContent = 'Switch profile';
   if (p.o) await showFaceIdIfSetUp(); else { $('faceid-box').hidden = true; $('password-box').hidden = false; }
   if (!$('password-box').hidden) $('signin-pass').focus({ preventScroll: true });
 });
-$('pf-other').addEventListener('click', () => { $('signin-error').textContent = ''; $('signin-user').value = ''; pfMode('plain'); $('faceid-box').hidden = true; $('password-box').hidden = false; $('signin-user').focus(); });
-$('pf-back').addEventListener('click', () => { $('signin-error').textContent = ''; $('signin-pass').value = ''; showSignin(true); });
+// The guest types the owner's code where the others type a password
+function guestField(on) { const i = $('signin-pass'); i.placeholder = on ? 'Guest code' : ''; i.autocomplete = on ? 'off' : 'current-password'; i.previousElementSibling.textContent = on ? 'Guest code' : 'Password'; }
+$('pf-other').addEventListener('click', () => { guestField(false); $('signin-error').textContent = ''; $('signin-user').value = ''; pfMode('plain'); $('faceid-box').hidden = true; $('password-box').hidden = false; $('signin-user').focus(); });
+$('pf-back').addEventListener('click', () => { guestField(false); $('signin-error').textContent = ''; $('signin-pass').value = ''; showSignin(true); });
 
 // ---- Face ID ----
 // This device remembers that it has Face ID set up for The Lair, so the sign-in screen can lead with it
@@ -3480,7 +3486,7 @@ function openWall() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=109';
+const NEWS_JS = './news.js?v=110';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -3507,7 +3513,7 @@ async function landed() {
 }
 function landedSeen() { if (landNow) store.set(landKey(), landNow); }
 const newsBusy = () => document.body.classList.contains('standby-on') || document.body.classList.contains('wall-on') || document.body.classList.contains('theatre') || current === 'reader' || document.visibilityState !== 'visible' || document.body.classList.contains('signed-out');
-const newsDeps = () => ({ name: () => who.name || '', store, may, isPerson, who: whoKey, openSheet, closeSheet, openView, openStandby, landed, landedSeen, busy: newsBusy });
+const newsDeps = () => ({ name: () => who.name || '', store, may, isPerson, isGuest, who: whoKey, openSheet, closeSheet, openView, openStandby, landed, landedSeen, busy: newsBusy });
 function checkNews() {
   if (document.body.classList.contains('standby-on') || current === 'reader' || document.visibilityState !== 'visible') return;
   import(NEWS_JS).then((m) => m.check(newsDeps())).catch(() => {});
@@ -3982,7 +3988,7 @@ function renderVideosNow() {
   function paintCats() {
   const cats = $('videos-cats'); cats.hidden = !!videoQuery || !!videoShow || !videos.length;
   if (!cats.hidden) {
-    const has = { shows: videos.some(v => showOf(v) && showOf(v) !== SHELF_LINKS && !isList(showOf(v)) && !isAnime(v)), films: videos.some(v => !showOf(v) && !isAnime(v)), anime: videos.some(isAnime), links: (!videosOffline && may('save')) || videos.some(v => showOf(v) === SHELF_LINKS || isList(showOf(v))), mine: !videosOffline && canKeep, explore: !videosOffline && may('movies') };
+    const has = { shows: videos.some(v => showOf(v) && showOf(v) !== SHELF_LINKS && !isList(showOf(v)) && !isAnime(v)), films: videos.some(v => !showOf(v) && !isAnime(v)), anime: videos.some(isAnime), links: (!videosOffline && may('save')) || videos.some(v => showOf(v) === SHELF_LINKS || isList(showOf(v))), mine: !videosOffline && canKeep, explore: !videosOffline && may('movies') && !isGuest() }; // a guest watches what is here; finding more is not for them
     if (videoCat && !has[videoCat]) videoCat = '';
     cats.innerHTML = [['', 'All'], ['shows', 'Shows'], ['films', 'Films'], ['anime', 'Anime'], ['links', 'Stash'], ['mine', 'Downloads'], ['explore', 'Explore']].filter(([k]) => !k || has[k]).map(([k, label]) => `<button class="pill-btn${k === videoCat ? ' on' : ''}${k === 'mine' ? ' dl-cat' : ''}" data-cat="${k}">${k === 'mine' ? icon('down') : ''}${label}${k === 'mine' && [...kept.values()].some(m => m.done) ? `<b class="dl-n">${[...kept.values()].filter(m => m.done).length}</b>` : ''}${k === 'explore' && exN ? `<b class="dl-n">${exN}</b>` : ''}</button>`).join('') + `<button class="pill-btn vs-lucky" data-cat="?">${icon('shuffle')}Surprise me</button>`;
     const on = cats.querySelector('.on'); if (on && cats.scrollWidth > cats.clientWidth) cats.scrollLeft = Math.max(0, on.offsetLeft - cats.offsetLeft - 24); // phones: the chosen kind in sight
@@ -3995,7 +4001,7 @@ function renderVideosNow() {
   if (videoQuery) { // a search looks through everything, shows included
     const hits = videos.filter(v => `${videoTitle(v.name)} ${v.name} ${v.folder} ${v.sv?.by || ''}`.toLowerCase().includes(videoQuery));
     if (!hits.length) {
-      list.innerHTML = `<p class="empty">Nothing called \u201c${esc(videoQuery)}\u201d here. Try fewer letters${videosOffline ? '.</p>' : `, or look for it elsewhere.</p><p class="ex-more">${may('save') ? '<button class="btn" id="v-tube">Look on YouTube</button> ' : ''}<button class="btn" id="v-elsewhere">Look in Explore</button></p>`}`;
+      list.innerHTML = `<p class="empty">Nothing called \u201c${esc(videoQuery)}\u201d here. Try fewer letters${videosOffline || isGuest() ? '.</p>' : `, or look for it elsewhere.</p><p class="ex-more">${may('save') ? '<button class="btn" id="v-tube">Look on YouTube</button> ' : ''}<button class="btn" id="v-elsewhere">Look in Explore</button></p>`}`;
       $('v-tube')?.addEventListener('click', () => saveVideo({ link: $('videos-search').value.trim() })); // words work in the box as well
       $('v-elsewhere')?.addEventListener('click', () => { const q = $('videos-search').value.trim(); $('videos-search').value = ''; videoQuery = ''; exWanted = q; videoCat = 'explore'; renderVideos(); });
       return;
