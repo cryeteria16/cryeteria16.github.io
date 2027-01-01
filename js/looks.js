@@ -4,13 +4,15 @@
 //   Watchables  the big picture says one line; what is on the go stands right under it
 //   Gallery     the newest month opens with one of its photographs; whole photographs in rows, never cut
 //   Vault       the last files used as pictures, and folders that show what is in them
+import * as RM from './rooms.js?v=1'; // the glass rooms: the menu, the picture behind a page
+export { RM };
 const R = document.documentElement;
 export const on = R.hasAttribute('data-glass') && R.hasAttribute('data-velvet');
 const $ = (id) => document.getElementById(id);
 const ic = (n) => `<svg class="ic"><use href="#i-${n}"/></svg>`;
 const make = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 let D = {};
-export const init = (deps) => { D = deps; };
+export const init = (deps) => { D = deps; RM.init(deps); };
 
 // ---------- the line at the top ----------
 let openPanel = null;
@@ -33,7 +35,7 @@ function top(view, { seg = null, find = null, search = null, away = [], rows = n
   const p = make('<div class="lk-panel" hidden><div class="lk-dyn"></div></div>'); p._b = b;
   acts.append(b, p); away.filter(Boolean).forEach((n) => p.append(n));
   if (seg) { // the sections: beside the name; on a phone in the ••• list, with the open one named at the top when it is not the first
-    seg.classList.add('lk-seg'); const put = () => { if (small.matches) p.prepend(seg); else acts.before(seg); }; put(); small.addEventListener('change', put);
+    seg.classList.add('lk-seg'); acts.before(seg);
     const now = make('<button type="button" class="lk-now" hidden></button>'); h.querySelector('.page-title-wrap').append(now); now.addEventListener('click', () => b.click());
     const say = () => { const a = seg.querySelector('.active, .on'); const t = a && a !== seg.firstElementChild && !seg.hidden ? a.textContent.replace(/(\D)\d+$/, '$1').trim() : ''; if (now.textContent !== t) now.textContent = t; now.hidden = !t; };
     new MutationObserver(say).observe(seg, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] }); say();
@@ -179,7 +181,7 @@ export function sharper(grid, tall) {
 const DOC = /\.(pdf|docx|pptx|xlsx|odt|odp|ods|rtf|txt|md|csv|log)$/i;
 export const pageOf = (it) => (it.type !== 'folder' && !it.thumb && it.url?.startsWith('/api/drive/file?') && DOC.test(it.name) ? it.url.replace('/api/drive/file?', '/api/drive/page?') : '');
 const known = new Map(); // what is in the folders of one place: { at, folders }
-async function peeks(path) {
+export async function peeks(path) {
   const k = known.get(path); if (k && Date.now() - k.at < 60_000) return k.folders;
   const { folders } = await D.api(`/api/drive/peeks?path=${encodeURIComponent(path)}`); known.set(path, { at: Date.now(), folders }); if (known.size > 30) known.delete(known.keys().next().value); return folders;
 }

@@ -4,6 +4,7 @@
 //   init({ panes, open })   panes: [[section, [page ids]]]   open(id): shows a page        front(): the tiles
 //   tell(key, value)        what admin.js has read meanwhile: people, me, sessions, passkeys, look, wall
 import { small, now } from './places.js?v=2';
+import * as RM from './rooms.js?v=1';
 const R = document.documentElement;
 export const on = R.hasAttribute('data-glass') && R.hasAttribute('data-velvet');
 const $ = (id) => document.getElementById(id);
@@ -57,17 +58,19 @@ function search(q) {
   }) : [make('<p class="st-none">Nothing in Settings goes by that name.</p>')]));
 }
 
-export function front() { document.body.classList.add('st-front'); index = null; paint(); }
+const wide = matchMedia('(min-width: 900px)');
+function mark(id) { document.body.dataset.pane = id; for (const b of box.querySelectorAll('[data-pane]')) { if (b.dataset.pane === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); } }
+export function front() { document.body.classList.add('st-front'); index = null; paint(); if (RM.on && wide.matches) { document.body.classList.remove('st-front'); D.show('device'); } }
 export function away() { document.body.classList.remove('st-front'); }
 export function init(deps) {
   D = deps; const main = document.querySelector('main'); const h = main.querySelector('h1');
   box = make(`<div class="st" id="st"><div class="st-tiles">${TILES.map((t) => `<button type="button" class="st-t" data-pane="${t.id}"><span class="st-pic"></span><b>${t.name}</b><small></small></button>`).join('')}</div><div id="st-found" aria-live="polite"></div><p class="st-more"><button type="button" data-pane="links">Visitors and links</button><button type="button" data-pane="labs">Labs</button></p></div>`);
-  h.after(box); box.addEventListener('click', (e) => { const b = e.target.closest('[data-pane]'); if (b) D.open(b.dataset.pane); });
+  h.after(box); document.addEventListener('set-pane', (e) => mark(e.detail)); wide.addEventListener('change', () => { if (wide.matches && document.body.classList.contains('st-front')) front(); }); RM.settings({ api: D.api, picUrl: D.picUrl, toast: D.toast }); box.addEventListener('click', (e) => { const b = e.target.closest('[data-pane]'); if (b) D.open(b.dataset.pane); });
   const top = document.querySelector('.top'); const back = top.querySelector('.back');
-  back.addEventListener('click', (e) => { if (document.body.classList.contains('st-front')) return; e.preventDefault(); D.front(); }); // from a page back to the tiles, from the tiles to The Lair
+  back.addEventListener('click', (e) => { if (document.body.classList.contains('st-front') || (RM.on && wide.matches)) return; e.preventDefault(); D.front(); }); // from a page back to the tiles, from the tiles to The Lair
   const f = make('<label class="st-find"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input type="search" placeholder="Search Settings" aria-label="Search Settings" autocomplete="off" enterkeyhint="search"></label>');
   top.querySelector('.lamp').before(f); find = f.querySelector('input'); let t = 0;
-  find.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { if (find.value.trim() && !document.body.classList.contains('st-front')) D.front(); search(find.value); }, 90); });
+  find.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { if (find.value.trim() && !document.body.classList.contains('st-front') && !(RM.on && wide.matches)) D.front(); search(find.value); }, 90); });
   find.addEventListener('keydown', (e) => { if (e.key === 'Escape') { find.value = ''; search(''); find.blur(); } if (e.key === 'Enter') $('st-found').querySelector('.st-hit')?.click(); });
   new MutationObserver(paint).observe(R, { attributes: true, attributeFilter: ['data-light'] }); addEventListener('lair-place', paint);
 }

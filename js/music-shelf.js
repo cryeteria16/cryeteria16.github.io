@@ -8,10 +8,12 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)'); const coarse = matc
 export const sideways = matchMedia('(orientation: landscape) and (max-height: 520px) and (pointer: coarse)');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const TILT = 'lair.shelf.tilt';
-if (!document.querySelector('link[data-shelf]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/shelf.css?v=2'; l.dataset.shelf = ''; document.head.append(l); }
+if (!document.querySelector('link[data-shelf]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/shelf.css?v=4'; l.dataset.shelf = ''; document.head.append(l); }
 
-export function create({ icon, esc, play, open, playing, toast }) {
-  const el = document.createElement('section'); el.className = 'ms'; el.setAttribute('aria-label', 'Record shelf');
+// `flow`: the same records as a cover flow, for Music › Listen (2 Jan 2027): big covers and their reflections, no spines, no
+// record, no words of its own. `said(album, still)` hears which one is in the middle.
+export function create({ icon, esc, play, open, playing, toast, flow = false, said }) {
+  const el = document.createElement('section'); el.className = flow ? 'ms ms-flow' : 'ms'; el.setAttribute('aria-label', 'Record shelf');
   el.innerHTML = `<div class="ms-glow" aria-hidden="true"></div><div class="ms-stage" tabindex="0" role="group" aria-label="Your records. Left and right arrows flip through them, Enter plays."><div class="ms-cam"></div></div>
     <div class="ms-foot"><button type="button" class="ms-words" data-ms="open"><b></b><span></span></button>
     <div class="ms-btns"><button type="button" class="round" data-ms="tilt" aria-pressed="false" aria-label="Flip by tilting the phone" title="Flip by tilting the phone" hidden><svg class="ic" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="14" rx="2" transform="rotate(18 12 10)"/><path d="M4 17c2 3 5 4 8 4s6-1 8-4M4 21v-4h4"/></svg></button><button type="button" class="round" data-ms="any" aria-label="Pick one for me" title="Pick one for me">${icon('shuffle')}</button><button type="button" class="round" data-ms="full" aria-label="Fill the screen" title="Fill the screen">${icon('full')}</button><button type="button" class="play-btn" data-ms="play" aria-label="Play this album"></button></div></div>
@@ -33,6 +35,7 @@ export function create({ icon, esc, play, open, playing, toast }) {
 
   function size() {
     const W = stage.clientWidth; const H = stage.clientHeight; if (!W || !H) return;
+    if (flow) { w = Math.round(Math.min(H * 0.73, W * 0.6, 420)); gap = w * 0.83; step = w * 0.3; extra = 0; side = Math.ceil((W / 2 - gap) / step) + 2; el.style.setProperty('--w', `${w}px`); stage.style.perspective = `${Math.round(w * 3.4)}px`; for (const r of live.values()) r.at = ''; draw(); return; }
     w = Math.round(full ? Math.min(H * 0.74, W * 0.62, 460) : Math.min(H * 0.8, W * 0.43, 250)); gap = w * 0.64; step = Math.max(17, w * 0.1, (W / 2 - gap) / 11); extra = w * 0.42; side = Math.min(17, Math.ceil((W / 2 - gap) / step) + 3);
     el.style.setProperty('--w', `${w}px`); el.style.setProperty('--t', `${Math.round(Math.min(step * 0.78, Math.max(14, w * 0.085)))}px`); stage.style.perspective = `${Math.round(w * 4.2)}px`; for (const r of live.values()) r.at = '';
     draw();
@@ -43,7 +46,7 @@ export function create({ icon, esc, play, open, playing, toast }) {
     const slow = Math.abs(vel) < 14;
     for (let i = from; i <= to; i++) {
       const r = live.get(i) || record(i); const d = i - pos; const a = Math.abs(d); const s = d < 0 ? -1 : 1; const k = Math.min(1, a); const e = k * k * (3 - 2 * k); const u = Math.max(0, a - 1);
-      const x = s * (gap * e + step * u + extra * (1 - Math.exp(-u / 1.8))); const ry = -s * (e * 58 + 24 * (1 - Math.exp(-u / 2.2))); const z = w * 0.22 * (1 - e) - Math.min(90, u * 7);
+      const x = s * (gap * e + step * u + extra * (1 - Math.exp(-u / 1.8))); const ry = -s * (flow ? e * 46 : e * 58 + 24 * (1 - Math.exp(-u / 2.2))); const z = flow ? w * 0.1 * (1 - e) - e * w * 0.06 : w * 0.22 * (1 - e) - Math.min(90, u * 7);
       const at = `translate3d(${x.toFixed(1)}px,0,${z.toFixed(1)}px) rotateY(${ry.toFixed(2)}deg)`; if (at !== r.at) { r.at = at; r.d.style.transform = at; }
       if (r.right !== (d > 0)) { r.right = d > 0; r.d.classList.toggle('r', r.right); }
       if (slow || a < 2) art(r);
@@ -52,11 +55,11 @@ export function create({ icon, esc, play, open, playing, toast }) {
     const n = clamp(Math.round(pos), 0, list.length - 1); if (n !== shown) words(n);
   }
   function words(n) {
-    shown = n; const a = list[n]; if (!a) return; q('.ms-words b').textContent = a.title; q('.ms-words span').textContent = `${a.artist} · ${a.n} ${a.n === 1 ? 'song' : 'songs'}`; range.value = n; range.setAttribute('aria-valuetext', `${a.title}, ${a.artist}`); if (full && !drag?.quiet && coarse.matches) { try { navigator.vibrate?.(4); } catch {} } tune();
+    shown = n; const a = list[n]; if (!a) return; if (flow) { said?.(a, false); return; } q('.ms-words b').textContent = a.title; q('.ms-words span').textContent = `${a.artist} · ${a.n} ${a.n === 1 ? 'song' : 'songs'}`; range.value = n; range.setAttribute('aria-valuetext', `${a.title}, ${a.artist}`); if (full && !drag?.quiet && coarse.matches) { try { navigator.vibrate?.(4); } catch {} } tune();
   }
   // the middle record slides out while its album plays; the glow behind takes the cover's own colours
   function tune() {
-    const a = list[shown]; if (!a) return; const on = playing(a.key); const b = q('[data-ms="play"]'); if (b.dataset.on !== String(on)) { b.dataset.on = on; if (!window.lairPlay?.(b, on)) b.innerHTML = on ? icon('pause') : '<svg class="ic fill" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>'; b.setAttribute('aria-label', on ? 'Pause' : 'Play this album'); }
+    const a = list[shown]; if (!a) return; if (flow) { if (goal === null && !drag && !flip) said?.(a, true); return; } const on = playing(a.key); const b = q('[data-ms="play"]'); if (b.dataset.on !== String(on)) { b.dataset.on = on; if (!window.lairPlay?.(b, on)) b.innerHTML = on ? icon('pause') : '<svg class="ic fill" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>'; b.setAttribute('aria-label', on ? 'Pause' : 'Play this album'); }
     const r = live.get(shown); const still = goal === null && !drag && !flip;
     if (on && still && r) { if (disc.parentNode !== r.d) { r.d.prepend(disc); disc.style.setProperty('--h', a.hue); disc.firstChild.style.backgroundImage = a.url ? `url("${a.url}")` : ''; } requestAnimationFrame(() => r.d.classList.add('out')); }
     for (const x of live.values()) if (x !== r || !on || !still) x.d.classList.remove('out');
@@ -106,7 +109,7 @@ export function create({ icon, esc, play, open, playing, toast }) {
 
   // ---------- tilting (phones). An iPhone asks for permission, and only from a tap ----------
   let tiltOn = false; let hears = false; let zero = null; const tb = q('[data-ms="tilt"]'); const want = () => { try { return localStorage.getItem(TILT) === '1'; } catch { return false; } };
-  const canTilt = coarse.matches && 'DeviceOrientationEvent' in window && isSecureContext; tb.hidden = !canTilt;
+  const canTilt = coarse.matches && 'DeviceOrientationEvent' in window && isSecureContext; tb.hidden = !canTilt || flow;
   function heard(e) {
     if (e.gamma === null || drag) return; const o = (screen.orientation?.angle ?? window.orientation ?? 0) % 360; // left-right, whichever way the phone is held
     const v = o === 90 ? e.beta : o === 270 || o === -90 ? -e.beta : o === 180 ? -e.gamma : e.gamma; if (zero === null || Math.abs(v - zero) > 60) { zero = v; return; }
@@ -122,7 +125,7 @@ export function create({ icon, esc, play, open, playing, toast }) {
     catch { if (!quiet) toast('This phone did not allow it. Swiping still works.', 'error'); }
     paintTilt(); ears();
   }
-  if (canTilt && want()) { if (typeof DeviceOrientationEvent.requestPermission !== 'function') tiltAsk(true, true); else stage.addEventListener('click', () => { if (!tiltOn && want()) tiltAsk(true, true); }, { once: true }); }
+  if (canTilt && want() && !flow) { if (typeof DeviceOrientationEvent.requestPermission !== 'function') tiltAsk(true, true); else stage.addEventListener('click', () => { if (!tiltOn && want()) tiltAsk(true, true); }, { once: true }); }
   document.addEventListener('visibilitychange', ears);
   new IntersectionObserver((l) => { onScreen = l[l.length - 1].isIntersecting; ears(); }).observe(stage);
   new ResizeObserver(size).observe(stage);
@@ -140,12 +143,13 @@ export function create({ icon, esc, play, open, playing, toast }) {
 
   return {
     el, turned, tune, place(s) { slot = s; if (!full) s.append(el); }, close: () => setFull(false), isFull: () => full,
-    set(albums) { // the list as Music has it now; the same record stays in the middle
+    set(albums, mid) { // the list as Music has it now; the same record stays in the middle
       const key = list[shown]?.key; const same = albums.length === list.length && albums.every((a, i) => a.key === list[i].key);
       list = albums.map((a) => { let h = 0; for (const c of a.key) h = (h * 31 + c.charCodeAt(0)) % 360; return { ...a, hue: h }; }); range.max = Math.max(0, list.length - 1); range.hidden = !full || list.length < 8;
       if (same) { for (const r of live.values()) art(r); tune(); return; }
-      for (const i of [...live.keys()]) drop(i); const at = list.findIndex((a) => a.key === key); pos = Math.max(0, at >= 0 ? at : Math.min(list.length - 1, 3)); vel = 0; goal = null; shown = -1; if (list.length) { size(); draw(); tune(); }
+      for (const i of [...live.keys()]) drop(i); const at = list.findIndex((a) => a.key === (mid ?? key)); pos = Math.max(0, at >= 0 ? at : Math.min(list.length - 1, 3)); vel = 0; goal = null; shown = -1; if (list.length) { size(); draw(); tune(); }
     },
+    middle: () => list[shown] || null, step(n) { go((goal ?? Math.round(pos)) + n); },
     to(key) { const i = list.findIndex((a) => a.key === key); if (i >= 0) go(i); },
   };
 }

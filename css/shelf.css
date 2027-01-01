@@ -53,3 +53,6 @@ body.ms-on .gl-world { display: none; }
 @media (max-height: 520px) { .ms-full .ms-foot { padding-bottom: 0; } .ms-full .ms-words b { font-size: 17px; } .ms-full .ms-range:not([hidden]) { margin-top: 0; } }
 @media (max-width: 420px) { .ms-stage { height: 232px; } .ms:not(.ms-full) .ms-btns { gap: 5px; } }
 @media (prefers-reduced-motion: reduce) { .ms-full { animation: none; } .ms-cover, .ms-disc, .ms-cover img { transition: none; } }
+/* the cover flow (Music › Listen): the same records, big, with a reflection on the floor in front of them */
+.ms-flow { margin: 0; } .ms-flow .ms-stage { height: 100%; } .ms-flow .ms-cam { top: 42%; } .ms-flow :is(.ms-spine, .ms-foot, .ms-glow, .ms-range, .ms-x) { display: none; }
+.ms-flow .ms-cover { border-radius: 10px; box-shadow: none; -webkit-box-reflect: below 6px linear-gradient(transparent 72%, rgba(255, 255, 255, .3)); } .ms-flow .ms-stage:focus-visible { outline: 2px solid currentColor; }

@@ -10,9 +10,9 @@
   // Two looks (Dec 2026): Classic, and Horizon for a visitor who switched to it on the homepage (localStorage os.look).
   // Horizon is a skin laid over the page's own styles, plus the grid and the bubble (js/horizon-fx.js).
   var horizon = false;
-  var SKIN = '/css/horizon-skin.css?v=5', GLASS_CSS = '/css/glass.css?v=21', GLASS_JS = '/js/glass.js?v=23', FX_JS = '/js/horizon-fx.js?v=6', VELVET = '/css/velvet.css?v=18', LOOKS = '/css/looks.css?v=2';
+  var SKIN = '/css/horizon-skin.css?v=5', GLASS_CSS = '/css/glass.css?v=21', GLASS_JS = '/js/glass.js?v=23', FX_JS = '/js/horizon-fx.js?v=6', VELVET = '/css/velvet.css?v=18', LOOKS = '/css/looks.css?v=2', ROOMS = '/css/rooms.css?v=1';
   // Horizon's own files, so The Lair can keep them on the device while it is in Classic (the look switch works offline)
-  window.__lookFiles = [SKIN, VELVET, LOOKS, GLASS_CSS, GLASS_JS, FX_JS, '/js/room-open.js?v=1', '/fonts/imperial-script.woff2', '/fonts/inter.woff2?v=1'];
+  window.__lookFiles = [SKIN, VELVET, LOOKS, ROOMS, GLASS_CSS, GLASS_JS, FX_JS, '/js/room-open.js?v=1', '/fonts/imperial-script.woff2', '/fonts/inter.woff2?v=1'];
   // The owner's own pick on this device wins (os.look); otherwise the site's default from Settings, as last seen (os.look.default).
   try { var mine = localStorage.getItem('os.look'); horizon = mine === 'horizon' || (!mine && localStorage.getItem('os.look.default') === 'horizon'); } catch (e) {}
   // The Lair's glass look (Dec 2026): frosted glass over a moving grid (css/glass.css, js/glass.js)
@@ -55,7 +55,8 @@
     var vv = document.createElement('link'); vv.rel = 'stylesheet'; vv.href = VELVET; vv.setAttribute('blocking', 'render');
     document.head.appendChild(vv);
     // how The Lair's pages are laid out in Horizon (31 Dec 2026)
-    if (glass) { var lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = LOOKS; lk.setAttribute('blocking', 'render'); document.head.appendChild(lk); }
+    if (glass) { var lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = LOOKS; lk.setAttribute('blocking', 'render'); document.head.appendChild(lk);
+      var rm = document.createElement('link'); rm.rel = 'stylesheet'; rm.href = ROOMS; rm.setAttribute('blocking', 'render'); document.head.appendChild(rm); } // its glass rooms (2 Jan 2027)
   }
   // Horizon's accent colour (27 Dec 2026): kept per device in localStorage os.tint ('' = the violet it was made with).
   // One colour is picked; its shades are worked out here so that white words on it, and it as words on black, stay easy to
@@ -106,6 +107,35 @@
   wearTint(tintNow());
   document.addEventListener('click', function (e) { var b = e.target && e.target.closest ? e.target.closest('button[data-tint-pick]') : null; if (b) window.tintLook.set(b.getAttribute('data-tint-pick')); });
   document.addEventListener('input', function (e) { if (e.target && e.target.closest && e.target.closest('.tint-own')) window.tintLook.set(e.target.value); });
+  // Calm movement (Settings, 2 Jan 2027): this device counts as one that asked for less motion, for scripts and styles alike
+  try {
+    if (localStorage.getItem('lair.calm') === '1') {
+      root.setAttribute('data-calm', ''); var mm = window.matchMedia.bind(window);
+      window.matchMedia = function (q) { return mm(String(q).replace(/\(prefers-reduced-motion:\s*reduce\)/g, '(min-width: 0px)').replace(/\(prefers-reduced-motion:\s*no-preference\)/g, '(max-width: 0px)')); };
+    }
+  } catch (e) {}
+  // Day and night by themselves (2 Jan 2027): kept as os.light.sun. The switch then follows sunrise and sunset in Dubai; changing
+  // it by hand holds until the sun's next turn (os.light.hold). What it is now is always in os.light, as before.
+  var SUN = 'os.light.sun', HOLD = 'os.light.hold';
+  function sunTimes(now) { // sunrise and sunset around the noon nearest to now, in ms
+    var r = Math.PI / 180, west = -55.27, north = 25.2, j = now / 864e5 + 2440587.5 - 2451545, k = Math.round(j - 0.0009 - west / 360) + 0.0009 + west / 360;
+    var m = (357.5291 + 0.98560028 * k) % 360, c = 1.9148 * Math.sin(m * r) + 0.02 * Math.sin(2 * m * r) + 0.0003 * Math.sin(3 * m * r), l = (m + c + 282.9372) % 360;
+    var noon = k + 0.0053 * Math.sin(m * r) - 0.0069 * Math.sin(2 * l * r), d = Math.asin(Math.sin(l * r) * Math.sin(23.44 * r));
+    var h = Math.acos((Math.sin(-0.833 * r) - Math.sin(north * r) * Math.sin(d)) / (Math.cos(north * r) * Math.cos(d))) / r / 360;
+    return [noon - h, noon + h].map(function (x) { return (x + 2451545 - 2440587.5) * 864e5; });
+  }
+  function sunOn() { try { return localStorage.getItem(SUN) === '1'; } catch (e) { return false; } }
+  function sunMode(now) { var t = sunTimes(now); return now >= t[0] && now < t[1] ? 'day' : 'night'; }
+  function sunNext(now) { var t = sunTimes(now); return now < t[0] ? t[0] : now < t[1] ? t[1] : t[0] + 864e5; }
+  function sunCheck() {
+    if (!sunOn()) return;
+    try { var now = Date.now(); if (now < Number(localStorage.getItem(HOLD) || 0)) return; var m = sunMode(now); localStorage.setItem(KEY, m); if (root.getAttribute('data-light') !== m) set(m); } catch (e) {}
+  }
+  function keep(mode) { try { localStorage.setItem(KEY, mode); if (sunOn()) { if (sunMode(Date.now()) === mode) localStorage.removeItem(HOLD); else localStorage.setItem(HOLD, String(Math.round(sunNext(Date.now())))); } } catch (e) {} }
+  window.lightLook = {
+    sun: sunOn, times: sunTimes, pick: function (m) { set(m); keep(m); },
+    follow: function (on) { try { if (on) localStorage.setItem(SUN, '1'); else localStorage.removeItem(SUN); localStorage.removeItem(HOLD); } catch (e) {} sunCheck(); },
+  };
   function set(mode) {
     root.setAttribute('data-light', mode);
     var meta = document.querySelector('meta[name="theme-color"]');
@@ -114,6 +144,7 @@
     for (var i = 0; i < lamps.length; i++) lamps[i].setAttribute('aria-pressed', String(mode === 'night'));
   }
   set(recall() === 'night' || (horizon && recall() !== 'day') ? 'night' : 'day'); // Horizon starts as the black room
+  sunCheck(); setInterval(sunCheck, 60000); document.addEventListener('visibilitychange', function () { if (!document.hidden) sunCheck(); });
   // The look switch (19 Dec 2026): any [data-look-switch] button goes to the
   // other look, for this device, the homepage included (the same note the homepage's own switch keeps). No internet needed.
   function lookLabel() {
@@ -134,7 +165,7 @@
     if (!lamp) return;
     var next = root.getAttribute('data-light') === 'night' ? 'day' : 'night';
     set(next);
-    try { localStorage.setItem(KEY, next); } catch (err) {}
+    keep(next);
   });
   // Another tab (or the homepage) flipped the switch
   window.addEventListener('storage', function (e) { if (e.key === TINT) wearTint(tintNow()); if (e.key === KEY) set(e.newValue === 'night' ? 'night' : 'day'); if (e.key === 'os.look' || e.key === 'os.look.default' || e.key === 'lair.look') location.reload(); });

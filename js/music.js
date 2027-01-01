@@ -10,6 +10,7 @@ const KEY = { lib: '/_music/library', track: (id) => `/_music/track/${id}`, cove
 const PASS_FRESH_MS = 10 * 3600_000; // links to songs and covers are refreshed well before they run out
 const PAGE = 300;                    // rows drawn at a time
 
+import * as RM from './rooms.js?v=1'; // Horizon's glass rooms
 let L; // helpers from lair.js: $, esc, icon, api, postJSON, fetchWithAuth, PC, showToast, showConfirm, askText, openSheet, closeSheet, actionSheet, openView, queueUploads, fmtBytes
 const canSave = typeof caches !== 'undefined';
 
@@ -206,7 +207,7 @@ function listFor() {
 }
 
 // ---------- the record shelf (js/music-shelf.js, 22 Dec 2026), Horizon only, loaded the first time Albums is opened ----------
-const SHELF_JS = './music-shelf.js?v=3'; let shelf = null; let shelfReady = null;
+const SHELF_JS = './music-shelf.js?v=5'; let shelf = null; let shelfReady = null;
 const albumIds = (key) => S.tracks.filter((t) => albumKey(t) === key).sort((a, b) => (a.disc || 0) - (b.disc || 0) || (a.no || 0) - (b.no || 0) || byText(a.title, b.title)).map((t) => t.id);
 const albumOn = () => { const t = current(); return t ? albumKey(t) : ''; };
 async function showShelf(albums) {
@@ -223,6 +224,61 @@ async function showShelf(albums) {
   } catch { shelfReady = null; return; } // no connection the first time: the grid is there
   const slot = L.$('ms-slot'); if (!slot) return;
   shelf.place(slot); shelf.set(albums.map((a) => ({ key: a.key, title: a.title, artist: a.artist, n: a.n, url: coverUrl(a.cover) }))); turnShelf();
+}
+// ---------- Listen as a cover flow (Horizon, 2 Jan 2027): the albums played last stand around the one playing ----------
+// Under it the song, the line and the three buttons (on a computer those are in the glass player at the bottom).
+let flow = null; let flowKeys = []; let flowHue = 0; const flowUrl = (a) => coverUrl(a.cover);
+function flowList() { // the order stays as it is until an album is new or gone: nothing jumps while it is looked at
+  const all = albumsAll(); const by = new Map(all.map((a) => [a.key, a])); const on = albumOn();
+  if (!flowKeys.length || flowKeys.some((k) => !by.has(k)) || (on && by.has(on) && !flowKeys.includes(on))) {
+    const keys = [...new Set([...(on && by.has(on) ? [on] : []), ...jumpItems(all).filter((j) => j.kind === 'album').map((j) => j.x.key), ...[...all].sort((a, b) => b.added - a.added || byText(a.title, b.title)).map((a) => a.key)])].slice(0, 41);
+    flowKeys = []; keys.forEach((k, i) => { if (i % 2) flowKeys.push(k); else flowKeys.unshift(k); }); // the first in the middle, then one to each side
+  }
+  return flowKeys.map((k) => by.get(k));
+}
+const flowTop = () => `<div class="mf"><div id="mf-slot"></div><button class="mf-words" data-act="flow-open"><b class="rm-big"></b><span></span></button>
+  <div class="mf-line"><span data-cur>0:00</span><input type="range" class="m-seek" min="0" max="1000" value="0" aria-label="Position in the song"><span data-dur>0:00</span></div>
+  <div class="mf-btns"><button data-act="flow-prev" aria-label="Previous song">${L.icon('back')}</button><button class="mf-play" data-act="flow-play" aria-label="Play"></button><button data-act="flow-next" aria-label="Next song">${L.icon('chev')}</button></div></div>`;
+const flowOn = () => !!L && visible() && S.seg === 'front' && !S.detail && !!L.$('mf-slot');
+async function showFlow() {
+  const albums = flowList();
+  try {
+    shelfReady ||= import(SHELF_JS); const m = await shelfReady; if (!L.$('mf-slot')) return;
+    if (!flow) {
+      flow = m.create({ flow: true, icon: L.icon, esc: L.esc, toast: L.showToast, said: flowSaid, open: () => {}, playing: (key) => !audio.paused && albumOn() === key, play: flowPlay });
+      if (albumOn()) flow.first = albumOn();
+    }
+  } catch { shelfReady = null; return; } // no connection the first time: the name and the buttons are there
+  flow.place(L.$('mf-slot')); const was = flow.middle(); flow.set(albums.map((a) => ({ key: a.key, title: a.title, artist: a.artist, n: a.n, url: flowUrl(a) })), flow.first || (was ? was.key : flowKeys[Math.floor(flowKeys.length / 2)])); flow.first = ''; flowPaint();
+}
+function flowPlay(a) { if (!a) return; if (albumOn() === a.key) { toggle(); return; } noteJump({ type: 'album', key: a.key }); const ids = albumIds(a.key); playList(ids, S.pcOn === false ? ids.find((id) => S.saved.has(id)) : ids[0]); }
+function flowSaid(a, still) { flowPaint(a); if (still) { flowHue = a.hue; pageColours(); } }
+function flowPaint(a = flow?.middle()) { // the song's name while its album is in the middle, the album's own otherwise
+  if (!flowOn()) return; const w = L.$('music-body').querySelector('.mf'); const t = current(); const mine = !!t && (!a || albumOn() === a.key); const [n, by] = mine ? [t.title, artistOf(t)] : a ? [a.title, a.artist] : ['', ''];
+  const b = w.querySelector('.mf-words b'); if (b.textContent !== n) { b.textContent = n; w.querySelector('.mf-words span').textContent = by; w.querySelector('.mf-words').classList.toggle('long', n.length > 24); }
+  w.classList.toggle('mine', mine); const on = mine && (!audio.paused || (wantPlay && audio.readyState < 3)); const p = w.querySelector('.mf-play'); if (p.dataset.on !== String(on)) { p.dataset.on = on; p.innerHTML = on ? L.icon('pause') : L.icon('playf', 'fill'); p.setAttribute('aria-label', on ? 'Pause' : 'Play'); }
+  lines();
+}
+function flowAct(act) { const a = flow?.middle(); const mine = a && albumOn() === a.key; if (act === 'flow-play') flowPlay(a); else if (act === 'flow-open' && a) { S.detail = { type: 'album', key: a.key, title: a.title, artist: a.artist }; S.limit = PAGE; render(); window.scrollTo(0, 0); } else if (act === 'flow-next') { if (mine) next(); else flow?.step(1); } else if (act === 'flow-prev') { if (mine) prevSong(); else flow?.step(-1); } }
+// the page stands in the colours of what it shows: an album, the middle of the flow, else what is playing
+function pageColours() {
+  if (!RM.on || !visible()) return; const d = S.detail; let a = null;
+  if (d && d.type === 'album') a = S.tracks.find((t) => albumKey(t) === d.key); else if (d && d.type === 'list') { const l = S.lists.find((x) => x.id === d.id); if (l) { const u = listPics(l)[0]; if (u) { RM.back('music', { url: u, kind: 'blur' }); return; } } }
+  else if (!d && S.seg === 'front' && flow?.middle()) { const m = flow.middle(); RM.back('music', { url: m.url, kind: 'blur', hue: m.hue }); return; }
+  a ||= current() || S.byId.get(albumIds(flowKeys[Math.floor(flowKeys.length / 2)] || '')[0]); if (a) RM.back('music', { url: coverUrl(a), kind: 'blur', hue: flowHue || 262 });
+}
+// the lines that can be dragged: the one in the player and the one under the flow
+let dragging = null;
+function lines() {
+  const t = current(); const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (t?.dur || 0);
+  for (const s of document.querySelectorAll('.m-seek')) { const v = dragging === s ? s.value / 1000 : dur ? Math.min(1, (audio.currentTime || 0) / dur) : 0; if (dragging !== s) s.value = Math.round(v * 1000); s.style.setProperty('--p', `${(v * 100).toFixed(1)}%`); const c = s.parentNode.querySelector('[data-cur]'); const d = s.parentNode.querySelector('[data-dur]'); const x = fmtDur(v * dur); if (c.textContent !== x) c.textContent = x; const y = fmtDur(dur); if (d.textContent !== y) d.textContent = y; }
+}
+function lineBind() {
+  document.addEventListener('input', (e) => { if (e.target.classList?.contains('m-seek')) { dragging = e.target; lines(); } });
+  document.addEventListener('change', (e) => { const s = e.target; if (!s.classList?.contains('m-seek')) return; dragging = null; const dur = Number.isFinite(audio.duration) ? audio.duration : 0; if (dur) audio.currentTime = (dur * s.value) / 1000; lines(); });
+  const bar = L.$('player-bar'); const p = document.createElement('button'); p.className = 'pb-btn pb-prev'; p.setAttribute('aria-label', 'Previous song'); p.innerHTML = L.icon('back'); p.addEventListener('click', prevSong); L.$('pb-play').before(p); L.$('pb-next').innerHTML = L.icon('chev');
+  const l = document.createElement('div'); l.className = 'pb-seek'; l.innerHTML = '<span data-cur>0:00</span><input type="range" class="m-seek" min="0" max="1000" value="0" aria-label="Position in the song"><span data-dur>0:00</span>'; l.addEventListener('pointerdown', (e) => e.stopPropagation()); L.$('pb-next').after(l); bar.classList.add('rm-pb');
+  for (const ev of ['play', 'pause', 'loadedmetadata']) audio.addEventListener(ev, () => flowPaint());
 }
 // a phone turned on its side on Albums: the shelf takes the whole screen, and goes back when it is upright again
 function turnShelf() { shelf?.turned(visible() && S.seg === 'albums' && !S.detail && !S.pick && !document.querySelector('.overlay.active')); }
@@ -486,6 +542,7 @@ const frontLong = () => { const m = Math.round(frontIds.reduce((n, id) => n + (S
 const strip = (key, name, go, tiles) => (tiles.length ? `<section class="m-row" data-row="${key}"><div class="m-row-h">${go ? `<button class="m-row-name" data-act="go" data-go="${go}">${name}${L.icon('chev')}</button>` : `<span class="m-row-name">${name}</span>`}<span class="m-row-arrows"><button data-act="row" data-dir="-1" aria-label="Scroll ${name} back">${L.icon('back')}</button><button data-act="row" data-dir="1" aria-label="Scroll ${name} on">${L.icon('chev')}</button></span></div><div class="m-strip">${tiles.join('')}</div></section>` : '');
 let frontIds = []; let frontOf = null; const stripAt = new Map(); // the top item's songs; where each row was scrolled to
 function front() {
+  if (RM.on && S.tracks.length) S.flow = true;
   const albums = albumsAll(); const jump = jumpItems(albums); const top = jump[0];
   const most = autoList('top').slice(0, 14);
   S.shown = most.map((t) => t.id);
@@ -501,7 +558,8 @@ function front() {
   const fresh = [...albums].sort((a, b) => b.added - a.added || byText(a.title, b.title)).slice(0, 14);
   const lists = [...S.lists].sort((a, b) => (b.updated || 0) - (a.updated || 0) || byText(a.name, b.name)).slice(0, 14);
   const playing = current() ? current().id : '';
-  return `<div class="m-front">${head}${strip('jump', 'Jump back in', '', jump.slice(1).map((j) => (j.kind === 'list' ? listTile(j.x) : albumTile(j.x))))}${strip('new', 'Recently added', 'albums', fresh.map((a) => albumTile(a)))}${strip('lists', 'Playlists', 'lists', lists.map(listTile))}${strip('top', 'Most played', 'top', most.map((t, i) => `<button class="album m-song${t.id === playing ? ' playing' : ''}${S.pcOn === false && !S.saved.has(t.id) ? ' off' : ''}" data-play="${i}">${art(t, 'album-cover')}<span class="album-name">${L.esc(t.title)}</span><span class="album-count">${L.esc(artistOf(t))}</span></button>`))}</div>`;
+  if (S.flow) head = flowTop();
+  return `<div class="m-front">${head}${strip('jump', 'Jump back in', '', jump.slice(S.flow ? 0 : 1).map((j) => (j.kind === 'list' ? listTile(j.x) : albumTile(j.x))))}${strip('new', 'Recently added', 'albums', fresh.map((a) => albumTile(a)))}${strip('lists', 'Playlists', 'lists', lists.map(listTile))}${strip('top', 'Most played', 'top', most.map((t, i) => `<button class="album m-song${t.id === playing ? ' playing' : ''}${S.pcOn === false && !S.saved.has(t.id) ? ' off' : ''}" data-play="${i}">${art(t, 'album-cover')}<span class="album-name">${L.esc(t.title)}</span><span class="album-count">${L.esc(artistOf(t))}</span></button>`))}</div>`;
 }
 // a row keeps its sideways place through a repaint, and through a visit to an album and back
 function stripsKeep() { for (const el of L.$('music-body').querySelectorAll('.m-row')) stripAt.set(el.dataset.row, el.querySelector('.m-strip').scrollLeft); }
@@ -638,6 +696,7 @@ function render() {
   if (S.loaded && !savedKnown) drewBlind = true; // drawn before it was known which songs are on this phone
   if (sorting && !sorting.done) sortEnd(false);
   pinNeed = false; stripsKeep(); draw(); stripsBack(); segSeen(); arrive(); paintWait(); fillLater(); pinWatch(); markTiles(); hueFill();
+  if (RM.on) { RM.sub('music', !!S.detail); document.body.classList.toggle('mf-on', S.loaded && !!L.$('mf-slot')); pageColours(); if (L.$('mf-slot')) showFlow(); }
 }
 function draw() {
   const $ = L.$; const d = S.detail;
@@ -1040,7 +1099,7 @@ function paintNow() {
   $('np-repeat').classList.toggle('on', S.repeat); $('np-repeat').setAttribute('aria-pressed', String(S.repeat));
   $('np-count').textContent = `${S.pos + 1} of ${S.queue.length}`;
   if ('mediaSession' in navigator) navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
-  paintTime();
+  paintTime(); if (RM.on) { if (flowOn() && flow && t.id !== flow.song) { flow.song = t.id; if (!flowKeys.includes(albumOn())) showFlow().then(() => flow?.to(albumOn())); else flow.to(albumOn()); } flowPaint(); if (S.seg !== 'front' || S.detail) pageColours(); }
 }
 // A song that was asked for and is not sounding yet (fetching from the PC, or caught up with the line)
 function paintWait() {
@@ -1058,6 +1117,7 @@ function paintTime() {
   const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (t.dur || 0);
   const cur = audio.currentTime || 0;
   $('pb-fill').style.width = `${dur ? Math.min(100, (cur / dur) * 100) : 0}%`;
+  if (RM.on) lines();
   if (!$('now-playing').classList.contains('active')) return;
   if (nap.at) paintSleep();
   if (!seeking) $('np-seek').value = dur ? Math.round((cur / dur) * 1000) : 0;
@@ -1483,6 +1543,7 @@ function bind() {
     else if (act === 'play-all') { mark(S.detail); playList(S.shown, S.shown[0]); }
     else if (act === 'shuffle-all') { mark(S.detail); playList(S.shown, null, true); }
     else if (act === 'front-song') { mark(frontOf); playList(frontIds, frontIds[Number(el.dataset.i)]); }
+    else if (act.startsWith('flow-')) flowAct(act);
     else if (act === 'front-play' || act === 'front-shuffle') { mark(frontOf); if (act === 'front-play') playList(frontIds, S.pcOn === false ? frontIds.find((id) => S.saved.has(id)) : frontIds[0]); else playList(frontIds, null, true); }
     else if (act === 'shuffle-library') playList(S.tracks.map((t) => t.id), null, true);
     else if (act === 'go') { if (el.dataset.go === 'top') S.detail = { type: 'auto', key: 'top', title: AUTO.top }; else { S.seg = el.dataset.go; try { localStorage.setItem('lair.music.seg', S.seg); } catch {} } S.limit = PAGE; render(); window.scrollTo(0, 0); }
@@ -1624,6 +1685,7 @@ function bind() {
     };
     bar.addEventListener('touchend', end, { passive: true }); bar.addEventListener('touchcancel', () => { on = false; main.style.transform = ''; main.style.opacity = ''; if (!closing) bar.style.transition = bar.style.translate = bar.style.opacity = ''; }, { passive: true });
   }
+  if (RM.on) lineBind();
   $('pb-play').addEventListener('click', toggle);
   $('pb-next').addEventListener('click', () => next());
   $('pb-close').addEventListener('click', closePlayer);

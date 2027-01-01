@@ -3,7 +3,7 @@
 //   TUNNEL_URL: the home PC itself (Vault files, videos, music). Only when the PC is on.
 import { passkeySupported, registerPasskey, loginWithPasskey } from './passkey.js?v=1';
 import { carryOn } from './carry.js?v=1';
-import * as LK from './looks.js?v=3'; // how Horizon's pages are laid out (31 Dec 2026)
+import * as LK from './looks.js?v=4'; // how Horizon's pages are laid out (31 Dec 2026)
 
 const EDGE = "https://api.ibadhasan.com";
 const TUNNEL_URL = "https://vault.ibadhasan.com";
@@ -901,7 +901,7 @@ function draftGet(k) { const d = (store.get(DRAFT) || {})[`${whoTag()}|${k}`]; r
 function draftSet(k, t) { const all = store.get(DRAFT) || {}; const key = `${whoTag()}|${k}`; if (t && String(t).trim()) all[key] = { t: String(t).slice(0, 20000), at: Date.now() }; else delete all[key]; for (const x of Object.keys(all)) if (Date.now() - all[x].at > 24 * 3600e3) delete all[x]; if (Object.keys(all).length) store.set(DRAFT, all); else store.del(DRAFT); }
 window.lairDraft = { get: draftGet, set: draftSet };
 function forgetDevice() {
-  try { navigator.serviceWorker?.controller?.postMessage({ forget: 'pics' }); caches.delete('lair-pics-v1'); } catch {} // the kept small pictures (sw.js)
+  try { navigator.serviceWorker?.controller?.postMessage({ forget: 'pics' }); caches.delete('lair-pics-v1'); caches.delete('lair-room-v1'); store.del('lair.room'); } catch {} // the kept small pictures (sw.js)
   for (const k of ['lair.clip', 'lair.along', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars', 'lair.comms', 'lair.docdates', 'lair.music.pass', 'lair.hand', 'lair.mail', 'lair.mail.draft', 'lair.mail.pics', 'lair.mood', 'lair.games', 'lair.games.shelf', 'lair.study', 'lair.study.dates', 'lair.study.run', 'lair.study.used', 'lair.keep', LABS_KEY, WHERE_KEY, DRAFT]) store.del(k);
   try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('lair.music.last') || k.startsWith('lair.videoList') || k.startsWith('lair.gal.first'))) localStorage.removeItem(k); } } catch {}
 }
@@ -1158,6 +1158,7 @@ function renderUsage(u) {
     $('tile-vault-big').textContent = 'Vault';
     $('tile-vault-label').textContent = `Your files · ${fmtBytes(u.used)}`;
   }
+  if (LK.on && current === 'vault') drivePaintPlaces();
   if (LK.on) { if (pct <= 90) $('drive-usage-fill').style.background = 'var(--ink)'; $('drive-usage-text').textContent = `${fmtBytes(u.used)} used, ${fmtBytes(Math.max(0, u.quota - u.used))} left${u.counting ? ' (counting…)' : ''}`; return; }
   $('drive-usage-text').textContent = `${fmtBytes(u.used)} of ${fmtBytes(u.quota)}${u.counting ? ' (counting…)' : ''}`;
 }
@@ -1430,6 +1431,7 @@ function driveHead() {
 }
 function drivePaintPlaces() {
   const box = $('drive-places'); const front = drivePath === vaultHome();
+  if (LK.on) LK.RM.vault({ front: front && !driveQuery, usage: lastUsage, places: drivePlaces, names: PLACE_NAMES, home: vaultHome(), open: loadDrive, canAdd: !driveReadOnly, person: isPerson(), peeks: LK.peeks });
   if (LK.on) { box.hidden = true; return lkPlaces(); }
   if (!front || !drivePlaces || driveQuery) { box.hidden = true; return; }
   const tile = (attr, ic, name, sub) => `<button type="button" class="dp-b" ${attr}><span class="dp-ic">${icon(ic)}</span><span class="dp-t"><b>${esc(name)}</b><span>${esc(sub)}</span></span></button>`;
@@ -1441,7 +1443,7 @@ function drivePaintPlaces() {
 // Horizon: on the front page the places stand among the folders, as tiles that show what is in them
 function lkPlaces() {
   const list = $('drive-list'); list.querySelectorAll('.lk-place').forEach((el) => el.remove()); const br = list.querySelector('.lk-br'); if (!br || !drivePlaces) return;
-  for (const p of drivePlaces) { if (p.path === vaultHome()) continue; const el = LK.place(p, PLACE_NAMES[p.path] || p.name, PLACE_ICONS[p.path] || 'folder'); el.addEventListener('click', () => loadDrive(p.path)); br.before(el); }
+  if (!LK.RM.on) for (const p of drivePlaces) { if (p.path === vaultHome()) continue; const el = LK.place(p, PLACE_NAMES[p.path] || p.name, PLACE_ICONS[p.path] || 'folder'); el.addEventListener('click', () => loadDrive(p.path)); br.before(el); }
   LK.look(drivePath, list, true);
 }
 let driveDrawn = 0; let driveEnd = null; // how many rows are on the page; the rest follow as the end comes near
@@ -3541,7 +3543,7 @@ function openWall() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=111';
+const NEWS_JS = './news.js?v=112';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -4051,6 +4053,7 @@ function renderVideosNow() {
   }
   }
 
+  if (LK.on) { LK.RM.sub('videos', !!videoShow, videoShow ? (isAnime(episodes(videoShow)[0] || {}) ? 'Anime' : 'Watchables') : 'Watchables'); if (!videoShow && (videoQuery || ['links', 'mine', 'explore'].includes(videoCat))) { const v = videos[0]; const m = v && (vmeta.shows[showOf(v)] || vmeta.films[v.path]); LK.RM.back('videos', v ? { ...stageBack(m, v), url: m?.back ? art(m.back, 400) : wideOf(v), small: '', kind: 'blur' } : null); } }
   if (exOn) { list.classList.remove('fresh'); shelfIntro = false; openExplore(list); return; }
   exPeek();
 
@@ -4148,14 +4151,30 @@ function showPage(show) {
     const meta = [q ? fmtLeft(q.d - q.t) : sn ? 'watched' : '', saving ? (vdl.active?.path === v.path ? 'downloading…' : 'waiting to download') : k?.done ? 'downloaded' : k ? 'part downloaded' : '', v.subs?.length ? 'subtitles' : '',
       playsHere(v) || k?.copy ? '' : v.ipc === 'making' ? `converting to MP4 ${v.ipcPct || 0}%` : v.ipc === 'waiting' ? (v.ipcNight ? 'converted to MP4 tonight' : 'waiting to be converted to MP4') : 'may not play on iPhone'].filter(Boolean).join(' · ');
     const row = document.createElement('div'); row.className = `ve${playing && playing.path === v.path ? ' now' : ''}${up === v ? ' up' : ''}${sn ? ' seen' : ''}`; row.dataset.path = v.path;
-    row.innerHTML = `<button class="ve-main" title="${esc(v.name)}"><span class="ve-art">${icon('film')}${v.thumb ? `<img src="${esc(wideOf(v))}" alt="" loading="lazy" decoding="async">` : ''}<span class="ve-play">${icon('playf')}</span>${sn ? `<span class="ve-seen" title="Watched">${icon('check')}</span>` : ''}${q && q.d ? `<span class="bar vc-bar"><span class="bar-fill" style="width:${Math.min(100, (q.t / q.d) * 100).toFixed(1)}%"></span></span>` : ''}</span>
+    if (LK.on) { const mins = (fmOf(v) || epInfo(show, e))?.min || (q?.d ? Math.round(q.d / 60) : 0); const note = [saving || (k && !k.done) || k?.done ? meta.split(' · ').find(x => /download/.test(x)) : '', meta.split(' · ').find(x => /convert|may not/.test(x))].filter(Boolean).join('. ');
+      row.innerHTML = `<button class="ve-main" title="${esc(v.name)}"><span class="ve-no">${e.e || i + 1}</span><span class="ve-text"><span class="ve-name">${esc(q && up === v ? `Carry on, ${fmtLeft(q.d - q.t)}` : fmOf(v)?.title || epName(show, e))}</span>${q?.d ? `<i class="ve-line" style="--p:${Math.min(100, (q.t / q.d) * 100).toFixed(1)}%"></i>` : ''}${note ? `<span class="ve-meta">${esc(note)}</span>` : ''}</span>${up === v ? `<span class="ve-go">${icon('playf')}</span>` : `<span class="ve-st">${sn ? 'Seen' : q ? esc(fmtLeft(q.d - q.t)) : mins ? `${mins} min` : ''}</span>`}</button><button class="item-more" aria-label="More for ${esc(e.name)}">${icon('more')}</button>`;
+      if (TOUCHY) holdFor(row, () => videoActions(v)); else row.addEventListener('contextmenu', (ev) => { ev.preventDefault(); videoActions(v); });
+    } else row.innerHTML = `<button class="ve-main" title="${esc(v.name)}"><span class="ve-art">${icon('film')}${v.thumb ? `<img src="${esc(wideOf(v))}" alt="" loading="lazy" decoding="async">` : ''}<span class="ve-play">${icon('playf')}</span>${sn ? `<span class="ve-seen" title="Watched">${icon('check')}</span>` : ''}${q && q.d ? `<span class="bar vc-bar"><span class="bar-fill" style="width:${Math.min(100, (q.t / q.d) * 100).toFixed(1)}%"></span></span>` : ''}</span>
       <span class="ve-text"><span class="ve-name">${e.e || i + 1}. ${esc(fmOf(v)?.title || epName(show, e))}</span><span class="ve-meta">${esc([fmOf(v)?.year || '', (fmOf(v) || epInfo(show, e))?.min ? `${(fmOf(v) || epInfo(show, e)).min} min` : '', meta].filter(Boolean).join(' · '))}</span>${(fmOf(v) || epInfo(show, e))?.summary ? `<span class="ve-about">${esc((fmOf(v) || epInfo(show, e)).summary)}</span>` : ''}</span></button>${dlButton(v)}<button class="item-more" aria-label="More for ${esc(e.name)}">${icon('more')}</button>`;
-    dlWire(row, v);
+    if (!LK.on) dlWire(row, v);
     row.querySelector('.ve-main').addEventListener('click', () => playVideo(v));
     row.querySelector('.item-more').addEventListener('click', () => videoActions(v));
     box.appendChild(row);
   });
+  if (LK.on) showRoom(el, show, { up, ui, p, name, sm, inSeason, seen, eps, saga, fm: fmOf(up), seasons });
   return el;
+}
+// Horizon: the show's picture is the room, its name stands at the bottom left and its episodes on one sheet of glass
+const sheetAt = {};
+function showRoom(el, show, o) {
+  const q = (s) => el.querySelector(s); const sheet = document.createElement('div'); sheet.className = 'vs-sheet rm-g'; const list = q('.ve-list'); list.before(sheet); const tabs = q('.vshow-seasons'); if (tabs) sheet.append(tabs); sheet.append(list);
+  const n = o.eps.length; const subs = o.eps.filter(v => v.subs?.length).length; q('.vs-hero-meta').textContent = `${o.seasons.length > 1 ? `${o.seasons.filter(Boolean).length} seasons, ` : ''}${n} ${o.saga ? 'films' : n === 1 ? 'episode' : 'episodes'}${subs === n ? ', with subtitles' : ''}`;
+  q('.vs-play').innerHTML = `${icon('playf')}<span>${esc(o.ui.e ? `${o.ui.s > 1 ? `Season ${o.ui.s}, e` : 'E'}pisode ${o.ui.e}` : o.p ? 'Carry on' : 'Play')}</span>`; q('.vs-play').classList.add('rm-cta'); const t = q('.vs-hero-title'); t.classList.add('rm-big'); t.classList.toggle('long', o.name.length > 17); t.classList.toggle('longer', o.name.length > 34);
+  for (const b of el.querySelectorAll('.vdl-btn, .vs-more')) b.classList.add('rm-ghost');
+  const what = trWhat({ show, v: o.up }); if (what) trLoad().then((m) => m?.on() && m.find(what)).then((x) => { if (!x || !el.isConnected) return; const b = document.createElement('button'); b.type = 'button'; b.className = 'btn rm-ghost vst-tr'; b.textContent = 'Trailer'; b.addEventListener('click', () => trMod.show({ title: o.name, pic: o.sm?.back ? art(o.sm.back, 400) : '', facts: '', about: o.sm?.summary || '', run: () => playVideo(o.up), buttons: [{ label: 'Play', run: () => playVideo(o.up) }], none: () => {} }, x.yt)); q('.vs-play').after(b); }).catch(() => {});
+  const past = o.inSeason.indexOf(o.up); if (past > 1 && o.inSeason.slice(0, past).every(v => o.seen[v.path]?.on)) { const b = document.createElement('button'); b.type = 'button'; b.className = 've-past'; b.textContent = `${past} seen before this`; list.classList.add('past'); [...list.children].slice(0, past).forEach(r => r.classList.add('ve-old')); b.addEventListener('click', () => { list.classList.remove('past'); b.remove(); }); list.prepend(b); }
+  const key = `${show}|${videoSeason[show] ?? ''}`; requestAnimationFrame(() => { const r = list.querySelector('.ve.up'); list.scrollTop = key in sheetAt ? sheetAt[key] : r ? r.offsetTop - list.clientHeight / 2 + 40 : 0; list.addEventListener('scroll', () => { sheetAt[key] = list.scrollTop; }, { passive: true }); });
+  LK.RM.back('videos', stageBack(o.sm || o.fm, o.up));
 }
 
 // ---- the shelf (Dec 2026) ----
@@ -4311,6 +4330,41 @@ function peekWire(list) {
   list.addEventListener('mouseout', (e) => { const c = e.target.closest('.vc'); if (c && c === peekFor && !peekEl && !c.contains(e.relatedTarget)) { clearTimeout(peekT); peekFor = null; } });
   list.addEventListener('click', () => { if (!peekEl) { clearTimeout(peekT); peekFor = null; } }, true);
 }
+// ---------- Watchables in Horizon: the chosen film fills the room (2 Jan 2027) ----------
+// A strip of posters along the bottom; a tap on one shows it, a second tap plays it (or opens the show). What was chosen
+// and where the strip stood are kept per kind, so a repaint changes nothing.
+const stageOn = {}; const stageX = {};
+const stageBack = (info, v) => ({ url: (info?.back && art(info.back, 1920)) || (v?.preview ? picUrl(v.preview) : v ? wideOf(v) : ''), small: info?.back ? art(info.back, 400) : '', kind: 'film', at: '50% 24%' });
+function stage(items, key) {
+  const pos = positions(); const seen = seenAll();
+  const idOf = (x) => (x.show ? 's:' + x.show : x.path);
+  const read = (x) => { // what the page says about one of them
+    const show = x.show || ''; const eps = show ? episodes(show) : null;
+    const v = show ? eps.filter(e => pos[e.path]).sort((a, b) => (pos[b.path].at || 0) - (pos[a.path].at || 0))[0] || eps.find(e => !seen[e.path]?.on) || eps[0] : x;
+    const own = show || (showOf(v) && showOf(v) !== SHELF_LINKS ? showOf(v) : ''); const info = (own && vmeta.shows[own]) || vmeta.films[v.path] || null; const p = pos[v.path]; const nice = niceOf(v); const e = own && !isSaga(own) ? epOf(v) : null;
+    const long = vmeta.films[v.path]?.min ? fmtLeft(vmeta.films[v.path].min * 60).replace(/ left$/, '') : '';
+    const title = show ? (isSaga(show) ? plainShow(show) : info?.title || plainShow(show)) : nice.title;
+    const meta = [show && info?.year && info.endYear && info.endYear !== info.year ? `${info.year} to ${info.endYear}` : info?.year || '', show ? `${eps.length} ${isSaga(show) ? 'films' : eps.length === 1 ? 'episode' : 'episodes'}` : e?.e ? `${e.s > 1 ? `Season ${e.s}, e` : 'E'}pisode ${e.e}` : p ? '' : long || svLen(v), p ? fmtLeft(p.d - p.t) : ''].filter(Boolean).join('. ');
+    return { show, v, own, info, p, title, meta, play: show && e?.e ? `${e.s > 1 ? `S${e.s} e` : 'E'}pisode ${e.e}` : p ? 'Carry on' : 'Play' };
+  };
+  const el = document.createElement('section'); el.className = 'vst'; if (!items.some(x => idOf(x) === stageOn[key])) stageOn[key] = idOf(items[0]);
+  el.innerHTML = `<div class="vst-words"><div><h2 class="rm-big"></h2><p></p></div><div class="vst-btns"><button class="rm-cta vst-play" type="button">${icon('playf')}<span></span></button><button class="rm-ghost vst-eps" type="button">Episodes</button><button class="rm-ghost vst-tr" type="button">Trailer</button></div></div><div class="vst-strip" role="list">${items.map((x) => { const r = read(x); const up = r.info?.poster ? art(r.info.poster, 400) : ''; const wide = up ? '' : r.info?.back ? art(r.info.back, 400) : wideOf(r.v); const id = idOf(x);
+    return `<button type="button" role="listitem" class="vst-p${id === stageOn[key] ? ' on' : ''}${up ? '' : ' bare'}" data-id="${esc(id)}" ${x.show ? `data-show="${esc(x.show)}"` : `data-path="${esc(x.path)}"`} aria-label="${esc(r.title)}" title="${esc(r.title)}">${up || wide ? `<img src="${esc(up || wide)}" alt="" loading="lazy" decoding="async">` : ''}${up ? '' : `<b>${esc(r.title)}</b>`}${r.p?.d ? `<i style="--p:${Math.min(100, (r.p.t / r.p.d) * 100).toFixed(1)}%"></i>` : ''}</button>`; }).join('')}</div>`;
+  const strip = el.querySelector('.vst-strip'); const words = el.querySelector('.vst-words'); let r = null; let ask = 0;
+  const say = (x) => {
+    r = read(x); const h = words.querySelector('h2'); h.textContent = r.title; h.classList.toggle('long', r.title.length > 17); h.classList.toggle('longer', r.title.length > 34); words.querySelector('p').textContent = r.meta; words.querySelector('.vst-play span').textContent = r.play; words.querySelector('.vst-play').setAttribute('aria-label', `${r.play}: ${r.title}`); words.querySelector('.vst-eps').hidden = !r.own; words.querySelector('.vst-eps').textContent = isSaga(r.own) ? 'The films' : 'Episodes';
+    LK.RM.back('videos', stageBack(r.info, r.v)); const tr = words.querySelector('.vst-tr'); tr.hidden = true; tr._yt = ''; const n = ++ask; const what = trWhat({ show: r.show, v: r.v });
+    if (what) trLoad().then((m) => m?.on() && m.find(what)).then((t) => { if (t && n === ask) { tr._yt = t.yt; tr.hidden = false; } }).catch(() => {});
+  };
+  const pick = (b) => { const x = items.find(i => idOf(i) === b.dataset.id); if (!x) return; if (b.classList.contains('on')) { if (x.show) openShow(x.show); else playVideo(x); return; } strip.querySelector('.on')?.classList.remove('on'); b.classList.add('on'); stageOn[key] = b.dataset.id; words.classList.remove('say'); void words.offsetWidth; words.classList.add('say'); say(x); haptic?.('select'); setTimeout(() => { const at = b.offsetLeft - parseFloat(getComputedStyle(strip).paddingLeft); if (at < strip.scrollLeft || b.offsetLeft + b.offsetWidth > strip.scrollLeft + strip.clientWidth - 40) strip.scrollTo({ left: at, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }, 30); };
+  strip.addEventListener('click', (e) => { const b = e.target.closest('.vst-p'); if (b) pick(b); });
+  strip.addEventListener('keydown', (e) => { const b = e.target.closest('.vst-p'); const to = b && { ArrowRight: b.nextElementSibling, ArrowLeft: b.previousElementSibling }[e.key]; if (to) { e.preventDefault(); to.focus({ preventScroll: true }); pick(to); } });
+  strip.addEventListener('scroll', () => { stageX[key] = strip.scrollLeft; }, { passive: true }); requestAnimationFrame(() => { if (stageX[key]) strip.scrollLeft = stageX[key]; });
+  const more = () => { if (!r.show) videoActions(r.v); }; if (TOUCHY) holdFor(words, more); el.addEventListener('contextmenu', (e) => { const b = e.target.closest('.vst-p'); if (TOUCHY) return; if (b) { if (!b.classList.contains('on')) pick(b); } else if (!e.target.closest('.vst-words')) return; e.preventDefault(); more(); });
+  words.querySelector('.vst-play').addEventListener('click', () => playVideo(r.v)); words.querySelector('.vst-eps').addEventListener('click', () => openShow(r.own));
+  words.querySelector('.vst-tr').addEventListener('click', (e) => { const yt = e.currentTarget._yt; if (yt) trMod.show({ title: r.title, pic: r.info?.back ? art(r.info.back, 400) : '', facts: r.meta, about: r.info?.summary || '', run: () => playVideo(r.v), buttons: [{ label: r.play, run: () => playVideo(r.v) }], none: () => {} }, yt); });
+  say(items.find(x => idOf(x) === stageOn[key])); return el;
+}
 function shelfHero(v, kicker) {
   const p = positions()[v.path]; const nice = niceOf(v); const title = nice.title;
   const show = showOf(v) && showOf(v) !== SHELF_LINKS ? showOf(v) : '';
@@ -4431,6 +4485,12 @@ function renderShelf(frag, list) {
     if (s && s !== SHELF_LINKS) { if (!seenShow.has(s)) { seenShow.add(s); recent.push(showCard(shows.get(s))); } } // wide here: the backdrop if the PC found one
     else recent.push(shelfCard(v, { progress: false }));
   }
+  if (LK.on && !list.parentNode.querySelector('.player-card:not([hidden])')) { // Horizon: the stage on top, the walls and rows under it
+    const mix = [...animeShows, ...sagaTiles(animeFilms)].sort((a, b) => (b.modified || 0) - (a.modified || 0));
+    const taken = new Set(going.map(v => showOf(v) || v.path)); const fresh = [...everyShow, ...sagaTiles(everyFilm)].sort((a, b) => (b.modified || 0) - (a.modified || 0)).filter(x => !taken.has(x.show || x.path));
+    const show = videoCat === 'films' ? sagaTiles(films) : videoCat === 'shows' ? showList : videoCat === 'anime' ? mix : videoCat ? [] : [...going.filter(v => showOf(v) !== SHELF_LINKS), ...fresh].slice(0, 24);
+    if (show.length) frag.appendChild(stage(show.slice(0, 40), videoCat || 'all'));
+  }
   if (videoCat) { // one kind only, as a wall of cards
     if (videoCat === 'links' && svGroups(links, linkCard, frag, list)) return;
     if (videoCat === 'anime') { // its series first, then its films; a film series is one tile here as well
@@ -4450,9 +4510,10 @@ function renderShelf(frag, list) {
     frag.appendChild(grid); return;
   }
   const hero = going[0] || newest[0];
-  if (hero) frag.appendChild(shelfHero(hero, !going[0] ? 'Newest' : upAt.has(hero.path) ? 'Up next' : 'Continue watching'));
+  const staged = !!frag.querySelector('.vst');
+  if (hero && !staged) frag.appendChild(shelfHero(hero, !going[0] ? 'Newest' : upAt.has(hero.path) ? 'Up next' : 'Continue watching'));
   const goOn = LK.on && going.length > 1 ? going.slice(1) : going; // Horizon: the first of them is the big picture itself
-  if (going.length) frag.appendChild(shelfRow('Continue watching', goOn.map(v => shelfCard(v, { still: true, note: upAt.has(v.path) ? 'Up next' : '' }))));
+  if (going.length && !staged) frag.appendChild(shelfRow('Continue watching', goOn.map(v => shelfCard(v, { still: true, note: upAt.has(v.path) ? 'Up next' : '' }))));
   // Not the same films twice on one screen (19 Dec 2026): Films leaves out what Recently added just showed, when at
   // least four are left; with a small library Recently added steps aside instead, since Shows and Films already hold it all.
   const inRecent = new Set(recent.map(c => c.dataset.path).filter(Boolean));
@@ -4820,7 +4881,7 @@ async function tvList() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=34';
+const MUSIC_JS = './music.js?v=35';
 let music = null; let musicReady = null;
 function initMusic() {
   if (musicReady) return musicReady; // already started from Home's Resume music
@@ -4886,7 +4947,7 @@ async function sendFile(file, dir) {
   return u.path || ''; // where the PC put it (its name can differ from the file's)
 }
 // ================= Books (their own file, js/books.js, loaded the first time Books is opened) =================
-const BOOKS_JS = './books.js?v=15';
+const BOOKS_JS = './books.js?v=16';
 // Books, Games, Study, Clipboard and the Film camera keep places and notes on the device as well: somebody else signed in here
 // has their own, never the owner's
 const mineKey = (k) => (isPerson() ? `${k}@${who.username}` : k);
@@ -5165,7 +5226,7 @@ const STUDY_KEEP = [new URL(STUDY_JS, import.meta.url).href, '/css/study.css?v=5
 if ('serviceWorker' in navigator && !FRAMED) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(CLIP_JS, import.meta.url).href, new URL(ALONG_JS, import.meta.url).href, '/css/clip.css?v=2', ...(keepMay() ? [new URL(KEEP_JS, import.meta.url).href, '/css/keep.css?v=2'] : []), new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL('./side.js?v=1', import.meta.url).href, new URL('./wall.js?v=4', import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=3', import.meta.url).href, '/css/shelf.css?v=2', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MAIL_JS, import.meta.url).href, '/css/mail.css?v=2', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=3']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(CLIP_JS, import.meta.url).href, new URL(ALONG_JS, import.meta.url).href, '/css/clip.css?v=2', ...(keepMay() ? [new URL(KEEP_JS, import.meta.url).href, '/css/keep.css?v=2'] : []), new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL('./side.js?v=1', import.meta.url).href, new URL('./wall.js?v=4', import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=5', import.meta.url).href, '/css/shelf.css?v=4', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MAIL_JS, import.meta.url).href, '/css/mail.css?v=2', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=3']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
   }).catch(() => {});
 }
 

@@ -7,6 +7,7 @@
 // library; the reader is full screen and turns pages (below).
 // 16 Dec 2026: highlights and notes, Scroll instead of turning pages, and the books the owner ticks show on the owner's
 // homepage (see "the owner's shelf on the website" at the end).
+import * as RM from './rooms.js?v=1'; // Horizon's glass rooms: the shelf of spines, the book on the table
 let D; // what lair.js hands over
 
 const DIR = 'Files/Books';
@@ -36,6 +37,8 @@ export function init(deps) {
   D.$('view-books').addEventListener('click', (e) => {
     if (e.target.closest('[data-web]')) { webSheet(); return; }
     if (e.target.closest('[data-find]')) { findSheet(); return; }
+    if (e.target.closest('[data-all]')) { D.$('books-seg').querySelector('[data-part="all"]').click(); return; }
+    const pick = e.target.closest('[data-stand]'); if (pick) { RM.standOut(pick); return; }
     const sort = e.target.closest('[data-sort]');
     if (sort) { D.store.set(SORT, sort.dataset.sort); paintShelf(); return; }
     const more = e.target.closest('[data-more]'); const open = e.target.closest('[data-open]');
@@ -143,8 +146,11 @@ function paintShelf() {
     : (marks[y.name]?.at || 0) - (marks[x.name]?.at || 0) || titleOf(x).localeCompare(titleOf(y)));
   // Continue reading: the book read last that isn't finished
   const cur = [...books].filter((x) => isEpub(x.name) && marks[x.name]?.pct > 0 && marks[x.name].pct < 0.99).sort((x, y) => (marks[y.name].at || 0) - (marks[x.name].at || 0))[0];
-  now.hidden = !cur; D.$('view-books').classList.toggle('none-open', !cur);
-  if (cur) {
+  if (RM.on) { // the books stand on a glass board, the one being read face out (js/rooms.js)
+    now.hidden = !list.length; D.$('view-books').classList.remove('none-open');
+    RM.shelf(now, list, { cur, esc: D.esc, title: titleOf, sort, by: (x) => byOf(x.name) || '', mark: (x) => marks[x.name] || {}, cover: (x) => covers.get(x.name) || '', hue: (x) => hue(x.name), draw: (x) => coverHtml(x, titleOf(x), byOf(x.name)), epub: (x) => isEpub(x.name) });
+  } else { now.hidden = !cur; D.$('view-books').classList.toggle('none-open', !cur); }
+  if (cur && !RM.on) {
     const m = marks[cur.name]; const title = titleOf(cur); const p = Math.max(1, Math.round(m.pct * 100));
     if (wide) { const c = covers.get(cur.name); if (c) now.style.setProperty('--m-pic', `url("${c}")`); else now.style.removeProperty('--m-pic'); }
     now.innerHTML = `<div class="bk-now-h">Continue reading</div>
@@ -634,7 +640,7 @@ function getLook() {
 }
 function saveLook() { D.store.set(LOOK, look); }
 const isScroll = () => getLook().mode === 'scroll';
-const themeNow = () => (look.theme === 'auto' ? (document.documentElement.getAttribute('data-light') === 'day' ? 'white' : 'night') : look.theme);
+const themeNow = () => (look.theme === 'auto' ? (document.documentElement.getAttribute('data-light') === 'day' ? (RM.on ? 'paper' : 'white') : 'night') : look.theme);
 function applyLook() {
   getLook(); const v = D.$('view-reader');
   v.dataset.theme = themeNow();
@@ -676,6 +682,12 @@ function initReader() {
   D.$('rd-look').addEventListener('click', onLookClick);
   D.$('rd-tocp').addEventListener('click', onTocClick);
   initHighlights();
+  if (RM.on) { // on a computer the two sizes, day or night paper, and the contents stand in one pill (css/rooms.css)
+    const by = (label, html, run) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'round rm-rd'; b.setAttribute('aria-label', label); b.title = label; b.innerHTML = html; b.addEventListener('click', (e) => { e.stopPropagation(); endCurl(); run(); saveLook(); applyLook(); if (rd) relayout(); if (openPanel === 'look') paintLookPanel(); }); return b; };
+    const size = (n) => () => { look.size = Math.min(SIZES2.length - 1, Math.max(0, look.size + n)); };
+    D.$('rd-aa').before(by('Smaller text', '<span class="rm-a">A</span>', size(-1)), by('Bigger text', '<span class="rm-a big">A</span>', size(1)), by('Light or dark paper', '<svg class="ic"><use href="#i-moon"/></svg>', () => { look.theme = ['night', 'grey'].includes(themeNow()) ? 'paper' : 'night'; }));
+    const top = D.$('rd-back').parentNode; for (const [cls, ids] of [['rd-l', ['rd-back', 'rd-title']], ['rd-r', ['rm-rd', 'rd-aa', 'rd-toc']]]) { const g = document.createElement('div'); g.className = `${cls} rm-g`; top.append(g); for (const id of ids) g.append(...(id === 'rm-rd' ? top.querySelectorAll('.rm-rd') : [D.$(id)])); }
+  }
   let rs = 0;
   window.addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(() => { if (rd && active()) relayout(); }, 120); });
   new MutationObserver(() => { if (look.theme === 'auto') applyLook(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-light'] });
@@ -845,8 +857,9 @@ function curlBox() { // the pieces, made once: shade under the page, the page it
   box = { root, under: q('.rdc-under'), k: q('.rdc-k'), ki: q('.rdc-k > .rdc-in'), f: q('.rdc-f'), fi: q('.rdc-f > .rdc-in'), back: q('.rdc-back'), print: q('.rdc-back .rdc-sheet'), shade: q('.rdc-shade'), a: q('.rdc-k .rdc-tw'), b: q('.rdc-f .rdc-tw'), footA: q('.rdc-k .rd-foot'), footB: q('.rdc-f .rd-foot') };
   return box;
 }
-function measureCurl() { // the paper is the whole screen; the words sit in it where they sit on the page below
-  const B = curlBox(); const v = D.$('view-reader'); const r = v.getBoundingClientRect(); const c = D.$('rd-clip').getBoundingClientRect();
+const sheet = () => D.$(RM.on && RM.table.matches && !isScroll() ? 'rd-stage' : 'view-reader'); // on a computer in Horizon the book lies on the page, elsewhere the paper is the whole screen
+function measureCurl() { // the words sit in the paper where they sit on the page below
+  const B = curlBox(); const v = sheet(); const r = v.getBoundingClientRect(); const c = D.$('rd-clip').getBoundingClientRect();
   Object.assign(B, { W: r.width, H: r.height, D: Math.ceil(2 * Math.hypot(r.width, r.height)) });
   for (const t of [B.a, B.b]) Object.assign(t.style, { left: `${c.left - r.left}px`, top: `${c.top - r.top}px`, width: `${c.width}px`, height: `${c.height}px` });
   for (const s of B.root.querySelectorAll('.rdc-sheet')) Object.assign(s.style, { width: `${B.W}px`, height: `${B.H}px` });
@@ -898,7 +911,7 @@ function beginCurl(dir, to, y) {
   Object.assign(B.back.style, { left: `${left}px`, width: `${half}px`, height: `${B.H}px` });
   B.print.style.transform = `translate3d(${B.W - left}px,0,0) scale(-1,1)`; // printed on the back, so it reads right once turned over
   B.root.classList.toggle('two', L.spread);
-  const r = D.$('view-reader').getBoundingClientRect();
+  const r = sheet().getBoundingClientRect();
   crl = { dir, spread: L.spread, drop, held: false, from, to, off: 0, u: 0, left, gx: L.spread && dir < 0 ? 0 : B.W, spine: L.spread ? half : 0, span: L.spread ? B.W : 2 * B.W, side: L.spread && dir < 0 ? -1 : 1, gy: Math.min(B.H * 0.96, Math.max(B.H * 0.04, y - r.top)), runs: null };
   hideSel(); foldAt(drop ? 1 : 0); B.root.classList.add('on');
 }
@@ -1287,7 +1300,7 @@ async function openBook(b, at = {}) {
     rd = { name: b.name, book, cum, total: cum[cum.length - 1], cur: null, page: 0, ui: false, busy: false, token: 0, nb: new Map(), ready: new Map() };
     const title = book.title || m.title || tidy(b.name);
     if (m.title !== title || (book.author && m.author !== book.author)) mark(b.name, { title, author: book.author || m.author || '' });
-    D.$('rd-title').textContent = title;
+    D.$('rd-title').textContent = title; if (RM.on) RM.back('reader', { url: covers.get(b.name) || '', kind: 'blur', hue: hue(b.name) });
     applyLook(); tocTab = 'toc';
     D.openView('reader');
     const h = at.hl && hlList(b.name).find((x) => x.id === at.hl);

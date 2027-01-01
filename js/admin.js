@@ -1,7 +1,7 @@
 // Settings for The Lair and the homepage. Everything is stored in the always-on helper.
 import { passkeySupported, registerPasskey } from './passkey.js?v=1';
 import * as wall from './people.js?v=4';
-import * as SL from './set-looks.js?v=1'; // Horizon: Settings opens on tiles that show what each is set to
+import * as SL from './set-looks.js?v=2'; // Horizon: Settings opens on tiles that show what each is set to
 
 const EDGE = 'https://api.ibadhasan.com';
 const $ = (id) => document.getElementById(id);
@@ -74,7 +74,7 @@ function showPane(id, quiet) {
     const fromHash = () => location.hash.slice(1);
     let first = fromHash(); const tiles = SL.on && !PANES.includes(first); if (!PANES.includes(first)) { try { first = sessionStorage.getItem('admin.pane') || 'look'; } catch { first = 'look'; } }
     const plain = () => location.pathname + location.search;
-    if (SL.on) SL.init({ panes: SECTIONS, front: () => { history.replaceState(null, '', plain()); SL.front(); window.scrollTo(0, 0); }, open: (id) => { SL.away(); history.pushState(null, '', plain() + '#' + id); showPane(id); } });
+    if (SL.on) SL.init({ panes: SECTIONS, show: (id) => showPane(id, true), api: (p) => pc(p), picUrl: (u) => (u ? 'https://vault.ibadhasan.com' + u : ''), toast: (t) => toast(t, 'ok'), front: () => { history.replaceState(null, '', plain()); SL.front(); window.scrollTo(0, 0); }, open: (id) => { SL.away(); history.pushState(null, '', plain() + '#' + id); showPane(id); } });
     showPane(first, true); if (tiles) SL.front();
     window.addEventListener('hashchange', () => { if (PANES.includes(fromHash())) { SL.away(); showPane(fromHash(), true); } else if (SL.on && !fromHash()) SL.front(); });
   }
