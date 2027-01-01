@@ -1,0 +1,102 @@
+/* The Watchables player on an iPhone (js/player-phone.js, 1 Jan 2027). Loaded by it; nothing here touches any other page.
+   ip-up: held upright. ip-wide: lying down. ip-turn: lying down because the button said so, the phone still upright. */
+#video-card.ip-card.pl-on { --ip-a: #a98bff; --st: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); --go: cubic-bezier(.4, 0, .2, 1);
+  display: block; overflow: hidden; padding: 0; background: #000; color: #fff; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+#video-card.ip-card.ip-turn { --st: 0px; --sr: env(safe-area-inset-bottom, 0px); --sb: 0px; --sl: env(safe-area-inset-top, 0px);
+  inset: auto; left: 50%; top: 50%; width: var(--ip-w); height: var(--ip-h); transform: translate(-50%, -50%) rotate(90deg); }
+#video-card.ip-card.pl-on .video-el { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-height: none; border-radius: 0; object-fit: contain; }
+#video-card.ip-card.ip-up .video-el { top: var(--st); height: var(--ip-vh); }
+#video-card.ip-card.ip-fill .video-el { object-fit: cover; }
+#video-card.ip-card.pl-on .ip { cursor: auto; display: block; letter-spacing: 0; }
+.ip [hidden] { display: none !important; }
+.ip button { margin: 0; border: 0; background: none; color: #fff; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.ip button:focus-visible, .ip-line:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.ip-i, .ip-play .ic { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ip-i .f { fill: currentColor; } .ip-i text { fill: currentColor; stroke: none; font: 700 7.4px var(--ui); } .ip-arc { transform-origin: 12px 12px; }
+
+/* the part over the picture */
+.ip-stage { position: absolute; left: 0; right: 0; top: 0; bottom: 0; touch-action: none; }
+.ip-up .ip-stage { top: var(--st); bottom: auto; height: var(--ip-vh); }
+.ip-shade { position: absolute; inset: 0; background: rgba(0, 0, 0, .46); }
+.ip-shade, .ip-top, .ip-mid, .ip-bot { opacity: 0; transition: opacity .26s var(--go), transform .32s var(--go); pointer-events: none; }
+.ip-show .ip-shade { opacity: 1; } .ip-show :is(.ip-top, .ip-mid, .ip-bot) { opacity: 1; }
+.ip-show :is(.ip-top, .ip-mid, .ip-bot) :is(button, .ip-line) { pointer-events: auto; }
+.ip-wide:not(.ip-show) .ip-top { transform: translateY(-10px); } .ip-wide:not(.ip-show) .ip-bot { transform: translateY(10px); } .ip-card:not(.ip-show) .ip-mid { transform: scale(.94); }
+.ip-top { --x: max(calc(var(--sl) + 6px), calc(var(--ip-pb) + 6px)); --y: max(calc(var(--sr) + 6px), calc(var(--ip-pb) + 6px)); position: absolute; left: 0; right: 0; top: calc(var(--st) + 10px); display: flex; align-items: center; padding: 0 var(--y) 0 var(--x); }
+.ip-up .ip-top { top: 2px; padding: 0 4px; }
+.ip-b { flex: none; width: 46px; height: 46px; padding: 0; display: grid; place-items: center; border-radius: 50%; transition: transform .18s var(--go), opacity .18s; }
+.ip-b:active { transform: scale(.86); opacity: .8; } .ip-b .ip-i { width: 26px; height: 26px; } .ip-b.on { color: var(--ip-a); }
+.ip-names { flex: 1; min-width: 0; padding: 0 8px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 16px; line-height: 1.4; }
+.ip-names b { font-weight: 650; } .ip-names span { margin-left: 9px; opacity: .68; } .ip-up .ip-names :is(b, span) { display: none; }
+.ip-mid { position: absolute; left: 0; right: 0; top: 50%; height: 84px; margin-top: -42px; display: flex; align-items: center; justify-content: center; gap: clamp(36px, 8.5vmax, 78px); }
+.ip-wide .ip-mid { margin-top: -50px; }
+.ip-mid .ip-b { width: 76px; height: 76px; } .ip-skip .ip-i { width: 50px; height: 50px; stroke-width: 1.35; } .ip-mid .ip-play :is(.ip-i, .ic) { width: 62px; height: 62px; fill: currentColor; stroke: none; }
+.ip-up .ip-mid { gap: 26px; } .ip-up .ip-mid .ip-b { width: 64px; height: 64px; } .ip-up .ip-skip .ip-i { width: 38px; height: 38px; stroke-width: 1.5; } .ip-up .ip-mid .ip-play :is(.ip-i, .ic) { width: 48px; height: 48px; }
+.ip-waits .ip-play { opacity: 0; }
+.ip-wait { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; pointer-events: none; } .ip-wide .ip-wait { margin-top: -35px; }
+.ip-wait i { display: block; width: 100%; height: 100%; border: 3px solid rgba(255, 255, 255, .24); border-top-color: #fff; border-radius: 50%; animation: pl-spin .8s linear infinite; }
+
+/* the line and the named buttons */
+.ip-bot { position: absolute; left: 0; right: 0; bottom: calc(max(var(--sb), 8px) + 2px); padding: 0 max(calc(var(--sr) + 14px), calc(var(--ip-pb) + 18px)) 0 max(calc(var(--sl) + 14px), calc(var(--ip-pb) + 18px)); }
+.ip-up .ip-bot { bottom: 0; padding: 0 16px; }
+.ip-time { display: flex; align-items: center; gap: 14px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; } .ip-time > span { min-width: 38px; } .ip-left { text-align: right; } .ip-up .ip-time { gap: 11px; font-size: 12.5px; }
+.ip-line { --f: 0; --b: 0; position: relative; flex: 1; height: 44px; touch-action: none; cursor: pointer; outline: 0; }
+.ip-all, .ip-buf, .ip-done { position: absolute; left: 0; right: 0; top: 20px; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .26); transform-origin: 0 50%; transition: height .16s var(--go), top .16s var(--go); }
+.ip-buf { right: auto; width: calc(var(--b) * 100%); background: rgba(255, 255, 255, .3); } .ip-done { right: auto; width: calc(var(--f) * 100%); background: var(--ip-a); }
+.ip-knob { position: absolute; left: calc(var(--f) * 100%); top: 22px; width: 15px; height: 15px; margin: -7.5px; border-radius: 50%; background: #fff; box-shadow: 0 1px 5px rgba(0, 0, 0, .5); transition: transform .18s var(--go); }
+.ip-drag :is(.ip-all, .ip-buf, .ip-done) { top: 19px; height: 6px; } .ip-drag .ip-knob { transform: scale(1.5); }
+.ip-drag :is(.ip-top, .ip-mid, .ip-row) { opacity: 0; transition-duration: .14s; pointer-events: none; }
+.ip-tip { position: absolute; left: 0; bottom: 44px; display: grid; justify-items: center; gap: 6px; min-width: 64px; opacity: 0; transition: opacity .14s; pointer-events: none; font-size: 21px; font-weight: 700; text-shadow: 0 1px 8px rgba(0, 0, 0, .7); }
+.ip-drag .ip-tip { opacity: 1; } .ip-tip-pic { display: block; border-radius: 12px; background-color: #17171b; background-repeat: no-repeat; box-shadow: 0 0 0 2px #fff, 0 14px 40px rgba(0, 0, 0, .6); } .ip-up .ip-tip { bottom: 36px; font-size: 15px; gap: 3px; } .ip-up .ip-tip-pic { border-radius: 9px; }
+.ip-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; max-width: 690px; margin: 0 auto; transition: opacity .2s; } .ip-up .ip-row { display: none; }
+.ip-act { min-height: 44px; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; white-space: nowrap; transition: transform .18s var(--go), opacity .18s; } .ip .ip-row .ip-act { padding: 0 8px; font-size: 14px; font-weight: 600; }
+.ip-act:active { transform: scale(.94); opacity: .7; } .ip-act .ip-i { width: 22px; height: 22px; }
+
+/* two quick taps at a side */
+.ip-hop { position: absolute; top: 0; bottom: 0; width: 36%; display: grid; place-items: center; opacity: 0; pointer-events: none; font-size: 20px; text-shadow: 0 1px 8px rgba(0, 0, 0, .6); background: rgba(255, 255, 255, .14); }
+.ip-hop[data-side="-1"] { left: 0; border-radius: 0 50% 50% 0 / 0 100% 100% 0; } .ip-hop[data-side="1"] { right: 0; border-radius: 50% 0 0 50% / 100% 0 0 100%; } .ip-hop.go { animation: ip-hop .65s var(--go); }
+@keyframes ip-hop { 0% { opacity: 0; } 18%, 55% { opacity: 1; } 100% { opacity: 0; } }
+
+/* the next episode, counted down */
+.ip-after { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px 24px; background: rgba(6, 6, 9, .84); text-align: center; animation: ip-in .3s var(--go); }
+.ip-after-k { font-size: 14px; opacity: .7; } .ip-after-k b { font-variant-numeric: tabular-nums; } .ip-after-t { max-width: 100%; font-size: 20px; line-height: 1.25; font-weight: 700; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } .ip-up .ip-after-t { font-size: 17px; }
+.ip-after-b { display: flex; gap: 10px; margin-top: 12px; } .ip .ip-go { position: relative; overflow: hidden; height: 44px; padding: 0 22px; display: flex; align-items: center; gap: 7px; border-radius: 99px; background: rgba(255, 255, 255, .55); color: #000; font-size: 15px; font-weight: 650; } .ip-go > :not(i) { position: relative; }
+.ip-go i { position: absolute; inset: 0; background: #fff; transform-origin: 0 50%; animation: ip-run 8s linear both; } .ip-go .ip-i { width: 18px; height: 18px; } .ip .ip-go.ip-no { background: rgba(255, 255, 255, .16); color: #fff; }
+@keyframes ip-run { from { transform: scaleX(0); } } @keyframes ip-in { from { opacity: 0; } }
+.ip-count :is(.ip-mid, .ip-bot, .ip-shade) { visibility: hidden; } .ip-count .ip-top { z-index: 3; }
+
+/* under the film, held upright */
+.ip-under { position: absolute; left: 0; right: 0; top: calc(var(--st) + var(--ip-vh)); bottom: 0; display: flex; flex-direction: column; padding-top: 20px; } .ip-wide .ip-under { display: none; }
+.ip .ip-under h2.ip-t { margin: 0; padding: 0 20px; font: 750 25px/1.2 var(--ui); letter-spacing: -.02em; color: #fff; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } .ip .ip-under p.ip-s { margin: 5px 0 0; padding: 0 20px; font-size: 15px; line-height: 1.35; color: rgba(255, 255, 255, .7); } .ip-under .ip-s:empty { display: none; }
+.ip-acts { flex: none; display: flex; padding: 16px 8px 14px; } .ip .ip-acts .ip-act { flex: 1; min-width: 0; flex-direction: column; justify-content: center; gap: 7px; padding: 4px 2px; font-size: 12.5px; font-weight: 550; } .ip-acts .ip-i { width: 25px; height: 25px; }
+.ip-list { flex: 1; min-height: 0; display: flex; flex-direction: column; } .ip-eps, .ip-about { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; position: relative; padding-bottom: calc(var(--sb) + 14px); touch-action: pan-y; }
+.ip .ip-about { margin: 0; padding: 4px 20px calc(var(--sb) + 20px); font-size: 15px; line-height: 1.5; color: rgba(255, 255, 255, .76); }
+.ip-seasons { flex: none; position: relative; display: flex; gap: 8px; overflow-x: auto; padding: 0 20px 10px; scrollbar-width: none; touch-action: pan-x; } .ip-seasons::-webkit-scrollbar { display: none; } .ip .ip-chip { flex: none; height: 38px; padding: 0 15px; border-radius: 99px; background: rgba(255, 255, 255, .11); font-size: 14px; font-weight: 600; } .ip .ip-chip.on { background: #fff; color: #000; }
+.ip-ep { width: 100%; display: flex; align-items: center; gap: 14px; padding: 8px 20px; text-align: left; } .ip .ip-eps .ip-ep { padding: 8px 20px; } .ip-ep.now { background: rgba(255, 255, 255, .08); } .ip-ep:active { background: rgba(255, 255, 255, .13); }
+.ip-pic { flex: none; position: relative; width: 128px; aspect-ratio: 16 / 9; border-radius: 9px; overflow: hidden; background: #1d1d22; } .ip-pic img { display: block; width: 100%; height: 100%; object-fit: cover; } .ip-part { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255, 255, 255, .3); } .ip-part i { display: block; height: 100%; background: var(--ip-a); }
+.ip-ep-w { min-width: 0; } .ip-ep-w b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 15.5px; line-height: 1.3; font-weight: 600; } .ip-ep-w small { display: block; margin-top: 4px; font-size: 13px; color: rgba(255, 255, 255, .6); }
+
+/* menus over the film */
+.ip-over { position: absolute; inset: 0; z-index: 5; background: rgba(6, 6, 9, .95); padding: var(--st) var(--sr) 0 var(--sl); }
+.ip .ip-x { position: absolute; z-index: 2; right: calc(var(--sr) + 8px); top: calc(var(--st) + 8px); }
+.ip-cols { height: 100%; display: flex; justify-content: center; gap: 24px; padding: 0 56px; } .ip-col { flex: 1; max-width: 330px; min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: 30px 0 calc(var(--sb) + 20px); scrollbar-width: none; touch-action: pan-y; } .ip-col::-webkit-scrollbar { display: none; }
+.ip-n1 .ip-col { max-width: 420px; } .ip .ip-over h3 { margin: 0 0 8px 34px; font: 700 20px/1.3 var(--ui); color: #fff; }
+.ip-up .ip-cols { flex-direction: column; justify-content: flex-start; gap: 0; padding: 56px 20px calc(var(--sb) + 20px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; } .ip-up .ip-col { flex: none; width: 100%; max-width: none; padding: 0 0 26px; overflow: visible; }
+.ip .ip-pick { width: 100%; min-height: 46px; display: flex; align-items: flex-start; gap: 12px; padding: 11px 6px 11px 2px; text-align: left; font-size: 17px; line-height: 1.35; color: rgba(255, 255, 255, .7); border-radius: 12px; } .ip-pick b { font-weight: 450; } .ip .ip-pick.on { color: #fff; } .ip-pick.on b { font-weight: 650; } .ip-pick small { display: block; margin-top: 2px; font-size: 13px; color: rgba(255, 255, 255, .5); } .ip-pick:active { background: rgba(255, 255, 255, .1); }
+.ip-tick { flex: none; width: 20px; height: 23px; display: grid; place-items: center; color: var(--ip-a); } .ip-tick .ip-i { width: 20px; height: 20px; stroke-width: 2.6; } .ip .ip-extra { min-height: 42px; padding-block: 9px; font-size: 14.5px; }
+.ip-strip { height: 100%; display: flex; flex-direction: column; justify-content: center; } .ip .ip-strip h3 { margin: 0 64px 14px 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ip-strip .ip-seasons { padding-inline: 24px; padding-bottom: 14px; }
+.ip-cards { position: relative; display: flex; align-items: flex-start; gap: 14px; overflow-x: auto; overscroll-behavior: contain; padding: 4px 24px 8px; scrollbar-width: none; touch-action: pan-x; } .ip-cards::-webkit-scrollbar { display: none; }
+.ip .ip-cards .ip-ep { flex: none; width: 226px; display: block; padding: 0; background: none; } .ip-cards .ip-pic { display: block; width: 226px; border-radius: 12px; } .ip-cards .now .ip-pic { box-shadow: 0 0 0 3px var(--ip-a); } .ip-cards .ip-ep-w { display: block; margin-top: 10px; }
+.ip-note { position: absolute; left: 50%; bottom: 24px; z-index: 6; max-width: 76%; padding: 10px 18px; border-radius: 99px; background: rgba(30, 30, 36, .96); font-size: 14px; line-height: 1.35; transform: translate(-50%, 16px); opacity: 0; transition: opacity .2s, transform .3s var(--go); pointer-events: none; } .ip-note.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* subtitles step up while the buttons are there */
+#video-card.ip-card.pl-on video::cue { font-size: 21px; } #video-card.ip-card.ip-up video::cue { font-size: 15px; }
+#video-card.ip-card video::-webkit-media-text-track-container { transition: transform .26s cubic-bezier(.4, 0, .2, 1); } #video-card.ip-card.ip-wide.ip-show video::-webkit-media-text-track-container { transform: translateY(-112px); } #video-card.ip-card.ip-up.ip-show video::-webkit-media-text-track-container { transform: translateY(-34px); }
+#video-card.ip-card:is(.ip-drag, .ip-menu, .ip-count) video::-webkit-media-text-track-container { opacity: 0; }
+/* words from the Lounge over the film */
+#video-card.ip-card.ip-up .vchat-list { bottom: auto; top: calc(var(--st) + 50px); } #video-card.ip-card.ip-wide :is(.vchat-list, .vchat-open) { bottom: 128px; } #video-card.ip-card.ip-wide .vchat-list { left: calc(var(--sl) + 12px); } #video-card.ip-card.ip-wide .vchat-open { right: calc(var(--sr) + 12px); }
+#video-card.ip-card.ip-up .vchat-open { bottom: auto; top: calc(var(--st) + var(--ip-vh) + 18px); right: 14px; } #video-card.ip-card.ip-up .vchat-in { bottom: auto; top: calc(var(--st) + var(--ip-vh) + 12px); } #video-card.ip-card.ip-menu :is(.vchat-open, .vchat-list) { visibility: hidden; }
+@media (max-height: 350px) { .ip-wide .ip-skip .ip-i { width: 42px; height: 42px; } .ip-wide .ip-mid .ip-play :is(.ip-i, .ic) { width: 54px; height: 54px; } .ip-wide .ip-top { top: 2px; } }
+@media (max-width: 700px) and (orientation: landscape) { .ip .ip-row .ip-act { padding: 0 4px; font-size: 13px; gap: 6px; } .ip-row .ip-i { width: 20px; height: 20px; } }
+@media (max-height: 700px) and (orientation: portrait) { .ip-under { padding-top: 14px; } .ip .ip-under h2.ip-t { font-size: 22px; } .ip-acts { padding-block: 10px; } }
+@media (prefers-reduced-motion: reduce) { .ip *, .ip-card video::-webkit-media-text-track-container { transition: none !important; } .ip-hop.go { animation-duration: .9s; } }

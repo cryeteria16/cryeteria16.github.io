@@ -62,6 +62,7 @@ const haptic = (kind) => { if (window.lairHaptic) window.lairHaptic(kind); else 
 document.addEventListener('click', (e) => { if (!window.lairHaptic && navigator.vibrate && e.target.closest('button, .tab')) navigator.vibrate(8); });
 
 function showToast(msg, type = 'info') {
+  if (pl?.note?.(msg)) return; // the iPhone's player lies on its side: said there, the right way up
   const t = document.createElement('div');
   t.className = `toast ${type}`;
   const d = document.createElement('span'); d.className = 'dot';
@@ -170,9 +171,10 @@ function actionSheet(title, actions, anchor) {
 // itself instead of a sheet across the screen. Same list of actions as a sheet; a label's words after the first " · "
 // become its small second line. True when the menu was shown (else the caller falls back to the sheet). It lives inside
 // the player when the button does, so it also shows in full screen.
-let popOff = null; let popClosed = 0;
+let popOff = null; let popClosed = 0; let pl = null; // pl: the cinema player, once it has been opened
 const popClose = () => popOff?.();
 function popMenu(anchor, title, actions, fill = null) { // fill(el): lines of its own that stay open when pressed (who can watch)
+  if (!fill && pl?.phone && pl.on && $('video-card').contains(anchor)) return pl.menu(title, actions); // the iPhone's player opens them over the film
   if (!anchor?.isConnected || !anchor.getClientRects().length || !document.documentElement.hasAttribute('data-glass')) return false;
   const swap = !!popOff; const byKey = anchor.matches(':focus-visible'); popClose(); // one menu straight after another: no second entrance
   const host = anchor.closest('.pl') || document.body; const inPl = host !== document.body;
@@ -791,7 +793,7 @@ if (TOUCHY) {
   let y0 = 0; let x0 = 0; let on = false; let sure = false; let pull = 0; let el = null; let going = false;
   const NEED = 64;
   const busy = (t) => topModal() || going || current === 'reader' || current === 'pad' || /\b(theatre|standby-on|wall-on|tv-on|he-on|home-edit)\b/.test(document.body.className)
-    || !t || !t.closest || t.closest('canvas, .leaflet-container, input[type="range"], textarea, .player-bar, .ms-full, .sb, .nw, .vpk, .vr-screen, .vr-yt, .cm-msgs, .mb-stage, .gm-play, .ls, .tr-big, video') || document.fullscreenElement;
+    || !t || !t.closest || t.closest('canvas, .leaflet-container, .ip-line, .ip-cards, .ip-seasons, input[type="range"], textarea, .player-bar, .ms-full, .sb, .nw, .vpk, .vr-screen, .vr-yt, .cm-msgs, .mb-stage, .gm-play, .ls, .tr-big, video') || document.fullscreenElement;
   const inner = (t) => { for (let n = t; n && n !== document.body; n = n.parentElement) if (n.scrollTop > 0) return true; return false; };
   const paint = () => {
     if (!el) { el = document.createElement('div'); el.className = 'ptr'; el.setAttribute('aria-hidden', 'true'); el.innerHTML = `${icon('down')}<span></span>`; document.body.appendChild(el); }
@@ -856,7 +858,7 @@ if (TOUCHY) {
   if (!FRAMED) addEventListener('popstate', (e) => { const h = location.hash.slice(1); if (booted && !e.state && (VIEWS.includes(h) || mailHash(h) || keepHash(h) || h.startsWith('drive-'))) return; if (booted && Date.now() - swipedAt < 700) { arm(true); return; } poppedAt = Date.now(); if (booted && (wm?.split() ? wm.back() : goBack())) arm(true); else { try { sessionStorage.removeItem('lair.trap'); } catch {} history.back(); } });
   // our own swipe, for a Home Screen app on an iPhone, which has no Back of its own: start at the left edge, drag right
   let x0 = null; let y0 = 0; let dx = 0; let chip = null;
-  const busy = (t) => $('photo-lightbox').classList.contains('active') || current === 'reader' || current === 'pad' || document.body.classList.contains('standby-on') || !t.closest || t.closest('canvas, .leaflet-container, input[type="range"], .sb, .mb-stage, .gm-play, .fc-cam');
+  const busy = (t) => $('photo-lightbox').classList.contains('active') || current === 'reader' || current === 'pad' || document.body.classList.contains('standby-on') || !t.closest || t.closest('canvas, .leaflet-container, .ip-line, .ip-cards, .ip-seasons, input[type="range"], .sb, .mb-stage, .gm-play, .fc-cam');
   const paint = () => {
     if (!chip) { chip = document.createElement('div'); chip.className = 'edge-back'; chip.setAttribute('aria-hidden', 'true'); chip.innerHTML = icon('back'); document.body.appendChild(chip); }
     chip.style.transform = `translate(${Math.round(Math.min(64, dx * 0.6)) - 44}px, -50%)`; chip.style.opacity = String(Math.max(0, Math.min(1, dx / 50))); chip.classList.toggle('ready', dx > 70);
@@ -2760,7 +2762,7 @@ document.addEventListener('paste', (e) => {
 
 // ================= VIDEOS =================
 // Every video in the Movies folder on the PC (and folders inside it). They play in the device's own
-// player, nothing extra to download: on iPhone it opens full screen, elsewhere it plays here with the
+// player, nothing extra to download: on an iPhone in Classic it opens full screen, elsewhere it plays here with the
 // browser's own controls. Where you stopped is remembered on this device.
 // "Save on this device" keeps a video on the phone (Cache Storage "lair-videos-v1", in 8 MB pieces so a
 // broken download carries on where it stopped). sw.js plays saved ones from there, with the PC off or no
@@ -2787,8 +2789,8 @@ async function voiceLoad(v) {
   if (playing?.path !== v.path) return;
   playing.voices = d.voices || []; voicePaint();
 }
-function voiceSheet() {
-  const v = playing && videos?.find((x) => x.path === playing.path); if (!v || !playing.voices?.length) return; const now = voiceNow();
+function voiceActs() {
+  const v = playing && videos?.find((x) => x.path === playing.path); if (!v || !playing.voices?.length) return []; const now = voiceNow();
   const pick = (x) => () => {
     if (x === now) return;
     const all = voiceAll(); const k = voiceFor(v); delete all[k]; all[k] = x.id; const keys = Object.keys(all); if (keys.length > 300) keys.slice(0, keys.length - 300).forEach((o) => delete all[o]);
@@ -2796,8 +2798,11 @@ function voiceSheet() {
     if (qNow() !== 'orig' && playing.q === 'orig') liteAsk(v, qNow(), true);
     if (listenMod?.filming()) listenMod.filmStart(v.path, $('video-el'), false); // the phone with the sound follows
   };
-  actionSheet('Language', playing.voices.map((x) => ({ label: x.label, icon: x === now ? 'check' : 'film', run: pick(x) })), popAt('.pl-vob', 'video-voice'));
+  return playing.voices.map((x) => ({ label: x.label, icon: x === now ? 'check' : 'film', run: pick(x) }));
 }
+function voiceSheet() { const acts = voiceActs(); if (acts.length) actionSheet('Language', acts, popAt('.pl-vob', 'video-voice')); }
+// the iPhone's player shows both side by side and stays open while choosing
+const talkSheet = () => pl.talk(() => [...((playing?.voices || []).length > 1 ? [{ title: 'Language', acts: voiceActs() }] : []), { title: 'Subtitles', acts: subsActs() }]);
 // Quality (19 Dec 2026): Auto, Original, 720p or 480p, kept per device. The PC makes the lighter copy the first
 // time a film is asked for in that quality (lair-server lite.js, a few minutes) and /api/videos then lists it as v.lite.
 // Auto: 720p on mobile data, the original otherwise. iPhone cannot tell a page which it is on, so Auto is the original there.
@@ -3203,7 +3208,7 @@ const fmtLeft = (s) => { const m = Math.max(1, Math.round(s / 60)); return m >= 
 const lastWatched = () => { const e = Object.entries(positions()).sort((a, b) => b[1].at - a[1].at)[0]; return e ? { path: e[0], ...e[1] } : null; };
 
 // Home tile: Continue watching, played right in the tile with play/pause (Dec 2026), or just open Videos.
-// On iPhone the video opens in the iPhone's own full-screen player, as in Videos.
+// On an iPhone it opens as in Watchables: our player in Horizon, the iPhone's own in Classic.
 let cw = null; // { path, title } while the tile has a video
 const PLAY_SVG = '<svg class="ic fill" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>';
 function showContinue() {
@@ -3248,6 +3253,7 @@ async function cwStart() {
     if (!videos) await loadVideos();
     const v = (videos || []).find(x => x.path === last.path);
     if (!v) return showToast(videosOffline ? 'That video needs your PC, and it is asleep.' : 'That video is no longer there.');
+    if (IPHONE && cinemaFits()) { const from = current; playVideo(v); if (playing) backTo = from === 'videos' ? '' : from; return; } // the player itself; closing it comes back here
     const k = kept.get(v.path);
     let src = '';
     if (k?.done && navigator.serviceWorker?.controller) src = `/_video/${k.id}/play`;
@@ -3608,7 +3614,7 @@ function initVideos() {
   $('video-lounge').addEventListener('click', sitInLounge);
   vchatInit();
   // Picture in picture (19 Dec 2026): the video floats over other apps and windows. Computers and Android get a
-  // button; iPhone has its own in its full-screen player. Android also pops it out by itself when the owner leaves the app.
+  // button; iPhone has its own (in Horizon under the three dots, js/player-phone.js). Android also pops it out by itself when the owner leaves the app.
   const pipOk = !!document.pictureInPictureEnabled && !/iPhone|iPod/.test(navigator.userAgent);
   $('video-pip').hidden = !pipOk;
   $('video-pip').addEventListener('click', () => togglePip());
@@ -4628,7 +4634,7 @@ function shiftWatch() {
   new MutationObserver((list) => list.forEach((m) => m.addedNodes.forEach(hook))).observe(el, { childList: true });
   el.querySelectorAll('track').forEach(hook);
 }
-function subsSheet() {
+function subsActs() {
   shiftWatch();
   const el = $('video-el'); const v = playing && videos?.find((x) => x.path === playing.path);
   const tracks = [...el.querySelectorAll('track')]; const showing = tracks.find((t) => t.track.mode === 'showing');
@@ -4645,12 +4651,16 @@ function subsSheet() {
     acts.push({ label: busy ? `English · being translated${a.enPct ? `, ${a.enPct}%` : ''}` : 'English · for a film in another language, a few minutes', icon: 'film', run: () => { store.set(SUBS_KEY, 'on'); store.set(EN_KEY, '1'); enSubs(v, true); } });
   }
   if (showing && playing) {
-    const s = shiftOf(playing.path); const again = (d) => () => { shiftBy(d); setTimeout(subsSheet, performance.now() - popClosed < 100 ? 0 : 260); };
+    const s = shiftOf(playing.path); const again = (d) => () => { shiftBy(d); if (!pl?.phone) setTimeout(subsSheet, performance.now() - popClosed < 100 ? 0 : 260); };
     acts.push({ label: `Subtitles come too late · show them earlier`, icon: 'back', run: again(-0.5) });
     acts.push({ label: `Subtitles come too early · show them later`, icon: 'next', run: again(0.5) });
     if (s) acts.push({ label: `Timing: ${shiftWords(s)} · put it back`, icon: 'refresh', run: again(-s) });
   }
-  actionSheet(showing && playing && shiftOf(playing.path) ? `Subtitles · ${shiftWords(shiftOf(playing.path))}` : 'Subtitles', acts, popAt('.pl-ccb', 'video-cc'));
+  return acts;
+}
+function subsSheet() {
+  const acts = subsActs(); const on = [...$('video-el').querySelectorAll('track')].some((t) => t.track.mode === 'showing');
+  actionSheet(on && playing && shiftOf(playing.path) ? `Subtitles · ${shiftWords(shiftOf(playing.path))}` : 'Subtitles', acts, popAt('.pl-ccb', 'video-cc'));
 }
 async function loadSubs(v) {
   clearSubs();
@@ -4669,21 +4679,40 @@ async function loadSubs(v) {
     } catch { /* a subtitle file that cannot be read is just left out */ }
   }
 }
-// Called straight from a tap, so the phone lets it start playing (and go full screen on iPhone)
-// The cinema player (js/player.js): Horizon only, and not on iPhone, which always uses its own full-screen player
-const PLAYER_JS = './player.js?v=13';
-let plMod = null; let pl = null;
-const cinemaFits = () => document.documentElement.hasAttribute('data-glass') && !/iPhone|iPod/.test(navigator.userAgent);
+// Called straight from a tap, so the phone lets it start playing
+// The cinema player: Horizon only. js/player.js everywhere but on an iPhone, which has one of its own, made for its shape
+// (js/player-phone.js, 1 Jan 2027). In Classic an iPhone opens its own full-screen player, as before.
+const PLAYER_JS = './player.js?v=14'; const PHONE_JS = './player-phone.js?v=1'; const IPHONE = /iPhone|iPod/.test(navigator.userAgent);
+let plMod = null; let backTo = ''; // the page the film was started from, when it was not Watchables
+const cinemaFits = () => document.documentElement.hasAttribute('data-glass');
 async function cinemaOpen(v) {
   if (!cinemaFits()) return;
   document.body.classList.add('theatre'); // at once, so the page does not jump under the film
-  try { plMod ||= await import(PLAYER_JS); } catch { document.body.classList.remove('theatre'); return; }
+  if (IPHONE) $('video-el').controls = false; // its own buttons would flash up first
+  try { plMod ||= await import(IPHONE ? PHONE_JS : PLAYER_JS); } catch { document.body.classList.remove('theatre'); $('video-el').controls = true; return; }
   if (!playing || playing.path !== v.path) { if (!playing) document.body.classList.remove('theatre'); return; }
-  pl ||= plMod.attach({ card: $('video-card'), video: $('video-el'), onClose: closeVideo, onNext: (n) => playVideo(n.v), onLounge: sitInLounge, onQuality: qualitySheet, onSubs: subsSheet, onVoice: voiceSheet, onEar: earSheet, esc,
-    onSpeed: (rates, now, set) => popMenu($('video-card').querySelector('.pl-speed:not(.pl-q)'), 'Speed', rates.map((r) => ({ label: r === 1 ? 'Normal' : `${r}×`, icon: r === now ? 'check' : 'film', run: () => set(r) }))) });
+  const mine = await plMod.attach({ card: $('video-card'), video: $('video-el'), onClose: closeVideo, onNext: (n) => playVideo(n.v), onLounge: sitInLounge, onQuality: qualitySheet, onSubs: subsSheet, onVoice: voiceSheet, onTalk: talkSheet, onEpisode: playVideo, onEar: earSheet, haptic, esc,
+    onSpeed: (rates, now, set) => popMenu($('video-card').querySelector(IPHONE ? '.ip' : '.pl-speed:not(.pl-q)'), 'Speed', rates.map((r) => ({ label: r === 1 ? 'Normal' : `${r}×`, icon: r === now ? 'check' : 'film', run: () => set(r) }))) });
+  if (!playing || playing.path !== v.path) { if (!playing) document.body.classList.remove('theatre'); return; } // closed, or another one, meanwhile
+  pl = mine;
   const nice = niceOf(v); const n = nextEpisode(v.path);
-  pl.open({ title: nice.title, sub: nice.sub !== nice.title ? nice.sub : '', next: n ? { v: n, label: `${niceOf(n).title} · ${niceOf(n).sub}` } : null });
-  loungeBtn(); loadStrip(v); qPaint(); voicePaint(); paintEar();
+  pl.open({ title: nice.title, sub: nice.sub !== nice.title ? nice.sub : '', next: n ? { v: n, label: `${niceOf(n).title} · ${niceOf(n).sub}` } : null, more: pl.phone ? underFilm(v) : null });
+  pl.canEar?.(!!v.url); loungeBtn(); loadStrip(v); qPaint(); voicePaint(); paintEar();
+}
+// What stands under the film on an iPhone: the show's episodes (a film series' films, a list's videos), or what the film is about
+function underFilm(v) {
+  const show = showOf(v) && showOf(v) !== SHELF_LINKS ? showOf(v) : sagaOf(v); const fm = vmeta.films[v.path];
+  if (!show) return { about: fm?.summary || '' };
+  const saga = isSaga(show); const eps = episodes(show);
+  const items = () => {
+    const pos = positions(); const seen = seenAll();
+    return eps.map((x, i) => {
+      const e = epOf(x); const m = (saga ? vmeta.films[x.path] : epInfo(show, e)) || null; const q = pos[x.path]; const now = playing?.path === x.path;
+      return { v: x, path: x.path, s: saga ? 0 : e.s || 0, n: (!saga && e.e) || i + 1, title: (saga && m?.title) || epName(show, e), now, pic: wideOf(x), part: !now && q?.d ? Math.min(1, q.t / q.d) : 0,
+        note: [saga && m?.year, q?.d ? fmtLeft(q.d - q.t) : m?.min ? `${m.min} min` : svLen(x), !q && seen[x.path]?.on ? 'watched' : ''].filter(Boolean).join(' · ') };
+    });
+  };
+  return { name: saga ? plainShow(show) : vmeta.shows[show]?.title || plainShow(show), seasons: saga ? [0] : [...new Set(eps.map((x) => epOf(x).s || 0))].sort((a, b) => (a || 999) - (b || 999)), items, about: fm?.summary || vmeta.shows[show]?.summary || '' };
 }
 // Preview pictures on the player's line (19 Dec 2026): the PC makes one sheet of small pictures per film the
 // first time it is played (lair-server strips.js, about half a minute), so the page asks again a few times, then stops.
@@ -4715,6 +4744,7 @@ function playVideo(v, autoplay = true) {
   if (tg && tg.path !== v.path) tgLeave(); // another video: the link was for one
   playing = { path: v.path, title: v.name && v.folder !== undefined ? niceOf(v).full : v.title || videoTitle(v.name || v.path.split('/').pop()), copy: !!v.play || !!kept.get(v.path)?.copy, voice: voiceOf(v) };
   if (v.preview) el.poster = TUNNEL_URL + v.preview; else el.removeAttribute('poster');
+  el.playsInline = cinemaFits(); // an iPhone: on the page, under our own buttons
   $('video-title').textContent = playing.title;
   $('video-card').hidden = false;
   el.dataset.resume = positions()[v.path]?.t || '';
@@ -4740,8 +4770,9 @@ function closeVideo() {
   popClose();
   const el = $('video-el');
   clearTimeout(liteTimer); clearTimeout(autoTimer); clearTimeout(enTimer); tgLeave(); el.pause(); savePlaying(); listenMod?.filmStop(); pl?.close(); document.body.classList.remove('theatre');
-  playing = null; clearSubs(); if (el.src.startsWith('blob:')) URL.revokeObjectURL(el.src); el.removeAttribute('src'); el.load();
+  el.controls = true; playing = null; clearSubs(); if (el.src.startsWith('blob:')) URL.revokeObjectURL(el.src); el.removeAttribute('src'); el.load();
   $('video-card').hidden = true;
+  if (backTo) { const to = backTo; backTo = ''; openView(to); }
   renderVideos(); showContinue();
 }
 

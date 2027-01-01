@@ -1,5 +1,5 @@
 // The Watchables player (13 Dec 2026).
-// Horizon only, and not on iPhone (it always opens a video in its own full-screen player; Classic keeps the plain one).
+// Horizon only, and not on an iPhone (js/player-phone.js there; Classic keeps the plain one).
 // The video fills the window on black. Over it: the name and Back at the top; at the bottom a line to drag through the
 // film, play, 10 s back and on, sound, the time, subtitles, speed, next episode, full screen. They fade after 3 s
 // without the pointer. Keys: Space or K play, arrows 10 s and sound, F full screen, M mute, C subtitles, N next,
