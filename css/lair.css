@@ -2682,7 +2682,7 @@ html:root[data-glass] .overlay.active { transition: opacity .3s var(--ease); }
 
 /* Phones (22 Dec 2026). Pull down to refresh: a small note that comes down from the top with the finger.
    Classic: a yellow XP tool tip; Horizon: a dark pill. The browser's own pull-to-refresh is switched off so there is one. */
-html { overscroll-behavior-y: contain; }
+html { overscroll-behavior-y: none; }
 .ptr { position: fixed; z-index: 90; left: 50%; top: calc(var(--safe-t, 0px) + 8px); transform: translate(-50%, -56px); display: flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid #000; background: #ffffe1; color: #000; font: 12px/1.2 var(--ui); box-shadow: 2px 2px 0 rgba(0, 0, 0, .25); pointer-events: none; opacity: 0; white-space: nowrap; will-change: transform; }
 .ptr .ic { width: 14px; height: 14px; transition: transform .18s; }
 .ptr.ready .ic { transform: rotate(180deg); }

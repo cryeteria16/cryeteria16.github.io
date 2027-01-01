@@ -4222,12 +4222,14 @@ function peekOpen(card) {
   el.innerHTML = `<button class="vpk-art" aria-label="Play ${esc(title)}">${pic ? `<img src="${esc(pic)}" alt="">` : icon('film')}${p && p.d ? `<span class="bar vpk-bar"><span class="bar-fill" style="width:${Math.min(100, (p.t / p.d) * 100).toFixed(1)}%"></span></span>` : ''}</button>
     <div class="vpk-body"><div class="vpk-btns"><button class="round vpk-play" aria-label="${p ? 'Resume' : 'Play'}" title="${p ? 'Resume' : 'Play'}">${icon('playf')}</button>${inShow ? `<button class="round vpk-eps" aria-label="Episodes" title="Episodes">${icon('list')}</button>` : ''}${show || videosOffline ? '' : dlButton(v)}${show ? '' : `<button class="round vpk-more" aria-label="More" title="More">${icon('more')}</button>`}</div>
     <b class="vpk-title">${esc(title)}</b>${sub ? `<span class="vpk-sub">${esc(sub)}</span>` : ''}${facts ? `<span class="vpk-facts">${esc(facts)}</span>` : ''}${info && info.summary ? `<span class="vpk-about">${esc(info.summary)}</span>` : ''}</div>`;
-  const r = card.getBoundingClientRect(); const W = Math.round(Math.max(320, Math.min(440, r.width * 1.5)));
+  // An upright poster is covered whole, name and all (half of it used to stick out above); a wide tile grows from its own picture
+  const up = card.classList.contains('vc-poster'); const r = ((!up && card.querySelector('.vc-art')) || card).getBoundingClientRect(); const W = Math.round(Math.max(320, Math.min(440, r.width * 1.5)));
   const left = Math.max(12, Math.min(window.innerWidth - W - 12, r.left + r.width / 2 - W / 2));
   el.style.width = `${W}px`; el.style.left = `${Math.round(left)}px`; el.style.top = '0px';
-  el.style.transformOrigin = `${Math.round(r.left + r.width / 2 - left)}px ${Math.round(W * 9 / 32)}px`;
+  if (up) el.style.minHeight = `${Math.round(r.height + 20)}px`;
   document.body.appendChild(el);
-  const H = el.offsetHeight; const top = Math.max(12, Math.min(window.innerHeight - H - 92, r.top + r.height / 2 - W * 9 / 32 - 8));
+  const H = el.offsetHeight; const top = Math.max(12, Math.min(window.innerHeight - H - Math.max(12, Math.min(92, window.innerHeight - r.bottom - 10)), up ? r.top - 10 - Math.max(0, H - r.height - 20) / 2 : r.top + r.height / 2 - W * 9 / 32));
+  el.style.transformOrigin = `${Math.round(r.left + r.width / 2 - left)}px ${Math.round(r.top + r.height / 2 - top)}px`; // it grows out of the tile itself
   el.style.top = `${Math.round(top)}px`;
   const go = (fn) => (e) => { e.stopPropagation(); peekClose(true); fn(); };
   el.querySelector('.vpk-art').addEventListener('click', go(() => playVideo(v)));
