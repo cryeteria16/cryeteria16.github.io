@@ -1,0 +1,27 @@
+/* Rows come to rest (1 Jan 2027). A sideways row of posters or covers used to stop wherever the flick ran out, often
+   between two items. Now it always stops with one item exactly on the row's left margin, in both looks. Styles only:
+   no script, nothing running. lair.html links this file after lair.css on purpose, so where a rule here and a rule
+   there are equally strong, the one here wins. Without this file every row behaves as it did before.
+   Left out on purpose: rows of words (sections, filters, years, seasons), and TV mode, which puts its tile in the
+   middle by script. At the very end of a row the last item sits on the right edge: the row cannot go further. */
+
+/* A stop is always on an item. No scroll-snap-stop, so a hard flick still travels several items. */
+.vs-track, .ex-track, .m-strip, .memories-strip { scroll-snap-type: x mandatory; }
+.mem { scroll-snap-align: start; }
+
+/* The margin an item comes to rest on is the one the row starts with: the row's own left padding (lair.css). Where
+   Horizon runs a row to the edge of a phone's screen, looks.css already names its wider margin, and that stays. */
+.vs-track, .ex-track { scroll-padding-left: 2px; }
+.m-strip { scroll-padding-left: 1px; }
+
+/* Horizon's Watchables: lair.css loosens its rows again on touch screens, exactly where a flick is used. Its rows
+   start with no padding there, so no margin either. How the row moves (smooth with a mouse) is left as it is. */
+:root[data-glass] body[data-view="videos"] .vs-track { scroll-snap-type: x mandatory; scroll-padding-left: 0; }
+
+/* Horizon's Books, the row of books being read (looks.css makes it a row; Classic keeps a grid there) */
+html:root[data-velvet][data-glass] #view-books[data-part="reading"]:not(.none-open) .bk-grid { scroll-snap-type: x mandatory; scroll-padding-left: var(--lk-x); }
+html:root[data-velvet][data-glass] #view-books[data-part="reading"]:not(.none-open) .bk { scroll-snap-align: start; }
+
+/* The iPhone's player, its row of episode pictures (player-phone.css gives that row 24px at the sides) */
+.ip-cards { scroll-snap-type: x mandatory; scroll-padding-left: 24px; }
+.ip-cards > .ip-ep { scroll-snap-align: start; }
