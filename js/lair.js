@@ -3,7 +3,7 @@
 //   TUNNEL_URL: the home PC itself (Vault files, videos, music). Only when the PC is on.
 import { passkeySupported, registerPasskey, loginWithPasskey } from './passkey.js?v=1';
 import { carryOn } from './carry.js?v=1';
-import * as LK from './looks.js?v=2'; // how Horizon's pages are laid out (31 Dec 2026)
+import * as LK from './looks.js?v=3'; // how Horizon's pages are laid out (31 Dec 2026)
 
 const EDGE = "https://api.ibadhasan.com";
 const TUNNEL_URL = "https://vault.ibadhasan.com";
@@ -445,7 +445,7 @@ const AREAS = ['photos', 'files', 'movies', 'documents', 'music', 'chat', 'books
   'pccare', 'network', 'power', 'screen', 'jobs', 'takeout', 'tv']; // the PC's parts, each its own switch (1 Jan 2027); all but the TV show inside the Control room
 // Share links (1 Jan 2027): links to files for anybody. Someone with the switch shares files they can open, and folders only from their own folder.
 const mayShare = () => wholly('share');
-const VIEW_AREA = { photos: 'photos', videos: 'movies', music: 'music', comms: 'chat', books: 'books', reader: 'books', games: 'games', study: 'study', clip: 'clip', mail: 'mail', live: 'camera', webcam: 'camera', filmcam: 'camera', control: 'control', pc: 'pc', pad: 'pad', radar: 'radar' };
+const VIEW_AREA = { photos: 'photos', videos: 'movies', music: 'music', comms: 'chat', books: 'books', reader: 'books', games: 'games', study: 'study', clip: 'clip', mail: 'mail', live: 'camera', webcam: 'camera', filmcam: 'camera', control: 'control', arriving: 'control', pc: 'pc', pad: 'pad', radar: 'radar' };
 const BOOK_VIEWS = ['books', 'reader']; // the owner's ebooks (js/books.js)
 const viewAllowed = (v) => (isGuest() && v === 'vault' ? false : !VIEW_AREA[v] || may(VIEW_AREA[v])); // the Vault of a person is their own folder, and a guest has none
 function applyWho() {
@@ -498,7 +498,7 @@ async function checkWho() {
 }
 
 // ================= navigation =================
-const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'music', 'search', 'clip', 'study', 'mail', 'live', 'webcam', 'filmcam', 'games', 'control', 'pc', 'pad', 'comms', ...BOOK_VIEWS];
+const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'music', 'search', 'clip', 'study', 'mail', 'live', 'webcam', 'filmcam', 'games', 'control', 'arriving', 'pc', 'pad', 'comms', ...BOOK_VIEWS];
 const onOpen = {}; // view -> run once when first shown
 let current = 'home';
 // ---- pages in windows, and two pages side by side (js/windows.js, 22 Dec 2026) ----
@@ -598,6 +598,7 @@ function openView(target, opt = {}) {
   if (target === 'radar') loadRadar();
   if (target === 'music' && music) music.shown();
   if (target === 'control') loadControl().then((m) => { if (current === 'control') m.show(); }).catch(() => showToast('Could not open the Control room. Check your connection.', 'error'));
+  if (target === 'arriving') loadArriving().then((m) => { if (current === 'arriving') m.show(); }).catch(() => showToast('Could not open Arriving. Check your connection.', 'error'));
   if (target === 'pad') loadPad().then((m) => { if (current === 'pad') m.show(); }).catch(() => showToast('Could not open the trackpad. Check your connection.', 'error'));
   if (target === 'home' || target === 'videos') askListen();
   if (target === 'pc') loadPc().then((m) => { if (current === 'pc') m.show(); }).catch(() => showToast('Could not open My Computer. Check your connection.', 'error'));
@@ -1094,7 +1095,7 @@ const TRANSFERS_JS = './transfers.js?v=6';
 const txGone = () => { try { return JSON.parse(localStorage.getItem('lair.txGone') || '{}') || {}; } catch { return {}; } };
 const txGoneSave = (g) => { try { localStorage.setItem('lair.txGone', JSON.stringify(g)); } catch { /* private mode */ } };
 let txMod = null; let txTimer = null;
-// the small cross on a row of Home's card: the card itself opens the Control room, so the click stops here
+// the small cross on a row of Home's card: the card itself opens the Arriving page, so the click stops here
 function txCross(e) {
   const x = e.target.closest('[data-tx-x]'); if (!x) return;
   if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
@@ -2722,7 +2723,7 @@ document.addEventListener('paste', async (e) => {
 
 // ================= Save a video / Get a song (its own file, js/save.js, 28 Dec 2026) =================
 // A link from any site, looked at by the PC first (name, picture, sizes), then saved into Watchables or Music.
-const GRAB_JS = './save.js?v=5';
+const GRAB_JS = './save.js?v=6';
 let grabReady = null;
 function grabLoad() {
   return grabReady ||= import(GRAB_JS).then((m) => {
@@ -3533,7 +3534,7 @@ function openWall() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=110';
+const NEWS_JS = './news.js?v=111';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -4893,8 +4894,16 @@ function loadBooks() {
   booksReady.catch(() => { booksReady = null; });
   return booksReady;
 }
+// ================= Arriving: everything on its way to the PC (js/arriving.js, loaded the first time it is opened) =================
+const ARRIVING_JS = './arriving.js?v=1';
+let arrivingReady = null;
+function loadArriving() {
+  arrivingReady ||= import(ARRIVING_JS).then((m) => { m.init({ $, esc, icon, api, postJSON, showToast, showConfirm, askText, actionSheet, haptic, owner: !isPerson(), current: () => current }); return m; });
+  arrivingReady.catch(() => { arrivingReady = null; });
+  return arrivingReady;
+}
 // ================= Control room (its own file, js/control.js, loaded the first time it is opened) =================
-const CONTROL_JS = './control.js?v=20';
+const CONTROL_JS = './control.js?v=21';
 let controlReady = null;
 function loadControl() {
   controlReady ||= import(CONTROL_JS).then((m) => {
@@ -5077,7 +5086,7 @@ if (!FRAMED) navigator.serviceWorker?.addEventListener('message', (e) => { if (t
 if (!FRAMED) setTimeout(() => { try { if (localStorage.getItem('lair.push') && session.get() && !isPerson()) import('./notify.js?v=2').then((m) => m.refresh(edge)).catch(() => {}); } catch { /* private mode */ } }, 9000);
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=40';
+const SEARCH_JS = './search.js?v=41';
 // Search in a window of its own (Classic on a computer): films, photos, songs and the full-screen things it finds open in
 // The Lair behind it, not inside the small window, which goes down to the taskbar with its results still in it
 if (!FRAMED) {

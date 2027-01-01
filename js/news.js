@@ -7,6 +7,7 @@
 // who: 'owner' for the owner's things only; area: one of photos/movies/music/chat/files (or a list: any of them);
 // mouse: true for things only a computer has (not told to phones).
 const NEWS = [
+  { id: 'arriving', date: '2027-01-01', who: 'owner', title: 'Everything arriving, on one page', text: 'Torrents, saves from links, the iPhone on the cable and files being sent, with the time each one lands. Pause them, or let one go first. Control room › Arriving.', go: 'arriving' },
   { id: 'stash', date: '2027-01-01', area: 'movies', title: 'Saveds is now Stash', text: 'The shelf in Watchables for videos saved from links has a new name. Your videos are all still there.', go: 'videos' },
   { id: 'anime', date: '2027-01-01', area: 'movies', title: 'Anime has its own place', text: 'Watchables has a part for anime now, beside Shows and Films: the series first, then the films. It fills itself.', go: 'videos' },
   { id: 'looks', date: '2026-12-31', area: ['movies', 'photos', 'music', 'files'], horizon: true, title: 'New pages in Horizon', text: 'Watchables, Gallery, Vault, Music and Books have a new look. Beside a page’s name are its parts; everything else waits under •••. For a film’s own menu, right-click its picture, or press and hold it on a phone.', go: 'home' },

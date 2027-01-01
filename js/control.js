@@ -7,16 +7,16 @@ import * as more from './pcmore.js?v=7';
 import * as care from './pccare.js?v=3';
 import * as power from './pcpower.js?v=2';
 import * as screen from './pcscreen.js?v=5';
-import { render as txRender, wire as txWire, busy as txBusy } from './transfers.js?v=6';
+import { sum } from './arriving.js?v=1';
 
 const tell = (detail) => window.dispatchEvent(new CustomEvent('lair-ct', { detail })); // Horizon's big words at the top (js/looks.js)
 let C; // what lair.js hands over
 let timer = null; let data = null; let bound = false;
 
 const REFRESH_MS = 15000;
-// Arriving on the PC (js/transfers.js): every 3 s while a copy moves, else with the rest
-const XFER_FAST_MS = 3000;
-let xfer = null; let xTimer = null;
+// What is on its way to the PC, in one line; the line opens the Arriving page (js/arriving.js). Only while something is.
+const COMING_MS = 5000;
+let xTimer = null;
 const pct = (used, total) => (total > 0 ? Math.min(100, Math.max(0, (used / total) * 100)) : 0);
 const level = (p) => (p >= 90 ? 'bad' : p >= 75 ? 'warn' : '');
 function span(ms) {
@@ -44,13 +44,12 @@ export function init(deps) {
   C.$('ct-remote').addEventListener('click', () => C.openRemote());
   C.$('ct-remote-asleep').addEventListener('click', () => C.openRemote());
   more.init(C); care.init(C); power.init(C); screen.init(C);
-  txWire(C.$('ct-xfer'), { postJSON: C.postJSON, showToast: C.showToast, onData: (d) => { xfer = d; paintXfer(true); } });
   C.$('ct-apps').addEventListener('click', (e) => { const b = e.target.closest('[data-close]'); if (b) closeApp(b.dataset.close); });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && C.current() === 'control') { load(); loadXfer(); more.show(); care.show(); power.show(); screen.show(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && C.current() === 'control') { load(); loadComing(); more.show(); care.show(); power.show(); screen.show(); } });
 }
 export function show() {
   try { if (sessionStorage.getItem('lair.ct.more')) { sessionStorage.removeItem('lair.ct.more'); C.$('ct-fold').open = true; } } catch { /* private mode */ } // Search › Electricity and the like are in there
-  tell({ open: true }); foldWatch(); paintFromHelper(); load(); loadXfer(); more.show(); care.show(); power.show(); screen.show(); }
+  tell({ open: true }); foldWatch(); paintFromHelper(); load(); loadComing(); more.show(); care.show(); power.show(); screen.show(); }
 
 // More (27 Dec 2026): the parts needed now and then are folded away. What needs a look is still said, on the line under
 // More: a drive that is not healthy, a job or a program update that failed, the tunnel not running.
@@ -69,21 +68,15 @@ function foldSay() {
   box.classList.toggle('look', names.length > 0);
 }
 
-async function loadXfer() {
+async function loadComing() {
   clearTimeout(xTimer);
   if (C.current() !== 'control') return;
-  try { xfer = await C.api('/api/transfers'); paintXfer(); }
-  catch { xfer = null; C.$('ct-xfer-wrap').hidden = true; } // PC asleep, or not updated yet
-  finally { if (C.current() === 'control' && document.visibilityState === 'visible') xTimer = setTimeout(loadXfer, txBusy(xfer) ? XFER_FAST_MS : REFRESH_MS); }
-}
-// Not while the owner is typing a size: that would wipe the box
-function paintXfer(force = false) {
-  const box = C.$('ct-xfer');
-  if (!force && box.querySelector('.tx-size:not([hidden])')) return;
-  const wrap = C.$('ct-xfer-wrap'); wrap.hidden = !xfer;
-  const home = xfer && !(xfer.items.length || xfer.jobs.length) ? C.$('ct-xfer-idle') : C.$('ct-body'); // nothing arriving: the how-to waits under More
-  if (wrap.parentElement !== home) home.prepend(wrap);
-  box.innerHTML = txRender(xfer, C.esc, true);
+  const line = C.$('ct-arr'); let on = false;
+  try {
+    const d = await C.api('/api/arriving'); on = d.items.some((i) => i.state !== 'paused'); line.hidden = !on;
+    if (on) { const s = sum(d); C.$('ct-arr-big').textContent = s.big; C.$('ct-arr-sub').textContent = s.small || 'See what it is'; }
+  } catch { line.hidden = true; } // PC asleep, or not updated yet
+  finally { if (C.current() === 'control' && document.visibilityState === 'visible') xTimer = setTimeout(loadComing, on ? COMING_MS : REFRESH_MS); }
 }
 
 async function load(byHand = false) {
@@ -137,6 +130,7 @@ function paint() {
   const tunnel = `${t.state === 'Running' ? 'Running' : t.state}${lr?.at ? ` · restarted ${C.ago(lr.at)}${lr.ok ? '' : ' (did not come back by itself)'}` : ''}`;
   const sd = d.shutdowns;
   const rows = [
+    ...(d.early ? [row('Signed in', 'Nobody yet, The Lair runs all the same. The trackpad and the PC’s screen work once you sign in')] : []),
     row('Windows running for', d.boot ? span(Date.now() - d.boot) : 'unknown'),
     row('Unexpected shutdowns', sd.count ? `${sd.count} in 30 days · last on ${day(sd.last)}` : 'None in 30 days', sd.count && Date.now() - sd.last < 7 * 864e5 ? 'warn' : ''),
     row('Windows updates', d.updatesWaiting ? 'Waiting for a restart' : 'No restart needed', d.updatesWaiting ? 'warn' : ''),

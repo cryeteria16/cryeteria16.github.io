@@ -62,7 +62,7 @@
 <title>The Lair</title>
 <script src="/js/light.js?v=48"></script>
 <script src="/js/xp.js?v=2"></script>
-<link rel="stylesheet" href="/css/lair.css?v=151">
+<link rel="stylesheet" href="/css/lair.css?v=152">
 </head>
 <body class="auth-pending signed-out">
 <!-- 15 Dec 2026 (a smooth opening): a remembered sign-in lays The Lair out, still invisible, before its script runs, so the dock does not grow and nothing jumps when it appears -->
@@ -227,9 +227,9 @@
       </div>
       <button class="btn btn-primary" id="btn-connect-pc">Connect</button>
     </div>
-    <!-- Arriving on the PC (js/transfers.js): only while something is coming in; opens the Control room -->
-    <button class="card tx-home need-control" id="home-xfer" data-go="control" hidden aria-label="Arriving on your PC. Opens the Control room.">
-      <span class="memories-head"><span class="tile-label" id="home-xfer-title">Arriving on your PC</span><span class="tile-label link">Control room</span></span>
+    <!-- Arriving on the PC (js/transfers.js): only while something is coming in; opens the Arriving page -->
+    <button class="card tx-home need-control" id="home-xfer" data-go="arriving" hidden aria-label="Arriving on your PC. Opens the Arriving page.">
+      <span class="memories-head"><span class="tile-label" id="home-xfer-title">Arriving on your PC</span><span class="tile-label link">See all</span></span>
       <span id="home-xfer-list"></span>
     </button>
     <div id="pc-offline-note" class="card notice muted" hidden>
@@ -649,10 +649,11 @@
     </div>
     <div class="card notice" id="ct-asleep" hidden><span class="tile-icon violet"><svg class="ic"><use href="#i-moon"/></svg></span><div class="notice-text"><strong>Your PC is asleep</strong><span id="ct-asleep-text"></span></div><button class="btn" id="ct-remote-asleep" hidden>Remote PC</button></div>
     <div id="ct-body">
-      <div id="ct-xfer-wrap" hidden><h2 class="section-title">Arriving on the PC</h2><div class="card ct-list tx-list" id="ct-xfer"></div></div>
+      <button class="card ct-act ct-arr" id="ct-arr" data-go="arriving" hidden><span class="tile-icon teal"><svg class="ic"><use href="#i-down"/></svg></span><span class="ct-app-text"><b id="ct-arr-big"></b><small id="ct-arr-sub"></small></span><svg class="ic ct-go" aria-hidden="true"><use href="#i-back"/></svg></button>
       <div id="ct-in-wrap" hidden><h2 class="section-title">Incoming</h2><div class="card ct-list tx-list" id="ct-in"></div></div>
       <!-- 15 Dec 2026 (tidy Home): My Computer and Remote PC moved here from Home -->
       <div class="card ct-list ct-actions ct-quick">
+        <button class="ct-act" data-go="arriving"><span class="tile-icon teal"><svg class="ic"><use href="#i-down"/></svg></span><span class="ct-app-text"><b>Arriving</b><small>Everything on its way to the PC, and when it lands</small></span></button>
         <button class="ct-act need-pc" data-go="pc"><span class="tile-icon amber"><svg class="ic"><use href="#i-drive"/></svg></span><span class="ct-app-text"><b>My Computer</b><small>Look through the PC and take files</small></span></button>
         <button class="ct-act owner-only" id="ct-remote"><span class="tile-icon violet"><svg class="ic"><use href="#i-pc"/></svg></span><span class="ct-app-text"><b>Remote PC</b><small>Use the PC itself, in Chrome Remote Desktop</small></span></button>
         <button class="ct-act need-pad" data-go="pad"><span class="tile-icon blue"><svg class="ic"><use href="#i-mouse"/></svg></span><span class="ct-app-text"><b>Trackpad</b><small>This phone or iPad as the PC’s trackpad and keyboard</small></span></button>
@@ -686,11 +687,24 @@
         <div class="card ct-list pm-net" id="ct-net"></div>
       </div>
       <div id="ct-gg-wrap" hidden><h2 class="section-title">From Google</h2><div class="card ct-list tx-list" id="ct-gg"></div></div>
-      <div id="ct-xfer-idle"></div>
       <details class="ct-more"><summary>Recent Lair updates</summary><div class="log" id="ct-log"></div></details>
       </details>
       <p class="soft ct-updated" id="ct-updated"></p>
     </div>
+  </section>
+
+  <!-- ================= ARRIVING (1 Jan 2027, js/arriving.js) ================= -->
+  <section id="view-arriving" class="view" aria-label="Arriving">
+    <div class="page-head">
+      <div class="page-title-wrap"><button class="round" data-go="control" aria-label="Back to the Control room"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Arriving</h1></div>
+      <div class="head-actions"><button class="pill-btn owner-only" id="ar-all" hidden>Pause all</button></div>
+    </div>
+    <div class="ar-top"><h2 id="ar-say" aria-live="polite"></h2><p id="ar-sub"></p></div>
+    <div class="card ar-board" id="ar-board" role="list" aria-label="On its way" hidden></div>
+    <p class="soft ar-how-to" id="ar-how" hidden></p>
+    <div class="card ar-qb" id="ar-qb" hidden></div>
+    <div id="ar-landed-wrap" hidden><h2 class="section-title">Landed</h2><div class="card ct-list" id="ar-landed"></div></div>
+    <div id="ar-work-wrap" hidden><h2 class="section-title">The PC is busy with</h2><div class="card ct-list" id="ar-work"></div></div>
   </section>
 
   <!-- ================= MUSIC ================= -->
@@ -868,6 +882,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=209"></script>
+<script type="module" src="/js/lair.js?v=210"></script>
 </body>
 </html>

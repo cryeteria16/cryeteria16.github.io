@@ -97,9 +97,9 @@ if (on) {
   const sec = $('view-control'); const quick = sec.querySelector('.ct-quick'); quick.hidden = true; const scr = $('ct-scr');
   top('view-control', { away: [$('ct-refresh')], rows: () => [{ icon: 'pc', label: 'Remote PC', run: () => $('ct-remote').click() }] });
   const btn = (id, icon, label, cls = '') => `<button type="button" class="${cls}" id="${id}"><i>${ic(icon)}</i><span>${label}</span></button>`;
-  const face = make(`<div class="lk-ct"><h2 id="lk-say" aria-live="polite"></h2><p id="lk-sub"></p><div class="lk-scr" id="lk-scr" hidden></div><div class="lk-btns" id="lk-btns">${btn('lk-pad', 'mouse', 'Trackpad', 'need-pad')}${btn('lk-mon', 'tv', 'Monitors')}${btn('lk-pc', 'drive', 'Files', 'need-pc')}${btn('lk-phone', 'phone', 'Phone')}${btn('lk-again', 'repeat', 'Restart')}</div></div>`);
+  const face = make(`<div class="lk-ct"><h2 id="lk-say" aria-live="polite"></h2><p id="lk-sub"></p><div class="lk-scr" id="lk-scr" hidden></div><div class="lk-btns" id="lk-btns">${btn('lk-arr', 'down', 'Arriving')}${btn('lk-pad', 'mouse', 'Trackpad', 'need-pad')}${btn('lk-mon', 'tv', 'Monitors')}${btn('lk-pc', 'drive', 'Files', 'need-pc')}${btn('lk-phone', 'phone', 'Phone')}${btn('lk-again', 'repeat', 'Restart')}</div></div>`);
   sec.querySelector('.page-head').after(face); const go = (id, f) => $(id).addEventListener('click', f);
-  go('lk-pad', () => D.openView('pad')); go('lk-pc', () => D.openView('pc')); go('lk-phone', () => scr.click());
+  go('lk-arr', () => D.openView('arriving')); go('lk-pad', () => D.openView('pad')); go('lk-pc', () => D.openView('pc')); go('lk-phone', () => scr.click());
   go('lk-mon', () => $('ct-mon').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }));
   go('lk-again', () => D.menu('Restart', [{ label: 'The Lair · if music, videos or files stop answering', icon: 'repeat', run: () => $('ct-lair').click() }, { label: 'The tunnel · if it is slow or drops from outside', icon: 'globe', run: () => $('ct-tunnel').click() }], $('lk-again')));
   const same = () => { $('lk-phone').hidden = scr.hidden; $('lk-phone').classList.toggle('on', scr.getAttribute('aria-pressed') === 'true'); $('lk-mon').hidden = $('ct-mon').hidden; };

@@ -31,7 +31,7 @@ const panels = new Set(); // the boxes on screen: { root, song, inline, open, hi
 const isOpen = () => [...panels].some((p) => p.open);
 const pics = new Map(); // link -> its picture, for the rows below
 const sounds = new Set(); // taken out of a video already here: followed closely, also with the panel closed
-const moving = (j) => j.status === 'queued' || j.status === 'running';
+const moving = (j) => j.status === 'queued' || j.status === 'running' || j.status === 'paused'; // paused on the Arriving page: still on its way
 function schedule() { clearTimeout(timer); if (!jobs.some(moving) || document.visibilityState === 'hidden') return; timer = setTimeout(poll, isOpen() || sounds.size ? 2000 : 15000); }
 async function poll() {
   let d;
@@ -76,7 +76,7 @@ function paint(P, err) {
   };
   const one = (j) => {
     const by = j.by ? ` · by ${j.by}` : ''; const go = moving(j); const left = j.eta && !/unknown/i.test(j.eta) ? ` · ${j.eta} left` : '';
-    const line = j.status === 'queued' ? 'Waiting its turn' : j.status === 'running' ? (j.all ? 'Looking at what is in it' : j.pct >= 100 ? 'Almost there, putting it together' : j.pct ? `${Math.round(j.pct)}%${j.size ? ` of ${j.size.replace(/([\d.]+)([KMG])iB/, (m, n, u) => `${Math.round(n * 10) / 10} ${u}B`)}` : ''}${left}` : 'Starting') : j.status === 'done' ? `In ${placeOf(j)} · ${D.ago(j.done || 0)}` : j.error || 'It could not be saved.';
+    const line = j.status === 'queued' ? 'Waiting its turn' : j.status === 'paused' ? `Paused${j.pct ? ` at ${Math.round(j.pct)}%` : ''}` : j.status === 'running' ? (j.all ? 'Looking at what is in it' : j.pct >= 100 ? 'Almost there, putting it together' : j.pct ? `${Math.round(j.pct)}%${j.size ? ` of ${j.size.replace(/([\d.]+)([KMG])iB/, (m, n, u) => `${Math.round(n * 10) / 10} ${u}B`)}` : ''}${left}` : 'Starting') : j.status === 'done' ? `In ${placeOf(j)} · ${D.ago(j.done || 0)}` : j.error || 'It could not be saved.';
     const acts = `${j.status === 'done' && !j.sound && j.path ? `<button type="button" class="sv-act" data-play="${esc(j.id)}">Play</button>` : ''}${j.status === 'error' && !j.all && j.error !== 'Cancelled.' ? `<button type="button" class="sv-act" data-again="${esc(j.id)}">Try again</button>` : ''}${x(go ? 'Stop' : 'Take off the list', `data-job="${esc(j.id)}"`)}`;
     return row({ key: j.id, url: j.url, sound: j.sound, name: j.all ? 'Reading the playlist…' : plain(j), line: line + by, state: go ? 'on' : j.status === 'done' ? 'done' : 'failed', pct: go ? j.pct || 0 : null, acts });
   };
@@ -252,7 +252,7 @@ function panel(body, { song = false, inline = false }) {
   const hitState = (h) => {
     const j = jobs.find((x) => x.url === watch(h.id) && !x.all && (mine.has(x.id) || moving(x)));
     if (!j) { const v = !song && D.haveId(h.id); return v ? { v, s: 'have', t: 'In Watchables already' } : { j, s: '', t: '' }; }
-    if (moving(j)) return { j, s: 'on', p: Math.round(j.pct || 0), t: j.status === 'queued' ? 'Waiting' : `Saving, ${Math.round(j.pct || 0)}%` };
+    if (moving(j)) return { j, s: 'on', p: Math.round(j.pct || 0), t: j.status === 'queued' ? 'Waiting' : j.status === 'paused' ? 'Paused' : `Saving, ${Math.round(j.pct || 0)}%` };
     return j.status === 'done' ? { j, s: 'ok', t: `Saved in ${placeOf(j)}` } : { j, s: 'bad', t: j.error || 'It could not be saved.' };
   };
   const hitsPaint = () => {

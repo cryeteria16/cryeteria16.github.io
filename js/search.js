@@ -159,6 +159,7 @@ function places() {
     { label: 'Study', words: 'study courses course university college engineering assignments exams labs formula sheet revision heat transfer', icon: 'cap', go: 'study', ok: may('study') },
     { label: 'From Google', words: 'google photos drive takeout export import bring home account gallery vault', icon: 'pc', run: () => { try { sessionStorage.setItem('lair.ct.more', '1'); } catch { /* private mode */ } L.openView('control'); }, ok: !p },
     { label: 'Electricity and low power at night', words: 'electricity power cost price dirhams aed watts kwh dewa bill low power night saver energy', icon: 'bulb', run: () => { try { sessionStorage.setItem('lair.ct.more', '1'); } catch { /* private mode */ } L.openView('control'); }, ok: !p },
+    { label: 'Arriving', words: 'arriving downloads download torrents torrent qbittorrent transfers copying progress speed time left pause uploads incoming steam', icon: 'down', go: 'arriving', ok: may('control') },
     { label: 'Trackpad', words: 'trackpad touchpad mouse keyboard remote control pc type pointer cursor', icon: 'mouse', go: 'pad', ok: may('pad') },
     { label: 'Monitors', words: 'monitor monitors screen screens display left right both off on brightness dim bright pc magic keyboard keys', icon: 'tv', go: 'control', ok: may('control') },
     { label: 'Control room', words: 'control room iphone screen mirroring airplay pc computer health restart tunnel lair apps memory ram cpu disk drive temperature gpu', icon: 'pc', go: 'control', ok: may('control') },
