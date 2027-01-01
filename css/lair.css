@@ -96,6 +96,8 @@ body.signed-out .wallpaper { display: block; }
 .pill { height: 26px; padding: 0 9px; border-radius: 3px; display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--soft); }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: #b9b5a3; flex-shrink: 0; }
 .dot.on { background: #5be36a; box-shadow: 0 0 6px #5be36a; }
+.pill .pc-phone { display: inline-flex; flex-shrink: 0; opacity: .38; } .pill .pc-phone[hidden] { display: none; } .pill .pc-phone .ic { width: 13px; height: 13px; }
+.pill .pc-phone.on { opacity: 1; color: #5be36a; filter: drop-shadow(0 0 3px rgba(91, 227, 106, .8)); }
 .dot.off { background: #c9c5b4; }
 .chip { height: 32px; padding: 0 12px; border: 1px solid var(--btnedge); border-radius: 3px; display: inline-flex; align-items: center; font-size: 13px; color: var(--ink); background: var(--btn); }
 

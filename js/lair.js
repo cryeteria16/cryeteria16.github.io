@@ -1037,6 +1037,16 @@ let statusTimer = null;
 let pcOnline = null; // null = not known yet
 let lastStatus = null;
 const pcHist = []; // CPU and RAM each time Home asked (every 30 s on Home), for the PC widget's little graph
+// The small phone beside "PC online": lit while the iPhone is on the cable, faint while it is not (the PC looks every minute)
+async function phoneSign() {
+  const el = $('pc-phone');
+  try {
+    const a = await api('/api/iphone');
+    if (typeof a.plugged !== 'boolean') { el.hidden = true; $('pc-pill').removeAttribute('title'); return; }
+    el.hidden = false; el.classList.toggle('on', a.plugged);
+    $('pc-pill').title = a.plugged ? 'iPhone plugged in' : 'iPhone not plugged in';
+  } catch { el.hidden = true; }
+}
 async function pollStatus() {
   clearTimeout(statusTimer);
   if (!booted || document.visibilityState !== 'visible') return;
@@ -1065,6 +1075,7 @@ async function pollStatus() {
       renderUsage(st.usage);
     }
     if (r.online && may('control')) pollTransfers(); else $('home-xfer').hidden = true;
+    if (r.online && !isPerson()) phoneSign(); else $('pc-phone').hidden = true;
     if (r.online) { picLane(); if (!FRAMED) warmVideos(); if (!lastSync) { lastSync = Date.now(); syncPosSoon(1500); } }
   } catch (e) {
     if (e.offline) { $('pc-pill-text').textContent = 'No internet'; if (current !== 'home') statusTimer = setTimeout(pollStatus, 12000); } // it said so on every page until Home was opened
