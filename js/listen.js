@@ -25,7 +25,7 @@ export async function filmStart(path, video, first = true) {
   const keep = F; if (keep) { clearInterval(keep.timer); keep.es?.close(); }
   F = { path, video, ears: 0, muted: keep?.muted ?? null, undo: keep?.undo, born: Date.now() }; const f = F;
   try {
-    f.id = (await C.postJSON('/api/listen', { path })).id; f.base = await C.lane(); f.off = await clockOf(f.base).catch(() => 0);
+    f.id = (await C.postJSON('/api/listen', { path, voice: C.voiceOf?.(path) || '' })).id; f.base = await C.lane(); f.off = await clockOf(f.base).catch(() => 0);
   } catch (e) { if (F === f) { filmOff(f); F = null; C.onFilm(); } C.showToast(e.status === 404 ? 'Your PC is still getting this update. Try again in a few minutes.' : e.message, 'error'); return; }
   if (F !== f) { post(f.base, f.id, 'beat', { end: true }); return; } // closed meanwhile
   const tell = () => beat(f); f.undo?.(); const evs = ['play', 'playing', 'pause', 'waiting', 'seeked', 'ratechange']; evs.forEach((n) => video.addEventListener(n, tell)); f.undo = () => evs.forEach((n) => video.removeEventListener(n, tell));

@@ -205,7 +205,7 @@ function popMenu(anchor, title, actions, fill = null) { // fill(el): lines of it
   // buttons still does its own thing
   const onClick = (e) => {
     if (el.contains(e.target)) return;
-    const other = e.target.closest?.('.pl [data-a], #video-q, #video-cc'); close();
+    const other = e.target.closest?.('.pl [data-a], #video-q, #video-cc, #video-voice'); close();
     if (!other || other === anchor) { e.stopPropagation(); e.preventDefault(); }
   };
   const onKey = (e) => {
@@ -2769,7 +2769,35 @@ document.addEventListener('paste', (e) => {
 const posKey = () => (isPerson() ? `lair.videoPos:${whoKey()}` : 'lair.videoPos');
 const NATIVE_OK = /\.(mp4|m4v|mov|webm)$/i; // what every phone and computer can play
 // MKV / AVI: the PC makes an MP4 copy by itself (lair-server playable.js); v.play is that copy, v.playSize its size
-const playSrc = (v) => v.play || v.url;
+const playSrc = (v) => (v.url && voiceOf(v) ? `/api/videos/play?${v.url.split('?')[1]}&voice=${encodeURIComponent(voiceOf(v))}` : v.play || v.url);
+// Language (1 Jan 2027, the owner's ask): a film starts in the language its file starts with; one with more than one gets a
+// menu beside the subtitles. The PC sends the same file with the chosen voices first (lair-server voices.js), so a switch is a
+// moment. The choice is kept per device, for a whole show or for the one film (the last 300).
+const VOICE_KEY = 'lair.video.voice';
+const voiceAll = () => { try { return JSON.parse(store.get(VOICE_KEY) || '{}') || {}; } catch { return {}; } };
+const voiceFor = (v) => { const s = showOf(v); return s && s !== SHELF_LINKS && !isList(s) ? s : v.path; };
+const voiceOf = (v) => String(voiceAll()[voiceFor(v)] || '');
+const voiceNow = () => { const l = playing?.voices || []; const w = playing?.voice || ''; return l.find((x) => x.id === w) || l.find((x) => x.lang === w.split('.')[0]) || l[0]; };
+const liteOf = (v, q) => { const w = voiceOf(v); return w ? v.liteIn?.[`${w} ${q}`] : v.lite?.[q]; }; // each language has its own lighter copy
+const liteSet = (v, q, size) => { const w = voiceOf(v); if (w) v.liteIn = { ...(v.liteIn || {}), [`${w} ${q}`]: size }; else v.lite = { ...(v.lite || {}), [q]: size }; };
+function voicePaint() { const on = (playing?.voices || []).length > 1; $('video-voice').hidden = !on; pl?.voices?.(on); }
+async function voiceLoad(v) {
+  voicePaint(); if (!v.url || videosOffline || kept.get(v.path)?.done) return; // a downloaded one holds the language it was downloaded in
+  let d; try { const r = await fetch(`${TUNNEL_URL}/api/videos/voices?${v.url.split('?')[1]}`); if (!r.ok) return; d = await r.json(); } catch { return; } // an older PC, or asleep
+  if (playing?.path !== v.path) return;
+  playing.voices = d.voices || []; voicePaint();
+}
+function voiceSheet() {
+  const v = playing && videos?.find((x) => x.path === playing.path); if (!v || !playing.voices?.length) return; const now = voiceNow();
+  const pick = (x) => () => {
+    if (x === now) return;
+    const all = voiceAll(); const k = voiceFor(v); delete all[k]; all[k] = x.id; const keys = Object.keys(all); if (keys.length > 300) keys.slice(0, keys.length - 300).forEach((o) => delete all[o]);
+    store.set(VOICE_KEY, JSON.stringify(all)); switchSrc(v);
+    if (qNow() !== 'orig' && playing.q === 'orig') liteAsk(v, qNow(), true);
+    if (listenMod?.filming()) listenMod.filmStart(v.path, $('video-el'), false); // the phone with the sound follows
+  };
+  actionSheet('Language', playing.voices.map((x) => ({ label: x.label, icon: x === now ? 'check' : 'film', run: pick(x) })), popAt('.pl-vob', 'video-voice'));
+}
 // Quality (19 Dec 2026): Auto, Original, 720p or 480p, kept per device. The PC makes the lighter copy the first
 // time a film is asked for in that quality (lair-server lite.js, a few minutes) and /api/videos then lists it as v.lite.
 // Auto: 720p on mobile data, the original otherwise. iPhone cannot tell a page which it is on, so Auto is the original there.
@@ -2777,8 +2805,8 @@ const Q_KEY = 'lair.video.q'; const Q_NAMES = { auto: 'Auto', orig: 'Original', 
 const qWanted = () => { const q = String(store.get(Q_KEY) || 'auto'); return Q_NAMES[q] ? q : 'auto'; };
 const onMobileData = () => { const c = navigator.connection; return !!c && (!!c.saveData || c.type === 'cellular'); };
 const qNow = () => { const w = qWanted(); return w === 'auto' ? (onMobileData() ? '720' : 'orig') : w; };
-const liteUrl = (v, q) => `/api/videos/lite?${v.url.split('?')[1]}&q=${q}`;
-const srcFor = (v) => { const q = qNow(); return q !== 'orig' && v.url && v.lite?.[q] ? { src: liteUrl(v, q), q } : { src: playSrc(v), q: 'orig' }; };
+const liteUrl = (v, q) => `/api/videos/lite?${v.url.split('?')[1]}&q=${q}${voiceOf(v) ? `&voice=${encodeURIComponent(voiceOf(v))}` : ''}`;
+const srcFor = (v) => { const q = qNow(); return q !== 'orig' && v.url && liteOf(v, q) ? { src: liteUrl(v, q), q } : { src: playSrc(v), q: 'orig' }; };
 let liteTimer = 0; const liteTold = new Set();
 // ask the PC for the lighter copy of this video; while it is the one playing, look again until it is there, then switch
 async function liteAsk(v, q, watch) {
@@ -2787,7 +2815,7 @@ async function liteAsk(v, q, watch) {
   let d; try { const r = await fetch(`${TUNNEL_URL}${liteUrl(v, q)}&info=1&make=1`); if (!r.ok) return; d = await r.json(); } catch { if (watch) showToast(noNet() ? 'No internet connection, so the quality stays as it is.' : 'Your PC is not answering, so it cannot make that quality right now.', 'error'); return; } // an older PC, or asleep
   if (!watch) return;
   if (!playing || playing.path !== v.path || qNow() !== q) return;
-  if (d.state === 'ready') { v.lite = { ...(v.lite || {}), [q]: d.size }; if (playing.q !== q) { switchSrc(v); showToast(`Now playing in ${Q_NAMES[q]}.`, 'success'); } return; }
+  if (d.state === 'ready') { liteSet(v, q, d.size); if (playing.q !== q) { switchSrc(v); showToast(`Now playing in ${Q_NAMES[q]}.`, 'success'); } return; }
   if (d.state === 'same') { v.liteSame = { ...(v.liteSame || {}), [q]: 1 }; if (!liteTold.has(v.path)) { liteTold.add(v.path); if (qWanted() !== 'auto') showToast('This video is already about that light, so it plays as it is.'); } return; }
   if (d.state === 'making' || d.state === 'waiting') {
     if (!liteTold.has(v.path)) { liteTold.add(v.path); showToast(`Playing the original for now. Your PC is making the ${Q_NAMES[q]} copy and it switches by itself when ready.`); }
@@ -2797,9 +2825,10 @@ async function liteAsk(v, q, watch) {
 // the same video from another file (a new quality), at the same moment
 function switchSrc(v) {
   const el = $('video-el'); if (!playing || playing.path !== v.path || kept.get(v.path)?.done) return;
-  const s = srcFor(v); if (s.q === playing.q) return;
-  const t = el.currentTime; const was = !el.paused;
-  playing.q = s.q; el.dataset.resume = t > 5 ? t : ''; el.src = TUNNEL_URL + s.src; if (was) el.play().catch(() => {});
+  const s = srcFor(v); if (s.q === playing.q && voiceOf(v) === playing.voice) return;
+  const t = el.currentTime; const was = !el.paused; const rate = el.playbackRate;
+  playing.q = s.q; playing.voice = voiceOf(v); el.dataset.resume = ''; if (t > 1) el.addEventListener('loadedmetadata', () => { el.currentTime = t; }, { once: true }); // also in the last half minute, where a film opened anew would start over
+  el.src = TUNNEL_URL + s.src; el.playbackRate = rate; if (was) el.play().catch(() => {});
   qPaint();
 }
 const qPaint = () => { const label = qWanted() === 'auto' ? `Auto${playing?.q && playing.q !== 'orig' ? ` · ${Q_NAMES[playing.q]}` : ''}` : Q_NAMES[qWanted()]; $('video-q').querySelector('span').textContent = label; pl?.quality?.(label); };
@@ -2830,7 +2859,7 @@ async function liteWait(v, q) {
   const gone = () => Object.assign(new Error('Stopped'), { stopped: true });
   for (let n = 0; n < 180; n++) { // up to 45 minutes
     let d; try { const r = await fetch(`${TUNNEL_URL}${liteUrl(v, q)}&info=1&make=1`); if (!r.ok) return 0; d = await r.json(); } catch { if (n) { await sleep(5000); continue; } return 0; } // an older PC: the original then
-    if (d.state === 'ready' && d.size > 0) { v.lite = { ...(v.lite || {}), [q]: d.size }; return d.size; }
+    if (d.state === 'ready' && d.size > 0) { liteSet(v, q, d.size); return d.size; }
     if (d.state !== 'making' && d.state !== 'waiting') { if (d.state === 'same') v.liteSame = { ...(v.liteSame || {}), [q]: 1 }; return 0; } // already that light, or it cannot be made
     if (!n) showToast(`Your PC is making the ${DLQ_NAMES[q]} copy first (a few minutes). The download starts by itself; keep The Lair open.`);
     if (vdl.active?.path === v.path) { vdl.active.prep = q; showSaving(v.path); }
@@ -2956,17 +2985,18 @@ async function saveOne(v) {
   if (q !== 'orig') { const l = v.url ? await liteWait(v, q) : 0; if (l) { size = l; src = liteUrl(v, q); } else q = 'orig'; }
   if (vdl.active) vdl.active.prep = '';
   if (vdl.stop) throw Object.assign(new Error('Stopped'), { stopped: true }); // taken back while the PC was still getting it ready
-  if (prev && prev.size !== size) await Promise.all(Array.from({ length: prev.chunks || 0 }, (_, n) => cache.delete(`/_video/${id}/${n}`).catch(() => {}))); // the pieces of another size are no use
+  const voice = v.url ? voiceOf(v) : prev?.voice || ''; const same = !!prev && prev.size === size && (prev.voice || '') === voice;
+  if (prev && !same) await Promise.all(Array.from({ length: prev.chunks || 0 }, (_, n) => cache.delete(`/_video/${id}/${n}`).catch(() => {}))); // the pieces of another size are no use
   const chunks = Math.max(1, Math.ceil(size / VCHUNK));
   const ext = (v.name.split('.').pop() || '').toLowerCase();
-  const m = { id, path: v.path, name: v.name, folder: v.folder || '', size, chunk: VCHUNK, chunks, type: v.play || q !== 'orig' ? 'video/mp4' : MIME[ext] || 'video/mp4', copy: !!v.play || q !== 'orig', q, by: whoKey(), savedAt: Date.now(), done: false, thumb: v.thumb || '', ...(v.sv ? { sv: v.sv } : {}) };
+  const m = { id, path: v.path, name: v.name, folder: v.folder || '', size, chunk: VCHUNK, chunks, type: v.play || q !== 'orig' ? 'video/mp4' : MIME[ext] || 'video/mp4', copy: !!v.play || q !== 'orig', q, ...(voice ? { voice } : {}), by: whoKey(), savedAt: Date.now(), done: false, thumb: v.thumb || '', ...(v.sv ? { sv: v.sv } : {}) };
   if (v.subs?.length) { // its subtitles come along (as text, they are tiny)
     m.subs = [];
     for (const s of v.subs.slice(0, 4)) { try { m.subs.push({ label: s.label, lang: s.lang, vtt: await subText(s) }); } catch {} }
   }
   // no subtitle file: the PC's automatic ones come along when it has them (and are asked for, if this device uses Auto)
   if (!m.subs?.length) { const a = await autoText(v, autoWanted()); if (a) m.subs = [a]; }
-  const resumed = !!prev && prev.size === size; // a part download: some pieces are here already
+  const resumed = same; // a part download: some pieces are here already
   await cache.put(`/_video/${id}/meta`, new Response(JSON.stringify(m), { headers: { 'Content-Type': 'application/json' } }));
   kept.set(v.path, m); keptIdsSave();
   const have = new Set();
@@ -3584,6 +3614,7 @@ function initVideos() {
   $('video-pip').addEventListener('click', () => togglePip());
   $('video-q').addEventListener('click', qualitySheet);
   $('video-cc').addEventListener('click', subsSheet);
+  $('video-voice').addEventListener('click', voiceSheet);
   $('video-ear').addEventListener('click', earSheet);
   if (pipOk) {
     try { el.autoPictureInPicture = true; } catch { /* not this browser */ }
@@ -4633,14 +4664,14 @@ async function loadSubs(v) {
       const url = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' })); subUrls.push(url);
       const t = document.createElement('track'); t.kind = 'subtitles'; t.label = s.label || 'Subtitles'; t.srclang = s.lang || 'en'; t.src = url;
       if (s.auto) t.dataset.auto = '1'; // kept with a download: the PC's are not added a second time
-      if (i === 0 && want) t.default = true;
-      el.appendChild(t);
+      const show = i === 0 && want; if (show) t.default = true;
+      el.appendChild(t); t.track.mode = show ? 'showing' : 'hidden'; // said outright: Chrome turns on every track that is added after one that shows (1 Jan 2027)
     } catch { /* a subtitle file that cannot be read is just left out */ }
   }
 }
 // Called straight from a tap, so the phone lets it start playing (and go full screen on iPhone)
 // The cinema player (js/player.js): Horizon only, and not on iPhone, which always uses its own full-screen player
-const PLAYER_JS = './player.js?v=12';
+const PLAYER_JS = './player.js?v=13';
 let plMod = null; let pl = null;
 const cinemaFits = () => document.documentElement.hasAttribute('data-glass') && !/iPhone|iPod/.test(navigator.userAgent);
 async function cinemaOpen(v) {
@@ -4648,11 +4679,11 @@ async function cinemaOpen(v) {
   document.body.classList.add('theatre'); // at once, so the page does not jump under the film
   try { plMod ||= await import(PLAYER_JS); } catch { document.body.classList.remove('theatre'); return; }
   if (!playing || playing.path !== v.path) { if (!playing) document.body.classList.remove('theatre'); return; }
-  pl ||= plMod.attach({ card: $('video-card'), video: $('video-el'), onClose: closeVideo, onNext: (n) => playVideo(n.v), onLounge: sitInLounge, onQuality: qualitySheet, onSubs: subsSheet, onEar: earSheet, esc,
+  pl ||= plMod.attach({ card: $('video-card'), video: $('video-el'), onClose: closeVideo, onNext: (n) => playVideo(n.v), onLounge: sitInLounge, onQuality: qualitySheet, onSubs: subsSheet, onVoice: voiceSheet, onEar: earSheet, esc,
     onSpeed: (rates, now, set) => popMenu($('video-card').querySelector('.pl-speed:not(.pl-q)'), 'Speed', rates.map((r) => ({ label: r === 1 ? 'Normal' : `${r}×`, icon: r === now ? 'check' : 'film', run: () => set(r) }))) });
   const nice = niceOf(v); const n = nextEpisode(v.path);
   pl.open({ title: nice.title, sub: nice.sub !== nice.title ? nice.sub : '', next: n ? { v: n, label: `${niceOf(n).title} · ${niceOf(n).sub}` } : null });
-  loungeBtn(); loadStrip(v); qPaint(); paintEar();
+  loungeBtn(); loadStrip(v); qPaint(); voicePaint(); paintEar();
 }
 // Preview pictures on the player's line (19 Dec 2026): the PC makes one sheet of small pictures per film the
 // first time it is played (lair-server strips.js, about half a minute), so the page asks again a few times, then stops.
@@ -4682,7 +4713,7 @@ function playVideo(v, autoplay = true) {
   const el = $('video-el');
   if (playing && playing.path !== v.path) savePlaying();
   if (tg && tg.path !== v.path) tgLeave(); // another video: the link was for one
-  playing = { path: v.path, title: v.name && v.folder !== undefined ? niceOf(v).full : v.title || videoTitle(v.name || v.path.split('/').pop()), copy: !!v.play || !!kept.get(v.path)?.copy };
+  playing = { path: v.path, title: v.name && v.folder !== undefined ? niceOf(v).full : v.title || videoTitle(v.name || v.path.split('/').pop()), copy: !!v.play || !!kept.get(v.path)?.copy, voice: voiceOf(v) };
   if (v.preview) el.poster = TUNNEL_URL + v.preview; else el.removeAttribute('poster');
   $('video-title').textContent = playing.title;
   $('video-card').hidden = false;
@@ -4699,7 +4730,7 @@ function playVideo(v, autoplay = true) {
   if (autoplay) el.play().catch(() => {});
   autoNow = null; shiftWatch(); loadSubs(v).then(() => { if (playing?.path === v.path) autoSubs(v, autoWanted() && !$('video-el').querySelector('track')); });
   cinemaOpen(v);
-  qPaint();
+  qPaint(); voiceLoad(v);
   loungeBtn(); loungeShare(v);
   $('video-ear').hidden = !v.url; if (listenMod?.filming() && listenMod.filmPath() !== v.path) { if (v.url) listenMod.filmStart(v.path, el, false); else listenMod.filmStop(); } // the phone comes along to the next one
   renderVideos();
@@ -4852,10 +4883,10 @@ function loadPad() {
   return padReady;
 }
 // ================= A film's sound on the phone (js/listen.js, 27 Dec 2026) =================
-const LISTEN_JS = './listen.js?v=2';
+const LISTEN_JS = './listen.js?v=3';
 let listenReady = null; let listenMod = null; let listenAt = 0;
 function loadListen() {
-  listenReady ||= import(LISTEN_JS).then((m) => { m.init({ store, api, postJSON, showToast, haptic, icon, lane: async () => { await picLane(); return picBase; }, nameOf: (p) => { const v = (videos || []).find((x) => x.path === p); return v ? niceOf(v).full : ''; }, onFilm: paintEar, onEar: () => askListen(true) }); listenMod = m; return m; });
+  listenReady ||= import(LISTEN_JS).then((m) => { m.init({ voiceOf: (p) => { const v = (videos || []).find((x) => x.path === p); return v ? voiceOf(v) : ''; }, store, api, postJSON, showToast, haptic, icon, lane: async () => { await picLane(); return picBase; }, nameOf: (p) => { const v = (videos || []).find((x) => x.path === p); return v ? niceOf(v).full : ''; }, onFilm: paintEar, onEar: () => askListen(true) }); listenMod = m; return m; });
   listenReady.catch(() => { listenReady = null; });
   return listenReady;
 }

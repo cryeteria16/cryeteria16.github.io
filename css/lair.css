@@ -2268,7 +2268,7 @@ body.standby-on .gl-world { display: none; }
 @media (min-width: 900px) { .ex-track .ex-c { flex-basis: 150px; } .ex-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } }
 
 /* subtitles button; on phones the title row keeps to icons so it fits (19 Dec 2026) */
-#video-cc { flex: none; }
+#video-cc, #video-voice { flex: none; }
 @media (max-width: 480px) {
   .video-now { gap: 6px; padding-left: 8px; }
   .video-q { width: 40px; min-width: 40px; padding: 0; justify-content: center; }

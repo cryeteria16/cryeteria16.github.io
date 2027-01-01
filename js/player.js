@@ -14,6 +14,7 @@ const I = {
   fwd: '<svg viewBox="0 0 24 24" class="pl-i"><path d="M12 5a7.5 7.5 0 1 0 7.1 5.1"/><path d="M12 2.2L15.4 5 12 7.8"/><text x="12" y="15.6" text-anchor="middle" class="pl-n">10</text></svg>',
   vol: '<svg viewBox="0 0 24 24" class="pl-i"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></svg>',
   mute: '<svg viewBox="0 0 24 24" class="pl-i"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>',
+  lang: '<svg viewBox="0 0 24 24" class="pl-i"><path d="M3.5 6.5h9M8 4v2.5M10.7 6.5c-.7 3.6-3 6.3-6.7 8M5.6 9.5c1 2.3 2.9 4 5.4 5"/><path d="M12.5 20l4-9.5 4 9.5M13.9 17h5.2"/></svg>',
   cc: '<svg viewBox="0 0 24 24" class="pl-i"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M10.5 10.6a2.2 2.2 0 1 0 0 2.8M17 10.6a2.2 2.2 0 1 0 0 2.8"/></svg>',
   next: '<svg viewBox="0 0 24 24" class="pl-i fill"><path d="M5 5v14l10-7zM17 5h2.5v14H17z"/></svg>',
   full: '<svg viewBox="0 0 24 24" class="pl-i"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
@@ -29,7 +30,7 @@ export const fits = () => document.documentElement.hasAttribute('data-glass') &&
 
 let P = null; // the one player
 
-export function attach({ card, video, onClose, onNext, onLounge, onQuality, onSubs, onSpeed, onEar, esc }) {
+export function attach({ card, video, onClose, onNext, onLounge, onQuality, onSubs, onVoice, onSpeed, onEar, esc }) {
   if (P) return P;
   const ui = document.createElement('div'); ui.className = 'pl'; ui.innerHTML = `
     <div class="pl-top"><button class="pl-b pl-back" data-a="close" aria-label="Back to Watchables">${I.back}</button><div class="pl-names"><b class="pl-title"></b><span class="pl-sub"></span></div><button class="pl-pill pl-lounge" data-a="lounge" hidden><svg viewBox="0 0 24 24" class="pl-i"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg>Sit in the Lounge</button></div>
@@ -48,6 +49,7 @@ export function attach({ card, video, onClose, onNext, onLounge, onQuality, onSu
         <span class="pl-gap"></span>
         <button class="pl-b pl-nextb" data-a="next" aria-label="Next episode" hidden>${I.next}</button>
         <button class="pl-b pl-ccb" data-a="subs" aria-label="Subtitles" title="Subtitles" hidden>${I.cc}</button>
+        <button class="pl-b pl-vob" data-a="voice" aria-label="Language" title="Language" hidden>${I.lang}</button>
         <button class="pl-b pl-ear" data-a="ear" aria-label="Hear it on your phone" title="Hear it on your phone"${onEar ? '' : ' hidden'}>${I.ear}</button>
         <button class="pl-b pl-speed pl-q" data-a="quality" aria-label="Quality" title="Quality">Auto</button>
         <button class="pl-b pl-speed" data-a="speed" aria-label="Speed">1×</button>
@@ -98,6 +100,7 @@ export function attach({ card, video, onClose, onNext, onLounge, onQuality, onSu
     quality: () => onQuality?.(),
     ear: () => onEar?.(),
     subs: () => (onSubs ? onSubs() : cc()),
+    voice: () => onVoice?.(),
     mute: () => { video.muted = !video.muted; if (!video.muted && !video.volume) video.volume = 0.6; state(); },
     cc, speed, full,
     pip: () => { if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {}); else { if (isFull()) full(); video.requestPictureInPicture?.().catch(() => {}); } },
@@ -199,6 +202,7 @@ export function attach({ card, video, onClose, onNext, onLounge, onQuality, onSu
     line(gone) { cutOff = gone; q('.pl-wait').hidden = !gone; if (gone) card.classList.add('pl-show'); },
     lounge(show) { q('.pl-lounge').hidden = !show; },
     ear(on) { q('.pl-ear').classList.toggle('on', on); }, // the phone has the sound, or may come for it
+    voices(on) { q('.pl-vob').hidden = !on; }, // more than one language in this film
     quality(label) { q('.pl-q').textContent = label; }, // what the quality button says
     subs() { state(); }, // subtitles were switched from outside: light the button
     hold(on) { held = !!on; show(); }, // keep the buttons up while a menu is open on one of them
