@@ -101,3 +101,20 @@ body.no-labels .wk-cap { display: none; }
 @keyframes wk-vt-out { to { opacity: 0; } }
 @keyframes wk-vt-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }
+
+/* ---- arriving through the homepage's camera move (js/camera.js; walk.html sets data-cam and --cam-y before anything is drawn) ----
+   The first picture is the empty room with the floor line where the homepage's line of light came to rest; js/walk.js
+   then brings the viewer the rest of the way and takes data-cam off. The line's colours and the room's are repeated in
+   js/camera.js: keep the two in step. The words appear by themselves, so they are there even if the script never runs. */
+:root[data-cam] .wk-stage { --fl: var(--cam-y, 70%); }
+:root[data-cam="hall"] body:not([data-room]) .wk-stage { background: linear-gradient(to bottom, var(--wall) 0, var(--wall2) var(--fl), var(--floor2) var(--fl), var(--floor) 100%); } /* before js/walk.js has named the room */
+:root[data-cam] .wk-stage::before { content: ""; position: absolute; left: 0; width: 100%; top: calc(var(--fl) - 1px); height: 2px; z-index: 1; pointer-events: none;
+  background: linear-gradient(90deg, rgba(64, 176, 240, 0), rgba(64, 176, 240, .95) 30%, #e8f6ff 50%, rgba(64, 176, 240, .95) 70%, rgba(64, 176, 240, 0)); box-shadow: 0 0 14px 2px rgba(64, 176, 240, .55);
+  animation: wk-cam-line .9s ease both; }
+:root[data-cam][data-light="day"] .wk-stage::before { background: linear-gradient(90deg, rgba(27, 86, 166, 0), rgba(27, 86, 166, .95) 30%, rgb(27, 86, 166) 50%, rgba(27, 86, 166, .95) 70%, rgba(27, 86, 166, 0)); box-shadow: 0 0 14px 2px rgba(27, 86, 166, .3); }
+:root[data-cam] :is(.wk-top, .wk-foot) { animation: wk-cam-in .5s ease .45s both; }
+@keyframes wk-cam-line { to { opacity: 0; } }
+@keyframes wk-cam-in { from { opacity: 0; } }
+/* the two pages meet on the same picture, so the browser cuts between them instead of fading through the background */
+:root[data-cam]::view-transition-old(root) { display: none; }
+:root[data-cam]::view-transition-new(root) { animation: none; }

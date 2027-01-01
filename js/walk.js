@@ -35,6 +35,10 @@ let p = 0, tp = 0;                 // where the viewer is (in photographs), and 
 let f = 0, tf = 0;                 // stepped up to a photograph: 0 no, 1 yes
 let raf = 0, last = 0, settle = 0, heard = 0;
 const LIFT = 46;                   // how far the photographs hang above the floor (their mirror picture starts twice that below)
+// Arriving through the homepage's camera move (js/camera.js, and the note at the top of walk.html): the viewer starts
+// BACK behind the usual place with the photographs not yet lit, and arrive() below closes both. Otherwise 0 and 1.
+const BACK = 900;                  // the same number as BACK in js/camera.js, whose seam() repeats the sums of measure() and draw()
+let back = 0, lit = 1, came = false;
 
 // ---------------- the room ----------------
 function measure() {
@@ -92,9 +96,9 @@ function draw() {
   const A = walking(p); const k = smooth(clamp(f, 0, 1));
   const B = k ? stepped(p) : A;
   const cx = mix(A.x, B.x, k), cz = mix(A.z, B.z, k), yaw = mix(A.yaw, B.yaw, k), far = mix(A.far, B.far, k);
-  world.style.transform = `translateZ(${P}px) rotateY(${(-yaw).toFixed(5)}rad) translate3d(${(-cx).toFixed(1)}px, 0, ${(-cz).toFixed(1)}px)`;
+  world.style.transform = `translateZ(${P - back}px) rotateY(${(-yaw).toFixed(5)}rad) translate3d(${(-cx).toFixed(1)}px, 0, ${(-cz).toFixed(1)}px)`;
   // where the wall meets the floor on the screen (the hall's floor runs to the horizon)
-  stage.style.setProperty('--fl', room === 'round' ? `${Math.min(vh, vh * 0.45 + ((H0 / 2 + LIFT) * P) / far).toFixed(0)}px` : '45%');
+  stage.style.setProperty('--fl', room === 'round' ? `${Math.min(vh, vh * 0.45 + ((H0 / 2 + LIFT) * P) / (far + back)).toFixed(0)}px` : '45%');
   const cur = Math.round(p); const ahead = room === 'round' ? 4.3 : 9; const behind = room === 'round' ? 4.3 : 0.62;
   for (let i = 0; i < frames.length; i++) {
     const fr = frames[i]; const d = away(i, p);
@@ -105,7 +109,7 @@ function draw() {
     // further away is fainter, like a room's far end; stepped up, the others step back
     let op = room === 'round' ? clamp(ahead - Math.abs(d), 0, 1) : clamp((ahead - d) / 2.5, 0, 1) * clamp((d + behind) / 0.4, 0, 1);
     if (k && away(i, cur) !== 0) op *= 1 - 0.8 * k;
-    op = Math.round(op * 50) / 50;
+    op = Math.round(op * lit * 50) / 50;
     if (op !== fr.op) { fr.op = op; fr.el.style.opacity = op; }
   }
   const n = photos.length; const at = wrap(cur);
@@ -230,7 +234,7 @@ addEventListener('resize', () => { measure(); draw(); });
 function hang(list) {
   photos = list; world.textContent = ''; frames = [];
   const msg = $('msg');
-  if (!photos.length) { msg.textContent = 'No photographs are on show right now.'; msg.hidden = false; $('count').textContent = ''; return; }
+  if (!photos.length) { document.documentElement.removeAttribute('data-cam'); msg.textContent = 'No photographs are on show right now.'; msg.hidden = false; $('count').textContent = ''; return; }
   msg.hidden = true;
   photos.forEach((ph, i) => {
     const el = document.createElement('button'); el.type = 'button'; el.className = 'wk-f'; el.dataset.i = i; el.hidden = true; el.tabIndex = -1;
@@ -242,7 +246,28 @@ function hang(list) {
     size(fr, 0.75); frames.push(fr);
   });
   const start = Number(query.get('at')); p = tp = Number.isFinite(start) && start >= 1 ? clamp(Math.round(start) - 1, 0, photos.length - 1) : 0;
-  measure(); lay(); paintNav(); draw.at = null; draw();
+  measure(); lay(); paintNav(); arrive(); draw.at = null; draw();
+}
+// The rest of the homepage's move, once, when the photographs are hung: the viewer comes the last stretch forward (in
+// the round room the floor line glides on from where the homepage left it), and the photographs light up on the way.
+// Only the viewer's distance changes, inside draw(); walking, keys and presses work all the while.
+function arrive() {
+  const root = document.documentElement;
+  if (came || !root.hasAttribute('data-cam')) return; came = true;
+  // the words fade in by themselves (css/walk.css); the mark comes off when that and the line's fading are over
+  const done = () => { back = 0; lit = 1; setTimeout(() => root.removeAttribute('data-cam'), Math.max(0, 1200 - performance.now())); };
+  if (calm) { done(); return; }
+  back = BACK; lit = 0; let t0 = 0;
+  const frame = (t) => {
+    try {
+      if (!t0) t0 = t; const u = clamp((t - t0) / 900, 0, 1);
+      // a soft start (the homepage's move ended at rest), then slowing to a stop
+      back = BACK * Math.pow(1 - Math.pow(u, 1.4), 3); lit = clamp(u / 0.6, 0, 1);
+      if (u >= 1) done();
+      draw(); if (u < 1) requestAnimationFrame(frame);
+    } catch (e) { done(); }
+  };
+  requestAnimationFrame(frame);
 }
 const tidy = (data) => (Array.isArray(data?.exhibition) ? data.exhibition : [])
   .filter((x) => x && typeof x.url === 'string' && x.url.startsWith('/'))
@@ -258,5 +283,5 @@ fetch(`${EDGE}/public/site`).then((r) => (r.ok ? r.json() : Promise.reject(new E
   keep('walk.list', JSON.stringify(list));
   if (!same(list, photos) || !frames.length) hang(list);
 }).catch(() => {
-  if (!frames.length) { $('msg').textContent = 'The photographs could not be fetched. Check the connection and open the page again.'; $('msg').hidden = false; }
+  if (!frames.length) { document.documentElement.removeAttribute('data-cam'); $('msg').textContent = 'The photographs could not be fetched. Check the connection and open the page again.'; $('msg').hidden = false; }
 });

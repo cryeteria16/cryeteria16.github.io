@@ -192,8 +192,22 @@ if (!calm) {
   try { document.fonts.load('40px "Ibad Hand"').then(go, go); } catch (e) { go(); }
   setTimeout(go, 1200);
 }
+// Photos: one camera into the walk (js/camera.js). A plain press moves the viewer forward into the room instead of
+// swapping the page; a press with Ctrl, Cmd, Shift or Alt, a device that asks for less motion, and a file that does not
+// arrive (1.2 s at most) all get the plain link as before. The file is fetched, and the walk warmed, as soon as the
+// pointer or a finger is on the word.
+const camera = () => import('./camera.js?v=1');
+const onPhotos = (e) => !calm && e.target.closest?.('.app[data-id="photos"]');
+for (const on of ['pointerover', 'touchstart', 'focusin']) apps.addEventListener(on, (e) => { if (onPhotos(e)) camera().then((m) => m.warm(APPS.photos.link, EDGE)).catch(() => {}); }, { passive: true });
 apps.addEventListener('click', (e) => {
   const b = e.target.closest('.app');
+  if (b && onPhotos(e) && !e.button && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+    e.preventDefault();
+    const plain = () => { location.href = APPS.photos.link; };
+    const late = setTimeout(plain, 1200);
+    camera().then((m) => { clearTimeout(late); m.leave({ href: APPS.photos.link, phone: small.matches }); }).catch(() => { clearTimeout(late); plain(); });
+    return;
+  }
   if (b && !APPS[b.dataset.id].link) openApp(b.dataset.id, b);
 });
 

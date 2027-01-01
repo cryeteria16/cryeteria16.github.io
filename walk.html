@@ -24,10 +24,22 @@
   if (m !== 'night' && m !== 'day') m = 'night';
   document.documentElement.setAttribute('data-light', m);
 })();
+// Arriving through the homepage's camera move (js/camera.js left a note a moment ago): the very first picture is the
+// empty room with its floor line where the homepage's line of light came to rest. js/walk.js carries the move on.
+(function () {
+  try {
+    var c = JSON.parse(sessionStorage.getItem('walk.cam') || 'null'); sessionStorage.removeItem('walk.cam');
+    var age = c ? Date.now() - c.t : -1;
+    if (!(age >= 0 && age < 5000) || !(c.y > 0) || !(c.h > 0) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var hall = (new URLSearchParams(location.search).get('room') || localStorage.getItem('walk.room')) === 'hall';
+    var d = document.documentElement; d.setAttribute('data-cam', hall ? 'hall' : 'round');
+    d.style.setProperty('--cam-y', hall ? '45%' : Math.round(innerHeight > 0 ? c.y * innerHeight / c.h : c.y) + 'px');
+  } catch (e) {}
+})();
 </script>
 <link rel="preload" href="fonts/inter.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preconnect" href="https://api.ibadhasan.com" crossorigin>
-<link rel="stylesheet" href="css/walk.css?v=3">
+<link rel="stylesheet" href="css/walk.css?v=4">
 </head>
 <body>
 <div class="wk-stage" id="stage" aria-label="A room with photographs on its wall">
@@ -62,6 +74,6 @@
   <div class="wk-grid" id="grid"></div>
 </section>
 
-<script type="module" src="js/walk.js?v=2"></script>
+<script type="module" src="js/walk.js?v=3"></script>
 </body>
 </html>
