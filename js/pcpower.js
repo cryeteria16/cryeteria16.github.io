@@ -17,6 +17,7 @@ export function init(deps) {
 }
 export async function show() {
   clearTimeout(timer); if (C.current() !== 'control') return;
+  if (C.may && !C.may('power')) { C.$('ct-pw-wrap').hidden = true; return; } // Power has a switch of its own
   try { d = await C.api('/api/power'); paint(); } catch { d = null; C.$('ct-pw-wrap').hidden = true; }
   if (C.current() === 'control' && document.visibilityState === 'visible') timer = setTimeout(show, 30000);
 }

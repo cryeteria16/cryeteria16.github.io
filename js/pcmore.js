@@ -22,7 +22,9 @@ export function init(deps) {
   C.$('ct-net-again').addEventListener('click', () => loadNet(true));
   C.$('ct-net-speed').addEventListener('click', testSpeed);
 }
-export function show() { on = true; tick(); loadNet(false); }
+// Each part has a switch per person (1 Jan 2027): what someone was not given is not asked for, so its card stays away
+const may = (a) => !C.may || C.may(a); const ask = (a, p) => (may(a) ? C.api(p) : Promise.reject(new Error('off')));
+export function show() { on = true; tick(); if (may('network')) loadNet(false); else C.$('ct-net-wrap').hidden = true; }
 export function hide() { on = false; clearTimeout(timer); }
 
 const GG_BUSY = ['reading', 'bringing', 'finishing'];
@@ -31,7 +33,7 @@ const busy = () => (inc?.items || []).some((i) => i.state === 'sorting' || i.sta
 async function tick() {
   clearTimeout(timer);
   if (!on || C.current() !== 'control') return;
-  const [a, b, g, s] = await Promise.allSettled([C.api('/api/incoming'), C.api('/api/jobs'), C.api('/api/takeout'), C.api('/api/screen')]);
+  const [a, b, g, s] = await Promise.allSettled([C.api('/api/incoming'), ask('jobs', '/api/jobs'), ask('takeout', '/api/takeout'), ask('screen', '/api/screen')]);
   scr = s.status === 'fulfilled' && s.value?.installed ? s.value : null; paintScreen();
   inc = a.status === 'fulfilled' ? a.value : null; jobs = b.status === 'fulfilled' ? b.value : null; gg = g.status === 'fulfilled' && Array.isArray(g.value?.items) ? g.value : null;
   paintIncoming(); paintGoogle(); paintJobs();

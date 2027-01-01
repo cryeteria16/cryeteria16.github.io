@@ -23,11 +23,28 @@ const I = {
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6.5L20 7"/>',
   radar: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12 18 6"/>',
   share: '<path d="M10 13a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.2 1.2"/><path d="M14 11a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7.1l1.2-1.2"/>',
+  pccare: '<path d="M14.5 6.5a4 4 0 0 0-5.2 5.2L3.5 17.5l3 3 5.8-5.8a4 4 0 0 0 5.2-5.2l-2.6 2.6-2.4-.6-.6-2.4z"/>',
+  network: '<path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1"/>',
+  power: '<path d="M13 2 5 13.5h6L10 22l8-11.5h-6z"/>',
+  screen: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+  jobs: '<path d="M8 6h12M8 12h12M8 18h12"/><path d="m3 5.5 1.2 1.2L6 4.8M3 11.5l1.2 1.2L6 10.8M3 17.5l1.2 1.2L6 16.8"/>',
+  takeout: '<path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18"/><path d="M12 12v8M9 17l3 3 3-3"/>',
+  tv: '<rect x="2.5" y="5" width="19" height="12.5" rx="2"/><path d="M8 21h8"/>',
 };
-const WALL = [['photos', 'Gallery'], ['movies', 'Watchables'], ['music', 'Music'], ['books', 'Books'], ['files', 'Vault'], ['chat', 'Chat'], ['games', 'Games'], ['study', 'Study'], ['clip', 'Send'], ['camera', 'Camera'], ['backup', 'Backup'], ['control', 'Control room'], ['save', 'Save from link'], ['pad', 'Trackpad'], ['pc', 'My Computer'], ['mail', 'Mail'], ['radar', 'Visitors'], ['share', 'Share links']];
+const WALL = [['photos', 'Gallery'], ['movies', 'Watchables'], ['music', 'Music'], ['books', 'Books'], ['files', 'Vault'], ['chat', 'Chat'], ['games', 'Games'], ['study', 'Study'], ['clip', 'Send'], ['camera', 'Camera'], ['backup', 'Backup'], ['control', 'Control room'], ['save', 'Save from link'], ['pad', 'Trackpad'], ['pc', 'My Computer'], ['mail', 'Mail'], ['radar', 'Visitors'], ['share', 'Share links'],
+  ['pccare', 'PC care'], ['network', 'Network'], ['power', 'Power'], ['jobs', 'Jobs'], ['screen', 'iPhone screen'], ['takeout', 'Google import'], ['tv', 'Connect a TV']];
+// These show inside the Control room, so that switch goes on with them, and they go off with it
+const IN_CONTROL = ['pccare', 'network', 'power', 'jobs', 'screen', 'takeout'];
 const NAME = Object.fromEntries(WALL);
 // These reach the PC itself or the owner's letters, so switching one on asks twice
 const TWICE = {
+  pccare: (n) => [`Give ${n} PC care? They can update programs on your PC and clear files to free space.`, 'This changes things on your own PC. Really let them?'],
+  network: (n) => [`Give ${n} Network? They can see every device on your home Wi-Fi, name them and test the speed.`, 'That shows who is at home and when. Really let them?'],
+  power: (n) => [`Give ${n} Power? They can see your PC's electricity use and change how it saves power.`, 'This changes how your own PC behaves. Really let them?'],
+  jobs: (n) => [`Give ${n} Jobs? They can start the PC's jobs, like sorting new files, by hand.`, 'These jobs work on your whole library. Really let them?'],
+  screen: (n) => [`Give ${n} iPhone screen? They can switch on the part that lets a phone on your Wi-Fi show its screen on the PC.`, 'While it is on, any phone at home can send its screen. Really let them?'],
+  takeout: (n) => [`Give ${n} Google import? They can start, stop and remove the import of your Google photos and files.`, 'That is your own library coming in. Really let them?'],
+  tv: (n) => [`Give ${n} Connect a TV? A TV they connect shows all your videos, also ones you hid from ${n}.`, 'They can also remove TVs you connected. Really let them?'],
   share: (n) => [`Give ${n} Share links? They can send anybody a link to files they can open, and to folders in their own folder.`, `Whoever gets such a link needs no sign-in. You see ${n}'s links in the Vault under Shared links and can remove them. Really let them?`],
   control: (n) => [`Give ${n} the Control room? They can restart The Lair, close programs and turn off the screens.`, 'This is your own PC. Really let them?'],
   pad: (n) => [`Give ${n} the Trackpad? They can see your screen and use your mouse and keyboard from anywhere.`, `With this ${n} can do on your PC whatever you can. Really let them?`],
@@ -107,6 +124,8 @@ async function flip(a) {
   if (!on && TWICE[a]) for (const q of TWICE[a](P.name)) if (!await D.ask(q, 'Let them')) return;
   if (P !== who) return; // another person was opened meanwhile
   P.areas = on ? P.areas.filter((x) => x !== a) : [...P.areas, a]; delete P.until[a];
+  if (!on && IN_CONTROL.includes(a) && !P.areas.includes('control')) { P.areas.push('control'); D.toast('It shows in the Control room, so that is switched on too.'); }
+  if (on && a === 'control') { const gone = IN_CONTROL.filter((x) => P.areas.includes(x)); if (gone.length) { P.areas = P.areas.filter((x) => !gone.includes(x)); for (const x of gone) delete P.until[x]; D.toast('Its parts are switched off with it.'); } }
   paint(); save();
   if (!on && a === 'save' && !P.areas.some((x) => x === 'movies' || x === 'music')) D.toast('Its button is in Watchables and in Music, so switch one of those on too.');
 }

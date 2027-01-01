@@ -51,6 +51,7 @@ export function init(deps) {
 }
 export function show() {
   on = true;
+  if (built && C.may && !C.may('pccare')) { for (const id of ['pcc-disks-wrap', 'pcc-progs-wrap', 'pcc-clean-wrap']) C.$(id).hidden = true; return; } // PC care has a switch of its own
   if (gone || !built) return;
   if (Date.now() - lastAsk < 15000 && !busy()) return; // coming back to the page a moment later asks nothing new
   lastAsk = Date.now();

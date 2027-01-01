@@ -437,7 +437,8 @@ const sharedFilms = () => (who.folders || []).some((f) => /^Movies(\/|$)/.test(f
 const wholly = (area) => !isPerson() || (who.areas || []).includes(area); // the switch itself, not one shared thing
 const may = (area) => wholly(area) || (area === 'photos' && (sharedGallery() || who.albums?.length > 0)) || (area === 'movies' && sharedFilms());
 // Every part has a switch per person (Settings › People); the PC and the helper refuse what is off
-const AREAS = ['photos', 'files', 'movies', 'documents', 'music', 'chat', 'books', 'games', 'study', 'save', 'clip', 'camera', 'backup', 'mail', 'pad', 'pc', 'control', 'radar', 'share'];
+const AREAS = ['photos', 'files', 'movies', 'documents', 'music', 'chat', 'books', 'games', 'study', 'save', 'clip', 'camera', 'backup', 'mail', 'pad', 'pc', 'control', 'radar', 'share',
+  'pccare', 'network', 'power', 'screen', 'jobs', 'takeout', 'tv']; // the PC's parts, each its own switch (1 Jan 2027); all but the TV show inside the Control room
 // Share links (1 Jan 2027): links to files for anybody. Someone with the switch shares files they can open, and folders only from their own folder.
 const mayShare = () => wholly('share');
 const VIEW_AREA = { photos: 'photos', videos: 'movies', music: 'music', comms: 'chat', books: 'books', reader: 'books', games: 'games', study: 'study', clip: 'clip', mail: 'mail', live: 'camera', webcam: 'camera', filmcam: 'camera', control: 'control', pc: 'pc', pad: 'pad', radar: 'radar' };
@@ -3598,7 +3599,7 @@ function initVideos() {
   $('videos-link').addEventListener('click', () => saveVideo());
   window.addEventListener('lair-view', dockPaint); // it stops asking while another page is open
   $('videos-tv').addEventListener('click', () => {
-    if (isPerson()) return openTv();
+    if (!wholly('tv')) return openTv(); // connecting a TV has a switch of its own
     actionSheet('TV', [
       { label: 'TV mode on this screen', icon: 'tv', run: openTv },
       { label: 'Connect a TV (type its code)', icon: 'plus', run: connectTv },
@@ -4801,11 +4802,11 @@ function loadBooks() {
   return booksReady;
 }
 // ================= Control room (its own file, js/control.js, loaded the first time it is opened) =================
-const CONTROL_JS = './control.js?v=18';
+const CONTROL_JS = './control.js?v=19';
 let controlReady = null;
 function loadControl() {
   controlReady ||= import(CONTROL_JS).then((m) => {
-    m.init({ $, esc, ago, fmtBytes, api, postJSON, showToast, showConfirm, askText, openSheet, openRemote, person: isPerson(), status: () => lastStatus, current: () => current });
+    m.init({ $, esc, ago, fmtBytes, api, postJSON, showToast, showConfirm, askText, openSheet, openRemote, person: isPerson(), may: wholly, status: () => lastStatus, current: () => current });
     return m;
   });
   controlReady.catch(() => { controlReady = null; });
