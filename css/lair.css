@@ -3621,3 +3621,7 @@ html:not([data-glass])[data-light="night"] .sheet .wc-send { border-color: #555;
 body:has(.player-bar:not([hidden])) .along { bottom: calc(var(--tb) + var(--safe-b) + 74px); }
 :root[data-glass] .along { height: 54px; border-radius: 18px; background: var(--glass-shine), var(--glass-bar); border-color: var(--glass-edge); box-shadow: var(--glass-shadow); } :root[data-glass] .al-st img { border-radius: 8px; } :root[data-glass] .along b { font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { .along { transition: none; } }
+
+/* Saveds starts with a tile that saves another (1 Jan 2027) */
+.vc-save .vc-art .ic { position: static; width: 30px; height: 30px; color: inherit; opacity: 1; }
+#saved-dock:not([hidden]):empty { min-height: 48px; max-width: 760px; margin: 4px 0 20px; }

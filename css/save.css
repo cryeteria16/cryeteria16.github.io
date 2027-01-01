@@ -42,3 +42,13 @@
 :root[data-glass] .sv-bar i { background: var(--vv-soft, var(--ink)); }
 @media (hover: hover) { .sv-act:hover { text-decoration: underline; } :root[data-glass] .sv-x:hover { color: var(--ink); } :root[data-glass] .sv-act:hover { text-decoration: none; opacity: .8; } }
 @media (prefers-reduced-motion: reduce) { .sv-bar i { transition: none; } }
+
+/* ---- the box on the Saveds page (1 Jan 2027) ---- */
+.saved-dock { min-height: 48px; max-width: 760px; margin: 4px 0 20px; }
+.saved-dock[hidden] { display: none; }
+.sv-busy .saved-dock { max-width: 1200px; } .sv-busy .saved-dock > :is(.gs-bar, .sv-card, .sv-list) { max-width: 760px; }
+#view-videos.sv-docked.sv-busy :is(#video-list, .videos-note) { display: none; }
+.saved-dock .gs-row:has(> #gs-what[hidden]) { display: none; } .saved-dock .sv-list:empty { display: none; } .saved-dock .sv-list { margin-top: 10px; }
+.sv-back { display: inline-flex; align-items: center; gap: 4px; margin: -6px 0 4px -6px; padding: 0 8px 0 4px; } .sv-back .ic { width: 16px; height: 16px; }
+@media (min-width: 900px) { .saved-dock .gs-hits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; } .saved-dock .gs-hits > .gs-none { grid-column: 1 / -1; } .saved-dock .gs-hit:nth-child(2) { border-top: 0; } }
+:root:not([data-glass]) #view-videos.sv-docked .wt-search { display: none; } /* one box on the page, not two under each other; All has the other */

@@ -62,7 +62,7 @@
 <title>The Lair</title>
 <script src="/js/light.js?v=46"></script>
 <script src="/js/xp.js?v=2"></script>
-<link rel="stylesheet" href="/css/lair.css?v=144">
+<link rel="stylesheet" href="/css/lair.css?v=145">
 </head>
 <body class="auth-pending signed-out">
 <!-- 15 Dec 2026 (a smooth opening): a remembered sign-in lays The Lair out, still invisible, before its script runs, so the dock does not grow and nothing jumps when it appears -->
@@ -458,7 +458,7 @@
         <span class="sr">Search Watchables</span>
         <input type="search" id="videos-search" placeholder="Search shows, films and clips" autocomplete="off">
       </label>
-      <div class="head-actions"><button class="round wt-split" data-split aria-label="Two pages side by side" title="Two pages side by side"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/></svg></button><button class="round tv-open" id="videos-tv" aria-label="TV" title="TV mode, or connect a TV"><svg class="ic"><use href="#i-tv"/></svg></button><button class="round" id="videos-link" aria-label="Save a video from a link" title="Save a video from a link"><svg class="ic"><use href="#i-link"/></svg></button><button class="round accent owner-only" id="videos-add" aria-label="Add videos"><svg class="ic"><use href="#i-plus"/></svg></button></div>
+      <div class="head-actions"><button class="round wt-split" data-split aria-label="Two pages side by side" title="Two pages side by side"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/></svg></button><button class="round tv-open" id="videos-tv" aria-label="TV" title="TV mode, or connect a TV"><svg class="ic"><use href="#i-tv"/></svg></button><button class="round" id="videos-link" aria-label="Save a video" title="Save a video: search YouTube, or paste a link"><svg class="ic"><use href="#i-link"/></svg></button><button class="round accent owner-only" id="videos-add" aria-label="Add videos"><svg class="ic"><use href="#i-plus"/></svg></button></div>
     </div>
     <button class="card notice listen-card" hidden><span class="tile-icon violet"><svg class="ic"><use href="#i-ear"/></svg></span><span class="notice-text"><strong>Listen here</strong><span></span></span><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
     <div class="card player-card" id="video-card" hidden>
@@ -478,6 +478,7 @@
       </div>
     </div>
     <div class="card notice" id="videos-asleep" hidden><span class="tile-icon violet"><svg class="ic"><use href="#i-moon"/></svg></span><div class="notice-text"><strong>Your PC is asleep</strong><span>Showing what's saved on this device. It all still plays.</span></div></div>
+    <div class="saved-dock" id="saved-dock" aria-label="Save a video" hidden></div>
     <div id="video-list" class="drive list"><p class="empty">Loading…</p></div>
     <p class="soft videos-note" id="videos-space"></p>
     <p class="soft videos-note">Videos play in your phone's or computer's own player. MP4 and MOV play everywhere; MKV and AVI may not play on iPhone or iPad. To watch with no signal, tap the arrow beside an episode or Download on a film; everything kept is under Downloads.</p>
@@ -866,6 +867,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=196"></script>
+<script type="module" src="/js/lair.js?v=197"></script>
 </body>
 </html>

@@ -2698,11 +2698,12 @@ document.addEventListener('paste', async (e) => {
 
 // ================= Save a video / Get a song (its own file, js/save.js, 28 Dec 2026) =================
 // A link from any site, looked at by the PC first (name, picture, sizes), then saved into Watchables or Music.
-const GRAB_JS = './save.js?v=3';
+const GRAB_JS = './save.js?v=4';
 let grabReady = null;
 function grabLoad() {
   return grabReady ||= import(GRAB_JS).then((m) => {
     m.init({ $, esc, icon, api, postJSON, fmtBytes, ago, showToast, showConfirm, openSheet, closeSheet, onSheetClose, isPerson, haptic, loadVideos, reloadMusic: () => music?.reload?.(), playVideo: (v) => playVideo(v),
+      haveId: (id) => (videos || []).find((v) => v.sv?.yt === id), onBusy: (on) => $('view-videos').classList.toggle('sv-busy', on),
       findVideo: async (path) => { const at = () => (videos || []).find((v) => v.path === path); if (!at()) await loadVideos(true).catch(() => {}); return at(); } });
     return m;
   });
@@ -2710,12 +2711,29 @@ function grabLoad() {
 function grabSheet(opts) {
   grabLoad().then((m) => m.open(opts && (opts.song || opts.link) ? opts : {})).catch(() => { grabReady = null; showToast('Could not open that. Check your connection.', 'error'); });
 }
+// The box on the Saveds page (1 Jan 2027): search YouTube or paste a link right there, above what was saved. The sheet is
+// for Music now, and for Watchables only while its list has not come yet.
+let dock = null; let dockWant = null; let dockSoon = 0;
+const dockOn = () => !!videos && !videosOffline && !videoQuery && !videoShow && may('save') && (videoCat === 'links' || !videos.length);
+function dockPaint() {
+  const el = $('saved-dock'); const on = dockOn(); el.hidden = !on; $('view-videos').classList.toggle('sv-docked', on);
+  if (!on) { dock?.show(false); if (!dock && !dockSoon && current === 'videos' && videos && !videosOffline && may('save')) dockSoon = setTimeout(() => grabLoad().then((m) => { dock ||= m.dock(el); }).catch(() => { grabReady = null; }), 1500); return; } // ready before it is asked for
+  if (dock) { dock.show(current === 'videos'); return; }
+  grabLoad().then((m) => { dock ||= m.dock(el); dock.show(dockOn() && current === 'videos'); const w = dockWant; dockWant = null; if (w) { if (w.link) dock.use(w.link); else dock.focus(); } }).catch(() => { grabReady = null; el.innerHTML = '<p class="soft">The search box could not be opened. Check your connection, then come back to this page.</p>'; });
+}
+function saveVideo(opts) {
+  const link = opts?.link || '';
+  if (!videos || videosOffline) return grabSheet({ link });
+  if (videoShow || videoQuery || videoCat !== 'links') { videoShow = ''; videoQuery = ''; $('videos-search').value = ''; videoCat = 'links'; shelfIntro = true; renderVideos(); }
+  window.scrollTo({ top: 0 }); dockPaint();
+  if (dock) { if (link) dock.use(link); else dock.focus(); } else dockWant = { link }; // at once, so a phone brings its keyboard
+}
 // a link copied anywhere and pasted while Watchables or Music is on screen: the panel opens with it
 document.addEventListener('paste', (e) => {
   if (e.defaultPrevented || (current !== 'videos' && current !== 'music') || !may('save') || document.body.classList.contains('signed-out') || document.querySelector('.overlay.active')) return;
   if (e.clipboardData?.files?.length || e.target?.closest?.('input, textarea, [contenteditable=""], [contenteditable="true"]')) return;
   const t = (e.clipboardData?.getData('text/plain') || '').trim(); if (!/^https?:\/\/\S+/i.test(t) || t.length > 4000) return;
-  e.preventDefault(); grabSheet({ link: t, song: current === 'music' });
+  e.preventDefault(); if (current === 'videos') saveVideo({ link: t }); else grabSheet({ link: t, song: true });
 });
 
 // ================= VIDEOS =================
@@ -3573,7 +3591,8 @@ function initVideos() {
   });
   $('video-list').addEventListener('load', (e) => { if (e.target.tagName === 'IMG') e.target.classList.add('ld'); }, true); // pictures fade in as they arrive
   $('videos-add').addEventListener('click', () => $('videos-input').click());
-  $('videos-link').addEventListener('click', grabSheet);
+  $('videos-link').addEventListener('click', () => saveVideo());
+  window.addEventListener('lair-view', dockPaint); // it stops asking while another page is open
   $('videos-tv').addEventListener('click', () => {
     if (isPerson()) return openTv();
     actionSheet('TV', [
@@ -3925,7 +3944,7 @@ function renderVideos() { const own = !pass; if (own) pass = {}; try { return re
 function renderVideosNow() {
   const list = $('video-list'); if (!videos) return;
   if (!list._peek) { list._peek = true; peekWire(list); }
-  $('videos-asleep').hidden = !videosOffline;
+  $('videos-asleep').hidden = !videosOffline; queueMicrotask(dockPaint); // after the kind is settled below
   // the same page again (a timer, a save that changed nothing here)? leave it: no flicker, pictures stay
   const shelfSig = JSON.stringify([vmetaN, videos.length, videos[0]?.path, videos.map(v => (v.ipc || '') + (v.ipcPct || '') + (v.modified || '')).join(), videosOffline, playing?.path || '', positions(), upNext(), seenAll(), [...kept.values()].map(k => k.path + (k.done ? 1 : 0)).join(), vdl.active?.path || '', vdl.queue.length]); // everything the rows page shows
   const sig = JSON.stringify([shelfSig, videoCat, videoShow, videoQuery, videoSeason]);
@@ -3956,7 +3975,7 @@ function renderVideosNow() {
   function paintCats() {
   const cats = $('videos-cats'); cats.hidden = !!videoQuery || !!videoShow || !videos.length;
   if (!cats.hidden) {
-    const has = { shows: videos.some(v => showOf(v) && showOf(v) !== SHELF_LINKS && !isList(showOf(v))), films: videos.some(v => !showOf(v)), links: videos.some(v => showOf(v) === SHELF_LINKS || isList(showOf(v))), mine: !videosOffline && canKeep, explore: !videosOffline && may('movies') };
+    const has = { shows: videos.some(v => showOf(v) && showOf(v) !== SHELF_LINKS && !isList(showOf(v))), films: videos.some(v => !showOf(v)), links: (!videosOffline && may('save')) || videos.some(v => showOf(v) === SHELF_LINKS || isList(showOf(v))), mine: !videosOffline && canKeep, explore: !videosOffline && may('movies') };
     if (videoCat && !has[videoCat]) videoCat = '';
     cats.innerHTML = [['', 'All'], ['shows', 'Shows'], ['films', 'Films'], ['links', 'Saveds'], ['mine', 'Downloads'], ['explore', 'Explore']].filter(([k]) => !k || has[k]).map(([k, label]) => `<button class="pill-btn${k === videoCat ? ' on' : ''}${k === 'mine' ? ' dl-cat' : ''}" data-cat="${k}">${k === 'mine' ? icon('down') : ''}${label}${k === 'mine' && [...kept.values()].some(m => m.done) ? `<b class="dl-n">${[...kept.values()].filter(m => m.done).length}</b>` : ''}${k === 'explore' && exN ? `<b class="dl-n">${exN}</b>` : ''}</button>`).join('') + `<button class="pill-btn vs-lucky" data-cat="?">${icon('shuffle')}Surprise me</button>`;
     const on = cats.querySelector('.on'); if (on && cats.scrollWidth > cats.clientWidth) cats.scrollLeft = Math.max(0, on.offsetLeft - cats.offsetLeft - 24); // phones: the chosen kind in sight
@@ -3969,7 +3988,8 @@ function renderVideosNow() {
   if (videoQuery) { // a search looks through everything, shows included
     const hits = videos.filter(v => `${videoTitle(v.name)} ${v.name} ${v.folder} ${v.sv?.by || ''}`.toLowerCase().includes(videoQuery));
     if (!hits.length) {
-      list.innerHTML = `<p class="empty">Nothing called \u201c${esc(videoQuery)}\u201d here. Try fewer letters${videosOffline ? '.</p>' : ', or look for it elsewhere.</p><p class="ex-more"><button class="btn" id="v-elsewhere">Look in Explore</button></p>'}`;
+      list.innerHTML = `<p class="empty">Nothing called \u201c${esc(videoQuery)}\u201d here. Try fewer letters${videosOffline ? '.</p>' : `, or look for it elsewhere.</p><p class="ex-more">${may('save') ? '<button class="btn" id="v-tube">Look on YouTube</button> ' : ''}<button class="btn" id="v-elsewhere">Look in Explore</button></p>`}`;
+      $('v-tube')?.addEventListener('click', () => saveVideo({ link: $('videos-search').value.trim() })); // words work in the box as well
       $('v-elsewhere')?.addEventListener('click', () => { const q = $('videos-search').value.trim(); $('videos-search').value = ''; videoQuery = ''; exWanted = q; videoCat = 'explore'; renderVideos(); });
       return;
     }
@@ -3985,7 +4005,7 @@ function renderVideosNow() {
   list.classList.toggle('fresh', shelfIntro);
   if (videoShow) { frag.appendChild(showPage(videoShow)); list.appendChild(frag); shelfIntro = false; return; } // a show's own page
   if (!videos.length) {
-    list.innerHTML = `<p class="empty">${isPerson() ? 'No videos yet.' : 'No videos yet. Tap + to add some, or put them in the Movies folder on your PC.'}</p>`;
+    list.innerHTML = `<p class="empty">${isPerson() ? 'No videos yet.' : 'No videos yet. Save one above, tap + to add some, or put them in the Movies folder on your PC.'}</p>`;
     return;
   }
   list.classList.add('shelf');
@@ -4348,6 +4368,7 @@ function renderShelf(frag, list) {
     const FIRST = 36; src.slice(0, FIRST).forEach((x, i) => { const c = make(x); c.style.setProperty('--i', Math.min(i, 14)); grid.appendChild(c); });
     let at = FIRST; const more = () => { if (!grid.isConnected || at >= src.length) return; const own = !pass; if (own) pass = {}; try { src.slice(at, at + 48).forEach((x) => { const c = make(x); c.classList.add('late'); grid.appendChild(c); }); } finally { if (own) pass = null; } at += 48; list._more = setTimeout(more, 60); };
     if (src.length > FIRST) list._more = setTimeout(more, 120);
+    if (videoCat === 'links' && !src.length) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = 'Nothing saved yet. Find a video above, or paste its link.'; frag.appendChild(p); return; }
     frag.appendChild(grid); return;
   }
   const hero = going[0] || newest[0];
@@ -4360,9 +4381,13 @@ function renderShelf(frag, list) {
   const restFilms = films.filter(v => !inRecent.has(v.path)); const split = restFilms.length >= 4;
   const showRecent = recent.length > 1 && !videosOffline && (split || !films.length);
   if (showRecent) frag.appendChild(shelfRow('Recently added', recent));
+  const allCard = (cat, label, poster) => { const el = document.createElement('div'); el.className = `vc vc-all${poster ? ' vc-poster' : ''}`; el.setAttribute('role', 'listitem'); el.innerHTML = `<button class="vc-main"><span class="vc-art"><b>${esc(label)}</b></span><span class="vc-title">See all</span><span class="vc-meta">&nbsp;</span></button>`; el.querySelector('button').addEventListener('click', () => { videoCat = cat; shelfIntro = true; vSwap(() => { renderVideos(); window.scrollTo({ top: 0 }); }); }); return el; };
+  // Saveds stands near the top, and starts with a tile that saves another (1 Jan 2027; it used to be the very last row)
+  const canSave = !videosOffline && may('save');
+  if (links.length || canSave) {
+    const cards = links.slice(0, 24).map(linkCard); if (links.length > 24) cards.push(allCard('links', `All ${links.length} Saveds`)); if (canSave) cards.unshift(saveCard()); frag.appendChild(shelfRow('Saveds', cards)); }
   // a long row stops at 24 with a card that opens the whole wall (a row of 150 was slow to build and to scroll)
   const ROW = 24;
-  const allCard = (cat, label, poster) => { const el = document.createElement('div'); el.className = `vc vc-all${poster ? ' vc-poster' : ''}`; el.setAttribute('role', 'listitem'); el.innerHTML = `<button class="vc-main"><span class="vc-art"><b>${esc(label)}</b></span><span class="vc-title">See all</span><span class="vc-meta">&nbsp;</span></button>`; el.querySelector('button').addEventListener('click', () => { videoCat = cat; shelfIntro = true; vSwap(() => { renderVideos(); window.scrollTo({ top: 0 }); }); }); return el; };
   if (showList.length) { const posters = showList.length >= 6 && showList.some(g => vmeta.shows[g.show]?.poster); // a few shows sit tighter as wide tiles (19 Dec 2026)
     const cards = showList.slice(0, ROW).map(g => showCard(g, { poster: posters })); if (showList.length > ROW) cards.push(allCard('shows', `All ${showList.length} shows`, posters)); const row = shelfRow('Shows', cards); if (posters) row.classList.add('vs-posters'); frag.appendChild(row); }
   if (films.length) { const rowFilms = showRecent && split ? restFilms : films; const cards = sagaTiles(rowFilms).slice(0, ROW).map(linkCard); if (films.length > ROW) cards.push(allCard('films', `All ${films.length} films`)); frag.appendChild(shelfRow('Films', cards)); }
@@ -4394,7 +4419,11 @@ function renderShelf(frag, list) {
   for (const x of known) if (!usedBy.has(keyOf(x))) for (const n of (x.m.genres || []).slice(0, 3)) { if (typeof n !== 'string' || !n) continue; const l = byGenre.get(n) || []; l.push(x); byGenre.set(n, l); }
   let genreRows = 0;
   [...byGenre].sort((a, b) => b[1].length - a[1].length).forEach(([n, l]) => { const fresh = l.filter(x => !usedBy.has(keyOf(x))).slice(0, 24); if (genreRows >= 3 || fresh.length < 4) return; genreRows++; fresh.forEach(x => usedBy.add(keyOf(x))); frag.appendChild(shelfRow(n, fresh.map(cardOf))); });
-  if (links.length) { const cards = links.slice(0, ROW).map(linkCard); if (links.length > ROW) cards.push(allCard('links', `All ${links.length} Saveds`)); frag.appendChild(shelfRow('Saveds', cards)); }
+}
+function saveCard() {
+  const el = document.createElement('div'); el.className = 'vc vc-all vc-save'; el.setAttribute('role', 'listitem');
+  el.innerHTML = `<button class="vc-main"><span class="vc-art">${icon('plus')}</span><span class="vc-title">Save a video</span><span class="vc-meta">Search or paste a link</span></button>`;
+  el.querySelector('button').addEventListener('click', () => saveVideo()); return el;
 }
 
 // Surprise me (19 Dec 2026): something the owner has not watched, with what it is about; Play, or Another one

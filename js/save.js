@@ -3,11 +3,14 @@
 // length and sizes come up on a card, where the name can be changed and a place chosen: Saveds, Films, or an episode of a
 // show. Words are looked up on YouTube (/api/grab/find). Below: what is being saved, and what was saved lately, with Play.
 // From Music (song: true): sound only. People the owner lets in see their own links and always save to Saveds.
-//   init(deps)   open({ song?, link? })
+// Since 1 Jan 2027 the box stands on the Saveds page itself (dock), so nobody has to look for a button; Get a song is still
+// a sheet. Words are searched while they are typed, and a result's card is there at once: what the PC finds out about it
+// (sizes, other qualities) is filled in when it comes.
+//   init(deps)   open({ song?, link? })   dock(el) -> { show(on), use(link), focus() }
 let D = null; let esc; let icon; let $;
 export function init(deps) {
   D = deps; ({ esc, icon, $ } = deps);
-  if (!document.querySelector('link[data-save-css]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/save.css?v=1'; l.dataset.saveCss = '1'; document.head.append(l); }
+  if (!document.querySelector('link[data-save-css]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/save.css?v=2'; l.dataset.saveCss = '1'; document.head.append(l); }
 }
 const KINDS = [['mp4', 1080], ['mp4-720', 720], ['mp4-480', 480], ['mp3', 0], ['m4a', 0]];
 const SOUND = (k) => k === 'mp3' || k === 'm4a';
@@ -17,18 +20,22 @@ const linksIn = (t) => [...new Set((/https?:\/\//i.test(t) ? t.match(/https?:\/\
 const clock = (s) => { const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
 const two = (n) => String(n).padStart(2, '0');
 const watch = (id) => `https://www.youtube.com/watch?v=${id}`;
+const isTube = (l) => /^https?:\/\/((www|m|music)\.)?(youtube\.com\/(watch\?|shorts\/|live\/)|youtu\.be\/)/i.test(l);
+const still = (id) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
 const get = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
 const put = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 
 // ---------- the list on the PC: asked for every 2 s while the panel is open and something moves, every 15 s closed, never when nothing does ----------
-let timer = 0; let isOpen = false; let song = false; let jobs = []; let pc = null; let paintHits = null;
+let timer = 0; let jobs = []; let pc = null;
+const panels = new Set(); // the boxes on screen: { root, song, inline, open, hits }
+const isOpen = () => [...panels].some((p) => p.open);
 const pics = new Map(); // link -> its picture, for the rows below
 const sounds = new Set(); // taken out of a video already here: followed closely, also with the panel closed
 const moving = (j) => j.status === 'queued' || j.status === 'running';
-function schedule() { clearTimeout(timer); if (!jobs.some(moving) || document.visibilityState === 'hidden') return; timer = setTimeout(poll, isOpen || sounds.size ? 2000 : 15000); }
+function schedule() { clearTimeout(timer); if (!jobs.some(moving) || document.visibilityState === 'hidden') return; timer = setTimeout(poll, isOpen() || sounds.size ? 2000 : 15000); }
 async function poll() {
   let d;
-  try { d = await D.api('/api/grab'); } catch (e) { if (isOpen) paint(e.message); schedule(); return; }
+  try { d = await D.api('/api/grab'); } catch (e) { paintAll(e.message); schedule(); return; }
   const was = new Map(jobs.map((j) => [j.id, j.status])); jobs = d.jobs || []; pc = d;
   const fresh = jobs.filter((j) => j.status === 'done' && was.has(j.id) && was.get(j.id) !== 'done');
   for (const j of jobs) if (sounds.has(j.id) && !moving(j)) { sounds.delete(j.id); if (j.status === 'error' && j.error !== 'Cancelled.') D.showToast(j.error, 'error'); }
@@ -36,22 +43,26 @@ async function poll() {
     D.showToast(fresh.length === 1 ? `Saved: ${plain(fresh[0])}` : `${fresh.length} saved`, 'success');
     if (fresh.some((j) => !j.sound)) D.loadVideos(); if (fresh.some((j) => j.sound)) D.reloadMusic();
   }
-  if (isOpen) paint();
+  paintAll();
   schedule();
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && jobs.some(moving)) poll(); });
 const plain = (j) => String(j.name || j.want || j.title || '').replace(/\.(mp4|m4v|mov|webm|mkv|mp3|m4a|opus|ogg)$/i, '') || j.url.replace(/^https?:\/\/(www\.)?/, '');
 const placeOf = (j) => { if (j.sound) return 'Music › From links'; const p = String(j.path || '').split('/'); return p[1] === 'Downloads' || !j.path ? 'Saveds' : p.length > 2 ? p[1] : 'Films'; };
 
-function paint(err) {
+function paintAll(err) { for (const p of panels) if (p.open) paint(p, err); }
+function paint(P, err) {
+  const { root, song } = P; const $ = (id) => root.querySelector(`#${id}`);
   const box = $('grab-list'); if (!box) return;
   if (pc) {
     const note = $('grab-ready'); const needs = !pc.ready || !pc.ffmpeg; note.hidden = !needs;
     if (needs) note.innerHTML = !pc.ready ? '<strong>yt-dlp is not on your PC yet.</strong> On the PC, run <code>winget install yt-dlp.yt-dlp</code>, then try again.' : `${song ? '<strong>Keeping only the sound needs FFmpeg on your PC.</strong>' : 'FFmpeg is not on your PC, so most videos come in at up to 720p.'} On the PC, run <code>winget install Gyan.FFmpeg</code>.`;
-    paintHits?.();
+    P.hits?.();
   }
   if (err && !jobs.length) { box.innerHTML = `<p class="pk-more soft">${esc(err)}</p>`; return; }
-  const list = song ? jobs.filter((j) => j.sound || SOUND(j.as)) : jobs;
+  // on the Saveds page only what is on its way, or went wrong: what is done stands on the page itself
+  const going = new Set(jobs.filter((j) => j.lid && moving(j)).map((j) => j.lid));
+  const list = song ? jobs.filter((j) => j.sound || SOUND(j.as)) : P.inline ? jobs.filter((j) => moving(j) || (j.lid && going.has(j.lid)) || (j.status === 'error' && j.error !== 'Cancelled.')) : jobs;
   const sets = new Map(); list.forEach((j) => { if (j.lid) sets.set(j.lid, [...(sets.get(j.lid) || []), j]); });
   const row = ({ key, url, name, line, state, pct, acts, sound }) => `<div class="sv-row ${state}" data-row="${esc(key)}">
       <span class="sv-pic">${pics.get(url) ? `<img src="${esc(pics.get(url))}" alt="">` : icon(sound ? 'music' : 'film')}</span>
@@ -71,10 +82,10 @@ function paint(err) {
   };
   const seen = new Set();
   const html = list.map((j) => { if (!j.lid) return one(j); if (seen.has(j.lid)) return ''; seen.add(j.lid); return setRow(sets.get(j.lid)); }).join('');
-  if (box.dataset.k !== html) { const at = box.contains(document.activeElement) ? document.activeElement.closest('[data-row]')?.dataset.row : ''; box.dataset.k = html; box.innerHTML = html || EMPTY(); box.classList.toggle('sv-idle', !html); if (at) box.querySelector(`[data-row="${CSS.escape(at)}"] button`)?.focus({ preventScroll: true }); }
-  const h = $('gs-what'); if (h && !$('grab-list').hidden) h.hidden = !html;
+  if (box.dataset.k !== html) { const at = box.contains(document.activeElement) ? document.activeElement.closest('[data-row]')?.dataset.row : ''; box.dataset.k = html; box.innerHTML = html || (P.inline ? '' : EMPTY(song)); box.classList.toggle('sv-idle', !html); if (at) box.querySelector(`[data-row="${CSS.escape(at)}"] button`)?.focus({ preventScroll: true }); }
+  const h = $('gs-what'); if (h && !$('grab-list').hidden) h.hidden = !html || P.inline;
 }
-const EMPTY = () => `<div class="sv-none"><b>${song ? 'Paste a link to a song, or search for it' : 'Copy a video’s link, then paste it here'}</b><p class="soft">${song ? 'YouTube, SoundCloud and most other sites work.' : 'YouTube, Dailymotion, Vimeo, Instagram, TikTok, Facebook, X and most other sites work. Copy-protected ones, such as Netflix, and private videos cannot be saved.'}</p></div>`;
+const EMPTY = (song) => `<div class="sv-none"><b>${song ? 'Paste a link to a song, or search for it' : 'Copy a video’s link, then paste it here'}</b><p class="soft">${song ? 'YouTube, SoundCloud and most other sites work.' : 'YouTube, Dailymotion, Vimeo, Instagram, TikTok, Facebook, X and most other sites work. Copy-protected ones, such as Netflix, and private videos cannot be saved.'}</p></div>`;
 
 // a video that is in The Lair already, also as a sound in Music: the PC takes it out of the file, nothing is fetched again
 export async function sound(v) {
@@ -94,12 +105,21 @@ async function stop(id) {
 
 // ---------- the panel ----------
 export function open(opts = {}) {
-  song = !!opts.song; pc = null; const pcName = D.isPerson() ? 'The' : 'Your';
-  const kindKey = song ? 'lair.grab.sound' : 'lair.grab.as'; const kinds = song ? ['mp3', 'm4a'] : KINDS.map((k) => k[0]);
-  let kind = get(kindKey); if (!kinds.includes(kind)) kind = kinds[0];
-  const body = D.openSheet(song ? 'Get a song' : 'Save a video', `<form class="gs-bar" id="grab-f" role="search">
+  const song = !!opts.song;
+  const body = D.openSheet(song ? 'Get a song' : 'Save a video', FORM(song));
+  const P = panel(body, { song }); P.open = true;
+  D.onSheetClose(() => { P.end(); panels.delete(P); schedule(); });
+  if (opts.link) P.use(opts.link); else if (matchMedia('(hover: hover) and (pointer: fine)').matches) setTimeout(() => P.focus(), 60);
+}
+// the box that stands on the Saveds page. Shown and hidden by the page; what was typed or found stays meanwhile
+export function dock(el) {
+  el.innerHTML = FORM(false, true); const P = panel(el, { inline: true });
+  return { show(on) { if (on === P.open) return; P.open = on; if (on) poll(); else schedule(); }, use: P.use, focus: P.focus };
+}
+
+const FORM = (song, inline) => `<form class="gs-bar" id="grab-f" role="search">
       <button type="submit" class="gs-in" id="grab-find" aria-label="Look it up" title="Look it up">${icon('search')}</button>
-      <input type="text" id="grab-url" enterkeyhint="go" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${song ? 'Link, song or artist' : 'Paste a link, or search'}" aria-label="${song ? 'A link to a song, or a song or artist to search for' : 'A link to a video from any site, or words to search YouTube'}">
+      <input type="text" id="grab-url" enterkeyhint="go" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${song ? 'Link, song or artist' : inline ? 'Search or paste a link' : 'Paste a link, or search'}" aria-label="${song ? 'A link to a song, or a song or artist to search for' : 'A link to a video from any site, or words to search YouTube'}">
       ${navigator.clipboard?.readText ? '<button type="button" class="gs-paste" id="grab-paste">Paste</button>' : ''}
       <button type="button" class="gs-in" id="grab-clear" aria-label="Clear" title="Clear" hidden>${icon('x')}</button>
     </form>
@@ -107,29 +127,49 @@ export function open(opts = {}) {
     <div class="sv-card" id="grab-card" aria-live="polite" hidden></div>
     <div class="gs-row"><span class="soft" id="gs-what" hidden>Lately</span></div>
     <div class="gs-hits" id="grab-hits" aria-live="polite" hidden></div>
-    <div class="sv-list" id="grab-list"><p class="pk-more soft">Loading…</p></div>`);
-  isOpen = true;
+    <div class="sv-list" id="grab-list">${inline ? '' : '<p class="pk-more soft">Loading…</p>'}</div>`;
+
+function panel(body, { song = false, inline = false }) {
+  const P = { root: body, song, inline, open: false, hits: null }; panels.add(P); pc = null; const pcName = D.isPerson() ? 'The' : 'Your';
+  const kindKey = song ? 'lair.grab.sound' : 'lair.grab.as'; const kinds = song ? ['mp3', 'm4a'] : KINDS.map((k) => k[0]);
+  let kind = get(kindKey); if (!kinds.includes(kind)) kind = kinds[0];
   const q = (s) => body.querySelector(s); const input = q('#grab-url'); const card = q('#grab-card'); const hits = q('#grab-hits'); const list = q('#grab-list');
-  let turn = 0; let found = []; const mine = new Set(); let soon = 0; let now = ''; let L = null; // L: what the card shows
-  D.onSheetClose(() => { isOpen = false; paintHits = null; turn++; clearTimeout(soon); schedule(); });
-  poll();
+  let turn = 0; let found = []; let back = null; // back: the results a card was opened from
+  let asked = ''; const mine = new Set(); let soon = 0; let now = ''; let L = null; // L: what the card shows
+  P.end = () => { P.open = false; P.hits = null; turn++; clearTimeout(soon); };
+  if (!inline) poll();
+  const busy = () => { if (inline) D.onBusy(!card.hidden || !hits.hidden); }; // the page's own tiles step aside for a card or results
 
   const tools = () => { q('#grab-clear').hidden = !input.value; const p = q('#grab-paste'); if (p) p.hidden = !!input.value; };
-  const rest = () => { turn++; now = ''; L = null; found = []; paintHits = null; card.hidden = true; card.innerHTML = ''; hits.hidden = true; hits.innerHTML = ''; list.hidden = false; q('#gs-what').textContent = 'Lately'; delete list.dataset.k; paint(); };
+  const rest = () => { turn++; now = ''; L = null; found = []; asked = ''; back = null; P.hits = null; card.hidden = true; card.innerHTML = ''; hits.hidden = true; hits.innerHTML = ''; list.hidden = false; q('#gs-what').textContent = 'Lately'; if (inline) q('#gs-what').hidden = true; delete list.dataset.k; paint(P); busy(); };
   const reset = () => { input.value = ''; tools(); rest(); };
 
   // ----- a link: looked at, then a card -----
-  const wait = () => { card.hidden = false; card.innerHTML = `<div class="sv-head gs-wait" aria-label="Looking at the link"><span class="gs-pic"></span><span class="gs-t"><i></i><i></i></span></div><p class="soft sv-say">Looking at the link…</p>`; };
-  async function look(link) {
-    if (link === now && L) return; rest(); now = link; const n = turn; wait();
-    const slow = setTimeout(() => { if (n === turn && card.isConnected) { const s = card.querySelector('.sv-say'); if (s) s.textContent = 'Still looking. Some sites take up to a minute.'; } }, 9000);
+  const wait = () => { card.hidden = false; busy(); card.innerHTML = `<div class="sv-head gs-wait" aria-label="Looking at the link"><span class="gs-pic"></span><span class="gs-t"><i></i><i></i></span></div><p class="soft sv-say">Looking at the link…</p>`; };
+  // seed: what a search result says about it already. A YouTube link without one is named by the PC in a moment.
+  async function look(link, seed = null, from = null) {
+    if (link === now && L) return; rest(); now = link; back = from; const n = turn; const here = () => n === turn && card.isConnected;
+    const early = (h) => { if (h && h.title && here() && !L) { if (h.id) pics.set(link, still(h.id)); show({ url: link, title: h.title, name: h.name || h.title, by: h.by || '', site: 'youtube.com', secs: Number(h.secs) || 0, pic: h.id ? still(h.id) : '', heights: [], sizes: {}, guess: h.guess || null, places: !D.isPerson(), shows: [], links: [link], early: true }); } };
+    if (seed) early(seed); else { wait(); if (isTube(link)) D.postJSON('/api/grab/look', { url: link, quick: true }).then(early, () => {}); }
+    const slow = setTimeout(() => { if (here() && !L) { const s = card.querySelector('.sv-say'); if (s) s.textContent = 'Still looking. Some sites take up to a minute.'; } }, 9000);
     try {
-      const d = await D.postJSON('/api/grab/look', { url: link }); if (n !== turn || !card.isConnected) return;
-      if (d.pic) pics.set(link, d.pic); show({ ...d, links: [link] });
+      const d = await D.postJSON('/api/grab/look', { url: link }); if (!here()) return;
+      if (d.pic) pics.set(link, d.pic); if (L?.early && !d.list) more(d); else show({ ...d, links: [link] });
     } catch (e) {
-      if (n !== turn || !card.isConnected) return;
-      card.innerHTML = `<p class="sv-bad">${esc(e.offline ? `${pcName} PC is asleep right now, and it does the saving.` : e.message)}</p><div class="sv-go"><button type="button" class="btn" data-do="look">Try again</button></div>`;
+      if (!here()) return; L = null;
+      card.innerHTML = `${backRow()}<p class="sv-bad">${esc(e.offline ? `${pcName} PC is asleep right now, and it does the saving.` : e.message)}</p><div class="sv-go"><button type="button" class="btn" data-do="look">Try again</button></div>`;
     } finally { clearTimeout(slow); }
+  }
+  const backRow = () => (back ? `<button type="button" class="sv-act sv-back" data-do="back">${icon('back')}Results</button>` : '');
+  // the full answer, put into the card that is there already: nothing typed or chosen meanwhile is lost
+  function more(d) {
+    const was = L; const ch = choices(d); L = { ...was, ...d, links: was.links, ch, many: false, all: false, place: was.place, early: false };
+    if (!ch.some((c) => c.k === kind)) kind = nearest(ch);
+    const s = card.querySelector('[aria-label="Quality"]'); const held = s.contains(document.activeElement); s.outerHTML = quality(); if (held) card.querySelector('[aria-label="Quality"] [aria-checked="true"]')?.focus({ preventScroll: true });
+    const nm = q('#sv-name'); if (nm && nm.value === was.name) nm.value = d.name || d.title;
+    const pic = card.querySelector('.gs-pic'); if (d.secs && !pic.querySelector('.gs-len')) pic.insertAdjacentHTML('beforeend', `<span class="gs-len">${clock(d.secs)}</span>`);
+    const dl = q('#sv-shows'); if (dl) dl.innerHTML = showOptions(d);
+    card.querySelector('.sv-f').insertAdjacentHTML('beforebegin', extras(d)); tune();
   }
   // the choices worth showing: two that would come out the same are one
   const choices = (d) => {
@@ -142,23 +182,26 @@ export function open(opts = {}) {
     }
     return out;
   };
+  const nearest = (ch) => { const w = KINDS.findIndex((k) => k[0] === kind); return (ch.filter((c) => !SOUND(c.k) && KINDS.findIndex((k) => k[0] === c.k) <= w).pop() || ch[0]).k; };
+  const seg = (name, items, on) => `<div class="sv-seg" role="radiogroup" aria-label="${name}">${items.map(([v, t, s]) => `<button type="button" role="radio" aria-checked="${v === on}" data-${name === 'Quality' ? 'kind' : 'place'}="${esc(v)}">${esc(t)}${s ? `<small>${esc(s)}</small>` : ''}</button>`).join('')}</div>`;
+  const quality = () => seg('Quality', L.ch.map((c) => [c.k, c.name, c.size && !L.list && !L.many ? D.fmtBytes(c.size) : '']), kind);
+  const showOptions = (d) => (d.shows || []).map((s) => `<option value="${esc(s)}">`).join('');
+  const extras = (d) => `${d.had ? `<p class="soft sv-say">You already saved this as “${esc(d.had.replace(/\.\w{2,4}$/, ''))}”.</p>` : ''}${d.among ? '<label class="sv-line"><span>Save the whole playlist it is in</span><input type="checkbox" class="switch" id="sv-all"></label>' : ''}`;
   function show(d) {
-    const ch = choices(d); if (!ch.some((c) => c.k === kind)) { const w = KINDS.findIndex((k) => k[0] === kind); kind = (ch.filter((c) => !SOUND(c.k) && KINDS.findIndex((k) => k[0] === c.k) <= w).pop() || ch[0]).k; }
+    const ch = choices(d); if (!ch.some((c) => c.k === kind)) kind = nearest(ch);
     const many = d.links.length > 1; const g = d.guess;
     L = { ...d, ch, many, all: !!d.list, place: g && d.places ? 'show' : 'here' };
     const bits = [d.site, d.by].filter(Boolean).join(' · ');
     const head = many ? `<div class="sv-say sv-count"><b>${d.links.length} links</b><span class="soft">Saved one after another, with the names the sites give them.</span></div>`
       : `<div class="sv-head"><span class="gs-pic">${d.pic ? `<img src="${esc(d.pic)}" alt="">` : icon(song ? 'music' : 'film')}${d.secs ? `<span class="gs-len">${clock(d.secs)}</span>` : ''}</span><span class="gs-t"><b>${esc(d.list ? d.list.title : d.title)}</b><span class="gs-by soft">${esc(d.list ? `${d.list.n}${d.list.more ? ' or more' : ''} ${song ? 'songs' : 'videos'} · ${d.site}` : bits)}</span></span></div>`;
-    const seg = (name, items, on) => `<div class="sv-seg" role="radiogroup" aria-label="${name}">${items.map(([v, t, s]) => `<button type="button" role="radio" aria-checked="${v === on}" data-${name === 'Quality' ? 'kind' : 'place'}="${esc(v)}">${esc(t)}${s ? `<small>${esc(s)}</small>` : ''}</button>`).join('')}</div>`;
-    card.innerHTML = `${head}${d.had ? `<p class="soft sv-say">You already saved this as “${esc(d.had.replace(/\.\w{2,4}$/, ''))}”.</p>` : ''}
-      ${d.among ? `<label class="sv-line"><span>Save the whole playlist it is in</span><input type="checkbox" class="switch" id="sv-all"></label>` : ''}
-      <div class="sv-f">${seg('Quality', ch.map((c) => [c.k, c.name, c.size && !d.list && !many ? D.fmtBytes(c.size) : '']), kind)}</div>
+    card.innerHTML = `${backRow()}${head}${extras(d)}
+      <div class="sv-f">${quality()}</div>
       ${!d.list && !many ? `<div class="sv-f" id="sv-where"${d.places && !song ? '' : ' hidden'}><span class="sv-l">Put it in</span>${seg('Where', [['here', 'Saveds'], ['film', 'Films'], ['show', 'A show']], L.place)}</div>
       <label class="sv-f" id="sv-named"><span class="sv-l">Name</span><input type="text" id="sv-name" autocomplete="off" maxlength="120" value="${esc(d.name || d.title)}"></label>
-      <div class="sv-ep" id="sv-ep" hidden><label class="sv-f"><span class="sv-l">Show</span><input type="text" id="sv-show" autocomplete="off" maxlength="80" list="sv-shows" placeholder="Name of the show" value="${esc(g ? g.show : '')}"></label><datalist id="sv-shows">${(d.shows || []).map((s) => `<option value="${esc(s)}">`).join('')}</datalist>
+      <div class="sv-ep" id="sv-ep" hidden><label class="sv-f"><span class="sv-l">Show</span><input type="text" id="sv-show" autocomplete="off" maxlength="80" list="sv-shows" placeholder="Name of the show" value="${esc(g ? g.show : '')}"></label><datalist id="sv-shows">${showOptions(d)}</datalist>
         <label class="sv-f sv-num"><span class="sv-l">Season</span><input type="text" inputmode="numeric" pattern="[0-9]*" id="sv-s" maxlength="2" autocomplete="off" value="${g ? g.s : 1}"></label><label class="sv-f sv-num"><span class="sv-l">Episode</span><input type="text" inputmode="numeric" pattern="[0-9]*" id="sv-e" maxlength="3" autocomplete="off" value="${g ? g.e : ''}"></label></div>` : ''}
       <div class="sv-go"><button type="button" class="btn btn-primary" id="grab-go" data-do="save"></button><span class="soft" id="sv-as"></span></div>`;
-    card.hidden = false; tune();
+    card.hidden = false; busy(); tune();
   }
   // what fits the choices made: which fields show, what the button says, the name it will get
   function tune() {
@@ -194,7 +237,8 @@ export function open(opts = {}) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.kind) { kind = b.dataset.kind; put(kindKey, kind); tune(); }
     else if (b.dataset.place) { L.place = b.dataset.place; tune(); if (L.place === 'show' && !q('#sv-show').value) q('#sv-show').focus(); }
-    else if (b.dataset.do === 'look') { const l = now; now = ''; look(l); }
+    else if (b.dataset.do === 'look') { const l = now; now = ''; look(l, null, back); }
+    else if (b.dataset.do === 'back') { const k = back; rest(); input.value = k.words; tools(); results(k.words, k.found); window.scrollTo({ top: k.y }); }
     else if (b.dataset.do === 'save') save(b);
   });
   card.addEventListener('keydown', (e) => {
@@ -207,44 +251,50 @@ export function open(opts = {}) {
   // ----- words: YouTube's results -----
   const hitState = (h) => {
     const j = jobs.find((x) => x.url === watch(h.id) && !x.all && (mine.has(x.id) || moving(x)));
-    if (!j) return { j, s: '', t: '' };
+    if (!j) { const v = !song && D.haveId(h.id); return v ? { v, s: 'have', t: 'In Watchables already' } : { j, s: '', t: '' }; }
     if (moving(j)) return { j, s: 'on', p: Math.round(j.pct || 0), t: j.status === 'queued' ? 'Waiting' : `Saving, ${Math.round(j.pct || 0)}%` };
     return j.status === 'done' ? { j, s: 'ok', t: `Saved in ${placeOf(j)}` } : { j, s: 'bad', t: j.error || 'It could not be saved.' };
   };
   const hitsPaint = () => {
     for (const r of hits.querySelectorAll('[data-hit]')) {
       const h = found.find((x) => x.id === r.dataset.hit); if (!h) continue;
-      const { j, s, p, t } = hitState(h); const b = r.querySelector('.gs-get'); const busy = r.dataset.busy === '1' && !j;
+      const { j, s, p, t } = hitState(h); const line = [h.by, h.ago].filter(Boolean).join(' · '); const b = r.querySelector('.gs-get'); const busy = r.dataset.busy === '1' && !j;
       const key = busy ? 'busy' : `${s}|${p}|${t}`; if (r.dataset.k === key) continue; r.dataset.k = key;
-      r.classList.toggle('bad', s === 'bad'); r.querySelector('.gs-by').textContent = busy ? 'One moment…' : t || h.by || '';
+      r.classList.toggle('bad', s === 'bad'); r.querySelector('.gs-by').textContent = busy ? 'One moment…' : t || line;
       b.className = `gs-get${busy || s === 'on' ? ' on' : ''}${s === 'ok' ? ' ok' : ''}`; b.style.setProperty('--p', `${p || 0}%`);
-      b.disabled = busy || s === 'ok'; b.innerHTML = icon(s === 'on' ? 'x' : s === 'ok' ? 'check' : 'down');
-      b.setAttribute('aria-label', `${s === 'on' ? 'Stop saving' : s === 'ok' ? 'Saved:' : 'Save'} ${h.title || 'this'}`); b.title = s === 'on' ? 'Stop' : s === 'ok' ? 'Saved' : 'Save';
+      b.disabled = busy || s === 'ok'; b.innerHTML = icon(s === 'on' ? 'x' : s === 'ok' ? 'check' : s === 'have' ? 'playf' : 'down');
+      b.setAttribute('aria-label', `${s === 'on' ? 'Stop saving' : s === 'ok' ? 'Saved:' : s === 'have' ? 'Play' : 'Save'} ${h.title || 'this'}`); b.title = s === 'on' ? 'Stop' : s === 'ok' ? 'Saved' : s === 'have' ? 'Play' : 'Save';
     }
   };
+  // results already on screen stay while the next ones are looked up: no blinking while typing
   async function find(words) {
-    rest(); const n = turn; list.hidden = true; hits.hidden = false; const what = q('#gs-what'); what.hidden = false; what.textContent = 'Searching…';
-    hits.innerHTML = '<div class="gs-hit gs-wait" aria-hidden="true"><span class="gs-pic"></span><span class="gs-t"><i></i><i></i></span></div>'.repeat(4);
+    const again = found.length > 0 && !hits.hidden; if (!again) rest(); else { turn++; clearTimeout(soon); }
+    asked = words; const n = turn; list.hidden = true; hits.hidden = false; busy(); const what = q('#gs-what'); what.hidden = false; what.textContent = 'Searching…';
+    if (!again) hits.innerHTML = '<div class="gs-hit gs-wait" aria-hidden="true"><span class="gs-pic"></span><span class="gs-t"><i></i><i></i></span></div>'.repeat(4);
     try {
       const d = await D.api(`/api/grab/find?q=${encodeURIComponent(words.slice(0, 100))}`); if (n !== turn || !hits.isConnected) return;
-      found = (d.items || []).filter((h) => /^[\w-]{11}$/.test(String(h.id || ''))); what.textContent = 'From YouTube'; paintHits = hitsPaint;
-      hits.innerHTML = found.length ? found.map((h) => `<div class="gs-hit" data-hit="${esc(h.id)}"><button type="button" class="sv-open" aria-label="Name, quality and place for ${esc(h.title || 'this')}"><span class="gs-pic"><img src="https://i.ytimg.com/vi/${esc(h.id)}/mqdefault.jpg" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">${h.secs ? `<span class="gs-len">${clock(Number(h.secs) || 0)}</span>` : ''}</span><span class="gs-t"><b>${esc(h.title || 'A video')}</b><span class="gs-by soft">${esc(h.by || '')}</span></span></button><button type="button" class="gs-get"></button></div>`).join('') : '<p class="soft gs-none">Nothing found for that.</p>';
-      hitsPaint();
-    } catch (e) { if (n === turn && hits.isConnected) { what.textContent = 'From YouTube'; hits.innerHTML = `<p class="soft gs-none">${esc(e.offline ? `${pcName} PC is asleep, so it cannot search.` : e.message)}</p>`; } }
+      results(words, (d.items || []).filter((h) => /^[\w-]{11}$/.test(String(h.id || '')) && !h.live)); // one that is live now cannot be saved yet
+    } catch (e) { if (n === turn && hits.isConnected) { found = []; asked = ''; what.textContent = 'From YouTube'; hits.innerHTML = `<p class="soft gs-none">${esc(e.offline ? `${pcName} PC is asleep, so it cannot search.` : e.message)}</p>`; } }
+  }
+  function results(words, items) {
+    asked = words; found = items; list.hidden = true; hits.hidden = false; busy(); const what = q('#gs-what'); what.hidden = false; what.textContent = 'From YouTube'; P.hits = hitsPaint;
+    hits.innerHTML = found.length ? found.map((h) => `<div class="gs-hit" data-hit="${esc(h.id)}"><button type="button" class="sv-open" aria-label="Name, quality and place for ${esc(h.title || 'this')}"><span class="gs-pic"><img src="${still(esc(h.id))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">${h.secs ? `<span class="gs-len">${clock(Number(h.secs) || 0)}</span>` : ''}</span><span class="gs-t"><b>${esc(h.title || 'A video')}</b><span class="gs-by soft">${esc(h.by || '')}</span></span></button><button type="button" class="gs-get"></button></div>`).join('') : '<p class="soft gs-none">Nothing found for that.</p>';
+    hitsPaint();
   }
   hits.addEventListener('click', async (e) => {
     const r = e.target.closest('[data-hit]'); const h = r && found.find((x) => x.id === r.dataset.hit); if (!h) return;
-    if (e.target.closest('.sv-open')) { input.value = watch(h.id); tools(); look(input.value); body.scrollIntoView?.({ block: 'start' }); return; }
-    const b = e.target.closest('.gs-get'); if (!b || b.disabled) return; const { j, s } = hitState(h);
+    if (e.target.closest('.sv-open')) { const from = { words: input.value, found, y: window.scrollY }; input.value = watch(h.id); tools(); look(input.value, h, from); if (inline) window.scrollTo({ top: 0 }); else body.scrollIntoView?.({ block: 'start' }); return; }
+    const b = e.target.closest('.gs-get'); if (!b || b.disabled) return; const { j, s, v } = hitState(h);
+    if (s === 'have') { if (!inline) D.closeSheet(); return D.playVideo(v); }
     if (s === 'on') return stop(j.id);
-    r.dataset.busy = '1'; hitsPaint(); pics.set(watch(h.id), `https://i.ytimg.com/vi/${h.id}/mqdefault.jpg`);
+    r.dataset.busy = '1'; hitsPaint(); pics.set(watch(h.id), still(h.id));
     try { const d = await D.postJSON('/api/grab', { url: watch(h.id), as: kind }); if (d.job?.id) { mine.add(d.job.id); if (!jobs.some((x) => x.id === d.job.id)) jobs = [d.job, ...jobs]; } await poll(); }
     catch (err) { D.showToast(err.message, 'error'); } finally { r.dataset.busy = ''; hitsPaint(); }
   });
 
   // ----- the box -----
-  const act = () => { const t = input.value.trim(); clearTimeout(soon); if (!t) return input.focus(); if (!isLinks(t)) { input.blur(); return find(t); } const l = linksIn(t); if (l.length > 1) { rest(); show({ links: l, heights: [], sizes: {} }); } else if (l.length) look(l[0]); return undefined; };
-  input.addEventListener('input', () => { tools(); clearTimeout(soon); if (!input.value.trim()) { if (now || L || !hits.hidden) rest(); return; } if (isLinks(input.value)) soon = setTimeout(act, 500); });
+  const act = () => { const t = input.value.trim(); clearTimeout(soon); if (!t) return input.focus(); if (!isLinks(t)) { input.blur(); if (t === asked && found.length && !hits.hidden) return; return find(t); } const l = linksIn(t); if (l.length > 1) { rest(); show({ links: l, heights: [], sizes: {} }); } else if (l.length) look(l[0]); return undefined; };
+  input.addEventListener('input', () => { tools(); clearTimeout(soon); if (!input.value.trim()) { if (now || L || !hits.hidden) rest(); return; } if (isLinks(input.value)) soon = setTimeout(act, 500); else { const t = input.value.trim(); if (t.length > 2 && t !== asked) soon = setTimeout(() => { if (input.value.trim() === t) find(t); }, 400); } });
   input.addEventListener('paste', (e) => { const t = (e.clipboardData?.getData('text') || '').trim(); if (!isLinks(t)) return; e.preventDefault(); const l = linksIn(t); const had = linksIn(input.value); input.value = [...new Set([...(L?.many || had.length ? had : []), ...l])].join(' '); tools(); act(); });
   q('#grab-clear').addEventListener('click', () => { reset(); input.focus(); });
   q('#grab-paste')?.addEventListener('click', async () => {
@@ -261,8 +311,9 @@ export function open(opts = {}) {
       try { await D.postJSON('/api/grab/cancel', { lid: b.dataset.set }); await poll(); } catch (err) { D.showToast(err.message, 'error'); }
     } else if (b.dataset.job) stop(b.dataset.job);
     else if (b.dataset.again) { const j = jobs.find((x) => x.id === b.dataset.again); if (j?.from) D.postJSON('/api/grab/cancel', { id: j.id }).then(() => sound({ path: j.from })).then(poll).catch(() => {}); else if (j) { D.postJSON('/api/grab/cancel', { id: j.id }).then(poll).catch(() => {}); input.value = j.url; tools(); look(j.url); } }
-    else if (b.dataset.play) { const j = jobs.find((x) => x.id === b.dataset.play); if (!j) return; b.disabled = true; const v = await D.findVideo(j.path); if (v) { D.closeSheet(); D.playVideo(v); } else { b.disabled = false; D.showToast('It is not there any more. It may have been moved or renamed.'); } }
+    else if (b.dataset.play) { const j = jobs.find((x) => x.id === b.dataset.play); if (!j) return; b.disabled = true; const v = await D.findVideo(j.path); if (v) { if (!inline) D.closeSheet(); D.playVideo(v); } else { b.disabled = false; D.showToast('It is not there any more. It may have been moved or renamed.'); } }
   });
-  if (opts.link) { input.value = opts.link; tools(); act(); }
-  else if (matchMedia('(hover: hover) and (pointer: fine)').matches) setTimeout(() => input.isConnected && input.focus(), 60);
+  P.use = (link) => { input.value = link; tools(); act(); };
+  P.focus = () => { if (input.isConnected) input.focus({ preventScroll: true }); };
+  return P;
 }
