@@ -4,7 +4,7 @@
 //           screen and its size. A computer and a phone have one each, kept on this device. Nothing kept = the standard one.
 //   depth   the sky is found once per wallpaper (cut below) and the rest of the picture is laid over the time.
 // Classic, the people the owner let in, and "The earlier Home" (lair.hf.off) keep the Home from before.
-import * as RM from './rooms.js?v=7';
+import * as RM from './rooms.js?v=8';
 const $ = (id) => document.getElementById(id); const B = document.body; const root = document.documentElement;
 const make = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const ic = (n) => `<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
@@ -43,14 +43,19 @@ function build(k) {
   let e; const t = kind(k);
   if (t === 'clock') e = make(`<button type="button" class="hf-i hf-clock" aria-label="The time. Opens StandBy, a bedside clock"><span></span></button>`);
   else if (t === 'date') e = make('<button type="button" class="hf-i hf-date" aria-label="Date and weather"><b></b><span></span></button>');
-  else if (t === 'song') e = make(`<div class="hf-i hf-song rm-g" role="group" aria-label="Song"><button type="button" class="hf-art" aria-label="Open Audibles">${ic('music')}</button><button type="button" class="hf-words"><b></b><span></span></button><button type="button" class="hf-play"></button></div>`);
+  else if (t === 'song') e = make(`<div class="hf-i hf-song rm-g" role="group" aria-label="Song"><button type="button" class="hf-art" aria-label="Open Audibles">${ic('music')}</button><button type="button" class="hf-words"><b></b><span></span></button><button type="button" class="hf-play"></button><button type="button" class="hf-x" aria-label="Close the player" title="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>`);
   else { const [name, icon] = APPS[k]; e = make(`<button type="button" class="hf-i hf-app"><span class="hf-disc rm-g">${ic(icon)}<i class="hf-n" hidden></i></span><span class="hf-name">${name}</span></button>`); }
   e.dataset.k = k; e.append(make('<i class="hf-grip" aria-hidden="true"></i>')); return e;
 }
+// The song stands on Home only while one is on or paused, and its cross puts it away (2 Jan 2027). While Home is being
+// arranged it is always there, so it can be put in its place.
+const playing = () => !$('mc-next').hidden;
 function words() { // the time, the date, the song and the little numbers, from where The Lair already keeps them
   const now = time(); for (const s of [el.get('clock')?.querySelector('span'), sky.firstChild]) if (s && s.textContent !== now) s.textContent = now;
   const d = el.get('date'); if (d) { const t = $('wx-chip')?.hidden === false ? $('wx-chip').textContent.match(/-?\d+\s*°/)?.[0] : ''; d.children[0].textContent = day(); d.children[1].textContent = t ? `Dubai, ${t}` : 'Dubai'; }
   const s = el.get('song'); if (s) {
+    const away = !playing() && !editing;
+    if (s.hidden !== away) { s.hidden = away; if (!s._lay) { s._lay = 1; queueMicrotask(() => { s._lay = 0; lay(); }); } }
     const w = s.querySelector('.hf-words'); w.children[0].textContent = $('mc-title').textContent; w.children[1].textContent = $('mc-sub').textContent;
     const src = $('mc-art').querySelector('img')?.src || ''; const art = s.querySelector('.hf-art'); if (art.dataset.src !== src) { art.dataset.src = src; art.innerHTML = src ? '<img alt="">' : ic('music'); if (src) art.firstChild.src = src; }
     const plays = $('mc-play').getAttribute('aria-label') === 'Pause'; const p = s.querySelector('.hf-play'); if (p.dataset.on !== String(plays)) { p.dataset.on = plays; p.setAttribute('aria-label', plays ? 'Pause' : 'Play'); p.innerHTML = plays ? '<svg class="ic" viewBox="0 0 24 24"><path d="M8 5.5v13M16 5.5v13" stroke-width="3.4"/></svg>' : '<svg class="ic fill" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>'; }
@@ -60,6 +65,7 @@ function words() { // the time, the date, the song and the little numbers, from 
 function open(k, e) {
   if (k === 'clock') return $('clock-dxb').click();
   if (k === 'date') return $('wx-chip')?.hidden === false ? $('wx-chip').click() : undefined;
+  if (k === 'song' && e.target.closest('.hf-x')) return D.closeSong();
   if (k === 'song') return e.target.closest('.hf-play') ? $('mc-play').click() : D.openView('music');
   if (k === 'camera') return document.querySelector('#view-home .app[data-group="camera"]') && D.group('camera', el.get(k));
   if (k === 'settings') { location.href = '/admin'; return; }
@@ -82,7 +88,7 @@ function put(o) {
 }
 let barUp = 102; // how far the bar's upper edge is from the bottom; kept, as the bar is away while Home is edited
 function overBar(o, h) { // the middle of the song, or of an icon over it, as a share of the screen
-  const n = document.querySelector('.rm-nav'); if (n?.offsetHeight) barUp = innerHeight - n.offsetTop; const s = o.k !== 'song' && el.get('song');
+  const n = document.querySelector('.rm-nav'); if (n?.offsetHeight) barUp = innerHeight - n.offsetTop; const song = el.get('song'); const s = o.k !== 'song' && song && !song.hidden && song;
   return (H - barUp - 14 - (s ? s.offsetHeight + 16 : 0) - h / 2) / H;
 }
 function lay() { // draws the list: new things come in, old ones go
@@ -141,7 +147,7 @@ function add(k) { // the first free spot, from the bottom left up
   put(o); keep(); pick(k); if (!calm.matches) el.get(k).animate([{ scale: '.6', opacity: 0 }, { scale: '1', opacity: 1 }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
 }
 function edit(yes) {
-  if (yes === editing || !on) return; editing = yes; B.classList.toggle('hf-edit', yes); B.classList.toggle('h-editing', yes); buzz('hold');
+  if (yes === editing || !on) return; editing = yes; B.classList.toggle('hf-edit', yes); B.classList.toggle('h-editing', yes); words(); buzz('hold');
   if (!yes) { pick(null); bar?.remove(); tools?.remove(); bar = tools = null; for (const e of el.values()) e.classList.remove('held'); act = null; ptr.clear(); return; }
   bar = make('<div class="hf-bar rm-g" role="toolbar" aria-label="Edit Home"><span>Drag to move, pull the corner to resize</span><button type="button" data-add>Add or remove</button><button type="button" data-undo>Undo</button><button type="button" data-std>Start over</button><button type="button" data-done>Done</button></div>');
   tools = make('<div class="hf-tools rm-g" role="toolbar" hidden><b></b><button type="button" data-less aria-label="Smaller">−</button><button type="button" data-more aria-label="Larger">+</button><button type="button" data-front></button><button type="button" data-gone>Remove</button></div>'); B.append(bar, tools); say();
@@ -207,7 +213,7 @@ export function init(deps) {
   document.addEventListener('touchmove', (e) => { if (editing && B.dataset.view === 'home' && e.target.closest('.hf-stage') && e.cancelable) e.preventDefault(); }, { passive: false });
   document.addEventListener('keydown', keys); addEventListener('lair-view', () => { if (B.dataset.view !== 'home') edit(false); });
   let n = 0; new ResizeObserver(() => { cancelAnimationFrame(n); n = requestAnimationFrame(() => { if (!act) lay(); }); }).observe(stage);
-  const seen = new MutationObserver(() => on && words()); for (const id of ['mc-title', 'mc-sub', 'mc-art', 'mc-play', 'wx-chip', 'cm-badge', 'ml-badge']) if ($(id)) seen.observe($(id), { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'aria-label'] });
+  const seen = new MutationObserver(() => on && words()); for (const id of ['mc-title', 'mc-sub', 'mc-art', 'mc-play', 'mc-next', 'wx-chip', 'cm-badge', 'ml-badge']) if ($(id)) seen.observe($(id), { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'aria-label'] });
   setInterval(() => { if (on && !document.hidden) words(); }, 5000); document.addEventListener('visibilitychange', () => on && words());
   new MutationObserver(wake).observe(B, { attributes: true, attributeFilter: ['class'] }); const world = document.querySelector('.gl-world'); if (world) new MutationObserver(() => on && depth()).observe(world, { attributes: true, attributeFilter: ['class'] }); addEventListener('lair-place', () => on && setTimeout(depth, 300));
   document.fonts?.ready.then(() => lay()); wake();

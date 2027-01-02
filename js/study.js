@@ -315,7 +315,7 @@ function wire() {
   body.addEventListener('change', (e) => { const f = e.target.closest('[data-ch]'); if (f) INS[f.dataset.ch]?.(f); });
   body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.st-ans input')) { e.preventDefault(); e.target.closest('.st-ans').querySelector('[data-act]')?.click(); } });
 }
-function title(t) { $('st-title').textContent = t; }
+function title(t) { $('st-title').textContent = t; $('st-back').classList.toggle('to-home', t === 'Study'); }
 function paint() {
   const body = $('st-body'); if (!body) return;
   document.getElementById('view-study').dataset.at = run ? 'run' : route.p;

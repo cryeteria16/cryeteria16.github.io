@@ -22,7 +22,7 @@ const PLACES = [['home', 'Home', '<path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h
   ['photos', 'Gallery', '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m4 16 5-5 6 6 2-2 3 3"/>', 'need-photos'], ['vault', 'Vault', '<path d="M3.5 7.5a2 2 0 0 1 2-2H9l2 2.5h7.5a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>'], ['control', 'Control room', '<path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>', 'need-control']];
 let nav = null; let clock = null;
 function menu() {
-  nav = make(`<nav class="rm-nav rm-g" aria-label="The Lair">${PLACES.map(([v, name, d, need]) => `<a href="/lair#${v}" data-go="${v}"${need ? ` class="${need}"` : ''} title="${name}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg><span>${name}</span></a>`).join('')}</nav>`);
+  nav = make(`<nav class="rm-nav rm-g" aria-label="The Lair">${PLACES.map(([v, name, d, need]) => `<a href="/lair#${v}" data-go="${v}"${need ? ` class="${need}"` : ''} title="${name}">${v === 'home' ? '<i class="rm-mk" aria-hidden="true"></i>' : `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`}<span>${name}</span></a>`).join('')}</nav>`);
   clock = make('<div class="rm-clock" aria-hidden="true"></div>'); document.body.append(nav, clock);
   const tick = () => { const t = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); if (clock.textContent !== t) clock.textContent = t; };
   tick(); setInterval(() => { if (!document.hidden) tick(); }, 10_000); document.addEventListener('visibilitychange', tick);

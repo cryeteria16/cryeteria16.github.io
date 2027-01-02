@@ -1,7 +1,7 @@
 // Settings for The Lair and the homepage. Everything is stored in the always-on helper.
 import { passkeySupported, registerPasskey } from './passkey.js?v=1';
 import * as wall from './people.js?v=7';
-import * as SL from './set-looks.js?v=8'; // Horizon: Settings opens on tiles that show what each is set to
+import * as SL from './set-looks.js?v=9'; // Horizon: Settings opens on tiles that show what each is set to
 
 const EDGE = 'https://api.ibadhasan.com';
 const $ = (id) => document.getElementById(id);

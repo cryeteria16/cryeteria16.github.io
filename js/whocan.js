@@ -9,23 +9,27 @@ const low = (s) => String(s).toLowerCase(); const top = (p) => low(p).split('/')
 const AREA = { movies: 'movies', photos: 'photos', files: 'files', music: 'music' };
 const WHOLE = { photos: 'the whole Gallery', files: 'the whole Vault', music: 'all of Audibles' };
 const inside = (p, dir) => p === dir || p.startsWith(`${dir}/`);
+// A Stash is its owner's alone (2 Jan 2027): switching Watchables on gives nobody a video saved from a link, only a tick here
+const STASH = 'movies/downloads/';
+const lent = (p, r) => (p.folders || []).some((f) => low(f.path).startsWith(STASH) && inside(r, low(f.path)));
 // May this person see it, by what is switched on, shared and hidden (the PC works it out the same way)
 export function sees(p, path) {
   const r = low(path);
   if ((p.hide || []).some((h) => inside(r, low(h)))) return false;
+  if (r.startsWith(STASH)) return lent(p, r);
   return (p.areas || []).includes(AREA[top(path)]) || (p.folders || []).some((f) => inside(r, low(f.path)));
 }
 // The person with this one thing given or taken away; words when it cannot be done here
 export function given(p, path, on) {
-  const r = low(path); const film = top(path) === 'movies'; const all = (p.areas || []).includes(AREA[top(path)]);
+  const r = low(path); const film = top(path) === 'movies'; const own = r.startsWith(STASH); const all = !own && (p.areas || []).includes(AREA[top(path)]);
   let hide = (p.hide || []).filter((h) => !inside(low(h), r)); let folders = [...(p.folders || [])];
   if (on) {
     const over = hide.find((h) => inside(r, low(h))); if (over) return `${over.split('/').pop()} is hidden from ${p.name}. Give them that first.`;
-    if (!all && !folders.some((f) => inside(r, low(f.path)))) folders.push({ path, can: 'look' });
+    if (own ? !lent(p, r) : !all && !folders.some((f) => inside(r, low(f.path)))) folders.push({ path, can: 'look' });
     return { hide, folders };
   }
   folders = folders.filter((f) => !inside(low(f.path), r));
-  const up = folders.find((f) => inside(r, low(f.path)));
+  const up = folders.find((f) => inside(r, low(f.path)) && (!own || low(f.path).startsWith(STASH)));
   if (film && (all || up)) { hide = [...hide, path]; return { hide, folders }; }
   if (all) return `${p.name} has ${WHOLE[top(path)]}. Switch that off in Settings › People first.`;
   if (up) return `${p.name} has all of ${up.path.split('/').pop()}. Take that away first.`;

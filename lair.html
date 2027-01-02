@@ -62,9 +62,9 @@
 <script src="/js/icon.js?v=2"></script>
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
-<script src="/js/light.js?v=60"></script>
+<script src="/js/light.js?v=61"></script>
 <script src="/js/xp.js?v=2"></script>
-<link rel="stylesheet" href="/css/lair.css?v=159">
+<link rel="stylesheet" href="/css/lair.css?v=160">
 <link rel="stylesheet" href="/css/rows.css?v=1">
 </head>
 <body class="auth-pending signed-out">
@@ -355,7 +355,7 @@
   <!-- ================= SEARCH (js/search.js) ================= -->
   <section id="view-search" class="view" aria-label="Search">
     <div class="page-head">
-      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Search</h1></div>
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Home" title="Home"><i class="hmk" aria-hidden="true"></i></button><h1 class="page-title">Search</h1></div>
     </div>
     <form class="search card sx-box" id="sx-form" role="search" autocomplete="off">
       <svg class="ic"><use href="#i-search"/></svg>
@@ -373,7 +373,7 @@
   <section id="view-photos" class="view" aria-label="Gallery">
     <div class="page-head">
       <div class="page-title-wrap">
-        <button class="round" id="photos-back" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg></button>
+        <button class="round" id="photos-back" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg><i class="hmk" aria-hidden="true"></i></button>
         <h1 class="page-title" id="photos-title">Gallery</h1>
       </div>
       <div class="head-actions">
@@ -411,7 +411,7 @@
   <section id="view-vault" class="view" aria-label="Vault">
     <div class="page-head">
       <div class="page-title-wrap">
-        <button class="round to-home" id="drive-back" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button>
+        <button class="round to-home" id="drive-back" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg><i class="hmk" aria-hidden="true"></i></button>
         <h1 class="page-title" id="drive-title">Vault</h1>
       </div>
       <div class="head-actions">
@@ -456,7 +456,7 @@
   <!-- ================= VIDEOS ================= -->
   <section id="view-videos" class="view" aria-label="Watchables">
     <div class="page-head wt-head">
-      <div class="page-title-wrap"><button class="round" id="videos-back" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Watchables</h1></div>
+      <div class="page-title-wrap"><button class="round to-home" id="videos-back" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg><i class="hmk" aria-hidden="true"></i></button><h1 class="page-title">Watchables</h1></div>
       <div class="ph-filters v-cats" id="videos-cats" aria-label="Show"></div>
       <label class="search card wt-search">
         <svg class="ic"><use href="#i-search"/></svg>
@@ -493,7 +493,7 @@
 
   <!-- ================= RADAR ================= -->
   <section id="view-radar" class="view" aria-label="Visitors">
-    <div class="page-head"><div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Visitors</h1></div><span class="soft" id="radar-today" aria-live="polite"></span></div>
+    <div class="page-head"><div class="page-title-wrap"><button class="round" data-go="home" aria-label="Home" title="Home"><i class="hmk" aria-hidden="true"></i></button><h1 class="page-title">Visitors</h1></div><span class="soft" id="radar-today" aria-live="polite"></span></div>
     <p class="soft page-sub">Who visited ibadhasan.com. City and country only.</p>
     <div class="card group" id="radar-feed"><p class="soft pad">Loading…</p></div>
   </section>
@@ -501,7 +501,7 @@
   <!-- ================= BOOKS ================= -->
   <section id="view-books" class="view" aria-label="Books">
     <div class="page-head">
-      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Books</h1></div>
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Home" title="Home"><i class="hmk" aria-hidden="true"></i></button><h1 class="page-title">Books</h1></div>
       <div class="head-actions"><button class="round accent owner-only" id="books-add" aria-label="Add books"><svg class="ic"><use href="#i-plus"/></svg></button></div>
     </div>
     <input type="file" id="books-input" accept=".epub,.pdf,.mobi,.azw,.azw3,.prc,.fb2,.fbz,.lit,.pdb,.lrf,.docx,.odt,.rtf,.htmlz,.txtz,.chm,.cbz,.cbr,application/epub+zip,application/pdf" multiple hidden>
@@ -533,7 +533,7 @@
   <!-- ================= COMMUNICATION (js/comms.js) ================= -->
   <section id="view-comms" class="view" aria-label="Communication">
     <div class="page-head">
-      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Chat</h1></div>
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Home" title="Home"><i class="hmk" aria-hidden="true"></i></button><h1 class="page-title">Chat</h1></div>
     </div>
     <div id="cm-body"></div>
   </section>
@@ -541,7 +541,7 @@
   <!-- ================= GO LIVE (js/golive.js, owner only) ================= -->
   <section id="view-live" class="view" aria-label="Go live">
     <div class="page-head">
-      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title"><button type="button" class="title-sw" data-group="camera" aria-haspopup="menu" title="Film camera, Webcam or Go live">Go live<svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button></h1></div>
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Home" title="Home"><i class="hmk" aria-hidden="true"></i></button><h1 class="page-title"><button type="button" class="title-sw" data-group="camera" aria-haspopup="menu" title="Film camera, Webcam or Go live">Go live<svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button></h1></div>
     </div>
     <div id="live-body"></div>
   </section>
@@ -549,7 +549,7 @@
   <!-- ================= WEBCAM (js/webcam.js, owner only) ================= -->
   <section id="view-webcam" class="view" aria-label="Webcam">
     <div class="page-head">
-      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title"><button type="button" class="title-sw" data-group="camera" aria-haspopup="menu" title="Film camera, Webcam or Go live">Webcam<svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button></h1></div>
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Home" title="Home"><i class="hmk" aria-hidden="true"></i></button><h1 class="page-title"><button type="button" class="title-sw" data-group="camera" aria-haspopup="menu" title="Film camera, Webcam or Go live">Webcam<svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button></h1></div>
     </div>
     <div id="webcam-body"></div>
   </section>
@@ -557,7 +557,7 @@
   <!-- ================= FILM CAMERA (js/filmcam.js, owner only) ================= -->
   <section id="view-filmcam" class="view" aria-label="Film camera">
     <div class="page-head">
-      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title"><button type="button" class="title-sw" data-group="camera" aria-haspopup="menu" title="Film camera, Webcam or Go live">Film camera<svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button></h1></div>
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Home" title="Home"><i class="hmk" aria-hidden="true"></i></button><h1 class="page-title"><button type="button" class="title-sw" data-group="camera" aria-haspopup="menu" title="Film camera, Webcam or Go live">Film camera<svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button></h1></div>
     </div>
     <div id="filmcam-body"></div>
   </section>
@@ -576,7 +576,7 @@
   <!-- ================= SEND (js/clip.js) ================= -->
   <section id="view-clip" class="view" aria-label="Send">
     <div class="page-head">
-      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Send</h1></div>
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Home" title="Home"><i class="hmk" aria-hidden="true"></i></button><h1 class="page-title">Send</h1></div>
     </div>
     <div class="cb" id="cb-body"></div>
   </section>
@@ -584,7 +584,7 @@
   <!-- ================= MAIL (js/mail.js, owner only) ================= -->
   <section id="view-mail" class="view" aria-label="Mail" data-pane="">
     <div class="page-head">
-      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Mail</h1></div>
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Home" title="Home"><i class="hmk" aria-hidden="true"></i></button><h1 class="page-title">Mail</h1></div>
       <div class="head-actions">
         <button class="round" id="ml-more" aria-label="More" aria-haspopup="menu"><svg class="ic"><use href="#i-more"/></svg></button>
         <button class="round accent" id="ml-new" aria-label="Write an e-mail"><svg class="ic"><use href="#i-edit"/></svg></button>
@@ -609,7 +609,7 @@
   <!-- ================= GAMES (js/games.js, owner only) ================= -->
   <section id="view-games" class="view" aria-label="Games">
     <div class="page-head">
-      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Games</h1></div>
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Home" title="Home"><i class="hmk" aria-hidden="true"></i></button><h1 class="page-title">Games</h1></div>
       <div class="head-actions"><button class="round accent owner-only" id="games-add" aria-label="Add games"><svg class="ic"><use href="#i-plus"/></svg></button></div>
     </div>
     <input type="file" id="games-input" multiple hidden>
@@ -630,7 +630,7 @@
   <!-- ================= STUDY (js/study.js, owner only) ================= -->
   <section id="view-study" class="view" aria-label="Study">
     <div class="page-head">
-      <div class="page-title-wrap"><button class="round" id="st-back" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title" id="st-title">Study</h1></div>
+      <div class="page-title-wrap"><button class="round to-home" id="st-back" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg><i class="hmk" aria-hidden="true"></i></button><h1 class="page-title" id="st-title">Study</h1></div>
     </div>
     <div class="st-wrap" id="st-body"></div>
   </section>
@@ -638,7 +638,7 @@
   <!-- ================= MY COMPUTER, Grab from PC (js/pcfiles.js; the PC side is lair-server pcfiles.js) ================= -->
   <section id="view-pc" class="view" aria-label="My Computer">
     <div class="page-head">
-      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title" id="pc-title">My Computer</h1></div>
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Home" title="Home"><i class="hmk" aria-hidden="true"></i></button><h1 class="page-title" id="pc-title">My Computer</h1></div>
       <div class="head-actions"><button class="round" id="pc-refresh" aria-label="Look again" title="Look again"><svg class="ic"><use href="#i-refresh"/></svg></button></div>
     </div>
     <div class="pc-addr" role="group" aria-label="Address">
@@ -658,7 +658,7 @@
   <!-- ================= CONTROL ROOM (js/control.js; the PC side is lair-server control.js) ================= -->
   <section id="view-control" class="view" aria-label="Control room">
     <div class="page-head">
-      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Control room</h1></div>
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Home" title="Home"><i class="hmk" aria-hidden="true"></i></button><h1 class="page-title">Control room</h1></div>
       <div class="head-actions"><button class="round" id="ct-refresh" aria-label="Check again" title="Check again"><svg class="ic"><use href="#i-refresh"/></svg></button></div>
     </div>
     <div class="card notice" id="ct-asleep" hidden><span class="tile-icon violet"><svg class="ic"><use href="#i-moon"/></svg></span><div class="notice-text"><strong>Your PC is asleep</strong><span id="ct-asleep-text"></span></div><button class="btn" id="ct-remote-asleep" hidden>Remote PC</button></div>
@@ -727,7 +727,7 @@
   <!-- ================= MUSIC ================= -->
   <section id="view-music" class="view" aria-label="Audibles">
     <div class="page-head">
-      <div class="page-title-wrap"><button class="round" id="music-back" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title" id="music-title">Music</h1></div>
+      <div class="page-title-wrap"><button class="round to-home" id="music-back" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg><i class="hmk" aria-hidden="true"></i></button><h1 class="page-title" id="music-title">Music</h1></div>
       <div class="head-actions">
         <button class="round" id="music-menu" aria-label="Playlist options" hidden><svg class="ic"><use href="#i-more"/></svg></button>
         <button class="round need-save" id="music-link" aria-label="Download" title="Download"><svg class="ic"><use href="#i-link"/></svg></button>
@@ -762,7 +762,7 @@
 <nav class="tabbar" aria-label="Main">
   <a class="start" href="/" aria-label="Back to the desktop"><svg aria-hidden="true"><use href="#i-bulb"/></svg>start</a>
   <div class="tabs app-only">
-    <button class="tab active" data-target="home" id="tab-home"><svg class="ic"><use href="#i-home"/></svg><span>Home</span></button>
+    <button class="tab active" data-target="home" id="tab-home"><i class="ic hmk" aria-hidden="true"></i><span>Home</span></button>
     <button class="tab" data-target="vault" id="tab-vault"><svg class="ic"><use href="#i-folder"/></svg><span>Vault</span></button>
     <button class="tab need-photos" data-target="photos" id="tab-photos"><svg class="ic"><use href="#i-photos"/></svg><span>Gallery</span></button>
     <button class="tab need-movies" data-target="videos" id="tab-videos"><svg class="ic"><use href="#i-film"/></svg><span>Watchables</span></button>
@@ -899,6 +899,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=239"></script>
+<script type="module" src="/js/lair.js?v=240"></script>
 </body>
 </html>

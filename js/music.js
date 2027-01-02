@@ -10,7 +10,7 @@ const KEY = { lib: '/_music/library', track: (id) => `/_music/track/${id}`, cove
 const PASS_FRESH_MS = 10 * 3600_000; // links to songs and covers are refreshed well before they run out
 const PAGE = 300;                    // rows drawn at a time
 
-import * as RM from './rooms.js?v=7'; // Horizon's glass rooms
+import * as RM from './rooms.js?v=8'; // Horizon's glass rooms
 let L; // helpers from lair.js: $, esc, icon, api, postJSON, fetchWithAuth, PC, showToast, showConfirm, askText, openSheet, closeSheet, actionSheet, openView, queueUploads, fmtBytes
 const canSave = typeof caches !== 'undefined';
 
@@ -696,6 +696,7 @@ function render() {
   if (S.loaded && !savedKnown) drewBlind = true; // drawn before it was known which songs are on this phone
   if (sorting && !sorting.done) sortEnd(false);
   pinNeed = false; stripsKeep(); draw(); stripsBack(); segSeen(); arrive(); paintWait(); fillLater(); pinWatch(); markTiles(); hueFill();
+  L.$('music-back').classList.toggle('to-home', !S.detail && !S.pick);
   if (RM.on) { RM.sub('music', !!S.detail); document.body.classList.toggle('mf-on', S.loaded && !!L.$('mf-slot')); pageColours(); if (L.$('mf-slot')) showFlow(); }
 }
 function draw() {
@@ -1781,6 +1782,7 @@ export function putAway() {
   window.dispatchEvent(new CustomEvent('lair-music', { detail: null }));
   return was;
 }
+export const close = () => closePlayer(); // the cross on Home's song
 export function nextSong() { if (current()) next(); }
 // a song the PC just saved from a link: look at the folder again
 export function reload() { if (!loading) load(true); }

@@ -483,13 +483,13 @@ button.chip::after { content: "→"; color: var(--accent); margin-left: 2px; }
   .r-body { font-size: 15px; }
 }
 @keyframes m-in { from { opacity: 0; transform: translateX(22px); } }
-.pill-i { display: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.pill .hmk { flex: none; width: 24px; height: 20px; margin-right: 8px; background: currentColor; -webkit-mask: url(/img/mark-small.png?v=1) center / contain no-repeat; mask: url(/img/mark-small.png?v=1) center / contain no-repeat; }
 .bar > .round, .bar > .pill { flex: 0 0 auto; }
-/* phone: three views in the bar, so Home becomes a small house and the switch gets tighter */
+/* phone: three views in the bar, so Home is the mark alone and the switch gets tighter */
 @media (max-width: 520px) {
   body.in .bar { gap: 6px; padding-left: 10px; padding-right: 10px; }
   body.in .pill { width: 34px; height: 34px; padding: 0; justify-content: center; }
-  body.in .pill span { display: none; } body.in .pill-i { display: block; }
+  body.in .pill span { display: none; } body.in .pill .hmk { margin: 0; }
   #modes { padding: 2px; } #modes .seg-pill { top: 2px; bottom: 2px; }
   #modes button { height: 28px; padding: 0 8px; letter-spacing: .06em; }
   body.in .round { width: 32px; height: 32px; } body.in .health { width: auto; padding: 0 8px; }

@@ -49,6 +49,7 @@ body.no-labels .wk-cap { display: none; }
 .wk-top { top: 0; padding-top: calc(22px + env(safe-area-inset-top, 0px)); }
 .wk-foot { bottom: 0; padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
 .wk-top > *, .wk-foot > * { pointer-events: auto; }
+.wk-name .hmk { display: inline-block; vertical-align: middle; width: 36px; height: 30px; background: currentColor; -webkit-mask: url(/img/mark-small.png?v=1) center / contain no-repeat; mask: url(/img/mark-small.png?v=1) center / contain no-repeat; }
 .wk-name { font-size: 15px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; }
 .wk-name span { margin-left: .7em; font-weight: 500; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--soft); }
 .wk-nav { display: flex; align-items: center; gap: 22px; }

@@ -4,7 +4,7 @@
 // One box. A link from any site is looked at by the PC first (lair-server grab.js, POST /api/grab/look): its picture, name,
 // length and sizes come up on a card, where the name can be changed and a place chosen: Stash, Films, or an episode of a
 // show. Words are looked up on YouTube (/api/grab/find). Below: what is being saved, and what was saved lately, with Play.
-// From Music (song: true): sound only. People the owner lets in see their own links and always save to Stash.
+// From Music (song: true): sound only. Everybody has a Stash of their own (2 Jan 2027, kept apart by the PC); only the owner files into Films and shows.
 // Since 1 Jan 2027 the box stands on the Stash page itself (dock), so nobody has to look for a button; Get a song is still
 // a sheet. Words are searched while they are typed, and a result's card is there at once: what the PC finds out about it
 // (sizes, other qualities) is filled in when it comes.

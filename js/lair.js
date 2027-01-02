@@ -3,7 +3,7 @@
 //   TUNNEL_URL: the home PC itself (Vault files, videos, music). Only when the PC is on.
 import { passkeySupported, registerPasskey, loginWithPasskey } from './passkey.js?v=1';
 import { carryOn } from './carry.js?v=1';
-import * as LK from './looks.js?v=14'; // how Horizon's pages are laid out (31 Dec 2026)
+import * as LK from './looks.js?v=15'; // how Horizon's pages are laid out (31 Dec 2026)
 
 const EDGE = "https://api.ibadhasan.com";
 const TUNNEL_URL = "https://vault.ibadhasan.com";
@@ -242,7 +242,7 @@ function popMenu(anchor, title, actions, fill = null) { // fill(el): lines of it
 let whoMod = null;
 async function whoCan(what, anchor) {
   try {
-    if (!whoMod) { whoMod = await import('./whocan.js?v=2'); whoMod.init({ esc, icon, edge, edgeJSON, haptic, toast: showToast, sheet: openSheet, pop: (at, title, fill) => popMenu(at, title, [], fill), fresh: () => postJSON('/api/people/fresh', {}).catch(() => { /* asleep: it asks again when it wakes */ }) }); }
+    if (!whoMod) { whoMod = await import('./whocan.js?v=3'); whoMod.init({ esc, icon, edge, edgeJSON, haptic, toast: showToast, sheet: openSheet, pop: (at, title, fill) => popMenu(at, title, [], fill), fresh: () => postJSON('/api/people/fresh', {}).catch(() => { /* asleep: it asks again when it wakes */ }) }); }
     await whoMod.open(what, anchor);
   } catch { showToast('This could not be opened. Is there a connection?', 'error'); }
 }
@@ -2760,7 +2760,7 @@ document.addEventListener('paste', async (e) => {
 
 // ================= Save a video / Get a song (its own file, js/save.js, 28 Dec 2026) =================
 // A link from any site, looked at by the PC first (name, picture, sizes), then saved into Watchables or Music.
-const GRAB_JS = './save.js?v=13';
+const GRAB_JS = './save.js?v=14';
 let grabReady = null;
 function grabLoad() {
   return grabReady ||= import(GRAB_JS).then((m) => {
@@ -3572,7 +3572,7 @@ function openWall() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=123';
+const NEWS_JS = './news.js?v=124';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -3883,7 +3883,7 @@ function videoActions(v, anchor) {
   if (v.url && !videosOffline) acts.push(...alongActs([{ ...v, name: v.path.split('/').pop(), kind: 'video', type: 'file' }]));
   if (v.url) acts.push({ label: 'Get the original file', icon: 'save', run: () => downloadItem(v) });
   if (!isPerson()) acts.push({ label: 'Who can watch it', icon: 'face', run: () => { const f = vmeta.films?.[v.path]; whoCan({ name: f?.title || title, paths: [v.path], what: 'watch', place: 'videos' }, anchor); } });
-  if (!isPerson() && v.url) acts.push({ label: 'Delete from your PC', icon: 'x', danger: true, run: () => deleteItem(v, loadVideos) });
+  if ((!isPerson() || v.own) && v.url) acts.push({ label: v.own ? 'Delete' : 'Delete from your PC', icon: 'x', danger: true, run: () => deleteItem(v, loadVideos) });
   actionSheet(title, acts, anchor);
 }
 // ---- Stash: About this video, and also as a sound (31 Dec 2026) ----
@@ -4088,6 +4088,7 @@ function renderVideosNow() {
   }
   }
 
+  $('videos-back').classList.toggle('to-home', !videoShow);
   if (LK.on) { LK.RM.sub('videos', !!videoShow, videoShow ? (isAnime(episodes(videoShow)[0] || {}) ? 'Anime' : 'Watchables') : 'Watchables'); if (!videoShow && (videoQuery || ['links', 'mine', 'explore'].includes(videoCat)) && !(exOn && exMod?.onTube())) LK.RM.back('videos', exRoom()); }
   if (!exOn) document.body.classList.remove('tu-on');
   if (exOn) { list.classList.remove('fresh'); shelfIntro = false; openExplore(list); return; }
@@ -4951,7 +4952,7 @@ async function tvList() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=45';
+const MUSIC_JS = './music.js?v=46';
 let music = null; let musicReady = null;
 function initMusic() {
   if (musicReady) return musicReady; // already started from Home's Resume music
@@ -5017,7 +5018,7 @@ async function sendFile(file, dir) {
   return u.path || ''; // where the PC put it (its name can differ from the file's)
 }
 // ================= Books (their own file, js/books.js, loaded the first time Books is opened) =================
-const BOOKS_JS = './books.js?v=23';
+const BOOKS_JS = './books.js?v=24';
 // Books, Games, Study, Clipboard and the Film camera keep places and notes on the device as well: somebody else signed in here
 // has their own, never the owner's
 const mineKey = (k) => (isPerson() ? `${k}@${who.username}` : k);
@@ -5041,7 +5042,7 @@ function loadArriving() {
   return arrivingReady;
 }
 // ================= Control room (its own file, js/control.js, loaded the first time it is opened) =================
-const CONTROL_JS = './control.js?v=28';
+const CONTROL_JS = './control.js?v=29';
 let controlReady = null;
 function loadControl() {
   controlReady ||= import(CONTROL_JS).then((m) => {
@@ -5208,7 +5209,7 @@ setTimeout(() => { if (store.get('lair.quran', null) && document.body.dataset.vi
 document.addEventListener('pointerdown', (e) => { if (!quranReady && e.target.closest?.('[data-go="quran"]')) loadQuran().catch(() => {}); }, { passive: true });
 window.addEventListener('lair-music', (e) => { if (e.detail?.playing && !e.detail.away) quranMod?.quiet(); });
 // Study (24 Dec 2026): a path through each course, assignments, labs and exams, owner only; js/study.js, loaded the first time it is opened
-const STUDY_JS = './study.js?v=8';
+const STUDY_JS = './study.js?v=9';
 let studyReady = null;
 function loadStudy() {
   studyReady ||= import(STUDY_JS).then((m) => { m.init({ failHtml, $, esc, icon, fmtBytes, store, newId, dayKey, api, edge, edgeJSON, fetchWithAuth, PC: TUNNEL_URL, showToast, showConfirm, openSheet, closeSheet, openView, openFolder, current: () => current, ...forWho() }); return m; });
@@ -5321,7 +5322,7 @@ if (/\bTheLairApp\//.test(navigator.userAgent)) import('./app.js?v=2').catch(() 
 // A link somebody was sent (js/invite.js): the token leaves the address bar at once
 const inToken = !FRAMED && /^#in=(in_[\w-]{10,200})$/.exec(location.hash)?.[1];
 // Horizon's page layouts (js/looks.js) first: a remembered session opens its page right below
-if (LK.on) LK.init({ download: () => saveVideo(), maySave: () => may('save'), places: openPlaces, group: (name, el) => pickGroup(name, el, true), openSheet, toast: showToast, menu: actionSheet, openView, view: () => current, api, postJSON, picUrl, fmtBytes, tint: picTint, store: ownStore, openSearch: () => openSearch(), openItem, showActions, openPhoto: (it) => openLightbox(it, phItems, 'photos'),
+if (LK.on) LK.init({ closeSong: () => (wm?.musicModule() || music)?.close(), download: () => saveVideo(), maySave: () => may('save'), places: openPlaces, group: (name, el) => pickGroup(name, el, true), openSheet, toast: showToast, menu: actionSheet, openView, view: () => current, api, postJSON, picUrl, fmtBytes, tint: picTint, store: ownStore, openSearch: () => openSearch(), openItem, showActions, openPhoto: (it) => openLightbox(it, phItems, 'photos'),
   vault: (v) => (v === 'links' ? sharesSheet() : v === 'bin' ? vaultMore((m) => m.bin()) : loadDrive(vaultHome())) });
 // A remembered session goes straight in; the helper confirms it in the background.
 if (inToken) {
