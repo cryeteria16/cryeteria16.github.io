@@ -51,7 +51,7 @@ async function poll() {
   const fresh = jobs.filter((j) => j.status === 'done' && was.has(j.id) && was.get(j.id) !== 'done');
   for (const j of jobs) if (sounds.has(j.id) && !moving(j)) { sounds.delete(j.id); if (j.status === 'error' && j.error !== 'Cancelled.') D.showToast(j.error, 'error'); }
   if (fresh.length) {
-    D.showToast(fresh.length === 1 ? `Downloaded into ${fresh[0].sound ? 'Audibles' : 'Watchables'}: ${plain(fresh[0])}` : `${fresh.length} downloaded`, 'success');
+    D.showToast(fresh.length === 1 && fresh[0].note ? `${fresh[0].note}.` : fresh.length === 1 ? `Downloaded into ${fresh[0].sound ? 'Audibles' : 'Watchables'}: ${plain(fresh[0])}` : `${fresh.length} downloaded`, 'success');
     if (fresh.some((j) => !j.sound)) D.loadVideos(); if (fresh.some((j) => j.sound)) D.reloadMusic();
   }
   paintAll();
@@ -80,15 +80,16 @@ function paint(P, err) {
       <span class="sv-t"><b>${esc(name)}</b><span class="soft">${esc(line)}</span>${pct == null ? '' : `<span class="sv-bar"><i style="width:${Math.max(2, pct)}%"></i></span>`}</span>
       <span class="sv-acts">${acts}</span></div>`;
   const x = (label, attr) => `<button type="button" class="sv-x" ${attr} aria-label="${label}" title="${label}">${icon('x')}</button>`;
+  const listBtn = (id) => (id ? `<button type="button" class="sv-act" data-plist="${esc(id)}">Open</button>` : '');
   const setRow = (set) => {                                              // a playlist: one row, one bar for all of it
-    const j = set[0]; const of = j.of || set.length; const ok = set.filter((i) => i.status === 'done').length; const bad = set.filter((i) => i.status === 'error').length; const now = set.find((i) => i.status === 'running'); const go = set.some(moving);
+    const j = set[0]; const of = j.left || j.of || set.length; const pl = (set.find((i) => i.plist) || {}).plist || ''; const ok = set.filter((i) => i.status === 'done').length; const bad = set.filter((i) => i.status === 'error').length; const now = set.find((i) => i.status === 'running'); const go = set.some(moving);
     return row({ key: j.lid, url: '', sound: SOUND(j.as), name: j.list || 'Playlist', state: go ? 'on' : ok ? 'done' : 'failed', pct: go ? (ok + bad + (now ? (now.pct || 0) / 100 : 0)) / of * 100 : null,
-      line: `${ok} of ${of} saved${bad ? `, ${bad} could not be` : ''}${go && now ? ` · now: ${plain(now)}` : go ? '' : ` in ${SOUND(j.as) ? 'Audibles › From links' : 'Stash'}`}`, acts: x(go ? 'Stop the rest' : 'Take off the list', `data-set="${esc(j.lid)}" data-moving="${go ? 1 : ''}"`) });
+      line: `${ok} of ${of} saved${bad ? `, ${bad} could not be` : ''}${go && now ? ` · now: ${plain(now)}` : go ? '' : ` in ${pl ? 'Audibles, as a playlist' : SOUND(j.as) ? 'Audibles › From links' : 'Stash'}`}`, acts: listBtn(pl) + x(go ? 'Stop the rest' : 'Take off the list', `data-set="${esc(j.lid)}" data-moving="${go ? 1 : ''}"`) });
   };
   const one = (j) => {
     const by = j.by ? ` · by ${j.by}` : ''; const go = moving(j); const left = j.eta && !/unknown/i.test(j.eta) ? ` · ${j.eta} left` : '';
-    const line = j.status === 'queued' ? 'Waiting its turn' : j.status === 'paused' ? `Paused${j.pct ? ` at ${Math.round(j.pct)}%` : ''}` : j.status === 'running' ? (j.all ? 'Looking at what is in it' : j.pct >= 100 ? 'Almost there, putting it together' : j.pct ? `${Math.round(j.pct)}%${j.size ? ` of ${j.size.replace(/([\d.]+)([KMG])iB/, (m, n, u) => `${Math.round(n * 10) / 10} ${u}B`)}` : ''}${left}` : 'Starting') : j.status === 'done' ? `In ${placeOf(j)} · ${D.ago(j.done || 0)}` : j.error || 'It could not be saved.';
-    const acts = `${j.status === 'done' && !j.sound && j.path ? `<button type="button" class="sv-act" data-play="${esc(j.id)}">Play</button>` : ''}${j.status === 'done' && j.sound ? '<button type="button" class="sv-act" data-songs>Open</button>' : ''}${j.status === 'error' && !j.all && j.error !== 'Cancelled.' ? `<button type="button" class="sv-act" data-again="${esc(j.id)}">Try again</button>` : ''}${x(go ? 'Stop' : 'Take off the list', `data-job="${esc(j.id)}"`)}`;
+    const line = j.status === 'queued' ? 'Waiting its turn' : j.status === 'paused' ? `Paused${j.pct ? ` at ${Math.round(j.pct)}%` : ''}` : j.status === 'running' ? (j.all ? 'Looking at what is in it' : j.pct >= 100 ? 'Almost there, putting it together' : j.pct ? `${Math.round(j.pct)}%${j.size ? ` of ${j.size.replace(/([\d.]+)([KMG])iB/, (m, n, u) => `${Math.round(n * 10) / 10} ${u}B`)}` : ''}${left}` : 'Starting') : j.status === 'done' && j.note ? j.note : j.status === 'done' ? `In ${placeOf(j)} · ${D.ago(j.done || 0)}` : j.error || 'It could not be saved.';
+    const acts = `${j.status === 'done' && !j.sound && j.path ? `<button type="button" class="sv-act" data-play="${esc(j.id)}">Play</button>` : ''}${j.status === 'done' && j.sound ? listBtn(j.plist) || '<button type="button" class="sv-act" data-songs>Open</button>' : ''}${j.status === 'error' && !j.all && j.error !== 'Cancelled.' ? `<button type="button" class="sv-act" data-again="${esc(j.id)}">Try again</button>` : ''}${x(go ? 'Stop' : 'Take off the list', `data-job="${esc(j.id)}"`)}`;
     return row({ key: j.id, url: j.url, sound: j.sound, name: j.all ? 'Reading the playlist…' : plain(j), line: line + by, state: go ? 'on' : j.status === 'done' ? 'done' : 'failed', pct: go ? j.pct || 0 : null, acts });
   };
   const seen = new Set();
@@ -130,7 +131,7 @@ export function dock(el) {
 
 const FORM = (inline) => `<div class="sv-top"><form class="gs-bar" id="grab-f" role="search">
       <button type="submit" class="gs-in" id="grab-find" aria-label="Look it up" title="Look it up">${icon('search')}</button>
-      <input type="text" id="grab-url" enterkeyhint="go" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search YouTube or paste a link" aria-label="A link to a song or video from any site, or words to search YouTube">
+      <input type="text" id="grab-url" enterkeyhint="go" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search or paste a link" aria-label="A link to a song or video from any site, or words to search YouTube">
       ${navigator.clipboard?.readText ? '<button type="button" class="gs-paste" id="grab-paste">Paste</button>' : ''}
       <button type="button" class="gs-in" id="grab-clear" aria-label="Clear" title="Clear" hidden>${icon('x')}</button>
     </form>${inline ? '' : '<button type="button" class="sv-act sv-shut" id="grab-shut">Close</button>'}
@@ -210,7 +211,7 @@ function panel(body, { song = false, inline = false }) {
   const quality = () => seg('Quality', L.ch.map((c) => [c.k, c.name, c.size && !L.list && !L.many ? D.fmtBytes(c.size) : '']), kind);
   // the one question: where does it go
   const twoWays = () => { const a = likely(L); const one = (to, ic, name, sub) => `<button type="button" class="sv-to${(to === 'a') === a ? ' best' : ''}" data-do="save" data-to="${to}">${icon(ic)}<span><b>${name}</b><small>${esc(sub)}</small></span></button>`; const l = L.list || L.many; const sz = (k) => (L.sizes?.[k] && !l ? `, ${D.fmtBytes(L.sizes[k])}` : '');
-    const A = one('a', 'music', 'Audibles', `Sound${sz(snd)}`); const W = one('w', 'film', 'Watchables', `${L.ch.find((c) => c.k === kind)?.name || 'Video'}${sz(kind)}`); return `<div class="sv-two" role="group" aria-label="Where does it go?">${a ? A + W : W + A}</div>`; };
+    const A = one('a', 'music', 'Audibles', L.list && !D.isPerson() ? 'As a playlist' : `Sound${sz(snd)}`); const W = one('w', 'film', 'Watchables', `${L.ch.find((c) => c.k === kind)?.name || 'Video'}${sz(kind)}`); return `<div class="sv-two" role="group" aria-label="Where does it go?">${a ? A + W : W + A}</div>`; };
   const showOptions = (d) => (d.shows || []).map((s) => `<option value="${esc(s)}">`).join('');
   const extras = (d) => `${d.had ? `<p class="soft sv-say">You already have this, as “${esc(d.had.replace(/\.\w{2,4}$/, ''))}”.</p>` : ''}${d.among ? '<label class="sv-line"><span>The whole playlist it is in</span><input type="checkbox" class="switch" id="sv-all"></label>' : ''}`;
   function show(d) {
@@ -383,6 +384,7 @@ function panel(body, { song = false, inline = false }) {
       try { await D.postJSON('/api/grab/cancel', { lid: b.dataset.set }); await poll(); } catch (err) { D.showToast(err.message, 'error'); }
     } else if (b.dataset.job) stop(b.dataset.job);
     else if (b.dataset.again) { const j = jobs.find((x) => x.id === b.dataset.again); if (j?.from) D.postJSON('/api/grab/cancel', { id: j.id }).then(() => sound({ path: j.from })).then(poll).catch(() => {}); else if (j) { D.postJSON('/api/grab/cancel', { id: j.id }).then(poll).catch(() => {}); input.value = j.url; tools(); look(j.url); } }
+    else if (b.dataset.plist) { D.closeSheet(); D.openSongs(b.dataset.plist); }
     else if ('songs' in b.dataset) { D.closeSheet(); D.openSongs(); }
     else if (b.dataset.play) { const j = jobs.find((x) => x.id === b.dataset.play); if (!j) return; b.disabled = true; const v = await D.findVideo(j.path); if (v) { if (!inline) D.closeSheet(); D.playVideo(v); } else { b.disabled = false; D.showToast('It is not there any more. It may have been moved or renamed.'); } }
   });

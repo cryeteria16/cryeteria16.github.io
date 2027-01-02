@@ -1761,6 +1761,8 @@ export function putAway() {
 export function nextSong() { if (current()) next(); }
 // a song the PC just saved from a link: look at the folder again
 export function reload() { if (!loading) load(true); }
+// a playlist opened from elsewhere (a download that became one)
+export async function openList(id) { if (loading) await loading; if (!S.lists.some((l) => l.id === id)) await load(true); if (!S.lists.some((l) => l.id === id)) return; S.detail = { type: 'list', id }; S.limit = PAGE; render(); window.scrollTo(0, 0); }
 // lair.js calls this each time Music is opened again
 export function shown() {
   render();

@@ -2736,11 +2736,11 @@ document.addEventListener('paste', async (e) => {
 
 // ================= Save a video / Get a song (its own file, js/save.js, 28 Dec 2026) =================
 // A link from any site, looked at by the PC first (name, picture, sizes), then saved into Watchables or Music.
-const GRAB_JS = './save.js?v=10';
+const GRAB_JS = './save.js?v=11';
 let grabReady = null;
 function grabLoad() {
   return grabReady ||= import(GRAB_JS).then((m) => {
-    m.init({ $, esc, icon, api, postJSON, fmtBytes, ago, showToast, showConfirm, openSheet, closeSheet, onSheetClose, isPerson, haptic, loadVideos, openSongs: () => openView('music'), reloadMusic: () => music?.reload?.(), hush: () => hushMe(), playVideo: (v) => playVideo(v),
+    m.init({ $, esc, icon, api, postJSON, fmtBytes, ago, showToast, showConfirm, openSheet, closeSheet, onSheetClose, isPerson, haptic, loadVideos, openSongs: (list) => { openView('music'); if (list) musicNow().then((m) => m?.openList?.(list)); }, reloadMusic: () => music?.reload?.(), hush: () => hushMe(), playVideo: (v) => playVideo(v),
       haveId: (id) => (videos || []).find((v) => v.sv?.yt === id), onBusy: (on) => $('view-videos').classList.toggle('sv-busy', on),
       findVideo: async (path) => { const at = () => (videos || []).find((v) => v.path === path); if (!at()) await loadVideos(true).catch(() => {}); return at(); } });
     return m;
@@ -3547,7 +3547,7 @@ function openWall() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=116';
+const NEWS_JS = './news.js?v=117';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -4885,7 +4885,7 @@ async function tvList() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=38';
+const MUSIC_JS = './music.js?v=39';
 let music = null; let musicReady = null;
 function initMusic() {
   if (musicReady) return musicReady; // already started from Home's Resume music

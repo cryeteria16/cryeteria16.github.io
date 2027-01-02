@@ -7,6 +7,7 @@
 // who: 'owner' for the owner's things only; area: one of photos/movies/music/chat/files (or a list: any of them);
 // mouse: true for things only a computer has (not told to phones).
 const NEWS = [
+  { id: 'yt-lists', date: '2027-01-02', area: 'music', title: 'Playlists by their link', text: 'Paste a playlist’s link into Download and pick Audibles: it becomes a playlist of the same name, in the same order. Paste it again later and only the new songs are fetched.', go: 'music' },
   { id: 'yt-search', date: '2027-01-02', area: 'movies', title: 'Search like on YouTube', text: 'Download is a wide page now: suggestions while you type, as many results as you scroll, and the arrow on each one downloads it. Tap a picture to watch first.', go: 'videos' },
   { id: 'one-download', date: '2027-01-02', area: 'movies', title: 'One Download for everything', text: 'The arrow at the top right of every page: paste a link or search, then tap Audibles or Watchables and it starts. A song is recognised and offered as a song first. Music is called Audibles now.', go: 'videos' },
   { id: 'free-home', date: '2027-01-02', who: 'owner', horizon: true, title: 'A Home you arrange yourself', text: 'The time stands behind the city of your wallpaper. Press and hold anything to move it, and pull its corner to make it larger or smaller. ••• › Edit Home adds and removes things.', go: 'home' },
