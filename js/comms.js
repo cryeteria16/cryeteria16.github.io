@@ -108,10 +108,21 @@ function paint() {
     ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && window.matchMedia('(hover: hover)').matches) { e.preventDefault(); send(); } });
     ta.addEventListener('input', () => { if (S.cur) window.lairDraft?.set(`chat:${S.cur}`, ta.value); ta.style.height = 'auto'; ta.style.height = `${Math.min(140, ta.scrollHeight)}px`; });
     D.$('cm-write').addEventListener('submit', (e) => { e.preventDefault(); send(); });
+    D.$('cm-write').addEventListener('mousedown', (e) => { if (e.target.closest('#cm-send')) e.preventDefault(); }); // sending leaves the phone's keyboard up
     D.$('cm-pic').addEventListener('click', () => D.$('cm-file').click());
+    window.visualViewport?.addEventListener('resize', fit); window.visualViewport?.addEventListener('scroll', fit); window.addEventListener('resize', fit);
     D.$('cm-file').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) sendPicture(f); });
   }
   paintList();
+}
+// On a phone an open chat is the whole screen and ends where the keyboard begins; the newest message stays in sight
+function fit() {
+  const c = D.$('cm-chat'); if (!c || !D.$('view-comms').matches('.active.cm-open') || window.innerWidth >= 900) return;
+  const v = window.visualViewport; if (v && v.scale > 1.02) return; // looked at closer with two fingers
+  const box = D.$('cm-msgs'); const low = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  const h = Math.round(v ? v.height : window.innerHeight); const up = document.activeElement === D.$('cm-text') && window.screen.height - h > 220;
+  c.style.setProperty('--cm-h', `${h}px`); c.style.setProperty('--cm-y', `${Math.round(v ? v.offsetTop : 0)}px`); c.classList.toggle('typing', up);
+  if (low) box.scrollTop = box.scrollHeight;
 }
 function paintList() {
   if (!D.$('cm-list')) return; // a message sent from the Send page, with Chat not opened yet
@@ -138,7 +149,7 @@ async function openRoom(r, focus = true) {
   S.cur = r; S.open = true;
   { const ta = D.$('cm-text'); if (ta) { ta.value = window.lairDraft?.get(`chat:${r}`) || ''; ta.style.height = 'auto'; if (ta.value) requestAnimationFrame(() => { ta.style.height = `${Math.min(140, ta.scrollHeight)}px`; }); } } // what was half typed in this chat
   D.$('view-comms').classList.add('cm-open');
-  D.$('cm-chat').hidden = false; paintHead(); paintList();
+  D.$('cm-chat').hidden = false; fit(); paintHead(); paintList();
   const box = D.$('cm-msgs'); const st = room(r);
   if (!st.loaded) {
     box.innerHTML = D.shape('chat');

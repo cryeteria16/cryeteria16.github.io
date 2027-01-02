@@ -2019,7 +2019,6 @@ body.theatre #video-card:not(.pl-on) .video-now { position: absolute; left: 0; r
 }
 @media (max-width: 899px) {
   #view-comms.cm-open .cm-side, #view-comms.cm-open .page-head { display: none; }
-  #view-comms.cm-open .cm-chat { height: calc(100dvh - var(--tb) - var(--safe-t) - var(--safe-b) - 84px); }
 }
 [data-light="night"] .cm-msg.mine .cm-bub { background: #000; border-color: #6a5a3a; }
 [data-light="night"] .cm-on { border-color: #000; }
@@ -2536,10 +2535,6 @@ body.standby-on .gl-world { display: none; }
   body:has(.vr-screen:not(.min)) main { padding-top: calc((100vw - 16px) * .5625 + 46px); }
   body:has(.vr-screen.min) main { padding-top: 40px; }
 }
-@media (max-width: 700px) {
-  body:has(.vr-screen:not(.min)) #view-comms.cm-open .cm-chat { height: calc(100dvh - var(--tb) - var(--safe-t) - var(--safe-b) - 84px - (100vw - 16px) * .5625 - 46px); min-height: 200px; }
-  body:has(.vr-screen.min) #view-comms.cm-open .cm-chat { height: calc(100dvh - var(--tb) - var(--safe-t) - var(--safe-b) - 124px); }
-}
 
 /* Lounge sound controls and YouTube together (19 Dec 2026). Classic: plain XP rows and a second small window;
    rounded only under glass. No blur. */
@@ -2839,12 +2834,6 @@ body.sp-on :is(.topbar, #main, .tabbar, .player-bar, .lw-layer) { display: none 
 :root[data-glass] .drag-chip { border: 0; border-radius: 10px; background: #2a2a2e; color: #fff; } :root[data-glass] .drag-chip img { border-radius: 6px; }
 @keyframes ctx-in { from { opacity: 0; transform: scale(.96); } }
 @media (prefers-reduced-motion: reduce) { :root[data-glass] .ctx { animation: none; } }
-/* In the Lounge on a phone, an open chat ends above the Lounge strip: it lay on top of the message box (23 Dec 2026, found while checking) */
-@media (max-width: 560px) {
-  body:has(.vr-pill) #view-comms.cm-open .cm-chat { height: calc(100dvh - var(--tb) - var(--safe-t) - var(--safe-b) - 124px); }
-  body:has(.vr-pill):has(.vr-screen.min) #view-comms.cm-open .cm-chat { height: calc(100dvh - var(--tb) - var(--safe-t) - var(--safe-b) - 164px); }
-  body:has(.vr-pill):has(.vr-screen:not(.min)) #view-comms.cm-open .cm-chat { height: calc(100dvh - var(--tb) - var(--safe-t) - var(--safe-b) - 124px - (100vw - 16px) * .5625 - 46px); min-height: 200px; }
-}
 /* Home for the people the owner lets in: their folder is the only tile where the owner has two, so it takes the whole row (23 Dec 2026) */
 body.person #tile-vault { grid-column: 1 / -1; }
 @media (max-width: 759px) { body.person #tile-vault { flex-direction: row; justify-content: flex-start; gap: 16px; min-height: 0; text-align: left; } body.person #tile-vault .tile-body { align-items: flex-start; } }
@@ -3677,3 +3666,30 @@ body.guest .tiles > .wide { grid-column: 1 / -1; }
 html:root[data-glass] .ar-btns .round.ar-together, html:root[data-glass] .ar-btns .round.ar-together:hover { background: var(--ink); color: var(--paper); } html:root[data-glass][data-velvet] .ar-btns .round.ar-together .ic { color: var(--lk-room, var(--paper)); }
 :root[data-glass] .ar-row:last-child .ar-bar, :root[data-glass] .ar-row:last-child::after { left: -24px; right: -24px; }
 @media (max-width: 599.98px) { :root[data-glass] .ar-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 12px; padding: 18px 2px 20px; } :root[data-glass] .ar-when { flex-direction: row; align-items: baseline; gap: 10px; } :root[data-glass] .ar-when small { margin: 0; } :root[data-glass] .ar-top { margin: 18px 2px 20px; } :root[data-glass] .ar-board { padding: 2px 16px 0; } :root[data-glass] .ar-row:last-child .ar-bar, :root[data-glass] .ar-row:last-child::after { left: -16px; right: -16px; } }
+
+/* An open chat on a phone is the whole screen (2 Jan 2027): the name stays under the clock, the newest message sits just
+   above the message box, and the box stands on the keyboard (--cm-h and --cm-y come from fit() in js/comms.js) */
+@media (max-width: 899px) {
+  html:has(#view-comms.active.cm-open), body:has(#view-comms.active.cm-open) { overflow: hidden; overscroll-behavior: none; }
+  body:has(#view-comms.active.cm-open) :is(.topbar, .tabbar, .player-bar, .rm-nav) { display: none !important; }
+  #view-comms.active.cm-open { animation: none; transform: none; }
+  #view-comms.active.cm-open .cm-chat { --cm-t: 0px; position: fixed; z-index: 45; left: 0; right: 0; top: 0; height: var(--cm-h, 100dvh); min-height: 0; margin: 0 !important; padding: calc(var(--safe-t) + var(--cm-t)) 0 0; box-sizing: border-box; transform: translateY(var(--cm-y, 0px)) !important; transition: none; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: var(--paper) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  #view-comms.cm-open .cm-chat::before, #view-comms.cm-open .cm-chat::after { display: none; }
+  #view-comms.cm-open .cm-head { gap: 8px; min-height: 56px; padding: 6px max(14px, env(safe-area-inset-right)) 6px max(6px, env(safe-area-inset-left)); box-sizing: border-box; touch-action: none; }
+  #view-comms.cm-open .cm-head .round { flex: none; width: 44px; height: 44px; }
+  #view-comms.cm-open .cm-head-text { flex: 1; gap: 1px; } #view-comms.cm-open .cm-head-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16.5px; line-height: 1.25; }
+  #view-comms.cm-open .cm-msgs { padding: 12px max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left)); -webkit-overflow-scrolling: touch; }
+  #view-comms.cm-open .cm-msgs > :first-child:not(.cm-first) { margin-top: auto; }
+  #view-comms.cm-open .cm-msg { max-width: 82%; } #view-comms.cm-open .cm-t { font-size: 16px; }
+  #view-comms.cm-open .cm-write { padding: 8px max(10px, env(safe-area-inset-right)) calc(8px + var(--safe-b)) max(6px, env(safe-area-inset-left)); gap: 6px; }
+  #view-comms.cm-open .cm-write .round { flex: none; width: 44px; height: 44px; } #view-comms.cm-open .cm-write textarea { min-height: 44px; max-height: min(140px, 30vh); }
+  #view-comms.cm-open .cm-chat.typing .cm-write { padding-bottom: 8px; }
+  /* in the Lounge: the strip and a shared screen lie at the top, so the chat begins under them */
+  body:has(.tg-pill:not([hidden])) #view-comms.cm-open .cm-chat { --cm-t: 48px; }
+  :root:not([data-glass]) #view-comms.active.cm-open .cm-chat { background: linear-gradient(var(--face), var(--face)) top / 100% calc(var(--safe-t) + var(--cm-t)) no-repeat, var(--paper) !important; }
+  html:root body:has(#view-comms.active.cm-open) .vr-pill { top: calc(var(--safe-t, 0px) + 6px) !important; bottom: auto !important; margin-top: 0; }
+}
+@media (max-width: 700px) {
+  body:has(.vr-screen.min) #view-comms.cm-open .cm-chat { --cm-t: 112px; }
+  body:has(.vr-screen:not(.min)) #view-comms.cm-open .cm-chat { --cm-t: calc((100vw - 16px) * .5625 + 112px); }
+}
