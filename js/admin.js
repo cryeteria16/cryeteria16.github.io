@@ -1,7 +1,7 @@
 // Settings for The Lair and the homepage. Everything is stored in the always-on helper.
 import { passkeySupported, registerPasskey } from './passkey.js?v=1';
 import * as wall from './people.js?v=4';
-import * as SL from './set-looks.js?v=3'; // Horizon: Settings opens on tiles that show what each is set to
+import * as SL from './set-looks.js?v=4'; // Horizon: Settings opens on tiles that show what each is set to
 
 const EDGE = 'https://api.ibadhasan.com';
 const $ = (id) => document.getElementById(id);
@@ -129,7 +129,7 @@ if (window.xpLook?.classic) { $('xp-pick').innerHTML = window.xpLook.html(); $('
 // Horizon's accent colour (js/light.js, 27 Dec 2026)
 if (window.tintLook?.on) { $('tint-pick').innerHTML = window.tintLook.html(); $('tint-row').hidden = false; window.tintLook.ready(); }
 // The place behind Horizon (js/places.js, 22 Dec 2026): only with the glass look, the only one that has a room
-if (document.documentElement.hasAttribute('data-glass')) import('./places.js?v=2').then((m) => { m.picker($('place-pick')); $('place-row').hidden = false; }).catch(() => {});
+if (document.documentElement.hasAttribute('data-glass')) import('./places.js?v=3').then((m) => { m.picker($('place-pick')); $('place-row').hidden = false; }).catch(() => {});
 
 // Saving the homepage or website parts only after they were read (Dec 2026: a failed read left blank boxes, and Save
 // would then have hidden everything on the homepage and emptied the bio and links)

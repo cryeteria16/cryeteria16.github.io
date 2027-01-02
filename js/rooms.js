@@ -72,7 +72,7 @@ export function init(deps) {
     const p = acts.querySelector('.lk-panel'); const lamp = document.querySelector('.tabbar [data-lamp]');
     if (p && lamp) { const r = make('<button type="button" class="lk-row"><svg class="ic"><use href="#i-moon"/></svg><span></span></button>'); const say = () => { r.lastChild.textContent = R.dataset.light === 'day' ? 'Night' : 'Day'; }; say(); new MutationObserver(say).observe(R, { attributes: true, attributeFilter: ['data-light'] }); r.addEventListener('click', () => lamp.click()); p.append(r); }
   }
-  mark(); paint();
+  mark(); paint(); setTimeout(wallGet, 1200);
 }
 
 // ---------- Books: the shelf ----------
@@ -134,8 +134,19 @@ async function photosOf() {
   const of = async (view, n) => { try { return lying((await D.api(`/api/photos/list?view=${view}&limit=${n}`)).items || []); } catch { return []; } };
   const a = await of('favs', 120); const b = a.length < 8 ? await of('all', 300) : []; const seen = new Set(); return [...a, ...b].filter((p) => !seen.has(p.path) && seen.add(p.path));
 }
+// The wallpaper of the PC itself (2 Jan 2027): The Lair and the Vault stand in it unless something else is chosen. Owner only.
+// lair.wall = which picture is kept here. The first time it arrives it takes the place of what was chosen before.
+const wallOn = () => get('lair.wall') && (get('lair.place') || 'pc') === 'pc'; let wallUrl = '';
+async function wallGet() {
+  if (document.body.classList.contains('person') || !D) return; let w; try { w = await D.api('/api/wallpaper'); } catch { return; } if (!w?.id || w.id === get('lair.wall')) return;
+  try { const r = await fetch(D.picUrl(w.pic)); if (!r.ok) return; await (await caches.open(ROOM)).put('/_wall', new Response(await r.blob(), { headers: { 'Content-Type': 'image/webp' } })); } catch { return; }
+  if (!get('lair.wall.set')) { put('lair.wall.set', '1'); put('lair.place', null); put('lair.room', null); roomUrl = ''; await caches.open(ROOM).then((c) => c.delete('/_room')).catch(() => {}); }
+  put('lair.wall', w.id); wallUrl = ''; dispatchEvent(new Event('lair-place'));
+}
+async function wallPic() { if (!wallOn()) return ''; if (!wallUrl) { const r = await (await caches.open(ROOM)).match('/_wall'); if (r) wallUrl = URL.createObjectURL(await r.blob()); } return wallUrl; }
+addEventListener('lair-place', () => { const v = document.body.dataset.roomPage || (want.vault && 'vault'); if (v && D) room(v); });
 async function roomGet() {
-  const n = roomNote(); if (n.none) return ''; if (roomUrl) return roomUrl;
+  const n = roomNote(); if (n.none || !(n.u || n.own)) { const w = await wallPic().catch(() => ''); if (w || n.none) return w; } if (roomUrl) return roomUrl;
   const c = await caches.open(ROOM).catch(() => null); const r = c && await c.match('/_room').catch(() => null); if (r) return (roomUrl = URL.createObjectURL(await r.blob()));
   let u = n.u; if (!u) { // nothing chosen yet, or the kept picture is gone
     const l = await photosOf(); if (!l.length) return ''; u = l[Math.min(l.length - 1, 3)].preview; put('lair.room', JSON.stringify({ u })); }
@@ -143,9 +154,9 @@ async function roomGet() {
   const b = await a.blob(); c?.put('/_room', new Response(b, { headers: { 'Content-Type': b.type } })).catch(() => {}); return (roomUrl = URL.createObjectURL(b));
 }
 export async function room(view) { // the page named stands in the photograph
-  if (!on) return; try { roomBusy ||= roomGet(); const u = await roomBusy; roomBusy = null; back(view, u ? { url: u, kind: 'room', at: '50% 50%' } : null); if (view === 'settings') { want['settings'] = u ? { url: u, kind: 'room', at: '50% 50%', key: `room|${u}` } : null; paint(); } } catch { roomBusy = null; }
+  if (!on) return; try { roomBusy ||= roomGet(); const u = await roomBusy; roomBusy = null; const kind = u && u === wallUrl ? 'wall' : 'room'; const at = kind === 'wall' && innerHeight > innerWidth ? '36% 50%' : '50% 50%'; back(view, u ? { url: u, kind, at } : null); if (view === 'settings') { want['settings'] = u ? { url: u, kind, at, key: `room|${u}` } : null; paint(); } } catch { roomBusy = null; }
 }
-async function roomSet(u) { roomUrl = ''; await caches.delete(ROOM).catch(() => {}); put('lair.room', JSON.stringify(u ? { u } : { none: 1 })); await room(document.body.dataset.roomPage || 'vault'); }
+async function roomSet(u) { roomUrl = ''; await caches.open(ROOM).then((c) => c.delete('/_room')).catch(() => {}); put('lair.room', JSON.stringify(u ? { u } : { none: 1 })); await room(document.body.dataset.roomPage || 'vault'); }
 // A picture from this device: made no larger than a screen needs and kept here only, never sent anywhere
 async function roomOwn(file) {
   const b = await createImageBitmap(file); const k = Math.min(1, 2560 / Math.max(b.width, b.height)); const c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); b.close();
@@ -156,8 +167,8 @@ async function roomOwn(file) {
 export function chooser() {
   const body = D.openSheet('Background picture', '<div class="rc"><div class="rc-g rc-top"><button type="button" class="rc-b" data-none><canvas></canvas><span>The Lair’s wallpaper</span></button><label class="rc-b rc-own"><i aria-hidden="true">+</i><span>From this device</span><input type="file" accept="image/*"></label></div><div class="segmented rc-seg"><button type="button" class="seg active" data-v="favs">Favourites</button><button type="button" class="seg" data-v="all">All photos</button></div><div class="rc-g rc-list"></div><p class="rc-say" role="status"></p><button type="button" class="btn rc-more" hidden>Show more</button></div>');
   const q = (s) => body.querySelector(s); const list = q('.rc-list'); const say = q('.rc-say'); let view = 'favs'; let next = ''; let turn = 0;
-  import('./places.js?v=2').then((m) => m.small(q('[data-none] canvas'), m.now(), R.dataset.light !== 'day')).catch(() => {});
-  const marks = () => { const n = roomNote(); for (const b of body.querySelectorAll('button.rc-b')) b.setAttribute('aria-pressed', String(b.hasAttribute('data-none') ? !!n.none : b.dataset.u === n.u)); q('.rc-own').classList.toggle('on', !!n.own); };
+  import('./places.js?v=3').then((m) => m.small(q('[data-none] canvas'), m.now(), R.dataset.light !== 'day')).catch(() => {});
+  const marks = () => { const n = roomNote(); for (const b of body.querySelectorAll('button.rc-b')) b.setAttribute('aria-pressed', String(b.hasAttribute('data-none') ? !!n.none || (!n.u && !n.own && !!wallOn()) : b.dataset.u === n.u)); q('.rc-own').classList.toggle('on', !!n.own); };
   const load = async () => {
     const mine = ++turn; say.textContent = 'Loading…'; q('.rc-more').hidden = true; let j; try { j = await D.api(`/api/photos/list?view=${view}&limit=60${next ? `&before=${encodeURIComponent(next)}` : ''}`); } catch { if (mine === turn) say.textContent = 'Your photos show here when the PC is on.'; return; }
     if (mine !== turn || !list.isConnected) return; next = j.next || ''; const l = (j.items || []).filter((p) => p.kind !== 'video' && p.preview);
@@ -189,10 +200,10 @@ export function vault(o) { // { front, usage, places, names, icons, home, open, 
 
 // ---------- Settings: one sheet of glass, the list at its left, Look first ----------
 export function settings(deps) { // called by set-looks.js: { api, picUrl, toast }
-  if (!on) return; D = { ...D, ...deps }; document.body.dataset.roomPage = 'settings'; room('settings');
+  if (!on) return; D = { ...D, ...deps }; document.body.dataset.roomPage = 'settings'; room('settings'); setTimeout(wallGet, 600);
   const pane = $('pane-device'); if (!pane) return; const l = window.lightLook;
   const top = make(`<div class="rs"><div class="rs-two" role="radiogroup" aria-label="Day or night">${[['day', 'Day'], ['night', 'Night']].map(([k, n]) => `<button type="button" role="radio" data-l="${k}" class="rs-l rs-${k}"><span class="rs-mini"><i></i><b></b><em></em><em></em><em></em></span><span>${n}</span></button>`).join('')}</div>
-    <div class="rs-r"><span>Picture <small>One of your own photos, behind the Vault and Settings. All of them: Vault, under •••</small></span><span class="rs-pics"><button type="button" data-none aria-label="The Lair’s wallpaper" title="The Lair’s wallpaper"></button></span></div>
+    <div class="rs-r"><span>Picture <small>One of your own photos, behind the Vault and Settings. All of them: Vault, under •••</small></span><span class="rs-pics"><button type="button" data-none aria-label="The Lair’s wallpaper" title="The Lair’s wallpaper"><canvas></canvas></button></span></div>
     <label class="rs-r"><span>Glass <small>From clear to frosted</small></span><input type="range" class="rs-g" min="0" max="100" aria-label="How frosted the glass is"></label>
     <label class="rs-r"><span>Day and night by themselves <small>Follows the sun in Dubai</small></span><input type="checkbox" class="switch rs-sun"></label>
     <label class="rs-r"><span>Calm movement <small>Less motion on this device</small></span><input type="checkbox" class="switch rs-calm"></label></div>`);
@@ -200,8 +211,9 @@ export function settings(deps) { // called by set-looks.js: { api, picUrl, toast
   q('.rs-two').addEventListener('click', (e) => { const b = e.target.closest('[data-l]'); if (b) l?.pick(b.dataset.l); });
   const g = q('.rs-g'); g.value = glass(); const fill = () => g.style.setProperty('--p', `${g.value}%`); fill(); g.addEventListener('input', () => { setGlass(Number(g.value)); fill(); });
   const sun = q('.rs-sun'); sun.checked = !!l?.sun(); sun.addEventListener('change', () => l?.follow(sun.checked)); const still = q('.rs-calm'); still.checked = get('lair.calm') === '1'; still.addEventListener('change', () => { put('lair.calm', still.checked ? '1' : null); R.toggleAttribute('data-calm', still.checked); D.toast?.('Saved. Other open pages follow when they are opened again.'); });
-  const box = q('.rs-pics'); const mark2 = () => { const n = roomNote(); for (const b of box.children) b.setAttribute('aria-pressed', String(b.hasAttribute('data-none') ? !!n.none : b.dataset.u === n.u)); };
+  const box = q('.rs-pics'); const mark2 = () => { const n = roomNote(); for (const b of box.children) b.setAttribute('aria-pressed', String(b.hasAttribute('data-none') ? !!n.none || (!n.u && !n.own && !!wallOn()) : b.dataset.u === n.u)); };
   box.addEventListener('click', async (e) => { const b = e.target.closest('button'); if (!b) return; await roomSet(b.dataset.u || ''); mark2(); });
   let got = false; const load = async () => { if (got || !pane.classList.contains('on')) return; got = true; const list = await photosOf(); const n = roomNote(); const first = list.find((p) => p.preview === n.u); const show = [...(first ? [first] : []), ...list.filter((p) => p !== first)].slice(0, 12); for (const p of show) { const b = make('<button type="button"><img alt="" loading="lazy" decoding="async"></button>'); b.dataset.u = p.preview; b.setAttribute('aria-label', `Photo ${p.name || ''}`); b.firstChild.src = D.picUrl(p.thumb || p.preview); box.append(b); } if (!show.length) box.closest('.rs-r').querySelector('small').textContent = 'Your photos show here when the PC is on'; mark2(); };
   document.addEventListener('set-pane', load); load();
+  const drawn = () => import('./places.js?v=3').then((m) => { const c = make('<canvas></canvas>'); q('[data-none]').replaceChildren(c); m.small(c, m.now(), R.dataset.light !== 'day'); mark2(); }).catch(() => {}); drawn(); addEventListener('lair-place', drawn);
 }

@@ -166,12 +166,12 @@ function wake() {
 // Another place than the grid (js/places.js, 22 Dec 2026): loaded only when one is chosen on this device. It hands
 // back its moving pictures, and everything below (pushes, resting, the lean) treats them exactly like the grid's rows.
 const home = document.body.dataset.fx === 'home'; const own = [fadeBox, veil, stillPic, glow];
-const wanted = () => { try { const k = localStorage.getItem('lair.place'); return !home && ['dunes', 'sea', 'stars'].includes(k) ? k : 'grid'; } catch { return 'grid'; } };
+const wanted = () => { try { const k = localStorage.getItem('lair.place') || (localStorage.getItem('lair.wall') ? 'pc' : 'grid'); return !home && (['dunes', 'sea', 'stars'].includes(k) || (k === 'pc' && localStorage.getItem('lair.wall'))) ? k : 'grid'; } catch { return 'grid'; } };
 let place = wanted(); let scene = null; let placeN = 0;
 async function usePlace(opening) {
   const n = ++placeN; place = wanted(); let next = null;
   if (place !== 'grid') {
-    try { const m = await import('./places.js?v=2'); if (n !== placeN) return; next = m.make(place, world, { night: night(), calm }); if (!opening) for (const el of next.els) el.style.visibility = 'hidden'; await next.ready; } catch { next = null; }
+    try { const m = await import('./places.js?v=3'); if (n !== placeN) return; next = m.make(place, world, { night: night(), calm }); if (!opening) for (const el of next.els) el.style.visibility = 'hidden'; await next.ready; } catch { next = null; }
     if (n !== placeN) { next?.end(); return; }
   }
   scene?.end(); for (const a of anims) a.cancel(); anims = []; scene = next;

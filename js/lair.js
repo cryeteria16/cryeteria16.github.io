@@ -3,7 +3,7 @@
 //   TUNNEL_URL: the home PC itself (Vault files, videos, music). Only when the PC is on.
 import { passkeySupported, registerPasskey, loginWithPasskey } from './passkey.js?v=1';
 import { carryOn } from './carry.js?v=1';
-import * as LK from './looks.js?v=5'; // how Horizon's pages are laid out (31 Dec 2026)
+import * as LK from './looks.js?v=6'; // how Horizon's pages are laid out (31 Dec 2026)
 
 const EDGE = "https://api.ibadhasan.com";
 const TUNNEL_URL = "https://vault.ibadhasan.com";
@@ -903,7 +903,7 @@ function draftGet(k) { const d = (store.get(DRAFT) || {})[`${whoTag()}|${k}`]; r
 function draftSet(k, t) { const all = store.get(DRAFT) || {}; const key = `${whoTag()}|${k}`; if (t && String(t).trim()) all[key] = { t: String(t).slice(0, 20000), at: Date.now() }; else delete all[key]; for (const x of Object.keys(all)) if (Date.now() - all[x].at > 24 * 3600e3) delete all[x]; if (Object.keys(all).length) store.set(DRAFT, all); else store.del(DRAFT); }
 window.lairDraft = { get: draftGet, set: draftSet };
 function forgetDevice() {
-  try { navigator.serviceWorker?.controller?.postMessage({ forget: 'pics' }); caches.delete('lair-pics-v1'); caches.delete('lair-room-v1'); store.del('lair.room'); } catch {} // the kept small pictures (sw.js)
+  try { navigator.serviceWorker?.controller?.postMessage({ forget: 'pics' }); caches.delete('lair-pics-v1'); caches.delete('lair-room-v1'); store.del('lair.room'); store.del('lair.wall'); } catch {} // the kept small pictures (sw.js)
   for (const k of ['lair.clip', 'lair.along', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars', 'lair.comms', 'lair.docdates', 'lair.music.pass', 'lair.hand', 'lair.mail', 'lair.mail.draft', 'lair.mail.pics', 'lair.mood', 'lair.games', 'lair.games.shelf', 'lair.study', 'lair.study.dates', 'lair.study.run', 'lair.study.used', 'lair.keep', LABS_KEY, WHERE_KEY, DRAFT]) store.del(k);
   try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('lair.music.last') || k.startsWith('lair.videoList') || k.startsWith('lair.gal.first'))) localStorage.removeItem(k); } } catch {}
 }
@@ -3578,7 +3578,7 @@ function checkNews() {
   import(NEWS_JS).then((m) => m.check(newsDeps())).catch(() => {});
 }
 // The place behind Horizon (js/places.js, 22 Dec 2026): grid, dunes, night sea or stars, on this device
-const PLACES_JS = './places.js?v=2'; const hasPlaces = () => document.documentElement.hasAttribute('data-glass');
+const PLACES_JS = './places.js?v=3'; const hasPlaces = () => document.documentElement.hasAttribute('data-glass');
 function openPlaces() { import(PLACES_JS).then((m) => { m.picker(openSheet('Choose the place', '<div id="pl-box"></div><p class="sheet-note">On this device only. It rests by itself on a phone, like the grid.</p>').querySelector('#pl-box')); }).catch(() => showToast('Could not open that. Check your connection.', 'error')); }
 // The Windows XP colour (js/xp.js, 22 Dec 2026): blue, olive green or silver, Classic only
 function openXp() { if (window.xpLook) openSheet('Window colours', `${window.xpLook.html()}<p class="sheet-note">On this device only; the homepage follows. At night everything stays black.</p>`); }
@@ -4883,7 +4883,7 @@ async function tvList() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=36';
+const MUSIC_JS = './music.js?v=37';
 let music = null; let musicReady = null;
 function initMusic() {
   if (musicReady) return musicReady; // already started from Home's Resume music
@@ -4949,7 +4949,7 @@ async function sendFile(file, dir) {
   return u.path || ''; // where the PC put it (its name can differ from the file's)
 }
 // ================= Books (their own file, js/books.js, loaded the first time Books is opened) =================
-const BOOKS_JS = './books.js?v=17';
+const BOOKS_JS = './books.js?v=18';
 // Books, Games, Study, Clipboard and the Film camera keep places and notes on the device as well: somebody else signed in here
 // has their own, never the owner's
 const mineKey = (k) => (isPerson() ? `${k}@${who.username}` : k);

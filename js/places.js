@@ -3,7 +3,10 @@
 // loaded only when another place is chosen (localStorage lair.place, per device), and nothing is fetched for any of them.
 // The same rule as the grid: everything is drawn ONCE, turned into still pictures, and after that the graphics chip only
 // slides, stretches and fades those pictures by itself. js/glass.js owns when they move (scroll pushes, resting on phones).
-export const PLACES = { grid: 'Grid', dunes: 'Dunes', sea: 'Night sea', stars: 'Stars' };
+export const PLACES = { grid: 'Grid', dunes: 'Dunes', sea: 'Night sea', stars: 'Stars', pc: 'My PC’s wallpaper' };
+// The desktop wallpaper of the PC (2 Jan 2027, owner only): js/rooms.js fetches it and keeps it on this device; lair.wall says it is here.
+export const wallBlob = async () => { const r = await (await caches.open('lair-room-v1')).match('/_wall'); return r ? r.blob() : null; };
+const wallHere = () => { try { return !!localStorage.getItem('lair.wall'); } catch { return false; } };
 const INK = { night: '150,140,190', day: '70,62,110' };
 const BG = { night: [0, 0, 0], day: [243, 241, 234] };
 function dice(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; } // the same place every time
@@ -90,6 +93,10 @@ const DRAW = { dunes, sea, stars };
 
 // ---------- the pictures, and how the graphics chip moves them ----------
 export function make(kind, box, { night, calm }) {
+  if (kind === 'pc') {
+    const i = new Image(); i.alt = ''; i.draggable = false; i.className = 'gl-wall'; box.append(i); box.classList.add('has-wall'); let u = '';
+    return { hy: Math.round(innerHeight * 0.6), els: [i], anims: [], ready: wallBlob().then((b) => { if (!b) throw new Error('no wallpaper'); u = URL.createObjectURL(b); i.src = u; return i.decode(); }), end() { i.remove(); if (!box.querySelector('.gl-wall')) box.classList.remove('has-wall'); if (u) URL.revokeObjectURL(u); } };
+  }
   const holders = []; const urls = []; let gone = false;
   const W = innerWidth; const H = innerHeight; const dpr = Math.min(devicePixelRatio || 1, W * H > 600000 ? 1.25 : 2);
   const { hy, layers } = DRAW[kind](W, H, night); const anims = [];
@@ -109,9 +116,10 @@ export function make(kind, box, { night, calm }) {
 }
 
 // ---------- choosing one: four small pictures, in The Lair and in Settings ----------
-export const now = () => { try { const k = localStorage.getItem('lair.place'); return PLACES[k] ? k : 'grid'; } catch { return 'grid'; } };
+export const now = () => { try { const k = localStorage.getItem('lair.place') || (wallHere() ? 'pc' : 'grid'); return PLACES[k] && (k !== 'pc' || wallHere()) ? k : 'grid'; } catch { return 'grid'; } };
 export function small(cv, kind, night) {
   const w = 320; const h = 200; cv.width = w * 2; cv.height = h * 2; const g = cv.getContext('2d'); g.scale(2, 2); g.fillStyle = `rgb(${BG[night ? 'night' : 'day']})`; g.fillRect(0, 0, w, h);
+  if (kind === 'pc') { wallBlob().then((b) => b && createImageBitmap(b)).then((b) => { if (!b) return; const k = Math.max(w / b.width, h / b.height); g.drawImage(b, (w - b.width * k) / 2, (h - b.height * k) / 2, b.width * k, b.height * k); b.close(); }).catch(() => {}); return; }
   if (kind === 'grid') { const hy = 62; const ink = INK[night ? 'night' : 'day']; const f = g.createLinearGradient(0, hy, 0, h); f.addColorStop(0, `rgba(${ink},.8)`); f.addColorStop(1, `rgba(${ink},.3)`); g.strokeStyle = f; g.beginPath(); for (let n = -14; n <= 14; n++) { g.moveTo(w / 2, hy); g.lineTo(w / 2 + n * 60, h); } for (let d = 4; d < h; d *= 1.36) { g.moveTo(0, hy + d); g.lineTo(w, hy + d); } g.stroke(); return; }
   const z = kind === 'stars' ? 1 : 0.36; g.scale(z, z); for (const l of DRAW[kind](w / z, h / z, night).layers) { g.save(); g.translate(l.x, l.y); g.beginPath(); g.rect(0, 0, l.w, l.h); g.clip(); l.draw(g); g.restore(); }
 }
@@ -119,8 +127,8 @@ export function picker(box) {
   const night = document.documentElement.dataset.light !== 'day';
   box.classList.add('pl-pick'); box.setAttribute('role', 'radiogroup'); box.setAttribute('aria-label', 'The place behind the page');
   const paint = () => box.querySelectorAll('[data-place]').forEach((b) => { const on = b.dataset.place === now(); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
-  box.replaceChildren(...Object.entries(PLACES).map(([k, name]) => {
+  box.replaceChildren(...Object.entries(PLACES).filter(([k]) => k !== 'pc' || wallHere()).map(([k, name]) => {
     const b = document.createElement('button'); b.type = 'button'; b.dataset.place = k; b.setAttribute('role', 'radio'); const cv = document.createElement('canvas'); cv.setAttribute('aria-hidden', 'true'); const s = document.createElement('span'); s.textContent = name; b.append(cv, s); small(cv, k, night);
-    b.addEventListener('click', () => { try { if (k === 'grid') localStorage.removeItem('lair.place'); else localStorage.setItem('lair.place', k); } catch {} dispatchEvent(new Event('lair-place')); paint(); }); return b;
+    b.addEventListener('click', () => { try { localStorage.setItem('lair.place', k); } catch {} dispatchEvent(new Event('lair-place')); paint(); }); return b;
   })); paint();
 }
