@@ -18,7 +18,7 @@ if (on && glass() !== 50) setGlass(glass(), false);
 
 // ---------- the menu ----------
 const PLACES = [['home', 'Home', '<path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/>'], ['videos', 'Watchables', '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M8 5v14M16 5v14M3.5 12h17M3.5 8.5H8M3.5 15.5H8M16 8.5h4.5M16 15.5h4.5"/>', 'need-movies'],
-  ['music', 'Music', '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>', 'need-music'], ['books', 'Books', '<path d="M12 6.5C10 5 7 4.6 3.5 5v13c3.5-.4 6.5 0 8.5 1.5 2-1.5 5-1.9 8.5-1.5V5c-3.5-.4-6.5 0-8.5 1.5zM12 6.5v13"/>', 'need-books'],
+  ['music', 'Audibles', '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>', 'need-music'], ['books', 'Books', '<path d="M12 6.5C10 5 7 4.6 3.5 5v13c3.5-.4 6.5 0 8.5 1.5 2-1.5 5-1.9 8.5-1.5V5c-3.5-.4-6.5 0-8.5 1.5zM12 6.5v13"/>', 'need-books'],
   ['photos', 'Gallery', '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m4 16 5-5 6 6 2-2 3 3"/>', 'need-photos'], ['vault', 'Vault', '<path d="M3.5 7.5a2 2 0 0 1 2-2H9l2 2.5h7.5a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>'], ['control', 'Control room', '<path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>', 'need-control']];
 let nav = null; let clock = null;
 function menu() {
@@ -60,17 +60,24 @@ if (on) {
   if (document.body.dataset.view !== undefined || $('view-home')) {
     new MutationObserver(() => { mark(); paint(); }).observe(document.body, { attributes: true, attributeFilter: ['data-view'] }); mark();
     nav.addEventListener('click', (e) => { const a = e.target.closest('a'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); if (a.dataset.go === document.body.dataset.view) { scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' }); return; } D.openView?.(a.dataset.go, { bar: true }); });
-  } else document.body.classList.add('rm-set');
+  } else if (!/\/backup/.test(location.pathname)) document.body.classList.add('rm-set');
 }
 // every page's buttons stand in one glass pill at the top right: its magnifier, its •••, and the way to Settings
 export function init(deps) {
   D = deps; if (!on) return;
+  // the pages without a look of their own stand in the same frame: this line, this pill, the menu (css/rooms.css, @O)
+  for (const v of ['comms', 'mail', 'study', 'clip', 'filmcam', 'webcam', 'live', 'games', 'pc', 'arriving', 'radar', 'search']) {
+    const sec = document.getElementById(`view-${v}`); const h = sec?.querySelector('.page-head'); if (!h) continue;
+    sec.classList.add('lk', 'rm-o'); h.classList.add('lk-head'); if (!h.querySelector('.head-actions')) h.append(make('<div class="head-actions"></div>'));
+  }
   for (const h of document.querySelectorAll('.lk > .lk-head')) {
-    const acts = h.querySelector('.head-actions'); acts.classList.add('rm-acts');
-    if (!acts.querySelector('.lk-find')) { const b = make('<button class="round lk-find rm-find" aria-label="Search" title="Search"><svg class="ic"><use href="#i-search"/></svg></button>'); b.addEventListener('click', () => D.openSearch()); acts.prepend(b); }
-    const s = make('<a class="round owner-only rm-gear" href="/admin" aria-label="Settings" title="Settings"><svg class="ic" viewBox="0 0 24 24"><path d="M10.3 3.5h3.4l.5 2.3 1.5.9 2.3-.8 1.7 3-1.8 1.5v1.8l1.8 1.5-1.7 3-2.3-.8-1.5.9-.5 2.3h-3.4l-.5-2.3-1.5-.9-2.3.8-1.7-3 1.8-1.5v-1.8L4.3 8.9l1.7-3 2.3.8 1.5-.9z"/><circle cx="12" cy="11.3" r="2.7"/></svg></a>'); acts.querySelector('.lk-more').before(s);
+    const acts = h.querySelector('.head-actions'); const more = acts.querySelector('.lk-more, #ml-more'); if (more) acts.append(more); acts.classList.add('rm-acts');
+    if (!acts.querySelector('.lk-find') && h.parentNode.id !== 'view-search') { const b = make('<button class="round lk-find rm-find" aria-label="Search" title="Search"><svg class="ic"><use href="#i-search"/></svg></button>'); b.addEventListener('click', () => D.openSearch()); acts.prepend(b); }
+    const s = make('<a class="round owner-only rm-gear" href="/admin" aria-label="Settings" title="Settings"><svg class="ic" viewBox="0 0 24 24"><path d="M10.3 3.5h3.4l.5 2.3 1.5.9 2.3-.8 1.7 3-1.8 1.5v1.8l1.8 1.5-1.7 3-2.3-.8-1.5.9-.5 2.3h-3.4l-.5-2.3-1.5-.9-2.3.8-1.7-3 1.8-1.5v-1.8L4.3 8.9l1.7-3 2.3.8 1.5-.9z"/><circle cx="12" cy="11.3" r="2.7"/></svg></a>'); const put = (n) => { if (more) more.before(n); else acts.append(n); };
+    const dl = make('<button type="button" class="round need-save rm-dl" aria-label="Download" title="Download a song or video"><svg class="ic"><use href="#i-down"/></svg></button>'); dl.addEventListener('click', () => D.download()); put(dl); put(s);
     const p = acts.querySelector('.lk-panel'); const lamp = document.querySelector('.tabbar [data-lamp]');
     if (p && lamp) { const r = make('<button type="button" class="lk-row"><svg class="ic"><use href="#i-moon"/></svg><span></span></button>'); const say = () => { r.lastChild.textContent = R.dataset.light === 'day' ? 'Night' : 'Day'; }; say(); new MutationObserver(say).observe(R, { attributes: true, attributeFilter: ['data-light'] }); r.addEventListener('click', () => lamp.click()); p.append(r); }
+    if (p) { const r = make('<a class="lk-row owner-only rm-set-row" href="/admin"><span>Settings</span></a>'); r.prepend(s.querySelector('svg').cloneNode(true)); p.append(r); }
   }
   mark(); paint(); setTimeout(wallGet, 1200);
 }
@@ -197,6 +204,9 @@ export function vault(o) { // { front, usage, places, names, icons, home, open, 
     box.replaceChildren(...all.map((p) => { const e = old.get(p.path) || make('<button type="button" class="rv-f"><span class="rv-pics"></span><span class="rv-c rm-g"><b></b><small></small></span></button>'); e.dataset.p = p.path; e.querySelector('b').textContent = p.mine ? (o.person ? 'My folder' : 'Files') : o.names[p.path] || p.name; e.querySelector('small').textContent = p.shared ? 'Shared with you' : p.used != null ? D.fmtBytes(p.used) : p.mine ? '' : 'Look only'; if (!old.has(p.path)) e.addEventListener('click', () => { if (p.mine) $('drive-list').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'start' }); else o.open(p.path); }); return e; })); }
   const bare = [...box.children].filter((e) => !e.querySelector('img')); if (bare.length && (box._for !== sig || Date.now() - box._at > 20_000)) { box._at = Date.now(); box._for = sig; o.peeks('').then((f) => { for (const e of bare) { const p = e.querySelector('.rv-pics'); const l = f[e.dataset.p]?.pics || []; if (!l.length || p.childElementCount) continue; for (const s of l.slice(0, 3)) { const i = new Image(); i.alt = ''; i.decoding = 'async'; i.onload = () => i.classList.add('ld'); i.onerror = () => i.remove(); i.src = D.picUrl(s); p.append(i); } } }).catch(() => {}); }
 }
+
+// Phone backup, a page of its own: the same menu, clock and wallpaper around it (2 Jan 2027)
+export function alone() { if (!on) return; document.body.classList.add('rm-one'); document.body.dataset.roomPage = 'settings'; room('settings'); setTimeout(wallGet, 600); }
 
 // ---------- Settings: one sheet of glass, the list at its left, Look first ----------
 export function settings(deps) { // called by set-looks.js: { api, picUrl, toast }

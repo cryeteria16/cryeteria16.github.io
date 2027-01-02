@@ -30,7 +30,7 @@ const CINEMA = 0, MUSIC = 1, PC = 2, VAULT = 3, ATTIC = 4, OUT = 5;
 const D = 3.4; // how deep the rooms go
 const ROOMS = [
   { view: 'videos', area: 'movies', name: 'Watchables', x0: -4.72, x1: -0.09, y0: 0, y1: 2.75, l0: [-2.4, 2.45, -1.0], l1: [-2.4, 1.6, -2.7] },
-  { view: 'music', area: 'music', name: 'Music', x0: 0.09, x1: 4.72, y0: 0, y1: 2.75, l0: [3.95, 1.72, -2.35], l1: [1.5, 2.5, -0.9] },
+  { view: 'music', area: 'music', name: 'Audibles', x0: 0.09, x1: 4.72, y0: 0, y1: 2.75, l0: [3.95, 1.72, -2.35], l1: [1.5, 2.5, -0.9] },
   { view: 'control', name: 'Control room', x0: -4.72, x1: -0.09, y0: -3.25, y1: -0.5, l0: [-0.95, -1.5, -2.6], l1: [-2.75, -1.7, -1.75] },
   { view: 'vault', name: 'Vault', x0: 0.09, x1: 4.72, y0: -3.25, y1: -0.5, l0: [2.3, -1.15, -1.35], l1: [4.3, -1.0, -1.0] },
 ];

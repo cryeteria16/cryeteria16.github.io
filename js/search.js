@@ -151,7 +151,7 @@ function places() {
     { label: 'Favourites', words: 'favourites favorites favourite favorite photos hearts loved best gallery', icon: 'heart', run: () => L.openFavs(), ok: !p && may('photos') && !!L.openFavs },
     { label: 'Vault', words: 'vault files folders drive storage', icon: 'folder', go: 'vault' },
     { label: 'Watchables', words: 'watchables videos movies films shows watch series episodes', icon: 'play', go: 'videos', ok: may('movies') },
-    { label: 'Music', words: 'music songs playlists albums listen', icon: 'music', go: 'music', ok: may('music') },
+    { label: 'Audibles', words: 'audibles music songs playlists albums listen', icon: 'music', go: 'music', ok: may('music') },
     { label: 'Books', words: 'books ebooks read reader epub', icon: 'book', go: 'books', ok: may('books') },
     { label: 'Go live', words: 'go live broadcast stream streaming camera cameras film event family watch link director', icon: 'camera', go: 'live', ok: may('camera') },
     { label: 'Mail', words: 'mail email e-mail emails inbox post letters write send addresses address alias junk spam', icon: 'mail', go: 'mail', ok: may('mail') },
@@ -214,7 +214,7 @@ const S = { q: null, filter: 'all', seq: 0, groups: [], flat: [], sel: -1, open:
 let ctrl = null; let timer = 0;
 // which groups each filter button keeps
 const TAB_GROUPS = { image: ['photos', 'jump'], video: ['videos'], audio: ['songs', 'files'], files: ['folders', 'files', 'books'], doc: ['docs', 'files'], notes: ['clip', 'kept'] };
-const FILTERS = [['all', 'All'], ['image', 'Photos'], ['video', 'Videos'], ['audio', 'Music'], ['files', 'Files'], ['doc', 'Documents'], ['notes', 'Sent']];
+const FILTERS = [['all', 'All'], ['image', 'Photos'], ['video', 'Videos'], ['audio', 'Audibles'], ['files', 'Files'], ['doc', 'Documents'], ['notes', 'Sent']];
 
 export function init(deps) {
   L = deps;

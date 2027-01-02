@@ -16,7 +16,7 @@ const KINDS = {
   clock: { name: 'Clock', size: 'w', ok: () => true },
   weather: { name: 'Weather', size: 'w', w: 1, ok: () => true },
   photo: { name: 'Photos', size: 'l', ok: () => L.may('photos') },
-  music: { name: 'Music', size: 'w', ok: () => !L.$('tile-resume').hidden },
+  music: { name: 'Audibles', size: 'w', ok: () => !L.$('tile-resume').hidden },
   watch: { name: 'Carry on watching', size: 'w', ok: () => L.may('movies') },
   keys: { name: 'PC buttons', size: 'w', ok: own },
   pc: { name: 'PC', size: 's', w: 1, ok: own },
@@ -68,7 +68,7 @@ const PAINT = {
   photo: (b) => { if (!b.firstChild) b.innerHTML = '<img class="wl-ph" alt=""><img class="wl-ph" alt=""><button type="button" class="wl-next" aria-label="Another photo"></button>'; nextShot(b); },
   music: (b) => {
     const t = L.music(); const on = !!t?.playing; if (b.dataset.src !== (t?.cover || '') || !b.firstChild) { b.dataset.src = t?.cover || ''; b.innerHTML = `<span class="wl-art">${t?.cover ? `<img src="${esc(t.cover)}" alt="">` : L.icon('music')}</span><span class="wl-w"><small></small><b></b><i></i></span><span class="wl-ctl"><button type="button" class="wl-k" data-m="play"></button><button type="button" class="wl-k" data-m="next" aria-label="Next song">${L.icon('next')}</button></span>`; }
-    b.querySelector('small').textContent = on ? 'Now playing' : t ? 'Paused' : 'Music'; b.querySelector('b').textContent = t?.title || 'Play something'; b.querySelector('i').textContent = t?.artist || 'Your songs and playlists';
+    b.querySelector('small').textContent = on ? 'Now playing' : t ? 'Paused' : 'Audibles'; b.querySelector('b').textContent = t?.title || 'Play something'; b.querySelector('i').textContent = t?.artist || 'Your songs and playlists';
     const p = b.querySelector('[data-m="play"]'); p.innerHTML = on ? L.icon('pause') : L.play; p.setAttribute('aria-label', on ? 'Pause' : 'Play'); b.querySelector('[data-m="next"]').hidden = !L.canNext();
   },
   watch: (b) => {

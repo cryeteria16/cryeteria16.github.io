@@ -3,7 +3,7 @@
 //   TUNNEL_URL: the home PC itself (Vault files, videos, music). Only when the PC is on.
 import { passkeySupported, registerPasskey, loginWithPasskey } from './passkey.js?v=1';
 import { carryOn } from './carry.js?v=1';
-import * as LK from './looks.js?v=7'; // how Horizon's pages are laid out (31 Dec 2026)
+import * as LK from './looks.js?v=8'; // how Horizon's pages are laid out (31 Dec 2026)
 
 const EDGE = "https://api.ibadhasan.com";
 const TUNNEL_URL = "https://vault.ibadhasan.com";
@@ -235,7 +235,7 @@ function popMenu(anchor, title, actions, fill = null) { // fill(el): lines of it
 let whoMod = null;
 async function whoCan(what, anchor) {
   try {
-    if (!whoMod) { whoMod = await import('./whocan.js?v=1'); whoMod.init({ esc, icon, edge, edgeJSON, haptic, toast: showToast, sheet: openSheet, pop: (at, title, fill) => popMenu(at, title, [], fill), fresh: () => postJSON('/api/people/fresh', {}).catch(() => { /* asleep: it asks again when it wakes */ }) }); }
+    if (!whoMod) { whoMod = await import('./whocan.js?v=2'); whoMod.init({ esc, icon, edge, edgeJSON, haptic, toast: showToast, sheet: openSheet, pop: (at, title, fill) => popMenu(at, title, [], fill), fresh: () => postJSON('/api/people/fresh', {}).catch(() => { /* asleep: it asks again when it wakes */ }) }); }
     await whoMod.open(what, anchor);
   } catch { showToast('This could not be opened. Is there a connection?', 'error'); }
 }
@@ -505,7 +505,7 @@ let current = 'home';
 // Windows: Classic on a computer, unless switched off in Settings (this device). Only the small pages (SMALL) open in a
 // window, over whatever is on screen; the big ones (Gallery, Watchables, Vault, Music and so on) always fill the page
 // (27 Dec 2026). If the file cannot be loaded the page simply opens as before.
-const WINDOWS_JS = './windows.js?v=11';
+const WINDOWS_JS = './windows.js?v=12';
 const SMALL = new Set(['search', 'comms', 'clip', 'radar', 'settings', 'backup']);
 let wm = null; let wmReady = null;
 const bigMouse = matchMedia('(hover: hover) and (pointer: fine) and (min-width: 1000px) and (min-height: 560px)');
@@ -1230,7 +1230,7 @@ const myFolder = () => (isPerson() ? `People/${who.username}` : '');
 const inMine = (p) => isPerson() && (p === myFolder() || String(p).startsWith(`${myFolder()}/`));
 // The Vault opens on the owner's own files (a person: on their own folder). The PC's other folders are the row of places above them.
 const vaultHome = () => myFolder() || 'Files';
-const PLACE_NAMES = { Movies: 'Videos', Backups: 'Phone backups' };
+const PLACE_NAMES = { Movies: 'Videos', Music: 'Audibles', Backups: 'Phone backups' };
 const PLACE_ICONS = { Photos: 'photos', Movies: 'film', Music: 'music', Backups: 'phone', People: 'face', Files: 'folder' };
 // where a path is, in the words of the page: [{ name, path }], nothing for the Vault's own front page
 function driveTrail(path) {
@@ -2734,11 +2734,11 @@ document.addEventListener('paste', async (e) => {
 
 // ================= Save a video / Get a song (its own file, js/save.js, 28 Dec 2026) =================
 // A link from any site, looked at by the PC first (name, picture, sizes), then saved into Watchables or Music.
-const GRAB_JS = './save.js?v=7';
+const GRAB_JS = './save.js?v=8';
 let grabReady = null;
 function grabLoad() {
   return grabReady ||= import(GRAB_JS).then((m) => {
-    m.init({ $, esc, icon, api, postJSON, fmtBytes, ago, showToast, showConfirm, openSheet, closeSheet, onSheetClose, isPerson, haptic, loadVideos, reloadMusic: () => music?.reload?.(), playVideo: (v) => playVideo(v),
+    m.init({ $, esc, icon, api, postJSON, fmtBytes, ago, showToast, showConfirm, openSheet, closeSheet, onSheetClose, isPerson, haptic, loadVideos, openSongs: () => openView('music'), reloadMusic: () => music?.reload?.(), playVideo: (v) => playVideo(v),
       haveId: (id) => (videos || []).find((v) => v.sv?.yt === id), onBusy: (on) => $('view-videos').classList.toggle('sv-busy', on),
       findVideo: async (path) => { const at = () => (videos || []).find((v) => v.path === path); if (!at()) await loadVideos(true).catch(() => {}); return at(); } });
     return m;
@@ -2757,19 +2757,19 @@ function dockPaint() {
   if (dock) { dock.show(current === 'videos'); return; }
   grabLoad().then((m) => { dock ||= m.dock(el); dock.show(dockOn() && current === 'videos'); const w = dockWant; dockWant = null; if (w) { if (w.link) dock.use(w.link); else dock.focus(); } }).catch(() => { grabReady = null; el.innerHTML = '<p class="soft">The search box could not be opened. Check your connection, then come back to this page.</p>'; });
 }
+// One Download for every page (2 Jan 2027): the same sheet wherever it is opened; on the Stash page the box stands there already.
 function saveVideo(opts) {
   const link = opts?.link || '';
-  if (!videos || videosOffline) return grabSheet({ link });
-  if (videoShow || videoQuery || videoCat !== 'links') { videoShow = ''; videoQuery = ''; $('videos-search').value = ''; videoCat = 'links'; shelfIntro = true; renderVideos(); }
+  if (!videos || videosOffline || !dockOn() || current !== 'videos') return grabSheet({ link, song: current === 'music' });
   window.scrollTo({ top: 0 }); dockPaint();
   if (dock) { if (link) dock.use(link); else dock.focus(); } else dockWant = { link }; // at once, so a phone brings its keyboard
 }
 // a link copied anywhere and pasted while Watchables or Music is on screen: the panel opens with it
 document.addEventListener('paste', (e) => {
-  if (e.defaultPrevented || (current !== 'videos' && current !== 'music') || !may('save') || document.body.classList.contains('signed-out') || document.querySelector('.overlay.active')) return;
+  if (e.defaultPrevented || ['comms', 'mail', 'clip', 'pad', 'reader', 'study'].includes(current) || !may('save') || document.body.classList.contains('signed-out') || document.querySelector('.overlay.active')) return;
   if (e.clipboardData?.files?.length || e.target?.closest?.('input, textarea, [contenteditable=""], [contenteditable="true"]')) return;
   const t = (e.clipboardData?.getData('text/plain') || '').trim(); if (!/^https?:\/\/\S+/i.test(t) || t.length > 4000) return;
-  e.preventDefault(); if (current === 'videos') saveVideo({ link: t }); else grabSheet({ link: t, song: true });
+  e.preventDefault(); saveVideo({ link: t });
 });
 
 // ================= VIDEOS =================
@@ -3348,7 +3348,7 @@ function showResume() {
   const t = mcState || last;
   const on = !!mcState?.playing;
   card.classList.toggle('playing', on);
-  $('mc-kicker').textContent = mcState ? (on ? 'Now playing' : 'Paused') : last ? 'Resume music' : 'Music';
+  $('mc-kicker').textContent = mcState ? (on ? 'Now playing' : 'Paused') : last ? 'Resume' : 'Audibles';
   $('mc-title').textContent = t ? t.title : 'Play something';
   $('mc-sub').textContent = t ? t.artist : 'Your songs and playlists';
   const cur = mcState ? mcState.cur : last?.t || 0; const dur = mcState ? mcState.dur : last?.dur || 0;
@@ -3409,7 +3409,7 @@ window.addEventListener('lair-music', (e) => {
 // Horizon's Home as a small house, each room a page (js/house.js, css/house.css, loaded only when it is on). This part
 // tells it what goes on: the PC, music, films, what is arriving, unread mail and who is in which room (GET /api/house on
 // the PC, owner only, asked every 15 seconds while the house is on screen). One button changes between house and cards.
-const HOUSE_JS = './house.js?v=1';
+const HOUSE_JS = './house.js?v=2';
 const HOUSE_KEY = 'lair.house'; // '0' = this device shows the cards
 let house = null; let houseBox = null; let houseWait = null; let houseFail = false; let houseTimer = 0; let houseSaid = {};
 const houseMay = () => labOn('house') && !FRAMED && !houseFail && document.documentElement.dataset.look === 'horizon' && document.documentElement.hasAttribute('data-glass');
@@ -3530,7 +3530,7 @@ const wallKept = () => { try { return localStorage.getItem('lair.wall.on') === '
 function openWall() {
   if (current !== 'home') openView('home'); // the PC's figures are looked at while Home is the page
   if (may('movies') && !videos) warmVideos();
-  import('./wall.js?v=4').then((m) => { wallMod = m; m.open({ $, icon, play: PLAY_SVG, store, api, postJSON, PC: TUNNEL_URL, may, isPerson, who: whoKey(), haptic, showToast, actionSheet, openView, widgets: () => widgetsMod,
+  import('./wall.js?v=5').then((m) => { wallMod = m; m.open({ $, icon, play: PLAY_SVG, store, api, postJSON, PC: TUNNEL_URL, may, isPerson, who: whoKey(), haptic, showToast, actionSheet, openView, widgets: () => widgetsMod,
     music: () => mcState || store.get(musicKey()), canNext: () => !!mcState, playMusic: () => $('mc-play').click(), nextSong: () => $('mc-next').click(),
     carry: () => { const l = lastWatched(); if (!l || !l.d) return null; const v = (videos || store.get(vlistKey())?.items || []).find((x) => x.path === l.path); return { title: l.title || videoTitle(l.path.split('/').pop()), left: fmtLeft(l.d - l.t), pct: Math.round(Math.min(100, (l.t / l.d) * 100)), pic: v ? frameUrl(v, l.t) : '' }; },
     playCarry: () => { const l = lastWatched(); openView('videos'); whenVideos(() => { const v = l && videos.find((x) => x.path === l.path); if (v) playVideo(v); }); } }); }).catch(() => showToast('Could not open the wall panel. Check your connection.', 'error'));
@@ -3545,7 +3545,7 @@ function openWall() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=113';
+const NEWS_JS = './news.js?v=114';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -4565,7 +4565,7 @@ function renderShelf(frag, list) {
 }
 function saveCard() {
   const el = document.createElement('div'); el.className = 'vc vc-all vc-save'; el.setAttribute('role', 'listitem');
-  el.innerHTML = `<button class="vc-main"><span class="vc-art">${icon('plus')}</span><span class="vc-title">Save a video</span><span class="vc-meta">Search or paste a link</span></button>`;
+  el.innerHTML = `<button class="vc-main"><span class="vc-art">${icon('plus')}</span><span class="vc-title">Download</span><span class="vc-meta">Search or paste a link</span></button>`;
   el.querySelector('button').addEventListener('click', () => saveVideo()); return el;
 }
 
@@ -4883,7 +4883,7 @@ async function tvList() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=37';
+const MUSIC_JS = './music.js?v=38';
 let music = null; let musicReady = null;
 function initMusic() {
   if (musicReady) return musicReady; // already started from Home's Resume music
@@ -4893,7 +4893,7 @@ function initMusic() {
     await m.init({ carryOn, $, esc, icon, fmtBytes, api, postJSON, fetchWithAuth, PC: TUNNEL_URL, showToast, showConfirm, askText, openSheet, closeSheet, actionSheet, openView, queueUploads, lookOnly: isPerson(), who: whoKey(), haptic, getSong: () => grabSheet({ song: true }), alongSongs: !isPerson() && mayAlong() ? alongSongs : null });
     return m;
   });
-  musicReady.catch(() => { onOpen.music = initMusic; musicReady = null; showToast('Could not open Music. Check your connection.', 'error'); });
+  musicReady.catch(() => { onOpen.music = initMusic; musicReady = null; showToast('Could not open Audibles. Check your connection.', 'error'); });
 }
 
 // ================= Send (its own file, js/clip.js; the Clipboard page until 31 Dec 2026) =================
@@ -4949,7 +4949,7 @@ async function sendFile(file, dir) {
   return u.path || ''; // where the PC put it (its name can differ from the file's)
 }
 // ================= Books (their own file, js/books.js, loaded the first time Books is opened) =================
-const BOOKS_JS = './books.js?v=18';
+const BOOKS_JS = './books.js?v=19';
 // Books, Games, Study, Clipboard and the Film camera keep places and notes on the device as well: somebody else signed in here
 // has their own, never the owner's
 const mineKey = (k) => (isPerson() ? `${k}@${who.username}` : k);
@@ -5051,7 +5051,7 @@ if (!TOUCHY && matchMedia('(any-hover: hover) and (any-pointer: fine)').matches)
 }).catch(() => {}), FRAMED ? 200 : 900);
 
 // Communication (15 Dec 2026): chat and the voice room, js/comms.js, loaded the first time it is opened
-const COMMS_JS = './comms.js?v=24';
+const COMMS_JS = './comms.js?v=25';
 let commsReady = null; let commsMod = null;
 function loadComms() {
   commsReady ||= import(COMMS_JS).then((m) => {
@@ -5156,7 +5156,7 @@ if (!FRAMED) navigator.serviceWorker?.addEventListener('message', (e) => { if (t
 if (!FRAMED) setTimeout(() => { try { if (localStorage.getItem('lair.push') && session.get() && !isPerson()) import('./notify.js?v=2').then((m) => m.refresh(edge)).catch(() => {}); } catch { /* private mode */ } }, 9000);
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=41';
+const SEARCH_JS = './search.js?v=42';
 // Search in a window of its own (Classic on a computer): films, photos, songs and the full-screen things it finds open in
 // The Lair behind it, not inside the small window, which goes down to the taskbar with its results still in it
 if (!FRAMED) {
@@ -5228,7 +5228,7 @@ const STUDY_KEEP = [new URL(STUDY_JS, import.meta.url).href, '/css/study.css?v=5
 if ('serviceWorker' in navigator && !FRAMED) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(CLIP_JS, import.meta.url).href, new URL(ALONG_JS, import.meta.url).href, '/css/clip.css?v=2', ...(keepMay() ? [new URL(KEEP_JS, import.meta.url).href, '/css/keep.css?v=2'] : []), new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL('./side.js?v=1', import.meta.url).href, new URL('./wall.js?v=4', import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=5', import.meta.url).href, '/css/shelf.css?v=4', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MAIL_JS, import.meta.url).href, '/css/mail.css?v=2', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=3']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(CLIP_JS, import.meta.url).href, new URL(ALONG_JS, import.meta.url).href, '/css/clip.css?v=2', ...(keepMay() ? [new URL(KEEP_JS, import.meta.url).href, '/css/keep.css?v=2'] : []), new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL('./side.js?v=1', import.meta.url).href, new URL('./wall.js?v=5', import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=5', import.meta.url).href, '/css/shelf.css?v=4', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MAIL_JS, import.meta.url).href, '/css/mail.css?v=2', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=3']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
   }).catch(() => {});
 }
 
@@ -5239,7 +5239,7 @@ if (/\bTheLairApp\//.test(navigator.userAgent)) import('./app.js?v=2').catch(() 
 // A link somebody was sent (js/invite.js): the token leaves the address bar at once
 const inToken = !FRAMED && /^#in=(in_[\w-]{10,200})$/.exec(location.hash)?.[1];
 // Horizon's page layouts (js/looks.js) first: a remembered session opens its page right below
-if (LK.on) LK.init({ places: openPlaces, group: (name, el) => pickGroup(name, el, true), openSheet, toast: showToast, menu: actionSheet, openView, view: () => current, api, postJSON, picUrl, fmtBytes, tint: picTint, store: ownStore, openSearch: () => openSearch(), openItem, showActions, openPhoto: (it) => openLightbox(it, phItems, 'photos'),
+if (LK.on) LK.init({ download: () => saveVideo(), maySave: () => may('save'), places: openPlaces, group: (name, el) => pickGroup(name, el, true), openSheet, toast: showToast, menu: actionSheet, openView, view: () => current, api, postJSON, picUrl, fmtBytes, tint: picTint, store: ownStore, openSearch: () => openSearch(), openItem, showActions, openPhoto: (it) => openLightbox(it, phItems, 'photos'),
   vault: (v) => (v === 'links' ? sharesSheet() : v === 'bin' ? vaultMore((m) => m.bin()) : loadDrive(vaultHome())) });
 // A remembered session goes straight in; the helper confirms it in the background.
 if (inToken) {

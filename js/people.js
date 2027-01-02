@@ -31,7 +31,7 @@ const I = {
   takeout: '<path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18"/><path d="M12 12v8M9 17l3 3 3-3"/>',
   tv: '<rect x="2.5" y="5" width="19" height="12.5" rx="2"/><path d="M8 21h8"/>',
 };
-const WALL = [['photos', 'Gallery'], ['movies', 'Watchables'], ['music', 'Music'], ['books', 'Books'], ['files', 'Vault'], ['chat', 'Chat'], ['games', 'Games'], ['study', 'Study'], ['clip', 'Send'], ['camera', 'Camera'], ['backup', 'Backup'], ['control', 'Control room'], ['save', 'Save from link'], ['pad', 'Trackpad'], ['pc', 'My Computer'], ['mail', 'Mail'], ['radar', 'Visitors'], ['share', 'Share links'],
+const WALL = [['photos', 'Gallery'], ['movies', 'Watchables'], ['music', 'Audibles'], ['books', 'Books'], ['files', 'Vault'], ['chat', 'Chat'], ['games', 'Games'], ['study', 'Study'], ['clip', 'Send'], ['camera', 'Camera'], ['backup', 'Backup'], ['control', 'Control room'], ['save', 'Save from link'], ['pad', 'Trackpad'], ['pc', 'My Computer'], ['mail', 'Mail'], ['radar', 'Visitors'], ['share', 'Share links'],
   ['pccare', 'PC care'], ['network', 'Network'], ['power', 'Power'], ['jobs', 'Jobs'], ['screen', 'iPhone screen'], ['takeout', 'Google import'], ['tv', 'Connect a TV']];
 // These show inside the Control room, so that switch goes on with them, and they go off with it
 const IN_CONTROL = ['pccare', 'network', 'power', 'jobs', 'screen', 'takeout'];
@@ -127,7 +127,7 @@ async function flip(a) {
   if (!on && IN_CONTROL.includes(a) && !P.areas.includes('control')) { P.areas.push('control'); D.toast('It shows in the Control room, so that is switched on too.'); }
   if (on && a === 'control') { const gone = IN_CONTROL.filter((x) => P.areas.includes(x)); if (gone.length) { P.areas = P.areas.filter((x) => !gone.includes(x)); for (const x of gone) delete P.until[x]; D.toast('Its parts are switched off with it.'); } }
   paint(); save();
-  if (!on && a === 'save' && !P.areas.some((x) => x === 'movies' || x === 'music')) D.toast('Its button is in Watchables and in Music, so switch one of those on too.');
+  if (!on && a === 'save' && !P.areas.some((x) => x === 'movies' || x === 'music')) D.toast('Its button is in Watchables and in Audibles, so switch one of those on too.');
 }
 // One save at a time, always the newest state; a failed one puts back what the helper has
 function save() {

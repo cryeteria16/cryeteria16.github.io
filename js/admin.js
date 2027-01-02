@@ -1,7 +1,7 @@
 // Settings for The Lair and the homepage. Everything is stored in the always-on helper.
 import { passkeySupported, registerPasskey } from './passkey.js?v=1';
-import * as wall from './people.js?v=4';
-import * as SL from './set-looks.js?v=4'; // Horizon: Settings opens on tiles that show what each is set to
+import * as wall from './people.js?v=5';
+import * as SL from './set-looks.js?v=5'; // Horizon: Settings opens on tiles that show what each is set to
 
 const EDGE = 'https://api.ibadhasan.com';
 const $ = (id) => document.getElementById(id);
@@ -395,7 +395,7 @@ function drawSigninShow(me) {
   }
 }
 // ---- Guest (1 Jan 2027): one code for visitors, look only. Kept by the helper (GET/PUT /guest); the PC is told to ask again. ----
-const GUEST_NAMES = { movies: ['Watchables', 'films and shows'], photos: ['Gallery', 'photos and videos'], music: ['Music', 'your library, to listen'], books: ['Books', 'to read'], study: ['Study', 'the courses'] };
+const GUEST_NAMES = { movies: ['Watchables', 'films and shows'], photos: ['Gallery', 'photos and videos'], music: ['Audibles', 'your library, to listen'], books: ['Books', 'to read'], study: ['Study', 'the courses'] };
 async function loadGuest(got) {
   const box = $('guest-box'); if (!box) return;
   let g = got; if (!g) { try { g = await edge('/guest'); } catch { box.innerHTML = '<div class="row"><span class="soft">This arrives in a few minutes. Reload the page then.</span></div>'; return; } }
@@ -746,7 +746,7 @@ async function loadKeys() {
   const draw = async () => {
     if (drawn) return; drawn = true;
     try {
-      const mod = await import('./phone.js?v=20');
+      const mod = await import('./phone.js?v=21');
       await mod.mount($('iphone-box'), { edge, pc, esc, ago }, { section: new URLSearchParams(location.search).get('open') || '' });
     } catch (e) { drawn = false; $('iphone-box').innerHTML = '<p class="note">Could not load. Check your connection and open this again.</p>'; }
   };

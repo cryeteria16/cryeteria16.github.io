@@ -318,7 +318,7 @@ async function onClick(e) {
   if (what === 'hitplay') voice.ytStart(b.dataset.q);
   if (what === 'hitq') voice.ytAdd(b.dataset.q, voice.ytHits?.find(h => h.id === b.dataset.q)?.title || '');
   if (what === 'hitsave') { const h = voice.ytHits?.find(x => x.id === b.dataset.q); const url = `https://www.youtube.com/watch?v=${b.dataset.q}`;
-    const save = async (as) => { try { const d = await D.saveLink(url, as); D.showToast(d?.already ? 'That one is already being saved.' : as === 'mp3' ? 'Saving it. It will be in Music › From links.' : 'Saving it. It will be in Watchables › Stash.', 'success'); } catch (err) { D.showToast(err.message || 'Could not save it.', 'error'); } };
+    const save = async (as) => { try { const d = await D.saveLink(url, as); D.showToast(d?.already ? 'That one is already being saved.' : as === 'mp3' ? 'Saving it. It will be in Audibles › From links.' : 'Saving it. It will be in Watchables › Stash.', 'success'); } catch (err) { D.showToast(err.message || 'Could not save it.', 'error'); } };
     D.actionSheet(h?.title || 'Save to The Lair', [{ label: 'Save as a video', icon: 'film', run: () => save('mp4') }, { label: 'Save as a smaller video (720p)', icon: 'film', run: () => save('mp4-720') }, { label: 'Save the sound only (MP3)', icon: 'music', run: () => save('mp3') }]); }
   if (what === 'hitshut') { voice.ytHits = null; voice.ytErr = ''; voice.ytWords = ''; paintVoice(); }
   if (what === 'ytnext') voice.ytNext();

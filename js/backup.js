@@ -14,6 +14,9 @@
 //   the home network instead of out to the internet and back. Leave home and it carries on over
 //   the internet from the last piece the PC has (lair-server/lan.js).
 
+import * as RM from './rooms.js?v=4'; // the same frame as the rest of The Lair, in Horizon
+RM.alone();
+
 const DEFAULT_PC = 'https://vault.ibadhasan.com';
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);

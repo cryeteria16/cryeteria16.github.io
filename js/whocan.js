@@ -7,7 +7,7 @@ export function init(deps) { D = deps; }
 
 const low = (s) => String(s).toLowerCase(); const top = (p) => low(p).split('/')[0];
 const AREA = { movies: 'movies', photos: 'photos', files: 'files', music: 'music' };
-const WHOLE = { photos: 'the whole Gallery', files: 'the whole Vault', music: 'all of Music' };
+const WHOLE = { photos: 'the whole Gallery', files: 'the whole Vault', music: 'all of Audibles' };
 const inside = (p, dir) => p === dir || p.startsWith(`${dir}/`);
 // May this person see it, by what is switched on, shared and hidden (the PC works it out the same way)
 export function sees(p, path) {

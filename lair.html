@@ -60,7 +60,7 @@
 <script src="/js/icon.js?v=2"></script>
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
-<script src="/js/light.js?v=52"></script>
+<script src="/js/light.js?v=53"></script>
 <script src="/js/xp.js?v=2"></script>
 <link rel="stylesheet" href="/css/lair.css?v=153">
 <link rel="stylesheet" href="/css/rows.css?v=1">
@@ -268,7 +268,7 @@
         <div class="poster-sm mc-art" id="mc-art"><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg></div>
         <button class="upnext-text" id="mc-open">
           <span class="tile-label" id="mc-kicker">Resume music</span>
-          <span class="upnext-title" id="mc-title">Music</span>
+          <span class="upnext-title" id="mc-title">Audibles</span>
           <span class="tile-label soft" id="mc-sub"></span>
           <span class="cw-line" id="mc-line"><span id="mc-fill"></span></span>
         </button>
@@ -284,7 +284,7 @@
     <nav class="card apps" data-hk="apps" aria-label="Apps">
       <button class="app need-music" data-go="music" id="tile-music" data-hk="music">
         <span class="tile-icon rose"><svg class="ic"><use href="#i-music"/></svg></span>
-        <span class="app-name">Music</span><span class="app-sub">Songs and playlists</span>
+        <span class="app-name">Audibles</span><span class="app-sub">Songs and playlists</span>
       </button>
       <!-- Communication (15 Dec 2026): chat and the Lounge (a voice room) for the owner and the people the owner ticks it for (js/comms.js) -->
       <button class="app need-chat" data-go="comms" id="tile-comms" data-hk="comms">
@@ -528,7 +528,7 @@
   <!-- ================= COMMUNICATION (js/comms.js) ================= -->
   <section id="view-comms" class="view" aria-label="Communication">
     <div class="page-head">
-      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Communication</h1></div>
+      <div class="page-title-wrap"><button class="round" data-go="home" aria-label="Back to Home"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title">Chat</h1></div>
     </div>
     <div id="cm-body"></div>
   </section>
@@ -712,12 +712,12 @@
   </section>
 
   <!-- ================= MUSIC ================= -->
-  <section id="view-music" class="view" aria-label="Music">
+  <section id="view-music" class="view" aria-label="Audibles">
     <div class="page-head">
       <div class="page-title-wrap"><button class="round" id="music-back" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg></button><h1 class="page-title" id="music-title">Music</h1></div>
       <div class="head-actions">
         <button class="round" id="music-menu" aria-label="Playlist options" hidden><svg class="ic"><use href="#i-more"/></svg></button>
-        <button class="round need-save" id="music-link" aria-label="Get a song from YouTube or a link" title="Get a song from YouTube or a link"><svg class="ic"><use href="#i-link"/></svg></button>
+        <button class="round need-save" id="music-link" aria-label="Download" title="Download"><svg class="ic"><use href="#i-link"/></svg></button>
         <button class="round accent owner-only" id="music-add" aria-label="Add songs from this device"><svg class="ic"><use href="#i-plus"/></svg></button>
       </div>
     </div>
@@ -886,6 +886,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=217"></script>
+<script type="module" src="/js/lair.js?v=218"></script>
 </body>
 </html>

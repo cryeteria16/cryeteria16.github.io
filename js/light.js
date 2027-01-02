@@ -10,7 +10,7 @@
   // Two looks (Dec 2026): Classic, and Horizon for a visitor who switched to it on the homepage (localStorage os.look).
   // Horizon is a skin laid over the page's own styles, plus the grid and the bubble (js/horizon-fx.js).
   var horizon = false;
-  var SKIN = '/css/horizon-skin.css?v=5', GLASS_CSS = '/css/glass.css?v=21', GLASS_JS = '/js/glass.js?v=26', FX_JS = '/js/horizon-fx.js?v=6', VELVET = '/css/velvet.css?v=18', LOOKS = '/css/looks.css?v=2', ROOMS = '/css/rooms.css?v=4';
+  var SKIN = '/css/horizon-skin.css?v=5', GLASS_CSS = '/css/glass.css?v=21', GLASS_JS = '/js/glass.js?v=26', FX_JS = '/js/horizon-fx.js?v=6', VELVET = '/css/velvet.css?v=18', LOOKS = '/css/looks.css?v=2', ROOMS = '/css/rooms.css?v=5';
   // Horizon's own files, so The Lair can keep them on the device while it is in Classic (the look switch works offline)
   window.__lookFiles = [SKIN, VELVET, LOOKS, ROOMS, GLASS_CSS, GLASS_JS, FX_JS, '/js/room-open.js?v=1', '/fonts/imperial-script.woff2', '/fonts/inter.woff2?v=1'];
   // The owner's own pick on this device wins (os.look); otherwise the site's default from Settings, as last seen (os.look.default).
@@ -61,7 +61,7 @@
   // Horizon's accent colour (27 Dec 2026): kept per device in localStorage os.tint ('' = the violet it was made with).
   // One colour is picked; its shades are worked out here so that white words on it, and it as words on black, stay easy to
   // read. The stylesheets ask for them as var(--t1, the violet) and the like, so nothing is set for violet.
-  var TINT = 'os.tint'; var TINTS = [['', 'Violet', '#6a3fd6'], ['#2f62e0', 'Blue', ''], ['#0f8f86', 'Teal', ''], ['#2f8f46', 'Green', ''], ['#c08a1e', 'Gold', ''], ['#d9601f', 'Orange', ''], ['#d63a6e', 'Rose', ''], ['#6b6b75', 'Graphite', '']];
+  var TINT = 'os.tint'; var TINTS = [['', 'Plain', '#8e8e96'], ['#6a3fd6', 'Violet', ''], ['#2f62e0', 'Blue', ''], ['#0f8f86', 'Teal', ''], ['#2f8f46', 'Green', ''], ['#c08a1e', 'Gold', ''], ['#d9601f', 'Orange', ''], ['#d63a6e', 'Rose', ''], ['#6b6b75', 'Graphite', '']];
   function hsl(hex) {
     var r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
     var hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo, l = (hi + lo) / 2, h = 0;

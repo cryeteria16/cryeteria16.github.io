@@ -4,13 +4,13 @@
 //           screen and its size. A computer and a phone have one each, kept on this device. Nothing kept = the standard one.
 //   depth   the sky is found once per wallpaper (cut below) and the rest of the picture is laid over the time.
 // Classic, the people the owner let in, and "The earlier Home" (lair.hf.off) keep the Home from before.
-import * as RM from './rooms.js?v=3';
+import * as RM from './rooms.js?v=4';
 const $ = (id) => document.getElementById(id); const B = document.body; const root = document.documentElement;
 const make = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const ic = (n) => `<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n)); const buzz = (k) => window.lairHaptic?.(k);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const APPS = { photos: ['Gallery', 'photos'], music: ['Music', 'music'], books: ['Books', 'book'], comms: ['Chat', 'chat', 'cm-badge'], mail: ['Mail', 'mail', 'ml-badge'], pad: ['Trackpad', 'mouse'], videos: ['Watchables', 'film'], vault: ['Vault', 'folder'], control: ['Control room', 'pc'],
+const APPS = { photos: ['Gallery', 'photos'], music: ['Audibles', 'music'], books: ['Books', 'book'], comms: ['Chat', 'chat', 'cm-badge'], mail: ['Mail', 'mail', 'ml-badge'], pad: ['Trackpad', 'mouse'], videos: ['Watchables', 'film'], vault: ['Vault', 'folder'], control: ['Control room', 'pc'],
   study: ['Study', 'cap'], clip: ['Send', 'send'], camera: ['Camera', 'camera'], games: ['Games', 'pad'], pc: ['My Computer', 'drive'], arriving: ['Arriving', 'cloudup'], radar: ['Visitors', 'radar'], search: ['Search', 'search'], settings: ['Settings', 'settings'], keep: ['Keep', 'plus'] };
 const PARTS = { clock: 'Time', date: 'Date and weather', song: 'Song' };
 const BASE = { clock: [268, 86], date: [18, 17], song: [84, 72], app: [76, 58] };      // how large at size 1: computer, phone
@@ -32,7 +32,7 @@ function build(k) {
   let e; const t = kind(k);
   if (t === 'clock') e = make(`<button type="button" class="hf-i hf-clock" aria-label="The time. Opens StandBy, a bedside clock"><span></span></button>`);
   else if (t === 'date') e = make('<button type="button" class="hf-i hf-date" aria-label="Date and weather"><b></b><span></span></button>');
-  else if (t === 'song') e = make(`<div class="hf-i hf-song rm-g" role="group" aria-label="Song"><button type="button" class="hf-art" aria-label="Open Music">${ic('music')}</button><button type="button" class="hf-words"><b></b><span></span></button><button type="button" class="hf-play"></button></div>`);
+  else if (t === 'song') e = make(`<div class="hf-i hf-song rm-g" role="group" aria-label="Song"><button type="button" class="hf-art" aria-label="Open Audibles">${ic('music')}</button><button type="button" class="hf-words"><b></b><span></span></button><button type="button" class="hf-play"></button></div>`);
   else { const [name, icon] = APPS[k]; e = make(`<button type="button" class="hf-i hf-app"><span class="hf-disc rm-g">${ic(icon)}<i class="hf-n" hidden></i></span><span class="hf-name">${name}</span></button>`); }
   e.dataset.k = k; e.append(make('<i class="hf-grip" aria-hidden="true"></i>')); return e;
 }
@@ -177,11 +177,12 @@ function wake() { // on for the owner only; the class is what css/rooms.css look
 }
 export function init(deps) {
   D = deps; if (!RM.on) return; const home = $('view-home'); stage = make('<div class="hf-stage" hidden></div>'); guide = make('<div class="hf-guide" aria-hidden="true"><i hidden></i><i hidden></i></div>');
-  const acts = make(`<div class="hf-acts rm-g"><button type="button" data-find aria-label="Search" title="Search (Ctrl K)">${ic('search')}</button><a href="/admin" aria-label="Settings" title="Settings"><svg class="ic" viewBox="0 0 24 24"><path d="M10.3 3.5h3.4l.5 2.3 1.5.9 2.3-.8 1.7 3-1.8 1.5v1.8l1.8 1.5-1.7 3-2.3-.8-1.5.9-.5 2.3h-3.4l-.5-2.3-1.5-.9-2.3.8-1.7-3 1.8-1.5v-1.8L4.3 8.9l1.7-3 2.3.8 1.5-.9z"/><circle cx="12" cy="11.3" r="2.7"/></svg></a><button type="button" data-menu aria-label="More" title="More" aria-haspopup="menu"><svg class="ic" viewBox="0 0 24 24"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="2.8" stroke-linecap="round"/></svg></button></div>`);
+  const acts = make(`<div class="hf-acts rm-g"><button type="button" data-find aria-label="Search" title="Search (Ctrl K)">${ic('search')}</button><button type="button" class="need-save rm-dl" data-dl aria-label="Download" title="Download a song or video">${ic('down')}</button><a href="/admin" aria-label="Settings" title="Settings"><svg class="ic" viewBox="0 0 24 24"><path d="M10.3 3.5h3.4l.5 2.3 1.5.9 2.3-.8 1.7 3-1.8 1.5v1.8l1.8 1.5-1.7 3-2.3-.8-1.5.9-.5 2.3h-3.4l-.5-2.3-1.5-.9-2.3.8-1.7-3 1.8-1.5v-1.8L4.3 8.9l1.7-3 2.3.8 1.5-.9z"/><circle cx="12" cy="11.3" r="2.7"/></svg></a><button type="button" data-menu aria-label="More" title="More" aria-haspopup="menu"><svg class="ic" viewBox="0 0 24 24"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="2.8" stroke-linecap="round"/></svg></button></div>`);
   sky = make('<div class="hf-sky" aria-hidden="true" hidden><span></span></div>'); front = make('<div class="hf-front" aria-hidden="true"></div>'); document.querySelector('.gl-world')?.append(sky, front);
   stage.append(guide, acts); home.append(stage);
   acts.querySelector('[data-find]').addEventListener('click', () => D.openSearch());
-  acts.querySelector('[data-menu]').addEventListener('click', (e) => D.menu('Home', [{ label: 'Edit Home', icon: 'edit', run: () => edit(true) }, ...(RM.small.matches ? [{ label: 'Settings', icon: 'settings', run: () => { location.href = '/admin'; } }] : [{ label: 'Two pages side by side', icon: 'stack', run: () => $('btn-split').click() }]),
+  acts.querySelector('[data-dl]').addEventListener('click', () => D.download());
+  acts.querySelector('[data-menu]').addEventListener('click', (e) => D.menu('Home', [{ label: 'Edit Home', icon: 'edit', run: () => edit(true) }, ...($('home-xfer') && !$('home-xfer').hidden ? [{ label: 'Arriving on your PC', icon: 'down', run: () => D.openView('arriving') }] : []), ...(RM.small.matches ? [{ label: 'Settings', icon: 'settings', run: () => { location.href = '/admin'; } }] : [{ label: 'Two pages side by side', icon: 'stack', run: () => $('btn-split').click() }]),
     { label: root.dataset.light === 'day' ? 'Switch to night' : 'Switch to day', icon: 'moon', run: () => document.querySelector('.tabbar [data-lamp]')?.click() }, { label: 'Choose the place behind', icon: 'image', run: D.places }, { label: 'The earlier Home', icon: 'home', run: () => { D.store.set('hf.off', 1); wake(); D.toast('The new Home is at the bottom of this page.'); } },
     { label: 'Switch to the Classic look', icon: 'pc', run: () => document.querySelector('.tabbar [data-look-switch]')?.click() }, { label: 'Back to the homepage', icon: 'globe', run: () => { location.href = '/'; } }, { label: 'Lock The Lair', icon: 'lock', run: () => $('btn-signout').click() }], e.currentTarget));
   const again = make('<button type="button" class="h-edit-btn hf-again">The new Home</button>'); again.addEventListener('click', () => { D.store.del('hf.off'); wake(); scrollTo(0, 0); }); home.querySelector('.home-end')?.append(again);
