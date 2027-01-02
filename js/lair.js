@@ -3,7 +3,7 @@
 //   TUNNEL_URL: the home PC itself (Vault files, videos, music). Only when the PC is on.
 import { passkeySupported, registerPasskey, loginWithPasskey } from './passkey.js?v=1';
 import { carryOn } from './carry.js?v=1';
-import * as LK from './looks.js?v=16'; // how Horizon's pages are laid out (31 Dec 2026)
+import * as LK from './looks.js?v=17'; // how Horizon's pages are laid out (31 Dec 2026)
 
 const EDGE = "https://api.ibadhasan.com";
 const TUNNEL_URL = "https://vault.ibadhasan.com";
@@ -3607,7 +3607,7 @@ function openWall() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=124';
+const NEWS_JS = './news.js?v=125';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -5077,7 +5077,7 @@ function loadArriving() {
   return arrivingReady;
 }
 // ================= Control room (its own file, js/control.js, loaded the first time it is opened) =================
-const CONTROL_JS = './control.js?v=30';
+const CONTROL_JS = './control.js?v=31';
 let controlReady = null;
 function loadControl() {
   controlReady ||= import(CONTROL_JS).then((m) => {

@@ -22,7 +22,8 @@ import { sum } from './arriving.js?v=2';
 //   #ct-house-wrap / #ct-house      js/houserow.js alone: the pages this PC keeps and house mode, under the Doctor.
 const PLUGS = [
   './houserow.js?v=2', // the pages this PC keeps, and house mode
-  './console.js?v=5', // the whole page on one screen, on a computer and an iPad held wide
+  './console.js?v=6', // the whole page on one screen, on a computer and an iPad held wide
+  './deck.js?v=1', // on a phone: the monitors large, the rest in a sheet over them (Horizon)
   './updrow.js?v=1', // Take updates: new versions of the PC's side can be held back
 ];
 const plugs = []; // those that started
@@ -67,6 +68,8 @@ export function init(deps) {
   C.$('ct-remote').addEventListener('click', () => C.openRemote());
   C.$('ct-remote-asleep').addEventListener('click', () => C.openRemote());
   more.init(C); care.init(C); power.init(C); screen.init(C);
+  // on a phone the page waits a moment for its own frame (js/deck.js), so the long one does not flash by
+  if (!C.person && innerWidth < 760 && document.documentElement.hasAttribute('data-glass')) { const s = C.$('view-control').style; s.opacity = '0'; setTimeout(() => { s.opacity = ''; }, 1200); }
   for (const p of PLUGS) plug(p);
   C.$('ct-apps').addEventListener('click', (e) => { const b = e.target.closest('[data-close]'); if (b) closeApp(b.dataset.close); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && C.current() === 'control') { load(); loadComing(); more.show(); care.show(); power.show(); screen.show(); plugShow(); } });

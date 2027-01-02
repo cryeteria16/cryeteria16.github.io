@@ -7,6 +7,7 @@
 // who: 'owner' for the owner's things only; area: one of photos/movies/music/chat/files (or a list: any of them);
 // mouse: true for things only a computer has (not told to phones).
 const NEWS = [
+  { id: 'control-phone', date: '2027-01-02', who: 'owner', title: 'Control room on the phone', text: 'Both monitors stand large at the top: slide to dim one, tap to switch it off. Pull up the sheet for everything else.', go: 'control' },
   { id: 'quran-slide', date: '2027-01-02', title: 'Quran: slide or scroll', text: 'Pages follow the finger, on an iPad too. The two small buttons at the top choose between sliding sideways and scrolling down, and the slider beside them goes through the surah in one pull.', go: 'quran' },
   { id: 'lamp', date: '2027-01-02', title: 'Day and night on every section', text: 'The moon or sun at the top right switches all of The Lair on this device.' },
   { id: 'quran-offline', date: '2027-01-02', title: 'The Quran without internet', text: 'Save offline puts every page, both translations and all 114 recitations on this device, 1.5 GB. What is marked without a connection is sent later.', go: 'quran' },

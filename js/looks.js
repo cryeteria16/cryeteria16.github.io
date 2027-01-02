@@ -117,7 +117,7 @@ export function ctWords(s, bytes, under = 'Under More, further down', again = 'R
 // rest of the page stay under it.
 if (on) {
   const sec = $('view-control'); const quick = sec.querySelector('.ct-quick'); quick.hidden = true; const scr = $('ct-scr');
-  top('view-control', { away: [$('ct-refresh')], rows: () => [{ icon: 'pc', label: 'Remote PC', run: () => $('ct-remote').click() }] });
+  top('view-control', { away: [$('ct-refresh')], rows: () => [{ icon: 'pc', label: 'Remote PC', run: () => $('ct-remote').click() }, ...(sec.classList.contains('dk-on') && $('mon-sw') ? [{ icon: 'tv', label: $('mon-sw').textContent, run: () => $('mon-sw').click() }] : [])] });
   const btn = (id, icon, label, cls = '') => `<button type="button" class="${cls}" id="${id}"><i>${ic(icon)}</i><span>${label}</span></button>`;
   const face = make(`<div class="lk-ct"><h2 id="lk-say" aria-live="polite"></h2><p id="lk-sub"></p><div class="lk-scr" id="lk-scr" hidden></div><div class="lk-btns" id="lk-btns">${btn('lk-arr', 'down', 'Arriving')}${btn('lk-mon', 'tv', 'Monitors')}${btn('lk-pc', 'drive', 'Files', 'need-pc')}${btn('lk-phone', 'phone', 'Phone')}${btn('lk-again', 'repeat', 'Restart')}</div></div>`);
   sec.querySelector('.page-head').after(face); const go = (id, f) => $(id).addEventListener('click', f);
@@ -144,9 +144,9 @@ if (on) {
       el.querySelector('em').textContent = off ? '' : s.locked ? 'Locked' : ''; el.querySelector('b').textContent = name; el.querySelector('small').textContent = off ? ' · off' : typeof br === 'number' ? ` · ${br}% bright` : ''; el.setAttribute('aria-label', `${name} screen${off ? ', off' : ''}`);
     });
   }
-  // the pictures: again every 15 seconds (30 on a phone), only while this page is open and on screen. On one screen js/console.js shows them
+  // the pictures: again every 15 seconds (30 on a phone), only while this page is open and on screen. On one screen js/console.js shows them, on a phone js/deck.js
   async function look() {
-    clearTimeout(timer); if (asking || D.view?.() !== 'control' || document.hidden || sec.classList.contains('cs-on')) return; asking = true; let next = small.matches ? 30_000 : 15_000;
+    clearTimeout(timer); if (asking || D.view?.() !== 'control' || document.hidden || sec.matches('.cs-on, .dk-on')) return; asking = true; let next = small.matches ? 30_000 : 15_000;
     try { S.shots = await D.api('/api/monitor/shots'); screens(); } catch (e) { if (e.status === 404) next = 0; if (e.offline || e.status >= 500) { S.shots = null; screens(); } }
     asking = false; if (next && D.view() === 'control') timer = setTimeout(look, next);
   }
