@@ -834,7 +834,7 @@ if (TOUCHY && !(IOS_END && !(navigator.standalone || matchMedia('(display-mode: 
   }, { passive: true });
   const up = () => {
     if (!on) return;
-    if (sure && pull >= NEED) { on = false; going = true; pull = NEED; paint(); whereSave(); setTimeout(() => location.reload(), 260); }
+    if (sure && pull >= NEED) { on = false; going = true; pull = NEED; paint(); whereSave(); navigator.serviceWorker?.controller?.postMessage({ fresh: true }); setTimeout(() => location.reload(), 260); }
     else away();
   };
   addEventListener('touchend', up, { passive: true }); addEventListener('touchcancel', () => { if (on) away(); }, { passive: true });
@@ -2746,7 +2746,7 @@ document.addEventListener('paste', async (e) => {
 
 // ================= Save a video / Get a song (its own file, js/save.js, 28 Dec 2026) =================
 // A link from any site, looked at by the PC first (name, picture, sizes), then saved into Watchables or Music.
-const GRAB_JS = './save.js?v=11';
+const GRAB_JS = './save.js?v=12';
 let grabReady = null;
 function grabLoad() {
   return grabReady ||= import(GRAB_JS).then((m) => {
@@ -3614,6 +3614,7 @@ function loadWidgets() {
 
 function initVideos() {
   const el = $('video-el');
+  if (cinemaFits()) setTimeout(() => import(IPHONE ? PHONE_JS : PLAYER_JS).then((m) => { plMod ||= m; }, () => {}), 1200); // here before the first tap on a film
   el.addEventListener('loadedmetadata', () => { const t = Number(el.dataset.resume); el.dataset.resume = ''; if (t && t < el.duration - 30) el.currentTime = t; });
   el.addEventListener('timeupdate', () => { if (Date.now() - lastSave > 5000) savePlaying(); });
   el.addEventListener('pause', savePlaying);
@@ -4896,7 +4897,7 @@ async function tvList() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=39';
+const MUSIC_JS = './music.js?v=40';
 let music = null; let musicReady = null;
 function initMusic() {
   if (musicReady) return musicReady; // already started from Home's Resume music

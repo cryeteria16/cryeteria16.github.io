@@ -43,7 +43,7 @@ const isOpen = () => [...panels].some((p) => p.open);
 const pics = new Map(); // link -> its picture, for the rows below
 const sounds = new Set(); // taken out of a video already here: followed closely, also with the panel closed
 const moving = (j) => j.status === 'queued' || j.status === 'running' || j.status === 'paused'; // paused on the Arriving page: still on its way
-function schedule() { clearTimeout(timer); if (!jobs.some(moving) || document.visibilityState === 'hidden') return; timer = setTimeout(poll, isOpen() || sounds.size ? 2000 : 15000); }
+function schedule() { clearTimeout(timer); if (!jobs.some(moving) || document.visibilityState === 'hidden') return; timer = setTimeout(poll, isOpen() || sounds.size ? 2000 : 4000); }
 async function poll() {
   let d;
   try { d = await D.api('/api/grab'); } catch (e) { paintAll(e.message); schedule(); return; }

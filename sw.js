@@ -10,7 +10,7 @@
 // Vault, Watchables and Music are kept on this device once seen ("lair-pics-v1"), so they show at once next time. Their links
 // change every day (the signed pass t=), so they are kept under the link without it. Lock or signing out deletes them.
 
-const SHELL = 'lair-os-v180';
+const SHELL = 'lair-os-v181';
 const VIDEOS = 'lair-videos-v1';
 const VIDEO_PATH = /^\/_video\/([a-f0-9]{32})\/play$/;
 // Fourth job (19 Dec 2026): the public pages too. The
@@ -151,10 +151,60 @@ async function siteData(request) {
   const late = new Promise((resolve) => setTimeout(() => resolve(null), WAIT_MS));
   try { return (await Promise.race([fresh, late])) || saved; } catch { return saved; }
 }
-async function shell(request) {
-  const cache = await caches.open(SHELL);
-  const key = keyOf(new URL(request.url));
+// 2 Jan 2027, a faster opening: every file used to be asked for on the internet first, also the ones already here, one
+// after another as each names the next (about 2 s on a phone before anything showed). Now:
+// - a file with ?v= in its address is what its number says, so the kept copy answers at once. Each is asked for once more,
+//   a quarter of an hour after it was kept, in case it was fetched while a new version was still on its way out (SURE).
+// - /lair itself: the kept page opens at once, the newest is fetched behind it with the files it names, and is there at the
+//   next opening. A reload, a page not checked for a week, or no kept copy: the internet first, as before.
+const SURE = 'lair-sure-v1'; const SURE_KEY = '/_sure.json';
+let sure = null; let sureT = 0;
+async function sureList() {
+  if (!sure) { const r = await (await caches.open(SURE)).match(SURE_KEY); sure ||= new Set((r && (await r.json().catch(() => null))) || []); }
+  return sure;
+}
+function sureSave() { clearTimeout(sureT); sureT = setTimeout(async () => { (await caches.open(SURE)).put(SURE_KEY, new Response(JSON.stringify([...sure].slice(-600)))).catch(() => {}); }, 1500); }
+const ageOf = (res) => Date.now() - (Date.parse(res.headers.get('date') || '') || 0);
+async function checkOnce(key, saved) {
+  if (ageOf(saved) < 9e5) return;
+  const list = await sureList(); if (list.has(key)) return;
+  await new Promise((resolve) => setTimeout(resolve, 5000)); // the page first
+  if (list.has(key)) return;
+  const res = await fetch(key, { cache: 'no-cache' }); if (!res.ok || res.redirected) return;
+  await (await caches.open(SHELL)).put(key, res); list.add(key); sureSave();
+}
+let lastOpen = 0; let wantFresh = 0;
+self.addEventListener('message', (event) => { if (event.data && event.data.fresh) wantFresh = Date.now(); }); // the page is about to reload itself
+let renewing = null;
+const renewPage = (cache, key) => (renewing ||= (async () => {
+  await new Promise((resolve) => setTimeout(resolve, 2500));
+  const res = await fetch(key, { cache: 'no-cache' }); if (!res.ok || res.redirected) return;
+  const text = await res.clone().text();
+  const old = await cache.match(key, { ignoreVary: true });
+  if (!old || (await old.text()) !== text) {
+    // its files first, so the new page never opens with half of them missing
+    const todo = [...text.matchAll(/(?:src|href)="(\/(?:js|css)\/[\w./-]+\?v=\d+)"/g)].map((m) => new URL(m[1], key).href); const seen = new Set(todo);
+    for (let i = 0; i < todo.length; i++) {
+      const u = todo[i]; let r = await cache.match(u, { ignoreVary: true });
+      if (!r) { r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) return; await cache.put(u, r.clone()); }
+      if (/\.js\?/.test(u)) for (const m of (await r.text()).matchAll(/['"`](\.\/[\w-]+\.js\?v=\d+|\/css\/[\w-]+\.css\?v=\d+)['"`]/g)) { const next = new URL(m[1], u).href; if (!seen.has(next) && seen.size < 250) { seen.add(next); todo.push(next); } }
+    }
+  }
+  await cache.put(key, res);
+})().catch(() => {}).finally(() => { renewing = null; }));
+
+async function shell(request, event) {
+  const cache = await caches.open(SHELL); const url = new URL(request.url);
+  const key = keyOf(url);
   const saved = (await cache.match(key, { ignoreVary: true })) || (await caches.match(key, { ignoreVary: true }));
+  const again = request.cache === 'reload' || request.cache === 'no-cache' || request.cache === 'no-store';
+  if (saved && !again && /^\/(js|css|icons|img|fonts)\//.test(url.pathname) && /^\?v=\d+$/.test(url.search)) {
+    event.waitUntil(checkOnce(key, saved).catch(() => {})); return saved;
+  }
+  if (saved && /^\/lair(\.html)?$/.test(url.pathname) && request.mode === 'navigate') {
+    const top = request.destination !== 'iframe'; const soon = top && Date.now() - lastOpen < 15_000; if (top) lastOpen = Date.now();
+    if (!again && !soon && Date.now() - wantFresh > 15_000 && ageOf(saved) < 6048e5) { if (top) event.waitUntil(renewPage(cache, key)); return saved; }
+  }
   const fresh = fetch(request).then((res) => {
     if (res.ok && !res.redirected) { if (/\/pdf(\.html)?$/.test(key)) keepLibs(res.clone()); cache.put(key, res.clone()).then(() => keepOne(cache, key)).catch(() => {}); }
     return res;
@@ -272,5 +322,5 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   const v = VIDEO_PATH.exec(url.pathname);
   if (v) { event.respondWith(savedVideo(request, v[1])); return; }
-  if (SHELL_PATHS.test(url.pathname)) event.respondWith(shell(request));
+  if (SHELL_PATHS.test(url.pathname)) event.respondWith(shell(request, event));
 });

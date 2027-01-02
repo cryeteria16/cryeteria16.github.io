@@ -805,6 +805,25 @@ let blobUrl = null;
 let wantPlay = false;
 const asleepWords = () => (navigator.onLine === false ? 'No internet connection. Only songs saved on this phone play right now.' : 'Your PC is asleep. Only songs saved on this phone play right now.');
 
+// The song after this one comes in while this one plays (2 Jan 2027), so Next and the end of a song do not wait for the
+// PC: on a phone each new song took a second or so. One song, in memory only; not with Data Saver on, not for very long ones.
+const AHEAD_MAX = 40e6; let ahead = null; // { id, blob, stop }
+function aheadDrop() { ahead?.stop?.abort(); ahead = null; }
+async function aheadLook() {
+  if (audio.paused || nap.song || S.pcOn === false || navigator.onLine === false || navigator.connection?.saveData) return;
+  const id = S.queue[S.pos + 1] ?? (S.repeat ? S.queue[0] : ''); const t = S.byId.get(id);
+  if (!t || t.id === current()?.id || ahead?.id === id || S.saved.has(id)) return;
+  const b = audio.buffered; const whole = b.length && b.end(b.length - 1) >= audio.duration - 2; // this one first
+  if (!whole && audio.currentTime < 20) return;
+  aheadDrop(); const mine = ahead = { id, blob: null, stop: new AbortController() };
+  try {
+    await freshPass(); if (ahead !== mine) return;
+    const path = `/api/music/file?id=${t.id}&v=${t.v}&t=${encodeURIComponent(S.pass)}`;
+    const r = await fetch(L.PC + path, { signal: mine.stop.signal }); if (!r.ok) throw new Error(String(r.status));
+    if (Number(r.headers.get('content-length')) > AHEAD_MAX) { mine.stop.abort(); return; } // stays noted, so it is not asked for again
+    const blob = await r.blob(); if (ahead === mine && blob.size > 1000) mine.blob = blob;
+  } catch { /* it is fetched when its turn comes, as always */ }
+}
 async function playAt(pos) {
   const t = S.byId.get(S.queue[pos]);
   if (!t) return;
@@ -815,6 +834,7 @@ async function playAt(pos) {
   if (S.saved.has(t.id)) {
     try { const r = await (await store()).match(KEY.track(t.id)); if (r) { blobUrl = URL.createObjectURL(await r.blob()); src = blobUrl; } } catch {}
   }
+  if (!src && ahead?.id === t.id && ahead.blob) { blobUrl = URL.createObjectURL(ahead.blob); src = blobUrl; ahead = null; } else aheadDrop();
   if (!src) {
     await freshPass();
     if (S.pcOn === false) {
@@ -1035,6 +1055,7 @@ audio.addEventListener('play', paintNow);
 audio.addEventListener('pause', paintNow);
 audio.addEventListener('timeupdate', paintTime);
 audio.addEventListener('timeupdate', heard);
+audio.addEventListener('timeupdate', aheadLook);
 audio.addEventListener('loadedmetadata', () => { const r = resumeAt; resumeAt = null; if (r && r.id === current()?.id && r.t < audio.duration - 5) audio.currentTime = r.t; paintTime(); positionState(); });
 audio.addEventListener('play', () => rememberPlace(true));
 audio.addEventListener('pause', () => rememberPlace(true));
