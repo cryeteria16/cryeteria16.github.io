@@ -13,13 +13,16 @@ import { sum } from './arriving.js?v=1';
 // here is fetched on its own after the page is up, so one that is not there, does not load or breaks while starting is
 // simply left out and the rest works as before. A new part is one line here, './name.js?v=1', never an import above.
 // The part gives init(C) (once, with what lair.js hands over) and may give show() (each time the page opens or comes back
-// on screen). It has three places in lair.html, each hidden until the part fills it and sets hidden = false:
+// on screen). It has these places in lair.html, each hidden until the part fills it and sets hidden = false:
 //   #ct-slot-freeze, #ct-slot-gold  rows in the Fix things card, after Restart tunnel. A row is a .ct-app or .ct-act with
 //                                   .ct-app-text (<b> name, <small> state in words). Class 'warn' on the place itself
 //                                   puts its <b> (or data-name) on the line under More.
 //   #ct-doctor-wrap / #ct-doctor    a list of its own before Wi-Fi. A row that fails carries class 'warn'; its <b>
 //                                   (or data-name) is what the line under More says.
-const PLUGS = [];
+//   #ct-house-wrap / #ct-house      js/houserow.js alone: the pages this PC keeps and house mode, under the Doctor.
+const PLUGS = [
+  './houserow.js?v=1', // the pages this PC keeps, and house mode
+];
 const plugs = []; // those that started
 const shown = (m) => { try { Promise.resolve(m.show?.()).catch(() => { /* its own trouble */ }); } catch { /* its own trouble */ } };
 const plug = (p) => import(p).then((m) => { m.init(C); plugs.push(m); if (C.current() === 'control') shown(m); }).catch(() => { /* left out */ });

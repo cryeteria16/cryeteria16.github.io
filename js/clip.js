@@ -229,10 +229,12 @@ async function sendTo(id, btn) {
     }
   } catch (e) { pcSay(e); } finally { going = false; btn.classList.remove('busy'); }
 }
+// A link for others, also when this page was opened at the house address (home.ibadhasan.com leads nowhere outside)
+const SITE = location.hostname === 'home.ibadhasan.com' ? 'https://ibadhasan.com' : location.origin;
 async function linkFor(files) {
   if (files.length > 1 && files.some((x) => x.folder)) throw new Error('A folder goes on its own. Take the other things off first.');
   const one = files.length === 1 ? files[0] : null; const { share } = await D.postJSON('/api/shares', one ? { kind: one.folder ? 'folder' : 'file', path: one.path, days: DL, password: '' } : { kind: 'pics', paths: files.map((x) => x.path), name: A.says(files), days: DL, password: '' });
-  return `${location.origin}/share#${share.id}`;
+  return `${SITE}/share#${share.id}`;
 }
 function pileSheet() { // what is on it, each with a cross
   const b = D.openSheet('What goes along', '<div class="sheet-group sd-all"></div>'); const box = b.querySelector('.sd-all');

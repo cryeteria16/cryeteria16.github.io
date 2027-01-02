@@ -3238,6 +3238,9 @@ html:root[data-velvet] .dw mark { background: rgba(var(--g2, 169, 139, 255), .3)
 :root[data-glass] #pw-on:checked { background: var(--vv, var(--t2, #a98bff)); border-color: transparent; } :root[data-glass] #pw-on:checked::after { transform: translateX(18px); background: #fff; opacity: 1; }
 .pw-row label { color: var(--soft); } .pw-row:has(input[type="time"]) { justify-content: flex-start; } .pw-t { display: grid; gap: 2px; min-width: 0; } .pw-t b { color: var(--ink); font-weight: 600; font-size: 14.5px; } .pw-t small { font-size: 12.5px; } .pw-note { margin: 0; padding: 10px 14px 14px; font-size: 12.5px; line-height: 1.45; }
 
+/* Control room: the pages this PC keeps, and house mode (js/houserow.js). Horizon has its own switches (velvet.css) */
+:root:not([data-glass]) :is(#hr-serve, #hr-whole) { flex: none; width: 20px; height: 20px; accent-color: var(--sel); cursor: pointer; } #ct-house .pm-head-btns { margin-top: 6px; } :root[data-glass] #ct-house .pm-head-btns { margin: 2px 0 0 -14px; }
+
 /* small things from the look over everything (26 Dec 2026) */
 .shelf-again { display: block; margin: 12px auto 0; }
 [data-light="night"] .pm-new { color: #1d1400; }

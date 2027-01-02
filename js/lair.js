@@ -11,6 +11,8 @@ const TUNNEL_URL = "https://vault.ibadhasan.com";
 // over Wi-Fi by the PC's home door (lair-server lan.js), 16 Dec 2026:
 // through the internet each picture went via Cloudflare in London and back (~300-550 ms), over Wi-Fi ~10 ms.
 const HOME_LANE = 'https://home.ibadhasan.com:8443';
+// Links meant for other people: the pages this PC keeps open at home.ibadhasan.com, which leads nowhere outside the house
+const SITE = location.hostname === 'home.ibadhasan.com' ? 'https://ibadhasan.com' : location.origin;
 let picBase = TUNNEL_URL; let laneAt = 0;
 const picUrl = (u) => (u ? picBase + u : '');
 // At home? The door answers pictures with 403 when no picture is named (a PC that does not hand out pictures there says 404).
@@ -1608,7 +1610,7 @@ async function deleteItem(item, after = () => loadDrive()) {
 }
 
 // ---- share links and drop-box links (owner only; the PC keeps them, ibadhasan.com/share opens them) ----
-const shareUrl = (id) => `${location.origin}/share#${id}`;
+const shareUrl = (id) => `${SITE}/share#${id}`;
 const SHARE_WHAT = {
   file: 'Anyone with the link can download this file.',
   folder: 'Anyone with the link can see what is in this folder and download it.',
@@ -3874,7 +3876,7 @@ const svSound = (v) => { grabLoad().then((m) => m.sound(v)).catch(() => { grabRe
 // Whoever opens ibadhasan.com/watch#<id> plays it without a sign-in, in step with the owner (js/together.js on both sides).
 const TG_JS = './together.js?v=2';
 let tg = null; // { id, path, room, here }
-const tgUrl = (id) => `${location.origin}/watch#${id}`;
+const tgUrl = (id) => `${SITE}/watch#${id}`;
 async function tgStart(v) {
   let id;
   try {
@@ -4899,7 +4901,7 @@ function initMusic() {
 // ================= Send (its own file, js/clip.js; the Clipboard page until 31 Dec 2026) =================
 // One place to send from: the pile, where it can go, and what was sent last on every device.
 // The list is the helper's doc 'clipboard', so words work with the PC off; pictures and files lie in Files/Clipboard on the PC.
-const CLIP_JS = './clip.js?v=5'; const ALONG_JS = './along.js?v=1';
+const CLIP_JS = './clip.js?v=6'; const ALONG_JS = './along.js?v=1';
 // Take along (js/along.js, 31 Dec 2026): a pile that goes from page to page, then to Send or into a Vault folder
 let alongMod = null; let alongReady = null;
 const mayAlong = () => may('clip');
@@ -4973,7 +4975,7 @@ function loadArriving() {
   return arrivingReady;
 }
 // ================= Control room (its own file, js/control.js, loaded the first time it is opened) =================
-const CONTROL_JS = './control.js?v=22';
+const CONTROL_JS = './control.js?v=23';
 let controlReady = null;
 function loadControl() {
   controlReady ||= import(CONTROL_JS).then((m) => {
@@ -5078,7 +5080,7 @@ async function checkComms() {
   try { const r = await edge('/chat/unread'); paintCommsTile(r.n, r.voice); } catch { /* next time */ }
 }
 // Go live (js/golive.js): a live broadcast from this device and other phones, owner only
-const LIVE_JS = './golive.js?v=4';
+const LIVE_JS = './golive.js?v=5';
 let liveReady = null;
 function loadLive() {
   liveReady ||= import(LIVE_JS).then((m) => { m.init({ $, esc, icon, api, postJSON, showToast, showConfirm, haptic, PC: TUNNEL_URL, current: () => current, ...forWho() }); return m; });
@@ -5086,7 +5088,7 @@ function loadLive() {
   return liveReady;
 }
 // Webcam (js/webcam.js, 25 Dec 2026): this phone's camera as a source in OBS on a computer, owner only
-const WEBCAM_JS = './webcam.js?v=5';
+const WEBCAM_JS = './webcam.js?v=6';
 let webcamReady = null;
 function loadWebcam() {
   webcamReady ||= import(WEBCAM_JS).then((m) => { m.init({ $, esc, edge, edgeJSON, newId, showToast, showConfirm, haptic, current: () => current }); return m; });

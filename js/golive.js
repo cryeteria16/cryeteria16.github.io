@@ -12,7 +12,9 @@ let mine = null; let mineN = 0; let mineState = null; // this device as a camera
 const tiles = new Map(); // camera number -> { el, video, player, run }
 let timer = 0; let asking = false; let going = 0;
 const KEEP = 'lair.live.keep'; const MINE = 'lair.live.cam';
-const site = () => `${location.origin}/live`;
+// A link for others, also when this page was opened at the house address (home.ibadhasan.com leads nowhere outside)
+const SITE = location.hostname === 'home.ibadhasan.com' ? 'https://ibadhasan.com' : location.origin;
+const site = () => `${SITE}/live`;
 const people = (n) => (n === 1 ? '1 watching' : `${n} watching`);
 const mins = (ms) => { const m = Math.floor(ms / 60_000); return m < 1 ? 'just started' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 const here = () => D.current() === 'live' && !document.hidden;

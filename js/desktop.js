@@ -484,7 +484,9 @@ function balloon(msg) {
   b.textContent = msg; b.hidden = false;
   clearTimeout(balloon.t); balloon.t = setTimeout(() => { b.hidden = true; }, 2600);
 }
-const linkTo = (id) => (id === 'horizon' ? `${location.origin}/?look=horizon` : APPS[id].link ? new URL(APPS[id].link, location.href).href : `${location.origin}/?open=${id}`);
+// For others, so the public address also when this page was opened at the house address (home.ibadhasan.com leads nowhere outside)
+const SITE = location.hostname === 'home.ibadhasan.com' ? 'https://ibadhasan.com' : location.origin;
+const linkTo = (id) => (id === 'horizon' ? `${SITE}/?look=horizon` : APPS[id].link ? new URL(APPS[id].link, location.href.replace(location.origin, SITE)).href : `${SITE}/?open=${id}`);
 async function copyLink(url) {
   try { await navigator.clipboard.writeText(url); balloon('Link copied'); return; } catch (e) {}
   const t = document.createElement('textarea'); t.value = url; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;opacity:0;left:0;top:0';

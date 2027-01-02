@@ -8,7 +8,9 @@ const ends = new Map(); // an OBS page -> { pc, made, since }
 const KEEP = 'lair.webcam'; let set = { face: 'environment', size: '1080', mic: true };
 try { set = { ...set, ...JSON.parse(localStorage.getItem(KEEP) || '{}') }; } catch { /* first time */ }
 const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(set)); } catch { /* private mode */ } };
-const link = () => `${location.origin}/webcam#${key}`;
+// A link for others, also when this page was opened at the house address (home.ibadhasan.com leads nowhere outside)
+const SITE = location.hostname === 'home.ibadhasan.com' ? 'https://ibadhasan.com' : location.origin;
+const link = () => `${SITE}/webcam#${key}`;
 const linked = () => [...ends.values()].filter((e) => e.pc.connectionState === 'connected').length;
 
 export function init(deps) {
