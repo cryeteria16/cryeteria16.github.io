@@ -4,6 +4,7 @@
 //   Watchables  the big picture says one line; what is on the go stands right under it
 //   Gallery     the newest month opens with one of its photographs; whole photographs in rows, never cut
 //   Vault       the last files used as pictures, and folders that show what is in them
+import * as HF from './home-free.js?v=1'; // the owner's Home, where everything can be moved
 import * as RM from './rooms.js?v=3'; // the glass rooms: the menu, the picture behind a page
 export { RM };
 const R = document.documentElement;
@@ -12,7 +13,7 @@ const $ = (id) => document.getElementById(id);
 const ic = (n) => `<svg class="ic"><use href="#i-${n}"/></svg>`;
 const make = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 let D = {};
-export const init = (deps) => { D = deps; RM.init(deps); };
+export const init = (deps) => { D = deps; RM.init(deps); HF.init(deps); };
 
 // ---------- the line at the top ----------
 let openPanel = null;

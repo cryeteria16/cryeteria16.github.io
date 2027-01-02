@@ -7,6 +7,7 @@
 // who: 'owner' for the owner's things only; area: one of photos/movies/music/chat/files (or a list: any of them);
 // mouse: true for things only a computer has (not told to phones).
 const NEWS = [
+  { id: 'free-home', date: '2027-01-02', who: 'owner', horizon: true, title: 'A Home you arrange yourself', text: 'The time stands behind the city of your wallpaper. Press and hold anything to move it, and pull its corner to make it larger or smaller. ••• › Edit Home adds and removes things.', go: 'home' },
   { id: 'rooms', date: '2027-01-02', horizon: true, title: 'Glass rooms in Horizon', text: 'Watchables, Music, Books, the Vault and Settings are drawn anew: one glass menu, and each page stands in its own picture. In Settings › Look: your own photo behind the pages, how clear the glass is, and day and night that follow the sun.', go: 'videos' },
   { id: 'arriving', date: '2027-01-01', who: 'owner', title: 'Everything arriving, on one page', text: 'Torrents, saves from links, the iPhone on the cable and files being sent, with the time each one lands. Pause them, or let one go first. Control room › Arriving.', go: 'arriving' },
   { id: 'stash', date: '2027-01-01', area: 'movies', title: 'Saveds is now Stash', text: 'The shelf in Watchables for videos saved from links has a new name. Your videos are all still there.', go: 'videos' },

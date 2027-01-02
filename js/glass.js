@@ -210,7 +210,7 @@ else {
     if (Math.abs(d) < 160) glide(d * 0.0025);                           // a jump (a page opening at its top) is not a push backwards
   }, { passive: true });
   if (!homeDesk) addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse' || !mouse.matches) return;
+    if (e.pointerType !== 'mouse' || !mouse.matches || document.body.classList.contains('hf-edit')) return;
     leanGoal = (0.5 - e.clientX / W) * 18; leanGoalY = (0.5 - e.clientY / H) * 10;
     if (!leaning) { leaning = true; lastL = performance.now(); requestAnimationFrame(leanFrame); }
   }, { passive: true });
