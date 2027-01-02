@@ -67,6 +67,20 @@ svg { display: block; }
 }
 @keyframes write { to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
 
+/* The owner's calligraphy (2 Jan 2027, img/mark.svg): it stands on the floor of the room where the lines meet, and fades in
+   from right to left, the way it is written, while the last words are being written. The grid steps back behind it. */
+.sign { position: absolute; left: 62%; top: 53%; width: min(35vw, 60vh, 600px); aspect-ratio: 748 / 622; transform: translate(-50%, -50%); pointer-events: none; }
+.sign::before { content: ""; position: absolute; inset: -14% -16%; background: radial-gradient(closest-side, var(--bg) 20%, transparent); opacity: .72; }
+.sign i { position: absolute; inset: 0; background: var(--ink); -webkit-mask: url(../img/mark.svg?v=1) center / contain no-repeat; mask: url(../img/mark.svg?v=1) center / contain no-repeat; }
+/* upright screens: the words take the width, so it signs the page at the bottom right, above the bar */
+@media (max-aspect-ratio: 1/1) { .sign { left: auto; top: auto; right: clamp(22px, 6vw, 84px); bottom: calc(var(--safe-b) + 96px); width: min(36vw, 17vh, 320px); transform: none; } }
+@media (max-height: 480px) { .sign { left: auto; top: 50%; right: clamp(22px, 6vw, 84px); width: min(28vw, 46vh); transform: translateY(-50%); } }
+.home.wait .sign { opacity: 0; }
+.home:not(.wait) .sign { -webkit-mask: linear-gradient(270deg, #000 36%, transparent 64%) 100% 0 / 300% 100% no-repeat; mask: linear-gradient(270deg, #000 36%, transparent 64%) 100% 0 / 300% 100% no-repeat; animation: signed 4s cubic-bezier(.35, 0, .3, 1) .9s backwards; }
+/* where the first-visit note would cover it, it waits for the note to be closed and fades in then */
+@media (max-aspect-ratio: 1/1), (max-height: 480px) { .home:has(~ .hint:not([hidden])) .sign { opacity: 0; animation: none; } }
+@keyframes signed { from { opacity: 0; -webkit-mask-position: 0 0; mask-position: 0 0; } 45% { opacity: 1; } to { opacity: 1; -webkit-mask-position: 100% 0; mask-position: 100% 0; } }
+
 /* ---------- panels: the window, the bar, the note ---------- */
 .glass { position: fixed; color: var(--ink); background: var(--panel); border: 1px solid var(--edge); border-radius: 22px; box-shadow: 0 24px 70px rgba(0, 0, 0, .5); }
 [data-light="day"] .glass { box-shadow: 0 24px 60px rgba(13, 19, 32, .18); }
