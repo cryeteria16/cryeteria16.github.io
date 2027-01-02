@@ -1,10 +1,13 @@
 /* The Watchables player on an iPhone (js/player-phone.js, 1 Jan 2027). Loaded by it; nothing here touches any other page.
-   ip-up: held upright. ip-wide: lying down. ip-turn: lying down because the button said so, the phone still upright. */
+   ip-up: held upright. ip-wide: lying down. ip-turn: lying down because the button said so, the phone still upright.
+   --ip-gap: what stays free at the clock's end when turned, as much as iOS leaves out at the other end. --in: how far the words and
+   buttons stand from both ends lying down; the same for Fit and Fill, so nothing moves when the picture changes its size. */
 #video-card.ip-card.pl-on { --ip-a: #a98bff; --st: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); --go: cubic-bezier(.4, 0, .2, 1);
   display: block; overflow: hidden; padding: 0; background: #000; color: #fff; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
-#video-card.ip-card.ip-turn { --st: 0px; --sr: env(safe-area-inset-bottom, 0px); --sb: 0px; --sl: env(safe-area-inset-top, 0px);
+#video-card.ip-card.ip-turn { --st: 0px; --sb: 0px; --sl: max(env(safe-area-inset-top, 0px) - var(--ip-gap, 0px), env(safe-area-inset-bottom, 0px) - var(--ip-gap, 0px), 0px); --sr: var(--sl);
   inset: auto; left: 50%; top: 50%; width: var(--ip-w); height: var(--ip-h); transform: translate(-50%, -50%) rotate(90deg); }
 #video-card.ip-card.pl-on .video-el { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-height: none; border-radius: 0; object-fit: contain; }
+#video-card.ip-card.ip-turn .video-el { left: var(--ip-gap, 0px); width: calc(100% - var(--ip-gap, 0px)); } #video-card.ip-card.ip-turn .ip { left: var(--ip-gap, 0px); }
 #video-card.ip-card.ip-up .video-el { top: var(--st); height: var(--ip-vh); }
 #video-card.ip-card.ip-fill .video-el { object-fit: cover; }
 #video-card.ip-card.pl-on .ip { cursor: auto; display: block; letter-spacing: 0; }
@@ -22,7 +25,8 @@
 .ip-show .ip-shade { opacity: 1; } .ip-show :is(.ip-top, .ip-mid, .ip-bot) { opacity: 1; }
 .ip-show :is(.ip-top, .ip-mid, .ip-bot) :is(button, .ip-line) { pointer-events: auto; }
 .ip-wide:not(.ip-show) .ip-top { transform: translateY(-10px); } .ip-wide:not(.ip-show) .ip-bot { transform: translateY(10px); } .ip-card:not(.ip-show) .ip-mid { transform: scale(.94); }
-.ip-top { --x: max(calc(var(--sl) + 6px), calc(var(--ip-pb) + 6px)); --y: max(calc(var(--sr) + 6px), calc(var(--ip-pb) + 6px)); position: absolute; left: 0; right: 0; top: calc(var(--st) + 10px); display: flex; align-items: center; padding: 0 var(--y) 0 var(--x); }
+.ip-wide { --in: calc(max(var(--sl), var(--sr)) + 20px); }
+.ip-top { position: absolute; left: 0; right: 0; top: calc(var(--st) + 10px); display: flex; align-items: center; padding: 0 calc(var(--in, 20px) - 11px); }
 .ip-up .ip-top { top: 2px; padding: 0 4px; }
 .ip-b { flex: none; width: 46px; height: 46px; padding: 0; display: grid; place-items: center; border-radius: 50%; transition: transform .18s var(--go), opacity .18s; }
 .ip-b:active { transform: scale(.86); opacity: .8; } .ip-b .ip-i { width: 26px; height: 26px; } .ip-b.on { color: var(--ip-a); }
@@ -37,7 +41,7 @@
 .ip-wait i { display: block; width: 100%; height: 100%; border: 3px solid rgba(255, 255, 255, .24); border-top-color: #fff; border-radius: 50%; animation: pl-spin .8s linear infinite; }
 
 /* the line and the named buttons */
-.ip-bot { position: absolute; left: 0; right: 0; bottom: calc(max(var(--sb), 8px) + 2px); padding: 0 max(calc(var(--sr) + 14px), calc(var(--ip-pb) + 18px)) 0 max(calc(var(--sl) + 14px), calc(var(--ip-pb) + 18px)); }
+.ip-bot { position: absolute; left: 0; right: 0; bottom: calc(max(var(--sb), 8px) + 2px); padding: 0 var(--in, 20px); }
 .ip-up .ip-bot { bottom: 0; padding: 0 16px; }
 .ip-time { display: flex; align-items: center; gap: 14px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; } .ip-time > span { min-width: 38px; } .ip-left { text-align: right; } .ip-up .ip-time { gap: 11px; font-size: 12.5px; }
 .ip-line { --f: 0; --b: 0; position: relative; flex: 1; height: 44px; touch-action: none; cursor: pointer; outline: 0; }
@@ -94,7 +98,7 @@
 #video-card.ip-card video::-webkit-media-text-track-container { transition: transform .26s cubic-bezier(.4, 0, .2, 1); } #video-card.ip-card.ip-wide.ip-show video::-webkit-media-text-track-container { transform: translateY(-112px); } #video-card.ip-card.ip-up.ip-show video::-webkit-media-text-track-container { transform: translateY(-34px); }
 #video-card.ip-card:is(.ip-drag, .ip-menu, .ip-count) video::-webkit-media-text-track-container { opacity: 0; }
 /* words from the Lounge over the film */
-#video-card.ip-card.ip-up .vchat-list { bottom: auto; top: calc(var(--st) + 50px); } #video-card.ip-card.ip-wide :is(.vchat-list, .vchat-open) { bottom: 128px; } #video-card.ip-card.ip-wide .vchat-list { left: calc(var(--sl) + 12px); } #video-card.ip-card.ip-wide .vchat-open { right: calc(var(--sr) + 12px); }
+#video-card.ip-card.ip-up .vchat-list { bottom: auto; top: calc(var(--st) + 50px); } #video-card.ip-card.ip-wide :is(.vchat-list, .vchat-open) { bottom: 128px; } #video-card.ip-card.ip-wide .vchat-list { left: calc(var(--ip-gap, 0px) + var(--sl) + 12px); } #video-card.ip-card.ip-wide .vchat-open { right: calc(var(--sr) + 12px); }
 #video-card.ip-card.ip-up .vchat-open { bottom: auto; top: calc(var(--st) + var(--ip-vh) + 18px); right: 14px; } #video-card.ip-card.ip-up .vchat-in { bottom: auto; top: calc(var(--st) + var(--ip-vh) + 12px); } #video-card.ip-card.ip-menu :is(.vchat-open, .vchat-list) { visibility: hidden; }
 @media (max-height: 350px) { .ip-wide .ip-skip .ip-i { width: 42px; height: 42px; } .ip-wide .ip-mid .ip-play :is(.ip-i, .ic) { width: 54px; height: 54px; } .ip-wide .ip-top { top: 2px; } }
 @media (max-width: 700px) and (orientation: landscape) { .ip .ip-row .ip-act { padding: 0 4px; font-size: 13px; gap: 6px; } .ip-row .ip-i { width: 20px; height: 20px; } }

@@ -4767,7 +4767,7 @@ async function loadSubs(v) {
 // Called straight from a tap, so the phone lets it start playing
 // The cinema player: Horizon only. js/player.js everywhere but on an iPhone, which has one of its own, made for its shape
 // (js/player-phone.js, 1 Jan 2027). In Classic an iPhone opens its own full-screen player, as before.
-const PLAYER_JS = './player.js?v=14'; const PHONE_JS = './player-phone.js?v=1'; const IPHONE = /iPhone|iPod/.test(navigator.userAgent);
+const PLAYER_JS = './player.js?v=14'; const PHONE_JS = './player-phone.js?v=2'; const IPHONE = /iPhone|iPod/.test(navigator.userAgent);
 let plMod = null; let backTo = ''; // the page the film was started from, when it was not Watchables
 const cinemaFits = () => document.documentElement.hasAttribute('data-glass');
 async function cinemaOpen(v) {

@@ -30,7 +30,7 @@ let P = null; // the one player
 
 export async function attach({ card, video, onClose, onNext, onLounge, onQuality, onTalk, onSpeed, onEar, onEpisode, haptic = () => {}, esc }) {
   if (P) return P;
-  if (!document.querySelector('link[data-ip]')) await new Promise((r) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/player-phone.css?v=1'; l.dataset.ip = '1'; l.onload = l.onerror = r; document.head.append(l); });
+  if (!document.querySelector('link[data-ip]')) await new Promise((r) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/player-phone.css?v=2'; l.dataset.ip = '1'; l.onload = l.onerror = r; document.head.append(l); });
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const act1 = (a, icon, word, cls = '') => `<button class="ip-act ${cls}" data-a="${a}">${ic(icon)}<span>${word}</span></button>`;
   const ui = document.createElement('div'); ui.className = 'pl ip'; ui.innerHTML = `
@@ -63,16 +63,21 @@ export async function attach({ card, video, onClose, onNext, onLounge, onQuality
 
   // ---- upright or lying down ----
   const lying = () => innerWidth > innerHeight; const wide = () => lying() || want;
+  // On the Home Screen iOS makes the page shorter than the screen by the status bar's height, and nothing can be drawn in the strip
+  // that is left at the bottom. Turned by the button, the player keeps as much free at its other end, so it stands in the middle
+  // of the screen itself, and the strip is black like the rest.
+  const APP = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const missing = () => { const g = APP && !lying() ? Math.max(screen.width, screen.height) - innerHeight : 0; return g > 0 && g <= 100 ? g : 0; };
+  const black = (on) => { const s = document.documentElement.style; if (on) s.setProperty('background', '#000', 'important'); else s.removeProperty('background'); };
   function shape() {
     if (!has) return;
     if (lying()) want = false; // the phone itself was turned: it takes over from the button
-    const w = wide(); const turn = want; const W = turn ? innerHeight : innerWidth; const H = turn ? innerWidth : innerHeight;
+    const w = wide(); const turn = want; const gap = turn ? missing() : 0; const W = (turn ? innerHeight : innerWidth) - gap; const H = turn ? innerWidth : innerHeight;
     card.classList.toggle('ip-up', !w); card.classList.toggle('ip-wide', w); card.classList.toggle('ip-turn', turn);
     const loose = w && Math.abs(W / H - ratio) > 0.03; const cut = loose && fill; card.classList.toggle('ip-fill', cut);
     const s = card.style;
-    s.setProperty('--ip-w', `${W}px`); s.setProperty('--ip-h', `${H}px`);
+    s.setProperty('--ip-w', `${W + gap}px`); s.setProperty('--ip-h', `${H}px`); s.setProperty('--ip-gap', `${gap}px`); black(true);
     s.setProperty('--ip-vh', `${Math.round(Math.min(innerWidth / ratio, innerHeight * 0.58))}px`); // upright: how tall the film stands
-    s.setProperty('--ip-pb', `${w && !cut ? Math.max(0, Math.round((W - H * ratio) / 2)) : 0}px`); // lying down: the black strip beside it
     const b = q('[data-a="side"]'); const k = !w ? 'side' : cut ? 'unfill' : 'side'; b.hidden = w && !loose;
     if (b.dataset.k !== k) { b.dataset.k = k; b.innerHTML = ic(k); }
     b.setAttribute('aria-label', !w ? 'Full screen' : cut ? 'Show the whole picture' : 'Fill the screen');
@@ -83,13 +88,13 @@ export async function attach({ card, video, onClose, onNext, onLounge, onQuality
     if (!has || on === want || lying()) return;
     const top = video.getBoundingClientRect(); closeOver(true); want = on; shape(); show(); haptic('tap');
     if (calm.matches) return;
-    const W = innerWidth; const H = innerHeight;
+    const W = innerWidth; const H = innerHeight; const g = missing(); // the turned film stands g / 2 further down
     if (on) {
-      const k = W / Math.min(H, W * ratio);
-      card.animate([{ transform: `translate(-50%, -50%) translateY(${top.top + top.height / 2 - H / 2}px) rotate(0deg) scale(${k})` }, { transform: 'translate(-50%, -50%) rotate(90deg) scale(1)' }], { duration: 360, easing: ease });
+      const k = W / Math.min(H - g, W * ratio);
+      card.animate([{ transform: `translate(-50%, -50%) translate(${-k * g / 2}px, ${top.top + top.height / 2 - H / 2}px) rotate(0deg) scale(${k})` }, { transform: 'translate(-50%, -50%) rotate(90deg) scale(1)' }], { duration: 360, easing: ease });
     } else {
-      const r = video.getBoundingClientRect(); const k = Math.min(H, W * ratio) / W;
-      video.animate([{ transform: `translateY(${H / 2 - r.top - r.height / 2}px) rotate(90deg) scale(${k})` }, { transform: 'none' }], { duration: 340, easing: ease });
+      const r = video.getBoundingClientRect(); const k = Math.min(H - g, W * ratio) / W;
+      video.animate([{ transform: `translateY(${(H + g) / 2 - r.top - r.height / 2}px) rotate(90deg) scale(${k})` }, { transform: 'none' }], { duration: 340, easing: ease });
       q('.ip-under').animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: 420 });
     }
   }
@@ -157,7 +162,7 @@ export async function attach({ card, video, onClose, onNext, onLounge, onQuality
     next: () => { if (nextUp) { stopCount(); onNext(nextUp); } }, 'next-now': () => act.next(), 'next-stop': () => { stopCount(); show(); },
   };
   function shut(from = 0) { // it slides down and away
-    stopCount(); closeOver(true); clearTimeout(hideT);
+    stopCount(); closeOver(true); clearTimeout(hideT); black(false);
     if (calm.matches || lying()) return onClose();
     const a = card.animate([{ transform: `translateY(${from}px)` }, { transform: `translateY(${innerHeight}px)` }], { duration: 240, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' });
     let done = false; const end = () => { if (done) return; done = true; onClose(); a.cancel(); card.style.transform = ''; }; a.onfinish = end; setTimeout(end, 400);
@@ -189,12 +194,12 @@ export async function attach({ card, video, onClose, onNext, onLounge, onQuality
   stage.addEventListener('touchmove', (e) => {
     if (y0 === null) return; const my = e.touches[0].clientY - y0; const mx = e.touches[0].clientX - x0;
     if (!moved && (Math.abs(mx) > 14 || my < -14) && Math.abs(mx) >= my) { y0 = null; return; }
-    if (!moved && my < 12) return; moved = true; dy = Math.max(0, my - 12); card.style.transform = `translateY(${dy}px)`;
+    if (!moved && my < 12) return; if (!moved) black(false); moved = true; dy = Math.max(0, my - 12); card.style.transform = `translateY(${dy}px)`;
   }, { passive: true });
   const lift = (e) => {
     if (y0 === null || !moved) { y0 = null; return; } y0 = null; const fast = dy / Math.max(1, e.timeStamp - yT) > 0.6;
     if (e.type === 'touchend' && (dy > 130 || (fast && dy > 40))) return shut(dy);
-    card.style.transform = ''; if (!calm.matches) card.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 260, easing: ease });
+    card.style.transform = ''; black(true); if (!calm.matches) card.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 260, easing: ease });
     setTimeout(() => { moved = false; }, 60);
   };
   stage.addEventListener('touchend', lift); stage.addEventListener('touchcancel', lift);
@@ -291,7 +296,7 @@ export async function attach({ card, video, onClose, onNext, onLounge, onQuality
       return true;
     },
     close() {
-      has = false; want = false; cutOff = false; wait(false); stopCount(); closeOver(true); clearTimeout(hideT); clearTimeout(tapT); q('.ip-note').classList.remove('on');
+      has = false; want = false; cutOff = false; black(false); wait(false); stopCount(); closeOver(true); clearTimeout(hideT); clearTimeout(tapT); q('.ip-note').classList.remove('on');
       try { if (video.webkitPresentationMode === 'picture-in-picture') video.webkitSetPresentationMode('inline'); } catch { /* not this browser */ }
       card.classList.remove('pl-on', 'ip-show', 'ip-paused', 'ip-drag', 'ip-up', 'ip-wide', 'ip-turn', 'ip-fill', 'ip-two'); card.style.transform = ''; document.body.classList.remove('theatre');
       ui.querySelector('.ip-list').innerHTML = '';
