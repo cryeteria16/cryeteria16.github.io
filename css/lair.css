@@ -3672,6 +3672,7 @@ html:root[data-glass] .ar-btns .round.ar-together, html:root[data-glass] .ar-btn
 @media (max-width: 899px) {
   html:has(#view-comms.active.cm-open), body:has(#view-comms.active.cm-open) { overflow: hidden; overscroll-behavior: none; }
   body:has(#view-comms.active.cm-open) :is(.topbar, .tabbar, .player-bar, .rm-nav) { display: none !important; }
+  html:has(#view-comms.active.cm-open), body:has(#view-comms.active.cm-open) { background: var(--paper) !important; } body:has(#view-comms.active.cm-open) .gl-world { display: none; } /* no other colour shows at an edge */
   #view-comms.active.cm-open { animation: none; transform: none; }
   #view-comms.active.cm-open .cm-chat { --cm-t: 0px; position: fixed; z-index: 45; left: 0; right: 0; top: 0; height: var(--cm-h, 100dvh); min-height: 0; margin: 0 !important; padding: calc(var(--safe-t) + var(--cm-t)) 0 0; box-sizing: border-box; transform: translateY(var(--cm-y, 0px)) !important; transition: none; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: var(--paper) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
   #view-comms.cm-open .cm-chat::before, #view-comms.cm-open .cm-chat::after { display: none; }
@@ -3681,9 +3682,9 @@ html:root[data-glass] .ar-btns .round.ar-together, html:root[data-glass] .ar-btn
   #view-comms.cm-open .cm-msgs { padding: 12px max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left)); -webkit-overflow-scrolling: touch; }
   #view-comms.cm-open .cm-msgs > :first-child:not(.cm-first) { margin-top: auto; }
   #view-comms.cm-open .cm-msg { max-width: 82%; } #view-comms.cm-open .cm-t { font-size: 16px; }
-  #view-comms.cm-open .cm-write { padding: 8px max(10px, env(safe-area-inset-right)) calc(8px + var(--safe-b)) max(6px, env(safe-area-inset-left)); gap: 6px; }
+  #view-comms.cm-open .cm-write { padding: 8px max(10px, env(safe-area-inset-right)) max(8px, calc(var(--safe-b) - 6px)) max(6px, env(safe-area-inset-left)); gap: 6px; }
   #view-comms.cm-open .cm-write .round { flex: none; width: 44px; height: 44px; } #view-comms.cm-open .cm-write textarea { min-height: 44px; max-height: min(140px, 30vh); }
-  #view-comms.cm-open .cm-chat.typing .cm-write { padding-bottom: 8px; }
+  #view-comms.cm-open .cm-chat:is(.typing, .short) .cm-write { padding-bottom: 8px; }
   /* in the Lounge: the strip and a shared screen lie at the top, so the chat begins under them */
   body:has(.tg-pill:not([hidden])) #view-comms.cm-open .cm-chat { --cm-t: 48px; }
   :root:not([data-glass]) #view-comms.active.cm-open .cm-chat { background: linear-gradient(var(--face), var(--face)) top / 100% calc(var(--safe-t) + var(--cm-t)) no-repeat, var(--paper) !important; }

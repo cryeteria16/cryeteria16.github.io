@@ -111,18 +111,36 @@ function paint() {
     D.$('cm-write').addEventListener('mousedown', (e) => { if (e.target.closest('#cm-send')) e.preventDefault(); }); // sending leaves the phone's keyboard up
     D.$('cm-pic').addEventListener('click', () => D.$('cm-file').click());
     window.visualViewport?.addEventListener('resize', fit); window.visualViewport?.addEventListener('scroll', fit); window.addEventListener('resize', fit);
+    ta.addEventListener('focus', fitSoon); ta.addEventListener('blur', () => { fitSoon(); setTimeout(mend, 180); setTimeout(mend, 700); });
     D.$('cm-file').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) sendPicture(f); });
   }
   paintList();
 }
-// On a phone an open chat is the whole screen and ends where the keyboard begins; the newest message stays in sight
+// On a phone an open chat is the whole screen and ends where the keyboard begins; the newest message stays in sight.
+// An iPhone can leave a Home Screen app about 59 px too short once the keyboard has been up, and report it as moved
+// (WebKit 300523, 301857): so its numbers count only while typing, and mend() makes it measure the page again after.
+const tall = {}; // the most this screen has shown, per width
+const APP = navigator.standalone === true;
+const chatUp = () => window.innerWidth < 900 && D.$('view-comms').matches('.active.cm-open');
 function fit() {
-  const c = D.$('cm-chat'); if (!c || !D.$('view-comms').matches('.active.cm-open') || window.innerWidth >= 900) return;
+  tall[window.innerWidth] = Math.max(tall[window.innerWidth] || 0, window.innerHeight);
+  const c = D.$('cm-chat'); if (!c || !chatUp()) return;
   const v = window.visualViewport; if (v && v.scale > 1.02) return; // looked at closer with two fingers
   const box = D.$('cm-msgs'); const low = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
-  const h = Math.round(v ? v.height : window.innerHeight); const up = document.activeElement === D.$('cm-text') && window.screen.height - h > 220;
-  c.style.setProperty('--cm-h', `${h}px`); c.style.setProperty('--cm-y', `${Math.round(v ? v.offsetTop : 0)}px`); c.classList.toggle('typing', up);
+  const full = tall[window.innerWidth]; const h = Math.round(v ? v.height : window.innerHeight);
+  const up = document.activeElement === D.$('cm-text') && full - h > 120;
+  if (up) { c.style.setProperty('--cm-h', `${h}px`); c.style.setProperty('--cm-y', `${Math.round(v ? v.offsetTop : 0)}px`); }
+  else { c.style.removeProperty('--cm-h'); c.style.removeProperty('--cm-y'); }
+  c.classList.toggle('typing', up); c.classList.toggle('short', APP && !up && full - window.innerHeight > 20);
   if (low) box.scrollTop = box.scrollHeight;
+}
+let fits = [];
+const fitSoon = () => { fits.forEach(clearTimeout); fits = [0, 60, 160, 320, 520, 850].map((ms) => setTimeout(fit, ms)); }; // the phone does not always tell when its keyboard has settled
+function mend() {
+  if (!APP || !chatUp() || document.activeElement === D.$('cm-text') || (tall[window.innerWidth] || 0) - window.innerHeight <= 4) return;
+  const m = D.$('main'); const box = D.$('cm-msgs'); const at = box.scrollTop; const low = box.scrollHeight - at - box.clientHeight < 60;
+  m.style.display = 'none'; void m.offsetHeight; m.style.display = ''; void m.offsetHeight;
+  window.scrollTo(0, 0); box.scrollTop = low ? box.scrollHeight : at; fitSoon();
 }
 function paintList() {
   if (!D.$('cm-list')) return; // a message sent from the Send page, with Chat not opened yet
@@ -149,7 +167,7 @@ async function openRoom(r, focus = true) {
   S.cur = r; S.open = true;
   { const ta = D.$('cm-text'); if (ta) { ta.value = window.lairDraft?.get(`chat:${r}`) || ''; ta.style.height = 'auto'; if (ta.value) requestAnimationFrame(() => { ta.style.height = `${Math.min(140, ta.scrollHeight)}px`; }); } } // what was half typed in this chat
   D.$('view-comms').classList.add('cm-open');
-  D.$('cm-chat').hidden = false; fit(); paintHead(); paintList();
+  D.$('cm-chat').hidden = false; fit(); setTimeout(mend, 60); paintHead(); paintList();
   const box = D.$('cm-msgs'); const st = room(r);
   if (!st.loaded) {
     box.innerHTML = D.shape('chat');
