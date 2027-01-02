@@ -10,7 +10,7 @@ const KEEP = 'lair-quran-v1'; const NOTE = 'lair.quran'; const MOST = 70; // pag
 const small = matchMedia('(max-width: 759.98px)'); const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let I = null; let pass = ''; let W = 1940; let H = 2717; let F = [190, 105, 1560, 2547]; // the lists; a page and its frame, in points of the picture
 let st = { page: 1, key: '1:1', mode: 'home', tr: 'word', at: 0 };
-let R = { s: 0, from: 1, to: 1, times: 0, pause: false }; // repeat: times 0 = off, 99 = until stopped
+let R = { s: 0, from: 1, to: 1, times: 0, pause: false, page: 0, first: '' }; // repeat: times 0 = off, 99 = until stopped; page = a whole page, from its first ayah
 const mem = { page: new Map(), times: new Map(), pic: new Map() };
 const esc = (v) => D.esc(v); const sur = (key) => I.surahs[Number(String(key).split(':')[0]) - 1]; const num = (key) => Number(String(key).split(':')[1]);
 const nameOf = (key) => `${sur(key).name}, ayah ${num(key)}`; const shown = (p) => p + 1; // the number printed on the page
@@ -32,7 +32,7 @@ let trimAt = 0;
 async function trim(c) { if (Date.now() - trimAt < 20_000) return; trimAt = Date.now(); const l = (await c.keys()).filter((k) => /\/pic\//.test(k.url)); for (const k of l.slice(0, Math.max(0, l.length - MOST))) await c.delete(k); }
 const once = (map, k, make) => { if (!map.has(k)) { const p = make(); map.set(k, p); p.catch(() => map.delete(k)); } return map.get(k); };
 const page = (p) => once(mem.page, p, () => kept(`/page/${p}`, 'json').then((d) => { d.lines.forEach((l) => l.w.sort((a, b) => b[1] - a[1])); return d; }));
-const times = (s) => once(mem.times, s, () => kept(`/times/${s}`, 'json'));
+const times = (s) => once(mem.times, s, () => kept(`/times/${s}${I.tv ? `?t=${I.tv}` : ''}`, 'json'));
 function pic(p) {
   const had = mem.pic.get(p); if (had) { mem.pic.delete(p); mem.pic.set(p, had); return had; }
   const got = once(mem.pic, p, () => kept(`/pic/${p}`, 'blob').then((b) => URL.createObjectURL(b)));
@@ -111,11 +111,12 @@ async function keyAt(el, e) {
   const p = Number(el.dataset.p); const c = el.dataset.c.split(',').map(Number); const b = el.getBoundingClientRect(); const x = (e.clientX - b.left) / b.width * c[2] + c[0]; const y = (e.clientY - b.top) / b.height * c[3] + c[1];
   const d = await page(p); const l = d.lines.find((q) => y >= q.y[0] - 8 && y <= q.y[1] + 8); if (!l) return null; let best = null; let far = 90; for (const w of l.w) { const q = x < w[1] ? w[1] - x : x > w[2] ? x - w[2] : 0; if (q < far) { far = q; best = w[0]; } } return best;
 }
-function pickers() { const s = sur(st.key); const opt = (v) => Array.from({ length: s.ayahs }, (_, i) => `<option value="${i + 1}"${i + 1 === v ? ' selected' : ''}>Ayah ${i + 1}</option>`).join(''); const same = R.s === s.n && R.times; const a = same ? R.from : num(st.key); const b = same ? R.to : Math.max(a, R.s === s.n ? R.to : a); return [opt(a), opt(same ? b : a)]; }
+function pickers() { const s = sur(st.key); const opt = (v) => Array.from({ length: s.ayahs }, (_, i) => `<option value="${i + 1}"${i + 1 === v ? ' selected' : ''}>Ayah ${i + 1}</option>`).join(''); const same = R.s === s.n && R.times && !R.page; const a = same ? R.from : num(st.key); const b = same ? R.to : Math.max(a, R.s === s.n ? R.to : a); return [opt(a), opt(same ? b : a)]; }
+const chips = () => { const two_ = st.mode === 'read' && two; const r = rightOf(st.page); const l = two_ ? [r, r + 1].filter((p) => p <= 610) : [st.page]; return l.map((p) => `<button type="button" class="qr-c" data-whole="${p}" title="Repeat the whole page" aria-pressed="${!!R.times && R.page === p}">${two_ ? `Page ${shown(p)}` : 'This whole page'}</button>`).join(''); };
 function controls(where) {
   const often = [[0, 'Off'], [3, '3'], [5, '5'], [10, '10'], [99, 'Non-stop']]; const [a, b] = pickers();
   return `<div class="qr-ctl" data-where="${where}"><div class="qr-play"><button type="button" class="qr-pp" data-do="toggle" aria-label="Play">${PLAY}</button><div><b class="qr-w1"></b><span class="qr-w2"></span></div></div><div class="qr-bar"><i></i></div>
-    <h3>Repeat</h3><div class="qr-row"><select class="qr-sel" data-r="from" aria-label="From">${a}</select><span>to</span><select class="qr-sel" data-r="to" aria-label="To">${b}</select></div>
+    <h3>Repeat</h3><div class="qr-row qr-whole">${chips()}</div><div class="qr-row"><select class="qr-sel" data-r="from" aria-label="From">${a}</select><span>to</span><select class="qr-sel" data-r="to" aria-label="To">${b}</select></div>
     <h3>How often</h3><div class="qr-row">${often.map(([v, n]) => `<button type="button" class="qr-c" data-times="${v}" aria-pressed="${R.times === v}">${n}</button>`).join('')}</div>
     <h3>Pause after each, to recite it back</h3><div class="qr-row"><button type="button" class="qr-c" data-pause="0" aria-pressed="${!R.pause}">Off</button><button type="button" class="qr-c" data-pause="1" aria-pressed="${R.pause}">As long as the ayah</button></div></div>`;
 }
@@ -230,7 +231,7 @@ function onClick(e) {
   if (d.tab) { const m = d.tab; if (st.mode === 'home') { homeTab = m === 'tr' ? 'tr' : 'read'; b.parentNode.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); return; } if (m === 'tr' ? st.mode === 'word' || st.mode === 'ayah' : st.mode === m) return; open(m); return; }
   if (d.surah) { go(`${d.surah}:1`); return; } if (d.at) { go(d.at, Number(d.page)); return; }
   if (d.list) { const el = b.closest('.qr-list, .qr-sheet'); b.parentNode.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); el.querySelector('.qr-find').value = ''; el.querySelector('.qr-find').hidden = d.list === 'j'; el.querySelector('.qr-rows').innerHTML = d.list === 'j' ? juzOf() : rowsOf(); return; }
-  if (d.times) { setTimes(Number(d.times)); return; } if (d.pause) { R.pause = d.pause === '1'; save(); paintPlay(); return; }
+  if (d.times) { setTimes(Number(d.times)); return; } if (d.whole) { const p = Number(d.whole); if (R.times && R.page === p) setTimes(0); else wholePage(p); return; } if (d.pause) { R.pause = d.pause === '1'; save(); paintPlay(); return; }
   if (b.id === 'qr-back') { open('home'); return; }
   if (b.classList.contains('qr-a')) { if (d.key === st.key && T) toggle(); else play(d.key); return; }
   if (b.classList.contains('qr-page')) { if (Date.now() - dragged < 350) return; keyAt(b, e).then((k) => { if (k) play(k); }).catch(() => {}); return; }
@@ -241,8 +242,12 @@ function wire(el) { // a sheet of ours
   if (el._qr) return; el._qr = true; el.addEventListener('click', (e) => { if (e.target.closest('.qr-sheet, .qr-ctl')) onClick(e); }); el.addEventListener('input', onInput); el.addEventListener('change', onChange);
 }
 const onInput = (e) => { if (e.target.classList.contains('qr-find')) e.target.closest('.qr-list, .qr-sheet').querySelector('.qr-rows').innerHTML = rowsOf(e.target.value); };
-const onChange = (e) => { const w = e.target.dataset?.r; if (!w) return; const c = e.target.closest('.qr-ctl'); let a = Number(c.querySelector('[data-r="from"]').value); let b = Number(c.querySelector('[data-r="to"]').value); if (a > b) { if (w === 'from') b = a; else a = b; } const s = sur(st.key).n; const was = R.times; R = { ...R, s, from: a, to: b, times: was || 3 }; turns = 1; const k = num(st.key); if (on) { if (k < a || k > b) play(`${s}:${a}`, true); } else { T = null; st.key = `${s}:${a}`; times(s).then((t) => { if (!on && st.key === `${s}:${a}` && !visible(t[a - 1][2])) turnTo(t[a - 1][2]); }).catch(() => {}); marks(); gold(); } save(); paintPlay(); };
-function setTimes(n, quiet) { const s = sur(st.key).n; if (n && !(R.times && R.s === s)) { const c = document.querySelector('#sheet.active .qr-ctl, .qr-side .qr-ctl'); const v = (w) => Number(c?.querySelector(`[data-r="${w}"]`)?.value) || num(st.key); R = { ...R, s, from: v('from'), to: Math.max(v('from'), v('to')) }; } R.times = n; turns = 1; if (!quiet) { marks(); gold(); } paintPlay(); }
+const onChange = (e) => { const w = e.target.dataset?.r; if (!w) return; const c = e.target.closest('.qr-ctl'); let a = Number(c.querySelector('[data-r="from"]').value); let b = Number(c.querySelector('[data-r="to"]').value); if (a > b) { if (w === 'from') b = a; else a = b; } const s = sur(st.key).n; const was = R.times; R = { ...R, s, from: a, to: b, times: was || 3, page: 0 }; turns = 1; const k = num(st.key); if (on) { if (k < a || k > b) play(`${s}:${a}`, true); } else { T = null; st.key = `${s}:${a}`; times(s).then((t) => { if (!on && st.key === `${s}:${a}` && !visible(t[a - 1][2])) turnTo(t[a - 1][2]); }).catch(() => {}); marks(); gold(); } save(); paintPlay(); };
+function setTimes(n, quiet) { const s = sur(st.key).n; if (n && !(R.times && (R.page || R.s === s))) { const c = document.querySelector('#sheet.active .qr-ctl, .qr-side .qr-ctl'); const v = (w) => Number(c?.querySelector(`[data-r="${w}"]`)?.value) || num(st.key); R = { ...R, s, from: v('from'), to: Math.max(v('from'), v('to')), page: 0 }; } if (!n) R.page = 0; R.times = n; turns = 1; if (!quiet) { marks(); gold(); } paintPlay(); }
+async function wholePage(p) { // every page of this print begins and ends with a whole ayah
+  let d; try { d = await page(p); } catch { D.showToast('This page could not be fetched. The PC may be off.', 'error'); return; }
+  R = { ...R, page: p, first: d.lines.find((l) => l.w.length).w[0][0], times: R.times || 3 }; play(R.first);
+}
 
 // ---------- the recitation ----------
 // One recording per surah. cur is the ayah being read, by its place in T. To give time to recite it back, the same ayah
@@ -252,21 +257,28 @@ const wait = (ev, ms) => new Promise((ok, no) => { const t = setTimeout(() => { 
 const pageNow = () => { const k = st.key; const t = T?.[cur]; if (!t) return st.page; let p = t[2]; const f = spread.get(k); if (f !== undefined && (au.currentTime * 1000 - t[0]) / (t[1] - t[0]) > f) p++; return p; };
 const spread = new Map(); // ayahs that go on over the page: how much of them is on the first one
 async function over(k, p) { if (spread.has(k) || p >= 610) return; try { const [a, b] = await Promise.all([page(p), page(p + 1)]); const n = (d) => d.lines.reduce((s, l) => s + l.w.filter((w) => w[0] === k).reduce((q, w) => q + w[2] - w[1], 0), 0); const y = n(b); if (y) { const x = n(a); spread.set(k, x / (x + y)); } } catch { /* turned at the next ayah */ } }
-async function seek(ms, my) { busy = true; au.muted = true; try { if (au.readyState < 1) await wait('loadedmetadata', 25_000); if (my !== gen) return; if (Math.abs(au.currentTime * 1000 - ms) > 25) { const w = wait('seeked', 25_000); au.currentTime = ms / 1000; await w; } } finally { if (my === gen) { busy = false; au.muted = yours; } } }
+async function seek(ms, my) { busy = true; au.muted = true; try { if (au.readyState < 1) await wait('loadedmetadata', 25_000); if (my !== gen) return; if (Math.abs(au.currentTime * 1000 - ms) > 25) { const w = wait('seeked', 25_000); au.currentTime = ms / 1000; await w; } } finally { if (my === gen) { busy = false; au.muted = yours; if (!yours && au.currentTime * 1000 - ms > 120 && au.currentTime * 1000 - ms < 3000) au.currentTime = ms / 1000; } } } // it ran on unheard while it was looking for the place: once more from there
+const startOf = (k) => (k === 0 && S !== 1 && S !== 9 && (R.page || !R.times) ? 0 : T[k][3] ?? Math.max(0, T[k][0] - 20)); // a little before the ayah, in the pause; a surah from its bismillah
 async function play(key, keep) {
   const my = ++gen; const [s, a] = key.split(':').map(Number); mine = true; D.hush(); mine = false;
-  if (R.times) { if (R.s !== s) R = { ...R, s, from: a, to: a }; else if (a < R.from || a > R.to) { const n = R.to - R.from; R.from = a; R.to = Math.min(I.surahs[s - 1].ayahs, a + n); } }
+  if (R.times && !R.page) { if (R.s !== s) R = { ...R, s, from: a, to: a }; else if (a < R.from || a > R.to) { const n = R.to - R.from; R.from = a; R.to = Math.min(I.surahs[s - 1].ayahs, a + n); } }
   if (!keep) { turns = 1; follow = true; } yours = false; st.key = key; on = true; au.muted = true; busy = true;
   if (S !== s || !au.src || au.error) { S = s; au.src = `${D.PC}/api/quran/sound/${s}?t=${encodeURIComponent(pass)}`; } au.play().catch(() => {}); told(); paintPlay(); marks(); gold();
-  try { const t = await times(s); if (my !== gen) return; T = t; cur = a - 1; over(key, t[cur][2]); await seek(a === 1 && s !== 1 && s !== 9 && !R.times ? 0 : Math.max(0, t[cur][0] - 20), my); if (my !== gen) return; if (au.paused && on) await au.play(); retried = 0; } catch (e) { if (my !== gen) return; busy = false;
+  try { const t = await times(s); if (my !== gen) return; T = t; cur = a - 1; over(key, t[cur][2]); if (R.times && R.page && t[cur][2] !== R.page) { const p = t[cur][2]; const d = await page(p); if (my !== gen) return; R.page = p; R.first = d.lines.find((l) => l.w.length).w[0][0]; } await seek(startOf(cur), my); if (my !== gen) return; if (au.paused && on) await au.play(); retried = 0; } catch (e) { if (my !== gen) return; busy = false;
     if (e?.name === 'NotAllowedError') { hold(); return; } if (!retried) { retried = 1; S = 0; try { await load(true); if (my === gen) play(key, true); return; } catch { /* said below */ } } retried = 0; hold(); D.showToast('The recitation could not be fetched. The PC may be off.', 'error'); return; }
   clearInterval(timer); timer = setInterval(tick, 60); at(true);
 }
 function hold() { on = false; au.pause(); clearInterval(timer); timer = 0; told(); paintPlay(); }
 function toggle() { if (on) { hold(); return; } if (T && S === sur(st.key).n && !au.error) { on = true; mine = true; D.hush(); mine = false; au.play().catch(() => hold()); clearInterval(timer); timer = setInterval(tick, 60); told(); paintPlay(); } else play(st.key); }
 function next() { // the ayah is over
-  const my = ++gen; const last = T.length - 1; let to = cur + 1; if (R.times) { if (cur >= R.to - 1 || cur < R.from - 1) { if (R.times !== 99 && turns >= R.times) { hold(); yours = false; cur = R.from - 1; turns = 1; st.key = `${S}:${R.from}`; seek(T[cur][0], my).catch(() => {}); at(true); return; } turns++; to = R.from - 1; } } else if (cur >= last) { yours = false; if (S < 114) play(`${S + 1}:1`, true); else hold(); return; }
-  const on_ = to === cur + 1 && !yours; yours = false; cur = to; st.key = `${S}:${cur + 1}`; over(st.key, T[cur][2]); if (on_) au.muted = false; else seek(Math.max(0, T[cur][0] - 20), my).then(() => { if (my === gen && on && au.paused) au.play().catch(() => hold()); }).catch(() => hold()); at(true);
+  const my = ++gen; const last = T.length - 1; let to = cur + 1; if (R.times && R.page) {
+    if (cur >= last || T[to][2] !== R.page) { // the page goes on with the next surah, or is over
+      if (cur >= last && S < 114 && I.surahs[S].page === R.page) { yours = false; play(`${S + 1}:1`, true); return; } const [s, a] = R.first.split(':').map(Number);
+      if (R.times !== 99 && turns >= R.times) { hold(); yours = false; turns = 1; st.key = R.first; if (s === S) { cur = a - 1; seek(startOf(cur), my).catch(() => {}); } else T = null; at(true); return; }
+      turns++; if (s !== S) { yours = false; play(R.first, true); return; } to = a - 1;
+    }
+  } else if (R.times) { if (cur >= R.to - 1 || cur < R.from - 1) { if (R.times !== 99 && turns >= R.times) { hold(); yours = false; cur = R.from - 1; turns = 1; st.key = `${S}:${R.from}`; seek(startOf(cur), my).catch(() => {}); at(true); return; } turns++; to = R.from - 1; } } else if (cur >= last) { yours = false; if (S < 114) play(`${S + 1}:1`, true); else hold(); return; }
+  const on_ = to === cur + 1 && !yours; yours = false; cur = to; st.key = `${S}:${cur + 1}`; over(st.key, T[cur][2]); if (on_) au.muted = false; else seek(startOf(cur), my).then(() => { if (my === gen && on && au.paused) au.play().catch(() => hold()); }).catch(() => hold()); at(true);
 }
 function tick(end) {
   if (!on || !T || busy) return; const t = au.currentTime * 1000; const [a, b] = T[cur]; const n = T[cur + 1]; const stop = n ? Math.min(b + 160, n[0] - 15) : b + 900; if (end !== true && t < stop) { at(); return; }
@@ -278,11 +290,11 @@ function at(changed) { // where the recitation is, on the page
   const p = pageNow(); if (changed && T && cur >= T.length - 2 && S < 114) times(S + 1).catch(() => {}); if (changed) { told(); save(); marks(); gold(); paintPlay(); } if (st.mode !== 'home' && D.here() && follow && (changed || p !== pageWas) && !visible(p)) turnTo(p); else if (follow && p !== st.page && (!D.here() || st.mode === 'home' || visible(p))) { st.page = p; } pageWas = p;
   if (Date.now() - barAt > 110 && T?.[cur]) { barAt = Date.now(); const [a, b] = T[cur]; const k = Math.max(0, Math.min(1, (au.currentTime * 1000 - a) / (b - a))); document.querySelectorAll('.qr-bar i').forEach((i) => { i.style.transform = `scaleX(${k.toFixed(3)})`; }); }
 }
-function words2() { const s = sur(st.key); if (yours && on) return 'Your turn'; if (R.times && R.s === s.n) { const many = R.from === R.to ? '' : `Ayah ${R.from} to ${R.to}, `; return R.times === 99 ? `${many}${many ? 'time' : 'Time'} ${turns}` : `${many}${many ? 'time' : 'Time'} ${turns} of ${R.times}`; } return `Page ${shown(pageNow())}`; }
+function words2() { const s = sur(st.key); if (yours && on) return 'Your turn'; if (R.times && (R.page || R.s === s.n)) { const many = R.page ? `Page ${shown(R.page)}, ` : R.from === R.to ? '' : `Ayah ${R.from} to ${R.to}, `; return R.times === 99 ? `${many}${many ? 'time' : 'Time'} ${turns}` : `${many}${many ? 'time' : 'Time'} ${turns} of ${R.times}`; } return `Page ${shown(pageNow())}`; }
 function paintPlay() {
-  if (!I) return; const s = sur(st.key); for (const el of document.querySelectorAll('.qr-pp')) { const k = on ? 'stop' : 'play'; if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = on ? STOP : PLAY; el.setAttribute('aria-label', on ? 'Pause' : 'Play'); } } for (const el of document.querySelectorAll('.qr-a')) { const m = el.querySelector('em'); const k = on && el.dataset.key === st.key ? 'stop' : 'play'; if (m.dataset.k !== k) { m.dataset.k = k; m.innerHTML = k === 'stop' ? STOP : PLAY; } }
+  if (!I) return; const s = sur(st.key); if (st.mode !== 'home') for (const el of document.querySelectorAll(`${small.matches ? '#qr-title, ' : ''}.qr-name b`)) if (el.textContent !== s.name) el.textContent = s.name; for (const el of document.querySelectorAll('.qr-pp')) { const k = on ? 'stop' : 'play'; if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = on ? STOP : PLAY; el.setAttribute('aria-label', on ? 'Pause' : 'Play'); } } for (const el of document.querySelectorAll('.qr-a')) { const m = el.querySelector('em'); const k = on && el.dataset.key === st.key ? 'stop' : 'play'; if (m.dataset.k !== k) { m.dataset.k = k; m.innerHTML = k === 'stop' ? STOP : PLAY; } }
   for (const el of document.querySelectorAll('.qr-w1')) { const t = el.closest('.qr-ctl') || (small.matches && !el.closest('.qr-mini')) ? `Ayah ${num(st.key)}` : nameOf(st.key); if (el.textContent !== t) el.textContent = t; } for (const el of document.querySelectorAll('.qr-w2')) { const t = words2(); if (el.textContent !== t) el.textContent = t; }
-  for (const c of document.querySelectorAll('.qr-ctl')) { c.querySelectorAll('[data-times]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.times) === R.times))); c.querySelectorAll('[data-pause]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.pause === '1') === R.pause))); const same = R.times && R.s === s.n; const f = c.querySelector('[data-r="from"]'); const t = c.querySelector('[data-r="to"]'); if (f.options.length !== s.ayahs) { const [x, y] = pickers(); f.innerHTML = x; t.innerHTML = y; } else if (document.activeElement !== f && document.activeElement !== t) { f.value = String(same ? R.from : num(st.key)); t.value = String(same ? R.to : num(st.key)); } }
+  for (const c of document.querySelectorAll('.qr-ctl')) { c.querySelectorAll('[data-times]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.times) === R.times))); c.querySelectorAll('[data-pause]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.pause === '1') === R.pause))); const wh = c.querySelector('.qr-whole'); const ch = chips(); if (wh._h !== ch) { wh._h = ch; wh.innerHTML = ch; } const same = R.times && !R.page && R.s === s.n; const f = c.querySelector('[data-r="from"]'); const t = c.querySelector('[data-r="to"]'); if (f.options.length !== s.ayahs) { const [x, y] = pickers(); f.innerHTML = x; t.innerHTML = y; } else if (document.activeElement !== f && document.activeElement !== t) { f.value = String(same ? R.from : num(st.key)); t.value = String(same ? R.to : num(st.key)); } }
   for (const b of document.querySelectorAll('.qr-rep')) b.setAttribute('aria-pressed', String(R.times > 0)); paintMini();
 }
 // while it is read on another page of The Lair: one small line to stop it or come back
@@ -300,7 +312,7 @@ export const sounding = () => on;
 
 // ---------- the start ----------
 export function init(d) {
-  D = d; document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="/css/quran.css?v=1">');
+  D = d; document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="/css/quran.css?v=2">');
   const B = $('qr-body'); B.addEventListener('click', onClick); B.addEventListener('input', onInput); B.addEventListener('change', onChange); $('qr-up').addEventListener('click', () => open('home'));
   B.addEventListener('wheel', (e) => { const r = e.target.closest('.qr-cards'); if (!r || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; const was = r.scrollLeft; r.scrollLeft += e.deltaY; if (r.scrollLeft !== was) e.preventDefault(); }, { passive: false });
   addEventListener('keydown', (e) => { if (!D.here() || e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || document.querySelector('#sheet.active')) return; if (st.mode === 'home') return; if (e.key === 'ArrowLeft' || e.key === 'PageDown' && st.mode === 'read') { e.preventDefault(); step(1); } else if (e.key === 'ArrowRight' || e.key === 'PageUp' && st.mode === 'read') { e.preventDefault(); step(-1); } else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); toggle(); } else if (e.key === 'Escape') open('home'); });

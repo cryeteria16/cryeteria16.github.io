@@ -98,3 +98,4 @@
   :root[data-glass] .qr-a { transition: background-color .25s; } :root[data-glass] .qr-dock { --rg-f: .9; } :root[data-glass] .qr-ayahs { margin: 0 -6px; }
 }
 @media (prefers-reduced-motion: reduce) { .qr *, .qr-marks i { animation: none !important; transition: none !important; } }
+.qr-whole { margin-bottom: 8px; }
