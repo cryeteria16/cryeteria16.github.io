@@ -7,7 +7,7 @@
 // library; the reader is full screen and turns pages (below).
 // 16 Dec 2026: highlights and notes, Scroll instead of turning pages, and the books the owner ticks show on the owner's
 // homepage (see "the owner's shelf on the website" at the end).
-import * as RM from './rooms.js?v=6'; // Horizon's glass rooms: the shelf of spines, the book on the table
+import * as RM from './rooms.js?v=7'; // Horizon's glass rooms: the shelf of spines, the book on the table
 let D; // what lair.js hands over
 
 const DIR = 'Files/Books';
@@ -682,11 +682,12 @@ function initReader() {
   D.$('rd-look').addEventListener('click', onLookClick);
   D.$('rd-tocp').addEventListener('click', onTocClick);
   initHighlights();
-  if (RM.on) { // on a computer the two sizes, day or night paper, and the contents stand in one pill (css/rooms.css)
+  D.$('rd-lamp').addEventListener('click', () => { look.theme = 'auto'; saveLook(); setTimeout(() => { applyLook(); if (openPanel === 'look') paintLookPanel(); }, 0); }); // day or night for all of The Lair; the paper goes with it
+  if (RM.on) { // on a computer the two sizes, and the contents stand in one pill (css/rooms.css)
     const by = (label, html, run) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'round rm-rd'; b.setAttribute('aria-label', label); b.title = label; b.innerHTML = html; b.addEventListener('click', (e) => { e.stopPropagation(); endCurl(); run(); saveLook(); applyLook(); if (rd) relayout(); if (openPanel === 'look') paintLookPanel(); }); return b; };
     const size = (n) => () => { look.size = Math.min(SIZES2.length - 1, Math.max(0, look.size + n)); };
-    D.$('rd-aa').before(by('Smaller text', '<span class="rm-a">A</span>', size(-1)), by('Bigger text', '<span class="rm-a big">A</span>', size(1)), by('Light or dark paper', '<svg class="ic"><use href="#i-moon"/></svg>', () => { look.theme = ['night', 'grey'].includes(themeNow()) ? 'paper' : 'night'; }));
-    const top = D.$('rd-back').parentNode; for (const [cls, ids] of [['rd-l', ['rd-back', 'rd-title']], ['rd-r', ['rm-rd', 'rd-aa', 'rd-toc']]]) { const g = document.createElement('div'); g.className = `${cls} rm-g`; top.append(g); for (const id of ids) g.append(...(id === 'rm-rd' ? top.querySelectorAll('.rm-rd') : [D.$(id)])); }
+    D.$('rd-aa').before(by('Smaller text', '<span class="rm-a">A</span>', size(-1)), by('Bigger text', '<span class="rm-a big">A</span>', size(1)));
+    const top = D.$('rd-back').parentNode; for (const [cls, ids] of [['rd-l', ['rd-back', 'rd-title']], ['rd-r', ['rm-rd', 'rd-lamp', 'rd-aa', 'rd-toc']]]) { const g = document.createElement('div'); g.className = `${cls} rm-g`; top.append(g); for (const id of ids) g.append(...(id === 'rm-rd' ? top.querySelectorAll('.rm-rd') : [D.$(id)])); }
   }
   let rs = 0;
   window.addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(() => { if (rd && active()) relayout(); }, 120); });

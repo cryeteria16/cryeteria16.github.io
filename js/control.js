@@ -22,7 +22,7 @@ import { sum } from './arriving.js?v=2';
 //   #ct-house-wrap / #ct-house      js/houserow.js alone: the pages this PC keeps and house mode, under the Doctor.
 const PLUGS = [
   './houserow.js?v=2', // the pages this PC keeps, and house mode
-  './console.js?v=2', // the whole page on one screen, on a computer and an iPad held wide
+  './console.js?v=3', // the whole page on one screen, on a computer and an iPad held wide
   './updrow.js?v=1', // Take updates: new versions of the PC's side can be held back
 ];
 const plugs = []; // those that started

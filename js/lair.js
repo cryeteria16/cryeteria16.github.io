@@ -3,7 +3,7 @@
 //   TUNNEL_URL: the home PC itself (Vault files, videos, music). Only when the PC is on.
 import { passkeySupported, registerPasskey, loginWithPasskey } from './passkey.js?v=1';
 import { carryOn } from './carry.js?v=1';
-import * as LK from './looks.js?v=13'; // how Horizon's pages are laid out (31 Dec 2026)
+import * as LK from './looks.js?v=14'; // how Horizon's pages are laid out (31 Dec 2026)
 
 const EDGE = "https://api.ibadhasan.com";
 const TUNNEL_URL = "https://vault.ibadhasan.com";
@@ -729,7 +729,6 @@ for (const b of document.querySelectorAll('[data-split]')) b.addEventListener('c
 $('tab-more')?.addEventListener('click', () => actionSheet('More', [
   { label: 'Search everything', icon: 'search', run: () => openView('search') },
   ...(isPerson() ? [] : [{ label: 'Settings', icon: 'settings', run: () => { location.href = '/admin'; } }]),
-  { label: document.documentElement.dataset.light === 'night' ? 'Switch to day' : 'Switch to night', icon: 'moon', run: () => document.querySelector('.tabbar [data-lamp]')?.click() },
   ...(hasPlaces() ? [{ label: 'Choose the place behind', icon: 'image', run: openPlaces }] : []),
   { label: 'Switch to the Classic look', icon: 'pc', run: () => document.querySelector('.tabbar [data-look-switch]')?.click() },
   { label: 'Back to the homepage', icon: 'globe', run: () => { (FRAMED ? window.parent : window).location.href = '/'; } },
@@ -3573,7 +3572,7 @@ function openWall() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=122';
+const NEWS_JS = './news.js?v=123';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -4952,7 +4951,7 @@ async function tvList() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=44';
+const MUSIC_JS = './music.js?v=45';
 let music = null; let musicReady = null;
 function initMusic() {
   if (musicReady) return musicReady; // already started from Home's Resume music
@@ -5018,7 +5017,7 @@ async function sendFile(file, dir) {
   return u.path || ''; // where the PC put it (its name can differ from the file's)
 }
 // ================= Books (their own file, js/books.js, loaded the first time Books is opened) =================
-const BOOKS_JS = './books.js?v=22';
+const BOOKS_JS = './books.js?v=23';
 // Books, Games, Study, Clipboard and the Film camera keep places and notes on the device as well: somebody else signed in here
 // has their own, never the owner's
 const mineKey = (k) => (isPerson() ? `${k}@${who.username}` : k);
@@ -5042,7 +5041,7 @@ function loadArriving() {
   return arrivingReady;
 }
 // ================= Control room (its own file, js/control.js, loaded the first time it is opened) =================
-const CONTROL_JS = './control.js?v=27';
+const CONTROL_JS = './control.js?v=28';
 let controlReady = null;
 function loadControl() {
   controlReady ||= import(CONTROL_JS).then((m) => {
@@ -5196,7 +5195,7 @@ function loadGames() {
   return gamesReady;
 }
 // The Quran (2 Jan 2027): the mushaf, its recitation and its translation, for everybody in The Lair; js/quran.js
-const QURAN_JS = './quran.js?v=5';
+const QURAN_JS = './quran.js?v=6';
 let quranReady = null; let quranMod = null;
 function loadQuran() {
   quranReady ||= import(QURAN_JS).then((m) => { m.init({ mineKey, near: (path, o) => dr('get', path, o) || fetch(TUNNEL_URL + path, o), esc, api, postJSON, fetchWithAuth, PC: TUNNEL_URL, showToast, openSheet, closeSheet, openView, hush: () => hushMe(), isGuest, here: () => current === 'quran', glass: () => !!LK.on, sub: (on) => LK.on && LK.RM.sub('quran', on), room: (k) => { if (LK.on) LK.RM.quran(k); } }); quranMod = m; return m; });
@@ -5311,7 +5310,7 @@ const STUDY_KEEP = [new URL(STUDY_JS, import.meta.url).href, '/css/study.css?v=5
 if ('serviceWorker' in navigator && !FRAMED) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(CLIP_JS, import.meta.url).href, new URL(ALONG_JS, import.meta.url).href, '/css/clip.css?v=2', ...(keepMay() ? [new URL(KEEP_JS, import.meta.url).href, '/css/keep.css?v=2'] : []), new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(QURAN_JS, import.meta.url).href, '/css/quran.css?v=4', new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL('./side.js?v=1', import.meta.url).href, new URL('./wall.js?v=5', import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=5', import.meta.url).href, '/css/shelf.css?v=4', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MAIL_JS, import.meta.url).href, '/css/mail.css?v=2', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=3']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(CLIP_JS, import.meta.url).href, new URL(ALONG_JS, import.meta.url).href, '/css/clip.css?v=2', ...(keepMay() ? [new URL(KEEP_JS, import.meta.url).href, '/css/keep.css?v=2'] : []), new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(QURAN_JS, import.meta.url).href, new URL('./mushaf.js?v=1', import.meta.url).href, '/css/quran.css?v=5', new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL('./side.js?v=1', import.meta.url).href, new URL('./wall.js?v=5', import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=5', import.meta.url).href, '/css/shelf.css?v=4', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MAIL_JS, import.meta.url).href, '/css/mail.css?v=2', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=3']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
   }).catch(() => {});
 }
 

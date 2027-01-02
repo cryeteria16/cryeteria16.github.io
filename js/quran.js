@@ -6,6 +6,7 @@
 // The pages, the places of the words and the recitation are on the PC (lair-server quran.js); nothing of them is in this repo.
 // A page that was opened stays on the device, so it is there at once and with the PC off. The place is kept per person.
 // "Save offline" puts all of it on the device, recitation too; what is marked without a connection is sent later.
+import { pager } from './mushaf.js?v=1';
 let D; const $ = (id) => document.getElementById(id);
 const night = () => document.documentElement.dataset.light === 'night';
 const KEEP = 'lair-quran-v1'; const NOTE = 'lair.quran'; const MOST = 70; // pages kept on the device
@@ -13,6 +14,7 @@ const small = matchMedia('(max-width: 759.98px)'); const calm = matchMedia('(pre
 let I = null; let pass = ''; let W = 1940; let H = 2717; let F = [190, 105, 1560, 2547]; // the lists; a page and its frame, in points of the picture
 let size = { a: 100, t: 100 }; // how large the Arabic and the translation are, in hundredths; kept on the device
 let st = { page: 1, key: '1:1', mode: 'home', tr: 'word', at: 0 };
+let how = 'slide'; let pg = null; let spot = ''; let flash = ''; // the pages slide sideways, or scroll down (kept on the device); the row they stand in; the ayah the slider shows when another page is looked at than the one being read
 let R = { s: 0, from: 1, to: 1, times: 0, pause: false, page: 0, first: '' }; // repeat: times 0 = off, 99 = until stopped; page = a whole page, from its first ayah
 const mem = { page: new Map(), times: new Map(), pic: new Map() };
 const esc = (v) => D.esc(v); const sur = (key) => I.surahs[Number(String(key).split(':')[0]) - 1]; const num = (key) => Number(String(key).split(':')[1]);
@@ -132,7 +134,7 @@ const keepBook = () => { knownNow = null; store.set({ ...store.get(), book, othe
 async function load(again) {
   if (!I) {
     const c = await box(); const r = c && await c.match('/quran-kept/index').catch(() => null); const d = r && await r.json().catch(() => null); const mine = store.get();
-    if (d?.wc && !I) { take(d); pass = mine.pass || ''; } if (mine.book) book = { recent: [], marks: [], known: {}, ...mine.book }; others = mine.others || []; if (!moved) placeFrom(mine); if (mine.tr === 'word' || mine.tr === 'ayah') st.tr = mine.tr; if (mine.rep) R = { ...R, pause: !!mine.rep.pause }; if (mine.size) size = { ...size, ...mine.size }; if (I) look().catch(() => {});
+    if (d?.wc && !I) { take(d); pass = mine.pass || ''; } if (mine.book) book = { recent: [], marks: [], known: {}, ...mine.book }; others = mine.others || []; if (!moved) placeFrom(mine); if (mine.tr === 'word' || mine.tr === 'ayah') st.tr = mine.tr; if (mine.rep) R = { ...R, pause: !!mine.rep.pause }; if (mine.size) size = { ...size, ...mine.size }; if (mine.how === 'scroll') how = 'scroll'; if (I) look().catch(() => {});
   }
   if (!I || again) await refresh(); else if (Date.now() - freshAt > 20_000) refresh().then((newer) => { if (D.here() && st.mode === 'home') { if (newer) draw(); else homeBits(); } else marks(); }).catch(() => { /* the PC is off: what is kept here stays */ });
 }
@@ -169,6 +171,7 @@ const markHere = () => book.marks.find((m) => (st.mode === 'read' && two ? visib
 // ---------- pieces of a page ----------
 const frameBox = [F[0] - 22, F[1] - 22, F[2] + 44, F[3] + 44];
 const cut = (p, x0, x1, y0, y1, more = '') => { const w = x1 - x0; const h = y1 - y0; return `<span class="qr-cut" style="aspect-ratio:${w}/${h};${more}"><img data-pic="${p}" alt="" draggable="false" style="width:${(W / w * 100).toFixed(3)}%;left:${(-x0 / w * 100).toFixed(3)}%;top:${(-y0 / h * 100).toFixed(3)}%"></span>`; };
+const inkOf = (p) => kept(`/pic/${p}${night() ? '?ink=light' : ''}`, 'blob');
 function fill(root) { for (const im of root.querySelectorAll('img[data-pic]:not([src])')) pic(Number(im.dataset.pic)).then((u) => { im.onload = () => im.classList.add('in'); im.src = u; }).catch(() => im.closest('.qr-page')?.classList.add('lost')); }
 const runs = (d, key) => d.lines.flatMap((l) => { const w = l.w.filter((x) => x[0] === key); return w.length ? [{ l, x0: Math.max(F[0] + 32, Math.min(...w.map((x) => x[1]))), x1: Math.min(F[0] + F[2] - 34, Math.max(...w.map((x) => x[2]))), y0: l.y[0], y1: l.y[1], w }] : []; });
 // a long piece is shown in two halves on a phone, parted between two words
@@ -216,11 +219,16 @@ async function sayHome() { // the ayah itself, cut from the print: two lines of 
 }
 
 // ---------- the pages ----------
+const leafHtml = (p, c) => `<div class="qr-page" data-p="${p}" data-c="${c.join()}" data-n="${shown(p)}"><div class="qr-green"></div><div class="qr-marks"></div><canvas role="img" aria-label="Page ${shown(p)} of the mushaf"></canvas><p class="qr-lost">This page could not be fetched. The PC may be off.</p></div>`;
 const pageHtml = (p, c) => `<div class="qr-page" data-p="${p}" style="aspect-ratio:${c[2]}/${c[3]}" data-c="${c.join()}"><div class="qr-green"></div><div class="qr-marks"></div><img data-pic="${p}" alt="Page ${shown(p)} of the mushaf" draggable="false" style="width:${W / c[2] * 100}%;left:${-c[0] / c[2] * 100}%;top:${-c[1] / c[3] * 100}%"><p class="qr-lost">This page could not be fetched. The PC may be off.</p></div>`;
 const full = [0, 0, W, H]; let two = false;
 const leftLeaf = [34, 0, 1776, 2717]; const rightLeaf = [130, 0, 1776, 2717]; // side by side the inner margins are narrower
-function fits() { // how tall the book may be, and whether both pages have room
-  const g = D.glass(); const tall = Math.max(440, innerHeight - (g ? 56 : 190)); const room = $('qr-body').clientWidth - 346; const both = room / 2 * H / rightLeaf[2]; two = !small.matches && Math.min(tall, both) >= 520; $('qr-body').style.setProperty('--bh', `${Math.floor(two ? Math.min(tall, both) : Math.min(tall, room * H / W))}px`); return two;
+function fits() { // how large the pages may be, and whether two have room side by side
+  const B = $('qr-body'); const put = (k, v) => B.style.setProperty(k, `${Math.floor(v)}px`); const wide_ = B.clientWidth;
+  if (small.matches) { two = false; const w = wide_ + 20; const pw = Math.min(w, Math.max(w * 0.94, (innerHeight - 250) * frameBox[2] / frameBox[3])); put('--pw', pw); put('--ph', pw * frameBox[3] / frameBox[2]); return two; }
+  const g = D.glass(); const tall = Math.max(440, innerHeight - (g ? 56 : 190) - 56); const room = wide_ - (g ? 342 : 312);
+  if (how === 'scroll') { two = false; const pw = Math.min(room, 900); put('--bh', tall); put('--bw', pw); put('--pw', pw); put('--ph', pw * frameBox[3] / frameBox[2]); return two; }
+  const both = room / 2 * H / rightLeaf[2]; two = Math.min(tall, both) >= 520; const bh = Math.floor(two ? Math.min(tall, both) : Math.min(tall, room * H / W)); const pw = bh * (two ? rightLeaf[2] : W) / H; put('--bh', bh); put('--bw', two ? Math.floor(pw) * 2 : pw); put('--pw', pw); put('--ph', bh); return two;
 }
 const rightOf = (p) => (two && p % 2 === 0 ? p - 1 : p); // odd on the right, even on the left, as the book lies open
 const visible = (p) => (st.mode === 'read' && two ? rightOf(st.page) === rightOf(p) : st.page === p);
@@ -230,14 +238,14 @@ function marks(root = $('qr-body')) { // the ayah being read, in gold below the 
   for (const el of root.querySelectorAll('.qr-page')) {
     const m = el.querySelector('.qr-marks'); const g = el.querySelector('.qr-green'); const p = Number(el.dataset.p); const c = el.dataset.c.split(',').map(Number);
     page(p).then((d) => {
-      const key = st.key; const sig = lit() ? key : ''; if (m.dataset.k !== sig) { m.dataset.k = sig; const r = sig ? runs(d, sig) : []; m.innerHTML = r.map((x) => box_(x, c)).join(''); if (r.length && small.matches && st.mode === 'read' && follow && p === st.page) intoView(m); }
+      const key = st.key; const sig = lit() ? key : flash; if (m.dataset.k !== sig) { m.dataset.k = sig; const r = sig ? runs(d, sig) : []; m.innerHTML = r.map((x) => box_(x, c)).join(''); if (r.length && lit() && (small.matches || how === 'scroll') && st.mode === 'read' && follow && p === st.page) intoView(m); }
       const kn = keysOf(d).filter(knows); const bm = [...book.marks.filter((x) => x.page === p).map((x) => ({ ...x, mine: 1 })), ...others.filter((x) => x.page === p)]; const sg = JSON.stringify([kn, bm.map((x) => [x.key, x.name])]); if (g.dataset.k === sg) return; g.dataset.k = sg;
       const at = new Map(); g.innerHTML = kn.flatMap((k) => runs(d, k)).map((x) => box_(x, c)).join('') + bm.map((x) => { const r = runs(d, x.key)[0]; if (!r) return ''; const n = at.get(r.y0) || 0; at.set(r.y0, n + 1); return `<span class="qr-tag${x.mine ? ' mine' : ''}" title="${esc(x.mine ? 'Your bookmark' : `${x.name}’s bookmark`)}" style="top:${(((r.y0 + r.y1) / 2 - c[1]) / c[3] * 100).toFixed(2)}%;--n:${n}">${x.mine ? MARK : esc(x.name.slice(0, 1).toUpperCase())}</span>`; }).join('');
     }).catch(() => {});
   }
   const on_ = String(!!(I && markHere())); for (const b of document.querySelectorAll('.qr-mk')) b.setAttribute('aria-pressed', on_);
 }
-function intoView(m) { const a = m.firstElementChild?.getBoundingClientRect(); const z = m.lastElementChild?.getBoundingClientRect(); if (!a) return; const low = innerHeight - 150; if (z.bottom > low || a.top < 60) scrollTo({ top: Math.max(0, scrollY + (a.top + z.bottom) / 2 - low / 2), behavior: calm.matches ? 'auto' : 'smooth' }); }
+function intoView(m) { const a = m.firstElementChild?.getBoundingClientRect(); const z = m.lastElementChild?.getBoundingClientRect(); if (!a) return; if (pg && how === 'scroll') { const [t, b] = pg.edges(); if (z.bottom > b - 12 || a.top < t + 12) pg.by((a.top + z.bottom) / 2 - (t + b) / 2); return; } const low = innerHeight - 150; if (z.bottom > low || a.top < 60) scrollTo({ top: Math.max(0, scrollY + (a.top + z.bottom) / 2 - low / 2), behavior: calm.matches ? 'auto' : 'smooth' }); }
 async function keyAt(el, e) {
   const p = Number(el.dataset.p); const c = el.dataset.c.split(',').map(Number); const b = el.getBoundingClientRect(); const x = (e.clientX - b.left) / b.width * c[2] + c[0]; const y = (e.clientY - b.top) / b.height * c[3] + c[1];
   const d = await page(p); const l = d.lines.find((q) => y >= q.y[0] - 8 && y <= q.y[1] + 8); if (!l) return null; let best = null; let far = 90; for (const w of l.w) { const q = x < w[1] ? w[1] - x : x > w[2] ? x - w[2] : 0; if (q < far) { far = q; best = w[0]; } } return best;
@@ -255,38 +263,58 @@ function controls(where) {
 const pagesLine = () => { if (!two || st.mode !== 'read') return `Page ${shown(st.page)}`; const r = rightOf(st.page); return `${shown(r)} and ${shown(r + 1)}`; };
 const foot = () => `<div class="qr-foot rm-g"><button type="button" data-do="next">Next page</button><button type="button" class="qr-where" data-do="goto">${pagesLine()}</button><button type="button" data-do="prev">Previous</button></div>`;
 const pill = () => `<div class="qr-pill rm-g"><button type="button" class="qr-pp" data-do="toggle" aria-label="Play">${PLAY}</button><button type="button" class="qr-mid" data-do="ayah"><b class="qr-w1"></b><span class="qr-w2"></span></button>${MOREB}<button type="button" class="qr-rep" data-do="repeat">Repeat</button></div>`;
-function read() {
-  const B = $('qr-body'); two = fits();
-  if (small.matches) { const old = B.querySelector('.qr-track'); if (!old) { B.innerHTML = `<div class="qr-one"><div class="qr-track"></div></div>`; swipes(B.querySelector('.qr-track')); } track(); paintPlay(); return; }
-  const r = rightOf(st.page); const had = B.querySelector('.qr-book'); const html = (two ? [r + 1, r] : [st.page]).filter((p) => p <= 610).map((p) => pageHtml(p, !two ? full : p % 2 ? rightLeaf : leftLeaf)).join('');
-  if (had && B.querySelector('.qr-side')) { const book = document.createElement('div'); book.className = `qr-book${two ? ' two' : ''}`; book.innerHTML = html; const at = ++turn; fill(book); const ready = Promise.race([Promise.all([...book.querySelectorAll('img')].map((im) => pic(Number(im.dataset.pic)).then((u) => { im.src = u; im.classList.add('in'); return im.decode().catch(() => {}); }).catch(() => {}))), new Promise((ok) => setTimeout(ok, 2500))]); ready.then(() => { if (at !== turn || !had.isConnected) return; had.replaceWith(book); marks(); if (!calm.matches) book.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); }); side(); } else {
-    B.innerHTML = `<div class="qr-read"><div class="qr-book${two ? ' two' : ''}">${html}</div><aside class="qr-side"></aside></div>`; side(true); fill(B); marks();
+const placeOf = (p) => (two ? (rightOf(p) - 1) / 2 : p - 1); const pageAt = (i) => (two ? i * 2 + 1 : i + 1); const leaves = (i) => { const p = pageAt(i); return (two ? [p + 1, p] : [p]).filter((q) => q <= 610); };
+const cropOf = (p) => (small.matches || how === 'scroll' ? frameBox : !two ? full : p % 2 ? rightLeaf : leftLeaf);
+function read(there) { // there: somebody moved the pages by hand and they already stand right
+  const B = $('qr-body');
+  if (!pg || !B.contains(pg.host)) {
+    pg?.end(); fits(); const scr = `<div class="qr-scr ${how}${two ? ' two' : ''}${small.matches ? '' : ' qr-book'}" tabindex="-1"></div>`;
+    B.innerHTML = small.matches ? `<div class="qr-one">${rail()}${scr}</div>` : `<div class="qr-read"><div class="qr-col">${rail()}${scr}</div><aside class="qr-side"></aside></div>`; railTop();
+    pg = pager({ host: B.querySelector('.qr-scr'), n: two ? 305 : 610, down: how === 'scroll', win: how === 'scroll' && small.matches, here: () => D.here() && st.mode === 'read', top: () => B.querySelector('.qr-rail')?.getBoundingClientRect().bottom || 0,
+      html: (i) => leaves(i).map((p) => leafHtml(p, cropOf(p))).join(''), dress: (s) => marks(s), blob: inkOf, ahead: (i) => { for (const p of leaves(i)) inkOf(p).catch(() => {}); }, stop: (i) => { const p = pageAt(i); if (!visible(p)) turnTo(p, true, true); } });
+    pg.go(placeOf(st.page)); side(true);
+  } else if (!there) { // while it is being read out, the next page comes up by itself, with its ayah
+    const p = st.page; if (how === 'scroll' && on && follow && Math.abs(placeOf(p) - pg.cur) <= 1) page(p).then(() => { const m = B.querySelector(`.qr-page[data-p="${p}"] .qr-marks`); if (m) intoView(m); }).catch(() => {}); else pg.go(placeOf(p), true);
   }
-  for (const p of two ? [r + 2, r + 3, r - 1] : [st.page + 1, st.page - 1]) if (p >= 1 && p <= 610) { pic(p).catch(() => {}); page(p).catch(() => {}); }
+  side(); marks(); paintPlay();
 }
+function setHow(v) { if (v === how) return; how = v; store.set({ ...store.get(), how }); if (st.mode !== 'read') return; $('qr-body').innerHTML = ''; scrollTo(0, 0); draw(); D.showToast(v === 'scroll' ? 'The pages scroll down now.' : 'The pages slide sideways now.'); }
 let turn = 0; let turnedByHand = false;
 function side(all) {
   const el = $('qr-body').querySelector('.qr-side'); if (!el) return; const s = sur(st.key);
   if (all || el.dataset.s !== String(s.n)) { el.dataset.s = s.n; el.innerHTML = `<div class="qr-panel rm-g"><div class="qr-head"><button type="button" class="qr-x" id="qr-back" aria-label="Back to the surahs">${BACK}</button>${tabs('read')}${markB()}</div><button type="button" class="qr-name" data-do="all"><b>${esc(s.name)}</b><span>${esc(I.reader)}</span></button>${controls('side')}</div>${foot()}`; }
   el.querySelector('.qr-where').textContent = pagesLine(); paintPlay();
 }
-// the phone: three pages in a row, the next one on the left as in the book
-function track() {
-  const t = $('qr-body').querySelector('.qr-track'); const want = [st.page - 1, st.page, st.page + 1].filter((p) => p >= 1 && p <= 610);
-  for (const el of [...t.children]) if (!want.includes(Number(el.dataset.p))) el.remove();
-  for (const p of want) { let el = [...t.children].find((x) => Number(x.dataset.p) === p); if (!el) { t.insertAdjacentHTML('beforeend', pageHtml(p, frameBox)); el = t.lastElementChild; } el.style.setProperty('--x', String(st.page - p)); el.toggleAttribute('inert', p !== st.page); el.setAttribute('aria-hidden', String(p !== st.page)); }
-  t.style.transition = 'none'; t.style.transform = ''; fill(t); marks(); ahead(st.page);
+// ---------- the slider through the surah ----------
+// From the right to the left, as the book is read. It goes by ayah, so it also moves within a short surah.
+const LAMP = `<button type="button" class="qr-x qr-lamp" data-lamp aria-label="Switch between day and night" title="Day or night">${svg('<path class="lp-m" d="M20 13.2A8.2 8.2 0 1 1 10.8 4a6.5 6.5 0 0 0 9.2 9.2z"/><g class="lp-s"><circle cx="12" cy="12" r="4"/><path d="M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M5.5 18.5l1.4-1.4M17.1 6.9l1.4-1.4"/></g>')}</button>`;
+const SIDE = svg('<rect x="7" y="4.5" width="10" height="15" rx="1.5"/><path d="M3.5 7.5v9M20.5 7.5v9"/>'); const DOWN_ = svg('<rect x="4.5" y="7" width="15" height="10" rx="1.5"/><path d="M7.5 3.5h9M7.5 20.5h9"/>');
+const rail = () => `<div class="qr-rail"><div class="qr-scrub rm-g" role="slider" tabindex="0" aria-label="Move through the surah"><i></i><b></b></div>${st.mode === 'read' ? `<div class="qr-how rm-g" role="group" aria-label="How the pages move">${[['slide', SIDE, 'Slide from page to page'], ['scroll', DOWN_, 'Scroll down the pages']].map(([k, ic, n]) => `<button type="button" data-how="${k}" aria-label="${n}" title="${n}" aria-pressed="${k === how}">${ic}</button>`).join('')}</div>` : ''}${LAMP}<div class="qr-bub" hidden><b></b><span></span></div></div>`;
+function railTop() { const q = $('qr-body').querySelector('.qr-rail'); if (!q) return; const tall = (x) => Math.round(document.querySelector(x)?.getBoundingClientRect().height || 0); const bar = D.glass() ? 0 : tall('.topbar'); const head = $('view-quran').firstElementChild; head.style.setProperty('--rh', `${bar}px`);
+  q.style.setProperty('--rt', `${bar + (small.matches ? tall('#view-quran .page-head') : D.glass() && tall('.rm-nav') ? Math.round(document.querySelector('.rm-nav').getBoundingClientRect().bottom) : 0)}px`); }
+let drag = null;
+function paintRail() {
+  const q = $('qr-body').querySelector('.qr-scrub'); if (!q || !I) return; const key = drag?.key || spot || st.key; const s = sur(key); const k = s.ayahs > 1 ? (num(key) - 1) / (s.ayahs - 1) : 0;
+  const v = k.toFixed(4); if (q.dataset.k !== v) { q.dataset.k = v; q.style.setProperty('--k', v); } q.setAttribute('aria-valuemin', 1); q.setAttribute('aria-valuemax', s.ayahs); q.setAttribute('aria-valuenow', num(key)); q.setAttribute('aria-valuetext', nameOf(key));
 }
-let dragged = 0;
-function swipes(t) {
-  let x0 = null; let y0 = 0; let dx = 0; let side_ = 0; let at = 0; let busy = false;
-  t.addEventListener('touchstart', (e) => { if (busy || e.touches.length > 1 || e.touches[0].clientX < 26) { x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; side_ = 0; at = Date.now(); t.style.transition = 'none'; }, { passive: true });
-  t.addEventListener('touchmove', (e) => { if (x0 === null) return; if (e.touches.length > 1) { x0 = null; t.style.transform = ''; return; } dx = e.touches[0].clientX - x0; const dy = e.touches[0].clientY - y0; if (!side_ && Math.hypot(dx, dy) > 9) side_ = Math.abs(dx) > Math.abs(dy) ? 1 : -1; if (side_ !== 1) return; e.preventDefault(); const end = (dx > 0 && st.page >= 610) || (dx < 0 && st.page <= 1); t.style.transform = `translateX(${end ? dx * 0.25 : dx}px)`; }, { passive: false });
-  const done = () => {
-    if (x0 === null) return; x0 = null; if (side_ !== 1) return; dragged = Date.now(); const w = t.clientWidth; const quick = Math.abs(dx) > 36 && Date.now() - at < 260; const by = dx > 0 ? 1 : -1; const p = st.page + by; const go_ = (Math.abs(dx) > w * 0.28 || quick) && p >= 1 && p <= 610;
-    t.style.transition = calm.matches ? 'none' : 'transform .3s cubic-bezier(.2,.8,.2,1)'; t.style.transform = go_ ? `translateX(${by * (w + 14)}px)` : ''; if (!go_) return; busy = true; setTimeout(() => { busy = false; turnTo(p, true); }, calm.matches ? 0 : 300);
-  };
-  t.addEventListener('touchend', done, { passive: true }); t.addEventListener('touchcancel', done, { passive: true });
+function railTo(x) {
+  const q = $('qr-body').querySelector('.qr-scrub'); if (!q || !drag) return; const r = q.getBoundingClientRect(); const s = drag.s; const k = Math.max(0, Math.min(1, (r.right - 16 - x) / (r.width - 32))); const n = 1 + Math.round(k * (s.ayahs - 1));
+  const end = I.surahs[s.n]?.page || 610; drag.key = `${s.n}:${n}`; drag.page = drag.t?.[n - 1]?.[2] || Math.round(s.page + k * (Math.max(end, s.page) - s.page)); paintRail();
+  const b = $('qr-body').querySelector('.qr-bub'); b.hidden = false; b.firstChild.textContent = `${s.name}, ayah ${n}`; b.lastChild.textContent = `Page ${shown(drag.page)}`; const w = b.parentNode.getBoundingClientRect(); const half = b.offsetWidth / 2; b.style.left = `${Math.max(half, Math.min(w.width - half, r.right - 16 - k * (r.width - 32) - w.left))}px`;
+  if (st.mode === 'read' && pg) pg.scrub(placeOf(drag.page));
+}
+async function railOff(keep) {
+  if (!drag) return; const d = drag; drag = null; for (const b of document.querySelectorAll('.qr-bub')) b.hidden = true; $('qr-body').querySelector('.qr-scrub')?.classList.remove('held'); if (!keep || !d.key) { pg?.scrubbed(); if (st.mode === 'read') pg?.go(placeOf(st.page)); paintRail(); return; }
+  if (!d.t) { const t = await times(d.s.n).catch(() => null); d.page = t?.[num(d.key) - 1]?.[2] || d.page; }
+  if (on) spot = d.key; else { st.key = d.key; T = null; spot = ''; if (R.times) setTimes(0, true); } // what is being read out goes on
+  if (st.mode === 'read') pg?.scrubbed(); flash = d.key; await turnTo(d.page, true, false, d.key); gold(true); clearTimeout(flashT); flashT = setTimeout(() => { flash = ''; marks(); if (!lit()) $('qr-body').querySelectorAll('.qr-ar u.on, .qr-a.on, .qr-wd.on, .qr-en .on').forEach((x) => x.classList.remove('on')); }, 1500);
+}
+let flashT = 0;
+function rails(B) {
+  B.addEventListener('pointerdown', (e) => { const q = e.target.closest?.('.qr-scrub'); if (!q || e.button) return; e.preventDefault(); const s = sur(spot || st.key); drag = { s, id: e.pointerId, t: null }; const d = drag; times(s.n).then((t) => { d.t = t; }).catch(() => {}); q.classList.add('held'); try { q.setPointerCapture(e.pointerId); } catch { /* the finger is gone */ } railTo(e.clientX); });
+  B.addEventListener('pointermove', (e) => { if (drag && e.pointerId === drag.id) { drag.x = e.clientX; drag.raf ||= requestAnimationFrame(() => { if (drag) { drag.raf = 0; railTo(drag.x); } }); } });
+  B.addEventListener('pointerup', (e) => { if (drag && e.pointerId === drag.id) { railTo(e.clientX); railOff(true); } }); B.addEventListener('pointercancel', (e) => { if (drag && e.pointerId === drag.id) railOff(false); });
+  B.addEventListener('keydown', (e) => { if (!e.target.classList?.contains('qr-scrub')) return; const key = spot || st.key; const s = sur(key); const n = { ArrowLeft: num(key) + 1, ArrowUp: num(key) + 1, ArrowRight: num(key) - 1, ArrowDown: num(key) - 1, Home: 1, End: s.ayahs }[e.key]; if (!n) return; e.preventDefault(); e.stopPropagation(); drag = { s, key: `${s.n}:${Math.max(1, Math.min(s.ayahs, n))}`, page: st.page, t: null }; railOff(true); });
 }
 
 // ---------- word by word ----------
@@ -324,8 +352,8 @@ async function words() {
     const y = parts.at(-2); if (parts.at(-1).flow && y?.flow) { y.flow.push(...parts.pop().flow); }
   }
   const most = X - L + 40;
-  B.innerHTML = `<div class="qr-bartop">${small.matches ? '' : tabs('tr') + pill()}<div class="qr-tools">${trTabs()}${sizeB()}${small.matches ? '' : markB()}</div></div><div class="qr-words" data-p="${p}">${parts.map((r) => (r.rest ? `<div class="qr-rest">${cut(p, p < 3 ? F[0] + 190 : F[0] + 34, p < 3 ? F[0] + F[2] - 190 : F[0] + F[2] - 36, p < 3 ? r.rest.y[1] - 520 : r.rest.y[0] + 8, r.rest.y[1] - 6)}</div>` : r.flow ? flowHtml(p, r.flow) : lineHtml(p, r, most))).join('')}</div>${foot()}`;
-  fill(B); layAll(); document.fonts?.ready.then(() => { if (at === turn) layAll(); }); known_(); gold(true); paintPlay(); ahead(p);
+  B.innerHTML = `${rail()}<div class="qr-bartop">${small.matches ? '' : tabs('tr') + pill()}<div class="qr-tools">${trTabs()}${sizeB()}${small.matches ? '' : markB()}</div></div><div class="qr-words" data-p="${p}">${parts.map((r) => (r.rest ? `<div class="qr-rest">${cut(p, p < 3 ? F[0] + 190 : F[0] + 34, p < 3 ? F[0] + F[2] - 190 : F[0] + F[2] - 36, p < 3 ? r.rest.y[1] - 520 : r.rest.y[0] + 8, r.rest.y[1] - 6)}</div>` : r.flow ? flowHtml(p, r.flow) : lineHtml(p, r, most))).join('')}</div>${foot()}`;
+  railTop(); fill(B); layAll(); document.fonts?.ready.then(() => { if (at === turn) layAll(); }); known_(); gold(true); paintPlay(); ahead(p);
 }
 const ahead = (p) => { for (const q of [p + 1, p - 1, p + 2]) if (q >= 1 && q <= 610) { page(q).catch(() => {}); pic(q).catch(() => {}); } };
 
@@ -335,13 +363,13 @@ async function ayahs() {
   let d; try { d = await page(p); } catch (e) { if (at === turn) lost(e); return; } if (at !== turn || st.mode !== 'ayah') return; await soon(pic(p)); if (at !== turn || st.mode !== 'ayah') return;
   const keys = [...new Set(d.lines.flatMap((l) => l.w.map((w) => w[0])))]; let was = 0;
   const item = (k) => { const s = sur(k); const head = s.n !== was ? `<h3>${esc(s.name)}</h3>` : ''; was = s.n; let ar = ''; if (small.matches) { ar = `<div class="qr-arab">${runs(d, k).map((r) => pieces(r.w).map((z) => wordCut(p, z, r.y0 + (r.l.inv ? 17 : 9), r.y1 - (r.l.inv ? 16 : 7)).replace('qr-cut"', `qr-cut${r.l.inv ? ' inv' : ''}"`)).join('')).join('')}</div>`; } return `${head}<button type="button" class="qr-a" data-key="${k}">${ar}<i>${num(k)}</i><span>${esc(d.tr[k] || '')}</span><s hidden title="Memorized">${TICK}</s><em>${PLAY}</em></button>`; };
-  B.innerHTML = `<div class="qr-bartop">${small.matches ? '' : `<button type="button" class="qr-x rm-g" id="qr-back" aria-label="Back to the surahs">${BACK}</button>${tabs('tr')}`}<div class="qr-tools">${trTabs()}${sizeB()}${small.matches ? '' : markB()}</div></div><div class="qr-both"><div class="qr-ayahs rm-g" data-p="${p}">${keys.map(item).join('')}</div>${small.matches ? '' : `<div class="qr-leaf">${pageHtml(p, full)}</div>`}</div><div class="qr-under">${small.matches ? '' : pill()}${foot()}</div>`;
-  fill(B); marks(); known_(); gold(true); paintPlay(); ahead(p);
+  B.innerHTML = `${rail()}<div class="qr-bartop">${small.matches ? '' : `<button type="button" class="qr-x rm-g" id="qr-back" aria-label="Back to the surahs">${BACK}</button>${tabs('tr')}`}<div class="qr-tools">${trTabs()}${sizeB()}${small.matches ? '' : markB()}</div></div><div class="qr-both"><div class="qr-ayahs rm-g" data-p="${p}">${keys.map(item).join('')}</div>${small.matches ? '' : `<div class="qr-leaf">${pageHtml(p, full)}</div>`}</div><div class="qr-under">${small.matches ? '' : pill()}${foot()}</div>`;
+  railTop(); fill(B); marks(); known_(); gold(true); paintPlay(); ahead(p);
 }
 function known_() { for (const el of $('qr-body').querySelectorAll('.qr-a')) el.querySelector('s').hidden = !knows(el.dataset.key); for (const el of $('qr-body').querySelectorAll('.qr-wd, .qr-en [data-key]')) el.classList.toggle('kn', knows(el.dataset.key)); }
 // the ayah being read, in the two translations; it is brought into view while the recitation is followed
 function gold(first) {
-  const B = $('qr-body'); const key = lit() ? st.key : ''; let hit = null; for (const el of B.querySelectorAll('.qr-ar u, .qr-a, .qr-wd')) { el.classList.toggle('on', el.dataset.key === key); if (!hit && el.dataset.key === st.key) hit = el; } for (const el of B.querySelectorAll('.qr-en [data-key]')) el.classList.toggle('on', el.dataset.key === key);
+  const B = $('qr-body'); const key = lit() ? st.key : flash; let hit = null; for (const el of B.querySelectorAll('.qr-ar u, .qr-a, .qr-wd')) { el.classList.toggle('on', el.dataset.key === key); if (!hit && el.dataset.key === st.key) hit = el; } for (const el of B.querySelectorAll('.qr-en [data-key]')) el.classList.toggle('on', el.dataset.key === key);
   if (!hit || !(follow || first) || (first && turnedByHand)) return; const r = hit.getBoundingClientRect(); const list = B.querySelector('.qr-ayahs'); const how = calm.matches || first ? 'auto' : 'smooth';
   if (list && list.scrollHeight > list.clientHeight + 4 && getComputedStyle(list).overflowY !== 'visible') { const q = list.getBoundingClientRect(); if (r.top < q.top + 10 || r.bottom > q.bottom - 10) list.scrollTo({ top: list.scrollTop + r.top - q.top - q.height * 0.25, behavior: how }); return; }
   if (r.top < 120 || r.bottom > innerHeight - 200) scrollTo({ top: scrollY + r.top - innerHeight * 0.28, behavior: how });
@@ -350,15 +378,15 @@ function lost(e) { $('qr-body').innerHTML = `<div class="qr-off"><p>${esc(e?.sta
 
 // ---------- going about ----------
 function draw() {
-  const m = st.mode; document.body.dataset.qr = m; const s = I ? sur(st.key) : null; const inn = m !== 'home'; $('qr-title').textContent = inn && small.matches ? s.name : 'Quran'; $('qr-page').textContent = inn && small.matches ? `Page ${shown(st.page)}` : ''; $('qr-up').hidden = !inn; const tl = $('qr-tools'); tl.hidden = !(inn && small.matches); if (!tl.hidden) tl.innerHTML = tabs(m === 'read' ? 'read' : 'tr') + markB(); D.sub?.(inn && small.matches);
+  const m = st.mode; if (m !== 'read' && pg) { pg.end(); pg = null; } document.body.dataset.qr = m; const s = I ? sur(st.key) : null; const inn = m !== 'home'; $('qr-title').textContent = inn && small.matches ? s.name : 'Quran'; $('qr-page').textContent = inn && small.matches ? `Page ${shown(st.page)}` : ''; $('qr-up').hidden = !inn; const tl = $('qr-tools'); tl.hidden = !(inn && small.matches); if (!tl.hidden) tl.innerHTML = tabs(m === 'read' ? 'read' : 'tr') + markB(); D.sub?.(inn && small.matches);
   if (m === 'home') home(); else if (m === 'read') read(); else if (m === 'word') words(); else ayahs(); D.room?.(m === 'home' ? 'wall' : 'soft'); paintMini();
 }
-function open(mode, p, key) { if (p) st.page = clampPage(p); if (key) st.key = key; if (mode === 'tr') mode = st.tr; if (mode === 'word' || mode === 'ayah') st.tr = mode; const fresh = st.mode !== mode; st.mode = mode; turnedByHand = false; if (mode !== 'home') homeTab = mode === 'read' ? 'read' : 'tr'; if (fresh && (mode === 'home' || mode === 'read' || !$('qr-body').querySelector('.qr-words, .qr-ayahs, .qr-one, .qr-read'))) $('qr-body').innerHTML = ''; follow = true; if (mode !== 'home') save(); draw(); if (fresh || p) scrollTo(0, 0); }
-async function turnTo(p, byHand) { // another page; the place goes with it unless something is being read out
-  p = clampPage(p); if (p === st.page && st.mode !== 'read') return; st.page = p; turnedByHand = !!byHand; if (byHand) follow = on && visible(pageNow());
-  if (!on) { const d = await page(p).catch(() => null); if (d && st.page === p && d.lines[0]) { const had = d.lines.some((l) => l.w.some((w) => w[0] === st.key)); if (!had) { st.key = d.lines[0].w[0][0]; T = null; if (R.times) setTimes(0, true); } } }
+function open(mode, p, key) { if (p) st.page = clampPage(p); if (key) st.key = key; if (mode === 'tr') mode = st.tr; if (mode === 'word' || mode === 'ayah') st.tr = mode; const fresh = st.mode !== mode; st.mode = mode; turnedByHand = false; if (mode !== 'home') homeTab = mode === 'read' ? 'read' : 'tr'; if (fresh && (mode === 'home' || mode === 'read' || !$('qr-body').querySelector('.qr-words, .qr-ayahs, .qr-one, .qr-read'))) $('qr-body').innerHTML = ''; follow = true; if (mode !== 'home') save(); draw(); if ((fresh || p) && !(mode === 'read' && how === 'scroll' && small.matches)) scrollTo(0, 0); }
+async function turnTo(p, byHand, there, key) { // another page; the place goes with it unless something is being read out
+  p = clampPage(p); if (p === st.page && st.mode !== 'read' && !key) return; if (p === st.page && key && st.mode !== 'read') { turnedByHand = false; marks(); gold(true); save(); paintPlay(); return; } st.page = p; turnedByHand = !!byHand && !key; if (byHand) follow = on && visible(pageNow()); if (!key) spot = ''; if (on && byHand && !key && !follow) page(p).then((d) => { if (st.page === p && d.lines[0]) { spot = d.lines[0].w[0][0]; paintRail(); } }).catch(() => {});
+  if (!on) { const d = await page(p).catch(() => null); if (d && st.page === p && d.lines[0]) { const had = d.lines.some((l) => l.w.some((w) => w[0] === st.key)); if (!had) { st.key = d.lines[0].w[0][0]; T = null; if (R.times) setTimes(0, true); } } } if (there && st.page !== p) return;
   save(); const s = sur(st.key); if (small.matches) { $('qr-title').textContent = s.name; $('qr-page').textContent = `Page ${shown(p)}`; }
-  if (st.mode === 'read') read(); else if (st.mode === 'word') { words(); if (byHand) scrollTo(0, 0); } else if (st.mode === 'ayah') { ayahs(); if (byHand) scrollTo(0, 0); }
+  if (st.mode === 'read') read(there); else if (st.mode === 'word') { words(); if (byHand) scrollTo(0, 0); } else if (st.mode === 'ayah') { ayahs(); if (byHand) scrollTo(0, 0); }
 }
 const step = (by) => { if (st.mode === 'read' && two) { const r = rightOf(st.page) + by * 2; if (r >= 1 && r <= 610) turnTo(r, true); } else turnTo(st.page + by, true); };
 function allSurahs() { const el = D.openSheet('Surahs', `<div class="qr-sheet">${finder()}</div>`); wire(el); setTimeout(() => el.querySelector('[aria-current]')?.scrollIntoView({ block: 'center' }), 60); }
@@ -378,7 +406,7 @@ function sized() { const B = $('qr-body'); B.style.setProperty('--qa', size.a / 
 function sizeSheet() {
   const arab = small.matches || st.mode === 'word'; const r = (k, n, lo, hi) => `<label class="qr-size"><span>${n}</span><output>${size[k]}%</output><input type="range" min="${lo}" max="${hi}" step="5" value="${size[k]}" data-size="${k}" aria-label="${n}"></label>`;
   const el = D.openSheet('Size', `<div class="qr-ctl qr-sizes">${arab ? r('a', 'Arabic', 60, 180) : ''}${r('t', 'Translation', 70, 180)}<button type="button" class="qr-c" data-size="0">Back to normal</button></div>`); const box = el.querySelector('.qr-sizes');
-  const put = () => { sized(); if (st.mode === 'word') layAll(); store.set({ ...store.get(), size }); box.querySelectorAll('input').forEach((i) => { i.value = size[i.dataset.size]; i.previousElementSibling.textContent = `${size[i.dataset.size]}%`; }); };
+  let f_ = 0; let w_ = 0; const put = () => { f_ ||= requestAnimationFrame(() => { f_ = 0; sized(); if (st.mode === 'word') layAll(); }); clearTimeout(w_); w_ = setTimeout(() => store.set({ ...store.get(), size }), 300); box.querySelectorAll('input').forEach((i) => { i.value = size[i.dataset.size]; i.previousElementSibling.textContent = `${size[i.dataset.size]}%`; }); };
   box.addEventListener('input', (e) => { const k = e.target.dataset.size; if (k) { size[k] = Number(e.target.value); put(); } }); box.addEventListener('click', (e) => { if (e.target.dataset.size === '0') { size = { a: 100, t: 100 }; put(); } });
 }
 // a finger held on an ayah, or a right-click
@@ -392,13 +420,13 @@ function holds(B) {
 }
 function onClick(e) {
   const b = e.target.closest('button, .qr-page, .qr-ar, .qr-en [data-key], .qr-wd'); if (!b || Date.now() - heldAt < 700) return; const d = b.dataset;
-  if (d.tab) { const m = d.tab; if (m === 'tr' ? st.mode === 'word' || st.mode === 'ayah' : st.mode === m) return; open(m); return; }
+  if (d.how) { setHow(d.how); return; } if (d.tab) { const m = d.tab; if (m === 'tr' ? st.mode === 'word' || st.mode === 'ayah' : st.mode === m) return; open(m); return; }
   if (d.surah) { go(`${d.surah}:1`); return; } if (d.at) { go(d.at, Number(d.page)); return; }
   if (d.list) { const el = b.closest('.qr-list, .qr-sheet'); b.parentNode.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); el.querySelector('.qr-find').value = ''; el.querySelector('.qr-find').hidden = d.list === 'j'; el.querySelector('.qr-rows').innerHTML = d.list === 'j' ? juzOf() : rowsOf(); return; }
   if (d.times) { setTimes(Number(d.times)); return; } if (d.whole) { const p = Number(d.whole); if (R.times && R.page === p) setTimes(0); else wholePage(p); return; } if (d.pause) { R.pause = d.pause === '1'; save(); paintPlay(); return; }
   if (b.id === 'qr-back') { open('home'); return; }
   if (b.classList.contains('qr-a')) { if (d.key === st.key && T) toggle(); else play(d.key); return; }
-  if (b.classList.contains('qr-page')) { if (Date.now() - dragged < 350) return; keyAt(b, e).then((k) => { if (k) play(k); }).catch(() => {}); return; }
+  if (b.classList.contains('qr-page')) { keyAt(b, e).then((k) => { if (k) play(k); }).catch(() => {}); return; }
   if (b.classList.contains('qr-ar')) { const r = b.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * 100; const u = [...b.querySelectorAll('u')].find((q) => x >= parseFloat(q.style.left) && x <= parseFloat(q.style.left) + parseFloat(q.style.width)); if (u) play(u.dataset.key); return; } if (d.key) { play(d.key); return; }
   const act = { listen: () => { const k = st.key; open(homeTab); play(k); }, open: () => open(homeTab), all: allSurahs, goto: toPage, next: () => step(1), prev: () => step(-1), toggle, again: () => show(), ayah: () => ofAyah(st.key), heart: heartSheet, save: saveTap, size: sizeSheet, mark: () => { const m = markHere(); if (m) setMark(m.key, m.page, false); else here_().then(([k, p]) => setMark(k, p, true)); }, repeat: () => { const el = D.openSheet('Repeat', controls('sheet')); wire(el); paintPlay(); } }[d.do]; act?.();
 }
@@ -434,7 +462,7 @@ const startOf = (k) => (k === 0 && S !== 1 && S !== 9 && (R.page || !R.times) ? 
 async function play(key, keep) {
   wake(); const my = ++gen; const [s, a] = key.split(':').map(Number); mine = true; D.hush(); mine = false;
   if (R.times && !R.page) { if (R.s !== s) R = { ...R, s, from: a, to: a }; else if (a < R.from || a > R.to) { const n = R.to - R.from; R.from = a; R.to = Math.min(I.surahs[s - 1].ayahs, a + n); } }
-  if (!keep) { turns = 1; follow = true; } yours = false; st.key = key; on = true; au.muted = true; busy = true;
+  if (!keep) { turns = 1; follow = true; spot = ''; } yours = false; st.key = key; on = true; au.muted = true; busy = true;
   const net = () => `${D.PC}/api/quran/sound/${s}?t=${encodeURIComponent(pass)}`; // a saved one takes a moment to put together; until then the near silence plays, or an iPhone would not let it start later
   if (S !== s || !au.src || au.error || dud) { S = s; const u = urls.get(s) || (wish().any && I.snd ? '' : net()); dud = !u; au.src = u || still_; } au.play().catch(() => {}); told(); paintPlay(); marks(); gold();
   try { if (dud) { const u = (await sound(s).catch(() => '')) || net(); if (my !== gen) return; dud = false; au.src = u; au.play().catch(() => {}); } const t = await times(s); if (my !== gen) return; T = t; cur = a - 1; over(key, t[cur][2]); if (R.times && R.page && t[cur][2] !== R.page) { const p = t[cur][2]; const d = await page(p); if (my !== gen) return; R.page = p; R.first = d.lines.find((l) => l.w.length).w[0][0]; } await seek(startOf(cur), my, !keep); if (my !== gen) return; if (au.paused && on) await au.play(); retried = 0; } catch (e) { if (my !== gen) return; busy = false;
@@ -465,7 +493,7 @@ function at(changed) { // where the recitation is, on the page
 }
 function words2() { const s = sur(st.key); if (yours && on) return 'Your turn'; if (R.times && (R.page || R.s === s.n)) { const many = R.page ? `Page ${shown(R.page)}, ` : R.from === R.to ? '' : `Ayah ${R.from} to ${R.to}, `; return R.times === 99 ? `${many}${many ? 'time' : 'Time'} ${turns}` : `${many}${many ? 'time' : 'Time'} ${turns} of ${R.times}`; } const k = sets().size && !small.matches ? whole() : 0; return `Page ${shown(pageNow())}${k ? `, ${share(k)} memorized` : ''}`; }
 function paintPlay() {
-  if (!I) return; const s = sur(st.key); if (st.mode !== 'home') for (const el of document.querySelectorAll(`${small.matches ? '#qr-title, ' : ''}.qr-name b`)) if (el.textContent !== s.name) el.textContent = s.name; for (const el of document.querySelectorAll('.qr-pp')) { const k = on ? 'stop' : 'play'; if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = on ? STOP : PLAY; el.setAttribute('aria-label', on ? 'Pause' : 'Play'); } } for (const el of document.querySelectorAll('.qr-a')) { const m = el.querySelector('em'); const k = on && el.dataset.key === st.key ? 'stop' : 'play'; if (m.dataset.k !== k) { m.dataset.k = k; m.innerHTML = k === 'stop' ? STOP : PLAY; } }
+  if (!I) return; paintRail(); const s = sur(st.key); if (st.mode !== 'home') for (const el of document.querySelectorAll(`${small.matches ? '#qr-title, ' : ''}.qr-name b`)) if (el.textContent !== s.name) el.textContent = s.name; for (const el of document.querySelectorAll('.qr-pp')) { const k = on ? 'stop' : 'play'; if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = on ? STOP : PLAY; el.setAttribute('aria-label', on ? 'Pause' : 'Play'); } } for (const el of document.querySelectorAll('.qr-a')) { const m = el.querySelector('em'); const k = on && el.dataset.key === st.key ? 'stop' : 'play'; if (m.dataset.k !== k) { m.dataset.k = k; m.innerHTML = k === 'stop' ? STOP : PLAY; } }
   for (const el of document.querySelectorAll('.qr-w1')) { const t = el.closest('.qr-ctl') || el.closest('.qr-side') ? `Ayah ${num(st.key)}` : nameOf(st.key); if (el.textContent !== t) el.textContent = t; } for (const el of document.querySelectorAll('.qr-w2')) { const t = words2(); if (el.textContent !== t) el.textContent = t; }
   for (const c of document.querySelectorAll('.qr-ctl')) { c.querySelectorAll('[data-times]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.times) === R.times))); c.querySelectorAll('[data-pause]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.pause === '1') === R.pause))); const wh = c.querySelector('.qr-whole'); if (!wh) continue; const ch = chips(); if (wh._h !== ch) { wh._h = ch; wh.innerHTML = ch; } const same = R.times && !R.page && R.s === s.n; const f = c.querySelector('[data-r="from"]'); const t = c.querySelector('[data-r="to"]'); if (f.options.length !== s.ayahs) { const [x, y] = pickers(); f.innerHTML = x; t.innerHTML = y; } else if (document.activeElement !== f && document.activeElement !== t) { f.value = String(same ? R.from : num(st.key)); t.value = String(same ? R.to : num(st.key)); } }
   for (const b of document.querySelectorAll('.qr-rep')) b.setAttribute('aria-pressed', String(R.times > 0)); paintMini();
@@ -486,14 +514,15 @@ export const sounding = () => on;
 // ---------- the start ----------
 let dressed = null;
 export function init(d) {
-  D = d; document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="/css/quran.css?v=4">'); const ln = document.head.lastElementChild; dressed = Promise.race([new Promise((ok) => { ln.onload = ok; ln.onerror = ok; }), new Promise((ok) => setTimeout(ok, 2500))]);
-  $('qr-up').insertAdjacentHTML('afterend', '<div id="qr-tools" hidden></div>'); $('qr-tools').addEventListener('click', onClick); holds($('qr-body'));
-  new MutationObserver(() => { if (!I || !D.here() || st.mode === 'home' && !$('qr-body').firstElementChild) return; $('qr-body').querySelectorAll('img[data-pic]').forEach((im) => im.removeAttribute('src')); fill($('qr-body')); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-light'] });
+  D = d; document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="/css/quran.css?v=5">'); const ln = document.head.lastElementChild; dressed = Promise.race([new Promise((ok) => { ln.onload = ok; ln.onerror = ok; }), new Promise((ok) => setTimeout(ok, 2500))]);
+  $('qr-up').insertAdjacentHTML('afterend', '<div id="qr-tools" hidden></div>'); $('qr-tools').addEventListener('click', onClick); holds($('qr-body')); rails($('qr-body'));
+  new MutationObserver(() => { if (!I || !D.here() || st.mode === 'home' && !$('qr-body').firstElementChild) return; $('qr-body').querySelectorAll('img[data-pic]').forEach((im) => im.removeAttribute('src')); fill($('qr-body')); pg?.redraw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-light'] });
   addEventListener('online', () => { setTimeout(() => { flush(); goOn(); }, 1500); }); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(() => { if (waiting().length) flush(); goOn(); }, 1200); });
   const B = $('qr-body'); B.addEventListener('click', onClick); B.addEventListener('input', onInput); B.addEventListener('change', onChange); $('qr-up').addEventListener('click', () => open('home'));
   B.addEventListener('wheel', (e) => { const r = e.target.closest('.qr-cards'); if (!r || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; const was = r.scrollLeft; r.scrollLeft += e.deltaY; if (r.scrollLeft !== was) e.preventDefault(); }, { passive: false });
   addEventListener('keydown', (e) => { if (!D.here() || e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || document.querySelector('#sheet.active')) return; if (st.mode === 'home') return; if (e.key === 'ArrowLeft' || e.key === 'PageDown' && st.mode === 'read') { e.preventDefault(); step(1); } else if (e.key === 'ArrowRight' || e.key === 'PageUp' && st.mode === 'read') { e.preventDefault(); step(-1); } else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); toggle(); } else if (e.key === 'Escape') open('home'); });
-  let wasSmall = small.matches; let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (!D.here() || !I) return; const turnOver = wasSmall !== small.matches; wasSmall = small.matches; if (turnOver) { $('qr-body').innerHTML = ''; draw(); } else if (st.mode === 'read') { const was = two; if (!small.matches && fits() !== was) { $('qr-body').innerHTML = ''; draw(); } } else if (st.mode === 'word') layAll(); else if (st.mode === 'home') sayHome(); }, 160); });
+  let wasSmall = small.matches; let wideWas = innerWidth; let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (!D.here() || !I) return; const turnOver = wasSmall !== small.matches; wasSmall = small.matches; if (turnOver) { $('qr-body').innerHTML = ''; draw(); } else if (st.mode === 'read') { if (!small.matches || innerWidth !== wideWas) { $('qr-body').innerHTML = ''; draw(); } } else if (small.matches) railTop();
+    wideWas = innerWidth; if (st.mode === 'read') return; if (st.mode === 'word') layAll(); else if (st.mode === 'home') sayHome(); }, 160); });
   document.addEventListener('play', (e) => { if (e.target.tagName === 'VIDEO' && !e.target.muted) quiet(); }, true);
 }
 // before it is opened: what the device already has is read, and the page somebody is on, so that it is there at once

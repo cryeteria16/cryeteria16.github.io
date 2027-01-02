@@ -4,7 +4,7 @@
 // Nothing is made twice: the blocks of lair.html are moved into the panes as they are, each leaves a bookmark, and every
 // one goes back to its place when the screen is too small. A phone never leaves the long page, and without this file the
 // page is the long page everywhere. Loaded by js/control.js (PLUGS); C.told is what that file last told ('lair-ct').
-import { ctWords } from './looks.js?v=13';
+import { ctWords } from './looks.js?v=14';
 import { sum, words, clock, WORK } from './arriving.js?v=2';
 import * as mon from './pcscreen.js?v=6';
 

@@ -7,6 +7,8 @@
 // who: 'owner' for the owner's things only; area: one of photos/movies/music/chat/files (or a list: any of them);
 // mouse: true for things only a computer has (not told to phones).
 const NEWS = [
+  { id: 'quran-slide', date: '2027-01-02', title: 'Quran: slide or scroll', text: 'Pages follow the finger, on an iPad too. The two small buttons at the top choose between sliding sideways and scrolling down, and the slider beside them goes through the surah in one pull.', go: 'quran' },
+  { id: 'lamp', date: '2027-01-02', title: 'Day and night on every section', text: 'The moon or sun at the top right switches all of The Lair on this device.' },
   { id: 'quran-offline', date: '2027-01-02', title: 'The Quran without internet', text: 'Save offline puts every page, both translations and all 114 recitations on this device, 1.5 GB. What is marked without a connection is sent later.', go: 'quran' },
   { id: 'control-one', date: '2027-01-02', who: 'owner', title: 'Control room on one screen', text: 'On a computer, and on an iPad held sideways, everything stands in three panes: how the PC is, what you can do, what is on its way. Each monitor has a brightness of its own.', go: 'control' },
   { id: 'quran-marks', date: '2027-01-02', title: 'Quran: bookmarks, size and memorized', text: 'Translation sits next to the mushaf, with a slider for the size. Recent pages are kept, bookmarks are seen by everybody here, and ayahs marked as memorized turn green and count up. Hold an ayah for its choices.', go: 'quran' },

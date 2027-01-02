@@ -3694,3 +3694,5 @@ html:root[data-glass] .ar-btns .round.ar-together, html:root[data-glass] .ar-btn
   body:has(.vr-screen.min) #view-comms.cm-open .cm-chat { --cm-t: 112px; }
   body:has(.vr-screen:not(.min)) #view-comms.cm-open .cm-chat { --cm-t: calc((100vw - 16px) * .5625 + 112px); }
 }
+/* the day and night switch on every section: a moon by day, a sun at night */
+.lamp-b .lp-s { display: none; } [data-light="night"] .lamp-b .lp-s { display: inline; } [data-light="night"] .lamp-b .lp-m { display: none; }
