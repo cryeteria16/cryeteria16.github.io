@@ -19,6 +19,17 @@ const STD = {
   wide: [{ k: 'clock', x: .723, y: null, s: 1 }, { k: 'date', x: .092, y: null, s: 1 }, ...['photos', 'music', 'books', 'comms', 'mail'].map((k, i) => ({ k, x: .077 + i * .0765, y: .892, s: 1 })), { k: 'song', x: .847, y: .88, s: 1 }],
   tall: [{ k: 'clock', x: .6, y: null, s: 1 }, { k: 'date', x: .27, y: .116, s: 1 }, ...['photos', 'music', 'books', 'mail'].map((k, i) => ({ k, x: .13 + i * .2467, y: .727, s: 1 })), { k: 'song', x: .5, y: .842, s: 1 }],
 };
+// The phone has the bar under its thumb all the time, so its icons are only what the bar has not (2 Jan 2027). y null for
+// these: the song stands just over the bar, the icons just over the song, whatever the height of the screen.
+const INBAR = ['videos', 'music', 'books', 'vault', 'control']; const REST = ['photos', 'comms', 'mail', 'study'];
+STD.phone = [...STD.tall.slice(0, 2), ...REST.map((k, i) => ({ k, x: .13 + i * .2467, y: null, s: 1 })), { k: 'song', x: .5, y: null, s: 1 }];
+const std = () => STD[tall ? (W < 760 ? 'phone' : 'tall') : 'wide'];
+function noDoubles() { // once: an arrangement made before that day gets the same, every other thing stays where the owner put it
+  const a = all(); if (!tall || W >= 760 || a.nodub) return; a.nodub = 1; const l = a.tall; if (l) {
+    const free = REST.filter((k) => !l.some((o) => o.k === k)); a.tall = l.map((o) => (INBAR.includes(o.k) ? (free.length ? { ...o, k: free.shift() } : null) : o)).filter(Boolean)
+      .map((o) => ((o.k === 'song' && Math.abs(o.y - .842) < .004) || (APPS[o.k] && Math.abs(o.y - .727) < .004) ? { ...o, y: null } : o)); }
+  D.store.set(KEY, a);
+}
 let D; let stage, sky, front, bar, tools, guide; let list = []; let W = 0, H = 0, tall = false; let on = false, editing = false, picked = null; const undo = []; let horizon = 0;
 const kind = (k) => (APPS[k] ? 'app' : k); const el = new Map();
 const KEY = 'hf'; const all = () => D.store.get(KEY) || {};
@@ -60,24 +71,29 @@ function open(k, e) {
 const unit = () => (tall ? clamp(Math.min(W / 390, H / 800), .8, 1.7) : clamp(Math.min(W / 1440, H / 860), .5, 1.9));
 // the picture covers the screen: where a height of it lies on the screen (the same numbers as .gl-wall in rooms.css)
 const tallPic = () => Math.max(H + 48, (W + 48) * ratio); const wallY = (f) => { const h = tallPic(); return f * h - (h - H) * .5; }; let ratio = .75;
-function size(o) { const e = el.get(o.k); const t = kind(o.k); const f = BASE[t][tall ? 1 : 0] * unit() * o.s; e.style.fontSize = `${f.toFixed(2)}px`; return f; }
+function size(o) { const e = el.get(o.k); const t = kind(o.k); const f = BASE[t][tall ? 1 : 0] * unit() * o.s; e.style.fontSize = `${f.toFixed(2)}px`; if (t === 'song') e.style.width = W < 760 ? `${((W - 28) * o.s).toFixed(1)}px` : ''; return f; } // on a phone the song is as wide as the bar
 function put(o) {
   const e = el.get(o.k); size(o); let w = e.offsetWidth, h = e.offsetHeight; const most = W - 20;
   if (w > most) { o.s = Math.max(.1, o.s * most / w); size(o); w = e.offsetWidth; h = e.offsetHeight; }
-  let y = o.y; if (y === null) y = o.k === 'date' ? (W < 1140 ? 100 + h / 2 : 54) / H : horizon ? (wallY(horizon) - .09 * tallPic()) / H : .46;
+  let y = o.y; if (y === null && (o.k === 'song' || APPS[o.k])) y = overBar(o, h); if (y === null) y = o.k === 'date' ? (W < 1140 ? 100 + h / 2 : 54) / H : horizon ? (wallY(horizon) - .09 * tallPic()) / H : .46;
   const px = clamp(o.x * W, w / 2 + 10, Math.max(w / 2 + 10, W - w / 2 - 10)); const py = clamp(y * H, h / 2 + 8, Math.max(h / 2 + 8, H - h / 2 - 8));
   e.style.left = `${px.toFixed(1)}px`; e.style.top = `${py.toFixed(1)}px`; o._ = { x: px, y: py, w, h };
   if (o.k === 'clock') { const back = !o.front && B.classList.contains('hf-cut'); e.classList.toggle('back', back); sky.hidden = !back; const s = sky.firstChild.style; s.left = e.style.left; s.top = e.style.top; s.fontSize = e.style.fontSize; }
 }
+let barUp = 102; // how far the bar's upper edge is from the bottom; kept, as the bar is away while Home is edited
+function overBar(o, h) { // the middle of the song, or of an icon over it, as a share of the screen
+  const n = document.querySelector('.rm-nav'); if (n?.offsetHeight) barUp = innerHeight - n.offsetTop; const s = o.k !== 'song' && el.get('song');
+  return (H - barUp - 14 - (s ? s.offsetHeight + 16 : 0) - h / 2) / H;
+}
 function lay() { // draws the list: new things come in, old ones go
   if (!on) return; const r = stage.getBoundingClientRect(); W = stage.offsetWidth || r.width; H = stage.offsetHeight || r.height; if (!W || !H) return;
-  const t = W < 760 || H > W; if (t !== tall || !list.length) { tall = t; list = copy(all()[shape()] || STD[shape()]).filter((o) => APPS[o.k] || PARTS[o.k]); undo.length = 0; stage.classList.toggle('tall', tall); pick(null); }
+  const t = W < 760 || H > W; if (t !== tall || !list.length) { tall = t; noDoubles(); list = copy(all()[shape()] || std()).filter((o) => APPS[o.k] || PARTS[o.k]); undo.length = 0; stage.classList.toggle('tall', tall); pick(null); }
   for (const [k, e] of el) if (!list.some((o) => o.k === k)) { e.remove(); el.delete(k); }
   for (const o of list) { if (!el.has(o.k)) { const e = build(o.k); el.set(o.k, e); } stage.append(el.get(o.k)); }
-  B.classList.toggle('hf-song-on', el.has('song')); if (!el.has('clock')) sky.hidden = true; words(); for (const o of list) put(o); if (picked) pick(picked);
+  B.classList.toggle('hf-song-on', el.has('song')); if (!el.has('clock')) sky.hidden = true; words(); for (const o of [...list].sort((a, b) => (b.k === 'song') - (a.k === 'song'))) put(o); if (picked) pick(picked);
 }
 function keep() { const a = all(); a[shape()] = list.map(({ k, x, y, s, front: f }) => ({ k, x: +x.toFixed(4), y: y === null ? null : +y.toFixed(4), s: +s.toFixed(3), ...(f ? { front: 1 } : {}) })); D.store.set(KEY, a); }
-const mark = () => { undo.push(list.map(({ _, ...o }) => ({ ...o }))); if (undo.length > 40) undo.shift(); say(); };
+const mark = () => { undo.push(list.map(({ _, ...o }) => ({ ...o }))); if (undo.length > 40) undo.shift(); for (const o of list) if (o.y === null && o._ && (o.k === 'song' || APPS[o.k])) o.y = o._.y / H; say(); }; // from the first change on, nothing moves by itself any more
 const say = () => { if (bar) bar.querySelector('[data-undo]').disabled = !undo.length; };
 const of = (k) => list.find((o) => o.k === k);
 
@@ -129,7 +145,7 @@ function edit(yes) {
   if (!yes) { pick(null); bar?.remove(); tools?.remove(); bar = tools = null; for (const e of el.values()) e.classList.remove('held'); act = null; ptr.clear(); return; }
   bar = make('<div class="hf-bar rm-g" role="toolbar" aria-label="Edit Home"><span>Drag to move, pull the corner to resize</span><button type="button" data-add>Add or remove</button><button type="button" data-undo>Undo</button><button type="button" data-std>Start over</button><button type="button" data-done>Done</button></div>');
   tools = make('<div class="hf-tools rm-g" role="toolbar" hidden><b></b><button type="button" data-less aria-label="Smaller">−</button><button type="button" data-more aria-label="Larger">+</button><button type="button" data-front></button><button type="button" data-gone>Remove</button></div>'); B.append(bar, tools); say();
-  bar.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if ('done' in b.dataset) edit(false); else if ('undo' in b.dataset) back(); else if ('add' in b.dataset) sheet(); else { mark(); list = copy(STD[shape()]); const a = all(); delete a[shape()]; D.store.set(KEY, a); pick(null); lay(); D.toast('Home is back to how it started. Undo brings yours back.'); } });
+  bar.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if ('done' in b.dataset) edit(false); else if ('undo' in b.dataset) back(); else if ('add' in b.dataset) sheet(); else { mark(); list = copy(std()); const a = all(); delete a[shape()]; D.store.set(KEY, a); pick(null); lay(); D.toast('Home is back to how it started. Undo brings yours back.'); } });
   tools.addEventListener('click', (e) => { const b = e.target.closest('button'); const o = of(picked); if (!b || !o) return; if ('gone' in b.dataset) return drop(o.k); mark(); if ('front' in b.dataset) { o.front = o.front ? 0 : 1; put(o); pick(o.k); } else resize(o, o.s * ('more' in b.dataset ? 1.1 : 1 / 1.1)); keep(); });
 }
 function sheet() {

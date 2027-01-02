@@ -4,7 +4,7 @@
 //   Watchables  the big picture says one line; what is on the go stands right under it
 //   Gallery     the newest month opens with one of its photographs; whole photographs in rows, never cut
 //   Vault       the last files used as pictures, and folders that show what is in them
-import * as HF from './home-free.js?v=4'; // the owner's Home, where everything can be moved
+import * as HF from './home-free.js?v=5'; // the owner's Home, where everything can be moved
 import * as RM from './rooms.js?v=4'; // the glass rooms: the menu, the picture behind a page
 export { RM };
 const R = document.documentElement;
