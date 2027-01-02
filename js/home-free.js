@@ -10,13 +10,13 @@ const make = (html) => { const t = document.createElement('template'); t.innerHT
 const ic = (n) => `<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n)); const buzz = (k) => window.lairHaptic?.(k);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const APPS = { photos: ['Gallery', 'photos'], music: ['Audibles', 'music'], books: ['Books', 'book'], comms: ['Chat', 'chat', 'cm-badge'], mail: ['Mail', 'mail', 'ml-badge'], pad: ['Trackpad', 'mouse'], videos: ['Watchables', 'film'], vault: ['Vault', 'folder'], control: ['Control room', 'pc'],
+const APPS = { photos: ['Gallery', 'photos'], music: ['Audibles', 'music'], books: ['Books', 'book'], comms: ['Chat', 'chat', 'cm-badge'], mail: ['Mail', 'mail', 'ml-badge'], videos: ['Watchables', 'film'], vault: ['Vault', 'folder'], control: ['Control room', 'pc'],
   study: ['Study', 'cap'], clip: ['Send', 'send'], camera: ['Camera', 'camera'], games: ['Games', 'pad'], pc: ['My Computer', 'drive'], arriving: ['Arriving', 'cloudup'], radar: ['Visitors', 'radar'], search: ['Search', 'search'], settings: ['Settings', 'settings'], keep: ['Keep', 'plus'] };
 const PARTS = { clock: 'Time', date: 'Date and weather', song: 'Song' };
 const BASE = { clock: [268, 86], date: [18, 17], song: [84, 72], app: [76, 58] };      // how large at size 1: computer, phone
 const SIZE = { clock: [.3, 2.4], date: [.7, 3], song: [.6, 1.8], app: [.6, 3] };
 const STD = {
-  wide: [{ k: 'clock', x: .723, y: null, s: 1 }, { k: 'date', x: .092, y: null, s: 1 }, ...['photos', 'music', 'books', 'comms', 'mail', 'pad'].map((k, i) => ({ k, x: .077 + i * .0765, y: .892, s: 1 })), { k: 'song', x: .847, y: .88, s: 1 }],
+  wide: [{ k: 'clock', x: .723, y: null, s: 1 }, { k: 'date', x: .092, y: null, s: 1 }, ...['photos', 'music', 'books', 'comms', 'mail'].map((k, i) => ({ k, x: .077 + i * .0765, y: .892, s: 1 })), { k: 'song', x: .847, y: .88, s: 1 }],
   tall: [{ k: 'clock', x: .6, y: null, s: 1 }, { k: 'date', x: .27, y: .116, s: 1 }, ...['photos', 'music', 'books', 'mail'].map((k, i) => ({ k, x: .13 + i * .2467, y: .727, s: 1 })), { k: 'song', x: .5, y: .842, s: 1 }],
 };
 let D; let stage, sky, front, bar, tools, guide; let list = []; let W = 0, H = 0, tall = false; let on = false, editing = false, picked = null; const undo = []; let horizon = 0;

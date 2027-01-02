@@ -14,7 +14,7 @@ const PAGES = {
   clip: ['Send', 'send', 940, 740], study: ['Study', 'cap', 1000, 740], games: ['Games', 'pad', 1000, 760],
   live: ['Go live', 'camera', 960, 720], webcam: ['Webcam', 'camera', 860, 760], filmcam: ['Film camera', 'aperture', 900, 760],
   control: ['Control room', 'pc', 960, 720], pc: ['My Computer', 'drive', 960, 660], radar: ['Visitors', 'radar', 760, 640],
-  mail: ['Mail', 'mail', 1040, 720], pad: ['Trackpad', 'mouse', 720, 640],
+  mail: ['Mail', 'mail', 1040, 720],
   search: ['Search', 'search', 720, 660], settings: ['Settings', 'settings', 940, 720, '/admin'], backup: ['Phone backup', 'cloudup', 720, 680, '/backup'],
 };
 const nameOf = (v) => (PAGES[v === 'reader' ? 'books' : v] || PAGES.home)[0];

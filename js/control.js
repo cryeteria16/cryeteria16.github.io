@@ -156,7 +156,7 @@ function paint() {
   const tunnel = `${t.state === 'Running' ? 'Running' : t.state}${lr?.at ? ` · restarted ${C.ago(lr.at)}${lr.ok ? '' : ' (did not come back by itself)'}` : ''}`;
   const sd = d.shutdowns;
   const rows = [
-    ...(d.early ? [row('Signed in', 'Nobody yet, The Lair runs all the same. The trackpad and the PC’s screen work once you sign in')] : []),
+    ...(d.early ? [row('Signed in', 'Nobody yet, The Lair runs all the same. Remote PC works once you sign in')] : []),
     row('Windows running for', d.boot ? span(Date.now() - d.boot) : 'unknown'),
     row('Unexpected shutdowns', sd.count ? `${sd.count} in 30 days · last on ${day(sd.last)}` : 'None in 30 days', sd.count && Date.now() - sd.last < 7 * 864e5 ? 'warn' : ''),
     row('Windows updates', d.updatesWaiting ? 'Waiting for a restart' : 'No restart needed', d.updatesWaiting ? 'warn' : ''),

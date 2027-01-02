@@ -3,7 +3,7 @@
 //   TUNNEL_URL: the home PC itself (Vault files, videos, music). Only when the PC is on.
 import { passkeySupported, registerPasskey, loginWithPasskey } from './passkey.js?v=1';
 import { carryOn } from './carry.js?v=1';
-import * as LK from './looks.js?v=8'; // how Horizon's pages are laid out (31 Dec 2026)
+import * as LK from './looks.js?v=10'; // how Horizon's pages are laid out (31 Dec 2026)
 
 const EDGE = "https://api.ibadhasan.com";
 const TUNNEL_URL = "https://vault.ibadhasan.com";
@@ -500,14 +500,14 @@ async function checkWho() {
 }
 
 // ================= navigation =================
-const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'music', 'search', 'clip', 'study', 'mail', 'live', 'webcam', 'filmcam', 'games', 'control', 'arriving', 'pc', 'pad', 'comms', ...BOOK_VIEWS];
+const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'music', 'search', 'clip', 'study', 'mail', 'live', 'webcam', 'filmcam', 'games', 'control', 'arriving', 'pc', 'comms', ...BOOK_VIEWS];
 const onOpen = {}; // view -> run once when first shown
 let current = 'home';
 // ---- pages in windows, and two pages side by side (js/windows.js, 22 Dec 2026) ----
 // Windows: Classic on a computer, unless switched off in Settings (this device). Only the small pages (SMALL) open in a
 // window, over whatever is on screen; the big ones (Gallery, Watchables, Vault, Music and so on) always fill the page
 // (27 Dec 2026). If the file cannot be loaded the page simply opens as before.
-const WINDOWS_JS = './windows.js?v=12';
+const WINDOWS_JS = './windows.js?v=14';
 const SMALL = new Set(['search', 'comms', 'clip', 'radar', 'settings', 'backup']);
 let wm = null; let wmReady = null;
 const bigMouse = matchMedia('(hover: hover) and (pointer: fine) and (min-width: 1000px) and (min-height: 560px)');
@@ -676,7 +676,7 @@ const grow = (() => {
 // A fixed map (js/map.js, 1 Jan 2027; Horizon only): the pages sit in one order, left to right, and a change that is not
 // an opening from Home moves sideways by it. Without the file, or if it throws, pages arrive as before.
 let mapMod = null;
-if (document.documentElement.hasAttribute('data-glass')) import('./map.js?v=1').then((m) => { mapMod = m; }).catch(() => {});
+if (document.documentElement.hasAttribute('data-glass')) import('./map.js?v=3').then((m) => { mapMod = m; }).catch(() => {});
 // Each page keeps its place: leaving a page notes how far down it was, and coming back within half an hour returns there
 // (until The Lair is closed). Tapping the page's own button again still goes to the top. Nothing is stored or fetched for it.
 const placeY = {};
@@ -2736,11 +2736,11 @@ document.addEventListener('paste', async (e) => {
 
 // ================= Save a video / Get a song (its own file, js/save.js, 28 Dec 2026) =================
 // A link from any site, looked at by the PC first (name, picture, sizes), then saved into Watchables or Music.
-const GRAB_JS = './save.js?v=8';
+const GRAB_JS = './save.js?v=10';
 let grabReady = null;
 function grabLoad() {
   return grabReady ||= import(GRAB_JS).then((m) => {
-    m.init({ $, esc, icon, api, postJSON, fmtBytes, ago, showToast, showConfirm, openSheet, closeSheet, onSheetClose, isPerson, haptic, loadVideos, openSongs: () => openView('music'), reloadMusic: () => music?.reload?.(), playVideo: (v) => playVideo(v),
+    m.init({ $, esc, icon, api, postJSON, fmtBytes, ago, showToast, showConfirm, openSheet, closeSheet, onSheetClose, isPerson, haptic, loadVideos, openSongs: () => openView('music'), reloadMusic: () => music?.reload?.(), hush: () => hushMe(), playVideo: (v) => playVideo(v),
       haveId: (id) => (videos || []).find((v) => v.sv?.yt === id), onBusy: (on) => $('view-videos').classList.toggle('sv-busy', on),
       findVideo: async (path) => { const at = () => (videos || []).find((v) => v.path === path); if (!at()) await loadVideos(true).catch(() => {}); return at(); } });
     return m;
@@ -3547,7 +3547,7 @@ function openWall() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=114';
+const NEWS_JS = './news.js?v=116';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -4975,7 +4975,7 @@ function loadArriving() {
   return arrivingReady;
 }
 // ================= Control room (its own file, js/control.js, loaded the first time it is opened) =================
-const CONTROL_JS = './control.js?v=23';
+const CONTROL_JS = './control.js?v=24';
 let controlReady = null;
 function loadControl() {
   controlReady ||= import(CONTROL_JS).then((m) => {
@@ -4986,6 +4986,7 @@ function loadControl() {
   return controlReady;
 }
 
+// (2 Jan 2027: taken out of The Lair, the owner had no use for it. Nothing leads here; 'pad' back into VIEWS and its buttons bring it back.)
 // ================= Trackpad (js/pad.js, 27 Dec 2026): this phone or iPad as the PC's trackpad and keyboard =================
 const PAD_JS = './pad.js?v=3';
 let padReady = null;
@@ -5158,7 +5159,7 @@ if (!FRAMED) navigator.serviceWorker?.addEventListener('message', (e) => { if (t
 if (!FRAMED) setTimeout(() => { try { if (localStorage.getItem('lair.push') && session.get() && !isPerson()) import('./notify.js?v=2').then((m) => m.refresh(edge)).catch(() => {}); } catch { /* private mode */ } }, 9000);
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=42';
+const SEARCH_JS = './search.js?v=44';
 // Search in a window of its own (Classic on a computer): films, photos, songs and the full-screen things it finds open in
 // The Lair behind it, not inside the small window, which goes down to the taskbar with its results still in it
 if (!FRAMED) {

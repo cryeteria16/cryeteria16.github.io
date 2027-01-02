@@ -4,7 +4,7 @@
 //   Watchables  the big picture says one line; what is on the go stands right under it
 //   Gallery     the newest month opens with one of its photographs; whole photographs in rows, never cut
 //   Vault       the last files used as pictures, and folders that show what is in them
-import * as HF from './home-free.js?v=2'; // the owner's Home, where everything can be moved
+import * as HF from './home-free.js?v=4'; // the owner's Home, where everything can be moved
 import * as RM from './rooms.js?v=4'; // the glass rooms: the menu, the picture behind a page
 export { RM };
 const R = document.documentElement;
@@ -100,9 +100,9 @@ if (on) {
   const sec = $('view-control'); const quick = sec.querySelector('.ct-quick'); quick.hidden = true; const scr = $('ct-scr');
   top('view-control', { away: [$('ct-refresh')], rows: () => [{ icon: 'pc', label: 'Remote PC', run: () => $('ct-remote').click() }] });
   const btn = (id, icon, label, cls = '') => `<button type="button" class="${cls}" id="${id}"><i>${ic(icon)}</i><span>${label}</span></button>`;
-  const face = make(`<div class="lk-ct"><h2 id="lk-say" aria-live="polite"></h2><p id="lk-sub"></p><div class="lk-scr" id="lk-scr" hidden></div><div class="lk-btns" id="lk-btns">${btn('lk-arr', 'down', 'Arriving')}${btn('lk-pad', 'mouse', 'Trackpad', 'need-pad')}${btn('lk-mon', 'tv', 'Monitors')}${btn('lk-pc', 'drive', 'Files', 'need-pc')}${btn('lk-phone', 'phone', 'Phone')}${btn('lk-again', 'repeat', 'Restart')}</div></div>`);
+  const face = make(`<div class="lk-ct"><h2 id="lk-say" aria-live="polite"></h2><p id="lk-sub"></p><div class="lk-scr" id="lk-scr" hidden></div><div class="lk-btns" id="lk-btns">${btn('lk-arr', 'down', 'Arriving')}${btn('lk-mon', 'tv', 'Monitors')}${btn('lk-pc', 'drive', 'Files', 'need-pc')}${btn('lk-phone', 'phone', 'Phone')}${btn('lk-again', 'repeat', 'Restart')}</div></div>`);
   sec.querySelector('.page-head').after(face); const go = (id, f) => $(id).addEventListener('click', f);
-  go('lk-arr', () => D.openView('arriving')); go('lk-pad', () => D.openView('pad')); go('lk-pc', () => D.openView('pc')); go('lk-phone', () => scr.click());
+  go('lk-arr', () => D.openView('arriving')); go('lk-pc', () => D.openView('pc')); go('lk-phone', () => scr.click());
   go('lk-mon', () => $('ct-mon').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }));
   go('lk-again', () => D.menu('Restart', [{ label: 'The Lair · if music, videos or files stop answering', icon: 'repeat', run: () => $('ct-lair').click() }, { label: 'The tunnel · if it is slow or drops from outside', icon: 'globe', run: () => $('ct-tunnel').click() }], $('lk-again')));
   const same = () => { $('lk-phone').hidden = scr.hidden; $('lk-phone').classList.toggle('on', scr.getAttribute('aria-pressed') === 'true'); $('lk-mon').hidden = $('ct-mon').hidden; };
@@ -134,12 +134,12 @@ if (on) {
     const box = $('lk-scr'); const s = S.shots; const ms = S.mon?.list || []; if (!s || S.asleep) { box.hidden = true; return; }
     const l = (s.list.length ? s.list : s.locked ? ms.map((m) => ({ ...m, w: 16, h: 9 })) : []).slice().sort((a, b) => a.left - b.left); box.hidden = !l.length; if (!l.length) return;
     while (box.children.length > l.length) box.lastChild.remove();
-    while (box.children.length < l.length) { const b = make('<button type="button" class="lk-sc"><span class="lk-pic"><img alt=""><em></em></span><span class="lk-st"><b></b><small></small></span></button>'); b.addEventListener('click', () => { if (!document.body.classList.contains('no-pad')) D.openView('pad'); }); box.append(b); }
+    while (box.children.length < l.length) { const b = make('<span class="lk-sc" role="img"><span class="lk-pic"><img alt=""><em></em></span><span class="lk-st"><b></b><small></small></span></span>'); box.append(b); }
     l.forEach((m, i) => {
       const el = box.children[i]; const of = ms.find((x) => x.id === m.id); const off = S.mon?.on === false || of?.on === false; const br = of?.bright ?? (l.length === 1 ? S.mon?.bright : null);
       const name = l.length === 2 && l[0].left !== l[1].left ? ['Left', 'Right'][i] : l.length === 1 ? 'Screen' : m.main ? 'Main' : `Screen ${i + 1}`;
       el.style.setProperty('--r', (m.w / m.h || 16 / 9).toFixed(3)); el.classList.toggle('dark', off || !m.pic); const im = el.querySelector('img'); if (m.pic && !off) im.src = `data:image/jpeg;base64,${m.pic}`; else im.removeAttribute('src');
-      el.querySelector('em').textContent = off ? '' : s.locked ? 'Locked' : ''; el.querySelector('b').textContent = name; el.querySelector('small').textContent = off ? ' · off' : typeof br === 'number' ? ` · ${br}% bright` : ''; el.setAttribute('aria-label', `${name} screen${off ? ', off' : ''}. Open the trackpad`);
+      el.querySelector('em').textContent = off ? '' : s.locked ? 'Locked' : ''; el.querySelector('b').textContent = name; el.querySelector('small').textContent = off ? ' · off' : typeof br === 'number' ? ` · ${br}% bright` : ''; el.setAttribute('aria-label', `${name} screen${off ? ', off' : ''}`);
     });
   }
   // the pictures: again every 15 seconds (30 on a phone), only while this page is open and on screen

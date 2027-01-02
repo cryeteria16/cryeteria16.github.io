@@ -60,7 +60,7 @@
 <script src="/js/icon.js?v=2"></script>
 <meta name="robots" content="noindex, nofollow">
 <title>The Lair</title>
-<script src="/js/light.js?v=53"></script>
+<script src="/js/light.js?v=55"></script>
 <script src="/js/xp.js?v=2"></script>
 <link rel="stylesheet" href="/css/lair.css?v=154">
 <link rel="stylesheet" href="/css/rows.css?v=1">
@@ -317,11 +317,7 @@
         <span class="app-name">Games</span><span class="app-sub">Old consoles and DOS, with saves</span>
       </button>
       <!-- the owner finds this in the Vault, under + (27 Dec 2026); for the others it is one of the few things they have -->
-      <!-- the owner has these three in the Control room and in Search -->
-      <button class="app person-only need-pad" data-go="pad" data-hk="pad">
-        <span class="tile-icon blue"><svg class="ic"><use href="#i-mouse"/></svg></span>
-        <span class="app-name">Trackpad</span><span class="app-sub">Mouse and keyboard of the PC</span>
-      </button>
+      <!-- the owner has these two in the Control room and in Search -->
       <button class="app person-only need-pc" data-go="pc" data-hk="pc">
         <span class="tile-icon amber"><svg class="ic"><use href="#i-drive"/></svg></span>
         <span class="app-name">My Computer</span><span class="app-sub">The PC's own folders</span>
@@ -657,7 +653,6 @@
         <button class="ct-act" data-go="arriving"><span class="tile-icon teal"><svg class="ic"><use href="#i-down"/></svg></span><span class="ct-app-text"><b>Arriving</b><small>Everything on its way to the PC, and when it lands</small></span></button>
         <button class="ct-act need-pc" data-go="pc"><span class="tile-icon amber"><svg class="ic"><use href="#i-drive"/></svg></span><span class="ct-app-text"><b>My Computer</b><small>Look through the PC and take files</small></span></button>
         <button class="ct-act owner-only" id="ct-remote"><span class="tile-icon violet"><svg class="ic"><use href="#i-pc"/></svg></span><span class="ct-app-text"><b>Remote PC</b><small>Use the PC itself, in Chrome Remote Desktop</small></span></button>
-        <button class="ct-act need-pad" data-go="pad"><span class="tile-icon blue"><svg class="ic"><use href="#i-mouse"/></svg></span><span class="ct-app-text"><b>Trackpad</b><small>This phone or iPad as the PC’s trackpad and keyboard</small></span></button>
         <button class="ct-act" id="ct-scr" aria-pressed="false" hidden><span class="tile-icon teal"><svg class="ic"><use href="#i-phone"/></svg></span><span class="ct-app-text"><b>iPhone’s screen on the PC</b><small id="ct-scr-sub"></small></span></button>
       </div>
       <div class="card ct-list ct-mon" id="ct-mon" hidden></div>
@@ -887,6 +882,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/lair.js?v=219"></script>
+<script type="module" src="/js/lair.js?v=220"></script>
 </body>
 </html>
