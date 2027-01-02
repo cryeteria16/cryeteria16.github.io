@@ -19,7 +19,7 @@ const S = {
   pcOn: null, problem: '', scanning: null, loaded: false,
   saved: new Set(),
   seg: (() => { try { const s = localStorage.getItem('lair.music.seg'); if (!localStorage.getItem('lair.music.front')) { localStorage.setItem('lair.music.front', '1'); return 'front'; } return ['front', 'songs', 'albums', 'lists', 'saved'].includes(s) ? s : 'front'; } catch { return 'front'; } })(), detail: null, query: '', limit: PAGE, shown: [],
-  source: [], queue: [], pos: -1, shuffle: false, repeat: false,
+  source: [], queue: [], pos: -1, shuffle: false, repeat: false, ownLoop: false,
   pick: null, // songs ticked in Select mode (a Set), or null
   plays: {},  // song id -> { n: times played, last: when }
 };
@@ -794,8 +794,8 @@ function rememberPlace(force = false) {
   if (force || now - lastTell > 1000) { lastTell = now; window.dispatchEvent(new CustomEvent('lair-music', { detail: nowState() })); }
   if (!force && now - lastWrite < 5000) return;
   lastWrite = now;
-  const from = Math.max(0, S.pos - 200);
-  writeStore(lastKey(), { queue: S.queue.slice(from, S.pos + 300), pos: S.pos - from, id: t.id, t: Math.floor(audio.currentTime || 0), dur: Math.round((Number.isFinite(audio.duration) && audio.duration) || t.dur || 0), title: t.title, artist: artistOf(t), cover: coverUrl(t), shuffle: S.shuffle, at: now });
+  const all = S.repeat && S.queue.length <= 600; const from = all ? 0 : Math.max(0, S.pos - 200); // what goes round is kept whole
+  writeStore(lastKey(), { queue: S.queue.slice(from, all ? undefined : S.pos + 300), pos: S.pos - from, id: t.id, t: Math.floor(audio.currentTime || 0), dur: Math.round((Number.isFinite(audio.duration) && audio.duration) || t.dur || 0), title: t.title, artist: artistOf(t), cover: coverUrl(t), shuffle: S.shuffle, repeat: S.repeat, own: S.ownLoop, from: S.from || '', at: now });
 }
 
 // ---------- the player ----------
@@ -839,7 +839,7 @@ async function playAt(pos) {
     await freshPass();
     if (S.pcOn === false) {
       // the PC went to sleep: carry on with the next song that is on this phone, if there is one
-      const later = S.queue.findIndex((id, i) => i > pos && S.saved.has(id));
+      let later = S.queue.findIndex((id, i) => i > pos && S.saved.has(id)); if (later < 0 && S.repeat) later = S.queue.findIndex((id) => S.saved.has(id));
       if (later >= 0) return playAt(later);
       wantPlay = false; audio.pause(); audio.removeAttribute('src'); audio.load(); paintNow();
       return L.showToast(asleepWords(), 'error');
@@ -860,6 +860,8 @@ function playList(ids, startId, shuffle = false) {
   }
   if (!have.length) return;
   S.source = have; S.shuffle = shuffle; S.from = fromNext; fromNext = '';
+  // a playlist goes round by itself (2 Jan 2027); an album or a found song after it does not, unless Repeat was pressed by hand
+  if (/^(list|auto):/.test(S.from)) { S.repeat = true; S.ownLoop = true; } else if (S.ownLoop) { S.repeat = false; S.ownLoop = false; }
   if (shuffle) { S.queue = mix(have); if (startId) { S.queue = [startId, ...S.queue.filter((id) => id !== startId)]; } playAt(0); }
   else { S.queue = [...have]; playAt(Math.max(0, have.indexOf(startId))); }
 }
@@ -1714,7 +1716,7 @@ function bind() {
   $('np-next').addEventListener('click', () => next());
   $('np-prev').addEventListener('click', prev);
   $('np-shuffle').addEventListener('click', () => setShuffle(!S.shuffle));
-  $('np-repeat').addEventListener('click', () => { S.repeat = !S.repeat; paintNow(); });
+  $('np-repeat').addEventListener('click', () => { S.repeat = !S.repeat; S.ownLoop = false; paintNow(); rememberPlace(true); });
   $('np-close').addEventListener('click', closeNow);
   $('np-queue').addEventListener('click', upOpen); upBind();
   $('np-sleep').addEventListener('click', sleepMenu);
@@ -1765,7 +1767,7 @@ export async function resume(fresh = false) { // fresh: what another window was 
   if (loading) await loading;
   const q = last.queue.filter((id) => typeof id === 'string' && S.byId.has(id));
   if (!q.length) { L.showToast(S.pcOn === false ? asleepWords() : 'That song is not in the library any more.', 'error'); return false; }
-  S.queue = q; S.source = [...q]; S.shuffle = !!last.shuffle;
+  S.queue = q; S.source = [...q]; S.shuffle = !!last.shuffle; if ('repeat' in last) { S.repeat = !!last.repeat; S.ownLoop = !!last.own; S.from = String(last.from || ''); }
   const pos = Math.max(0, q.indexOf(last.id));
   resumeAt = q[pos] === last.id && Number(last.t) ? { id: last.id, t: Number(last.t) } : null;
   await playAt(pos);
