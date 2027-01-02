@@ -7,7 +7,7 @@
 // library; the reader is full screen and turns pages (below).
 // 16 Dec 2026: highlights and notes, Scroll instead of turning pages, and the books the owner ticks show on the owner's
 // homepage (see "the owner's shelf on the website" at the end).
-import * as RM from './rooms.js?v=1'; // Horizon's glass rooms: the shelf of spines, the book on the table
+import * as RM from './rooms.js?v=2'; // Horizon's glass rooms: the shelf of spines, the book on the table
 let D; // what lair.js hands over
 
 const DIR = 'Files/Books';

@@ -3,7 +3,7 @@
 //   TUNNEL_URL: the home PC itself (Vault files, videos, music). Only when the PC is on.
 import { passkeySupported, registerPasskey, loginWithPasskey } from './passkey.js?v=1';
 import { carryOn } from './carry.js?v=1';
-import * as LK from './looks.js?v=4'; // how Horizon's pages are laid out (31 Dec 2026)
+import * as LK from './looks.js?v=5'; // how Horizon's pages are laid out (31 Dec 2026)
 
 const EDGE = "https://api.ibadhasan.com";
 const TUNNEL_URL = "https://vault.ibadhasan.com";
@@ -797,7 +797,9 @@ function whereBack(opened) {
 // Pull down to refresh: at the top of a page, pull down and let go; the page loads again (with the newest version of
 // The Lair) and comes back to the same page. Touch screens only. Not over an open window, a player, StandBy, the reader,
 // a game or a map, where a downward drag means something else.
-if (TOUCHY) {
+// An iPhone or iPad gives softly at the ends by itself. In Safari that also brings Safari's own pull to refresh, so ours stays away there.
+const IOS_END = CSS.supports('-webkit-touch-callout', 'none'); if (IOS_END) document.documentElement.classList.add('ios-end');
+if (TOUCHY && !(IOS_END && !(navigator.standalone || matchMedia('(display-mode: standalone)').matches))) {
   let y0 = 0; let x0 = 0; let on = false; let sure = false; let pull = 0; let el = null; let going = false;
   const NEED = 64;
   const busy = (t) => topModal() || going || current === 'reader' || current === 'pad' || /\b(theatre|standby-on|wall-on|tv-on|he-on|home-edit)\b/.test(document.body.className)
@@ -4881,7 +4883,7 @@ async function tvList() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=35';
+const MUSIC_JS = './music.js?v=36';
 let music = null; let musicReady = null;
 function initMusic() {
   if (musicReady) return musicReady; // already started from Home's Resume music
@@ -4947,7 +4949,7 @@ async function sendFile(file, dir) {
   return u.path || ''; // where the PC put it (its name can differ from the file's)
 }
 // ================= Books (their own file, js/books.js, loaded the first time Books is opened) =================
-const BOOKS_JS = './books.js?v=16';
+const BOOKS_JS = './books.js?v=17';
 // Books, Games, Study, Clipboard and the Film camera keep places and notes on the device as well: somebody else signed in here
 // has their own, never the owner's
 const mineKey = (k) => (isPerson() ? `${k}@${who.username}` : k);
@@ -5237,7 +5239,7 @@ if (/\bTheLairApp\//.test(navigator.userAgent)) import('./app.js?v=2').catch(() 
 // A link somebody was sent (js/invite.js): the token leaves the address bar at once
 const inToken = !FRAMED && /^#in=(in_[\w-]{10,200})$/.exec(location.hash)?.[1];
 // Horizon's page layouts (js/looks.js) first: a remembered session opens its page right below
-if (LK.on) LK.init({ toast: showToast, menu: actionSheet, openView, view: () => current, api, postJSON, picUrl, fmtBytes, tint: picTint, store: ownStore, openSearch: () => openSearch(), openItem, showActions, openPhoto: (it) => openLightbox(it, phItems, 'photos'),
+if (LK.on) LK.init({ openSheet, toast: showToast, menu: actionSheet, openView, view: () => current, api, postJSON, picUrl, fmtBytes, tint: picTint, store: ownStore, openSearch: () => openSearch(), openItem, showActions, openPhoto: (it) => openLightbox(it, phItems, 'photos'),
   vault: (v) => (v === 'links' ? sharesSheet() : v === 'bin' ? vaultMore((m) => m.bin()) : loadDrive(vaultHome())) });
 // A remembered session goes straight in; the helper confirms it in the background.
 if (inToken) {

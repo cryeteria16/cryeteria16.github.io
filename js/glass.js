@@ -470,20 +470,33 @@ if (!calm && 'IntersectionObserver' in window && document.body.dataset.fx !== 'h
 // browser's own scrolling. Off: Settings › This device › Glide scrolling.
 let glideOff = false; try { glideOff = localStorage.getItem('lair.glide') === '0'; } catch { /* no storage: on */ }
 if (!calm && !glideOff && mouse.matches && document.body.dataset.fx !== 'home') {
-  let to = 0, at = 0, put = 0, raf = 0, last = 0, pads = 0, held = true, heard = 0;
-  // At its top and bottom the page simply stops (the little spring there was taken out on 1 Jan 2027)
-  const page = () => document.scrollingElement || root;
-  const stop = () => { cancelAnimationFrame(raf); raf = 0; };
+  let to = 0, at = 0, put = 0, raf = 0, last = 0, pads = 0, held = true, heard = 0; let box = document.scrollingElement || root; let moved = [];
+  // The soft end (2 Jan 2027): the page may be sent a little past its top or bottom. It runs out there with the speed it
+  // had, and the end draws it back in the same movement, so it never stops dead and never starts a second movement.
+  const PAST = 130, GIVE = 30; // how far past the end a push counts, and the most the page is seen to move (px)
+  const page = (n) => n?.closest?.('.set-wrap') || document.scrollingElement || root; // Settings on a computer scrolls inside its sheet
+  const sheet = () => { // what moves: the page's parts, without the bar that stays in place
+    if (box.classList.contains('set-wrap')) return [...box.children];
+    const main = document.querySelector('main'); const head = main && [...main.querySelectorAll('.lk > .lk-head')].find((h) => h.parentElement.offsetWidth);
+    return head ? [...head.parentElement.children].filter((c) => c !== head && !/fixed|sticky/.test(getComputedStyle(c).position)) : main ? [main] : [];
+  };
+  const lift = (over) => {
+    if (!over) { for (const el of moved) el.style.translate = ''; moved = []; return; }
+    if (!moved.length) moved = sheet(); const y = -Math.sign(over) * GIVE * (1 - Math.exp(-Math.abs(over) / GIVE / 1.4)); for (const el of moved) el.style.translate = `0 ${y.toFixed(2)}px`;
+  };
+  const stop = () => { cancelAnimationFrame(raf); raf = 0; lift(0); };
   const step = (t) => {
-    const el = page();
-    if (Math.abs(el.scrollTop - put) > 2) { raf = 0; return; } // something else moved the page: let it
-    at += (to - at) * (1 - Math.exp(-(last ? Math.max(1, Math.min(50, t - last)) : 16) / 115)); last = t;
-    if (Math.abs(to - at) < 0.5) at = to;
-    el.scrollTop = at; put = at;
+    const el = box; const dt = last ? Math.max(1, Math.min(50, t - last)) : 16; last = t;
+    if (Math.abs(el.scrollTop - put) > 2) { raf = 0; lift(0); return; } // something else moved the page: let it
+    const max = Math.max(0, el.scrollHeight - el.clientHeight); const end = Math.max(0, Math.min(max, to));
+    if (end !== to) { to += (end - to) * (1 - Math.exp(-dt / 120)); if (Math.abs(end - to) < 0.4) to = end; }
+    at += (to - at) * (1 - Math.exp(-dt / 115));
+    if (Math.abs(to - at) < 0.5 && to === end) at = to;
+    const inside = Math.max(0, Math.min(max, at)); if (el.scrollTop !== inside) el.scrollTop = inside; put = inside; lift(Math.abs(at - inside) < 0.3 ? 0 : at - inside);
     raf = at === to ? 0 : requestAnimationFrame(step);
   };
   const own = (n) => { // under the pointer: something that scrolls by itself, or a layer over the page
-    for (; n && n !== document.body && n !== root; n = n.parentElement) {
+    for (; n && n !== document.body && n !== root && !n.classList.contains('set-wrap'); n = n.parentElement) {
       if (/^(TEXTAREA|SELECT|IFRAME)$/.test(n.tagName)) return true;
       const s = getComputedStyle(n);
       if (s.position === 'fixed' && n.offsetHeight > innerHeight * 0.6 && n.offsetWidth > innerWidth * 0.6) return true;
@@ -491,23 +504,29 @@ if (!calm && !glideOff && mouse.matches && document.body.dataset.fx !== 'home') 
     }
     return false;
   };
+  const nudge = (e) => { // a touchpad scrolls by itself; only what it pushes past an end is taken up here
+    const el = page(e.target); const max = el.scrollHeight - el.clientHeight; const y = el.scrollTop;
+    if (max < 2 || !(e.deltaY < 0 ? y <= 0 : y >= max - 1)) { if (raf) stop(); return; }
+    if (document.fullscreenElement || document.querySelector('.overlay.active') || own(e.target) || getComputedStyle(root).overflowY === 'hidden' || getComputedStyle(document.body).overflowY === 'hidden') return;
+    if (el !== box) { stop(); box = el; } if (!raf) { at = y; to = y; put = y; last = 0; }
+    to = Math.max(-PAST, Math.min(max + PAST, to + e.deltaY * 0.6)); if (!raf) raf = requestAnimationFrame(step);
+  };
   const wheel = (e) => {
     const now = e.timeStamp; const gap = now - heard; heard = now;
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
     if (e.deltaMode === 0 && Math.abs(e.deltaY) < 40) { // a touchpad's small steps
-      stop(); if (held && ++pads > 3) hold(false);
-      return;
+      if (held && ++pads > 3) hold(false);
+      nudge(e); return;
     }
     if (!held) { if (e.deltaMode === 1 || (Math.abs(e.deltaY) >= 60 && gap > 120)) hold(true); return; } // a wheel again: the next notch glides
     pads = 0;
     if (document.fullscreenElement || document.querySelector('.overlay.active') || own(e.target)) return;
-    const el = page(); if (getComputedStyle(root).overflowY === 'hidden' || getComputedStyle(document.body).overflowY === 'hidden') return;
+    const el = page(e.target); if (getComputedStyle(root).overflowY === 'hidden' || getComputedStyle(document.body).overflowY === 'hidden') return;
     const dy = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * innerHeight * 0.9 : e.deltaY;
     const max = el.scrollHeight - el.clientHeight; if (max < 2) return;
+    if (el !== box) { stop(); box = el; }
     if (!raf) { at = el.scrollTop; to = at; put = at; last = 0; }
-    const next = Math.max(0, Math.min(max, to + dy));
-    if (next === at && !raf) return; // already at that end
-    e.preventDefault(); to = next;
+    e.preventDefault(); to = Math.max(-PAST, Math.min(max + PAST, to + dy));
     if (!raf) raf = requestAnimationFrame(step);
   };
   const hold = (on) => { held = on; pads = 0; removeEventListener('wheel', wheel, { capture: false }); addEventListener('wheel', wheel, { passive: !on }); };

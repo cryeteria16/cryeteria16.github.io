@@ -4,7 +4,7 @@
 //   Watchables  the big picture says one line; what is on the go stands right under it
 //   Gallery     the newest month opens with one of its photographs; whole photographs in rows, never cut
 //   Vault       the last files used as pictures, and folders that show what is in them
-import * as RM from './rooms.js?v=1'; // the glass rooms: the menu, the picture behind a page
+import * as RM from './rooms.js?v=2'; // the glass rooms: the menu, the picture behind a page
 export { RM };
 const R = document.documentElement;
 export const on = R.hasAttribute('data-glass') && R.hasAttribute('data-velvet');
@@ -86,7 +86,7 @@ if (on) {
   // ---- Vault ----
   { const sec = $('view-vault'); const seg = make('<div class="segmented owner-only" id="vault-seg"><button class="seg active" data-v="">Files</button><button class="seg" data-v="links">Shared</button><button class="seg" data-v="bin">Deleted</button></div>');
     seg.addEventListener('click', (e) => { const v = e.target.closest('[data-v]')?.dataset.v; if (v) D.vault(v); });
-    top('view-vault', { seg, find: sec.querySelector('.search'), away: [sec.querySelector('.drive-tools .sort'), $('drive-view-toggle'), $('drive-select')] });
+    top('view-vault', { seg, find: sec.querySelector('.search'), away: [sec.querySelector('.drive-tools .sort'), $('drive-view-toggle'), $('drive-select')], rows: () => [{ icon: 'image', label: 'Background picture', run: () => RM.chooser() }] });
     $('drive-drop-hint').before($('drive-usage')); // the space line stands at the end of the page
     const add = $('drive-add'); add.parentElement.insertBefore(add, add.parentElement.querySelector('.lk-more'));
     sec.querySelector('.page-head').after(make('<div class="lk-last" id="lk-last" aria-label="Used last" hidden></div>')); }
