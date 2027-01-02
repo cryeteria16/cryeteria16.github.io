@@ -30,7 +30,7 @@ const faces = () => `<div class="tu-faces" role="group" aria-label="Channels">${
 
 function paint() {
   if (!root?.isConnected) return; const keep = $('.tu-faces')?.scrollLeft || 0;
-  if (!d && !err) { root.innerHTML = '<div class="tu tu-wait"><p class="empty">Loading…</p></div>'; return; }
+  if (!d && !err) { root.innerHTML = '<div class="tu tu-wait"><p class="empty ld-late">Loading…</p></div>'; return; }
   if (err) { ctx.room(null); root.innerHTML = `<div class="tu"><p class="empty">${esc(err)} <button type="button" class="btn" data-again>Try again</button></p></div>`; return; }
   if (!d.channels.length) {
     ctx.room(null);
@@ -78,7 +78,7 @@ function finder() {
   const line = (c, have) => `<div class="tu-li" data-id="${c.id}">${face(c)}<span class="tu-li-t"><b>${esc(c.name)}</b>${c.note ? `<small>${esc(c.note)}</small>` : ''}</span><button type="button" class="tu-tog${have ? ' have' : ''}" data-tog aria-pressed="${have}">${have ? 'Remove' : 'Add'}</button></div>`;
   const mine = () => { const l = all?.channels || d?.channels || []; const g = d?.google || {}; res.innerHTML = `${g.can || ctx.owner ? `<button type="button" class="tu-gl" data-google><span><b>${g.on ? 'Google account connected' : 'Connect YouTube'}</b><small>${g.on ? `${g.n} ${g.n === 1 ? 'channel' : 'channels'} you follow there` : 'Brings in every channel you follow there'}</small></span></button>` : ''}${l.length ? l.map((c) => line(c, true)).join('') : ''}`; };
   const go = async () => {
-    const w = q.value.trim(); const m = ++k; if (w.length < 2) return mine(); res.innerHTML = '<p class="empty">Looking…</p>';
+    const w = q.value.trim(); const m = ++k; if (w.length < 2) return mine(); res.innerHTML = '<p class="empty ld-late">Looking…</p>';
     try { const r = await ctx.api(`/api/tube/find?q=${encodeURIComponent(w)}`); if (m !== k) return undefined; hits = r; res.innerHTML = r.channels.map((c) => line(c, c.on)).join('') + (r.items.length ? `<h3 class="tu-h">Videos</h3><div class="tu-hits">${r.items.map((v) => `<button type="button" class="tu-v" data-v="${v.id}"><span class="tu-pic"><img src="${wide(v.id)}" alt="" loading="lazy">${v.long ? `<i>${esc(v.long)}</i>` : ''}</span><b>${esc(v.title)}</b><small>${esc([v.by, v.ago].filter(Boolean).join(', '))}</small></button>`).join('')}</div>` : '') || '<p class="empty">Nothing found for that.</p>'; }
     catch (e) { if (m === k) res.innerHTML = `<p class="empty">${esc(e.message)}</p>`; } return undefined;
   };
@@ -108,7 +108,7 @@ async function google() {
 }
 // once, by the owner: the two lines Google gives for an app of one's own
 async function setup() {
-  const b = ctx.sheet('Set up Google sign-in', '<div class="tu-g"><p class="empty">Loading…</p></div>'); let s; try { s = await ctx.api('/api/tube/google'); } catch (e) { b.innerHTML = `<p class="empty">${esc(e.message)}</p>`; return; }
+  const b = ctx.sheet('Set up Google sign-in', '<div class="tu-g"><p class="empty ld-late">Loading…</p></div>'); let s; try { s = await ctx.api('/api/tube/google'); } catch (e) { b.innerHTML = `<p class="empty">${esc(e.message)}</p>`; return; }
   b.innerHTML = `<form class="tu-g"><p>Done once, for everybody. Google gives two lines for The Lair; paste them here.</p><ol><li>Open <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google Cloud</a> and make a project called The Lair.</li><li>Switch on <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">YouTube Data API v3</a>.</li><li>In <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener">Google Auth Platform</a>, press Get started and choose External. Then under Audience, press Publish app.</li><li>Under <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener">Clients</a>, create one of the kind Web application, with this as its redirect address: <code>${esc(s.back)}</code></li></ol><label>Client ID<input name="id" autocomplete="off" spellcheck="false" required></label><label>Client secret<input name="secret" type="password" autocomplete="off" required></label><button class="tu-go" type="submit">Save</button></form>`;
   b.querySelector('form').addEventListener('submit', async (e) => { e.preventDefault(); const f = e.target; const go = f.querySelector('[type=submit]'); go.disabled = true; try { await ctx.post('/api/tube/google', { id: f.elements.id.value, secret: f.elements.secret.value }); if (d) d.google.can = true; ctx.toast('Set up. Everybody can connect now.', 'success'); google(); } catch (x2) { go.disabled = false; ctx.toast(x2.message, 'error'); } });
 }

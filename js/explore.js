@@ -53,11 +53,11 @@ function paint(arrive) {
   if (st.tab === 'list') body = listHtml();
   else if (st.tab === 'free') body = freeHtml();
   else if (home?.off) body = '<p class="empty">Explore needs the film list switched on at the PC.</p>';
-  else if (!home) body = '<p class="empty">Loading…</p>';
+  else if (!home) body = '<p class="empty ld-late">Loading…</p>';
   else if (st.q) body = foundHtml();
   else if (st.kind) {
     body = `<div class="ex-crumb"><button class="btn" data-back>‹ All genres</button><h2 class="section-title tight">${esc(st.gname)} · ${st.kind === 'tv' ? 'Shows' : 'Films'}</h2></div>
-      <div class="ex-grid" role="list">${st.list.map(card).join('')}</div>${st.busy ? '<p class="empty">Loading…</p>' : st.page < st.pages ? '<p class="ex-more"><button class="btn" data-more>Show more</button></p>' : ''}`;
+      <div class="ex-grid" role="list">${st.list.map(card).join('')}</div>${st.busy ? '<p class="empty ld-late">Loading…</p>' : st.page < st.pages ? '<p class="ex-more"><button class="btn" data-more>Show more</button></p>' : ''}`;
   } else {
     body = home.rows.map((r) => row(r.t, r.items)).join('')
       + `<section class="ex-genres"><h2 class="section-title tight">Films by genre</h2>${chips('movie', home.genres.movie)}<h2 class="section-title tight">Shows by genre</h2>${chips('tv', home.genres.tv)}</section>`;
@@ -69,7 +69,7 @@ function paint(arrive) {
 async function tubeOpen() {
   let el = root.querySelector('.tu-at');
   if (!el) { root.innerHTML = head() + '<div class="tu-at"></div>'; el = root.querySelector('.tu-at'); }
-  try { [tube] = await Promise.all([tube || import('./tube.js?v=1'), css()]); } catch { el.innerHTML = '<p class="empty">This could not load. Check the connection.</p>'; return; }
+  try { [tube] = await Promise.all([tube || import('./tube.js?v=2'), css()]); } catch { el.innerHTML = '<p class="empty">This could not load. Check the connection.</p>'; return; }
   if (st.tab === 'tube' && el.isConnected) tube.render(el, { ...ctx, live: () => st.tab === 'tube' && el.isConnected });
 }
 // its styles, also for the row of buttons above every part; waited for a moment so nothing shows without them
@@ -85,7 +85,7 @@ function foundHtml() {
   const part = (t, note, items, cls = '') => (items ? `<section class="ex-found"><h2 class="section-title tight">${t} <small>${note}</small></h2><div class="ex-grid${cls}" role="list">${items}</div></section>` : '');
   const html = part('In your library', 'tap to watch', lib.list.map(libCard).join('')) + part('Free to add', 'the PC saves it into Watchables', found.free.map(frCard).join(''), ' ex-free')
     + part('Ask for it', ctx.owner ? '+ puts it on your watchlist' : '+ puts it on the watchlist for Ibad', ask.map(card).join(''));
-  return (html ? `<div class="ex-jobs">${stripHtml()}</div>${html}` : '') + (busy ? '<p class="empty">Looking…</p>' : html ? '' : `<p class="empty">Nothing called “${esc(st.q)}”.</p>`);
+  return (html ? `<div class="ex-jobs">${stripHtml()}</div>${html}` : '') + (busy ? '<p class="empty ld-late">Looking…</p>' : html ? '' : `<p class="empty">Nothing called “${esc(st.q)}”.</p>`);
 }
 async function findFree(n) {
   found.free = []; found.freeBusy = !!ctx.free; if (!ctx.free) return;
@@ -262,9 +262,9 @@ function stripHtml() {
 }
 function freeHtml() {
   const strip = `<div class="ex-jobs">${stripHtml()}</div>`;
-  if (fr.q) return strip + (fr.list.length ? `<div class="ex-grid ex-free" role="list">${fr.list.map(frCard).join('')}</div>` : `<p class="empty">${fr.busy ? 'Looking…' : `No free film called “${esc(fr.q)}”.`}</p>`);
+  if (fr.q) return strip + (fr.list.length ? `<div class="ex-grid ex-free" role="list">${fr.list.map(frCard).join('')}</div>` : `<p class="empty${fr.busy ? ' ld-late' : ''}">${fr.busy ? 'Looking…' : `No free film called “${esc(fr.q)}”.`}</p>`);
   if (fr.err) return strip + `<p class="empty">${esc(fr.err)} <button class="btn" data-fagain>Try again</button></p>`;
-  if (!fr.home) return strip + '<p class="empty">Loading…</p>';
+  if (!fr.home) return strip + '<p class="empty ld-late">Loading…</p>';
   return strip + `<div class="ex-free">${fr.home.rows.map((r) => `<section class="ex-row"><h2 class="section-title tight">${esc(r.t)}</h2><div class="ex-track" role="list">${r.items.map(frCard).join('')}</div></section>`).join('')}</div>`;
 }
 // one film's tiles and the strip brought in line, without redrawing the rows

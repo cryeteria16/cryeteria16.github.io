@@ -141,7 +141,7 @@ const FORM = (inline) => `<div class="sv-top"><form class="gs-bar" id="grab-f" r
     <div class="sv-card" id="grab-card" aria-live="polite" hidden></div>
     <div class="gs-row"><span class="soft" id="gs-what" hidden>Lately</span></div>
     <div class="gs-hits" id="grab-hits" aria-live="polite" hidden></div>
-    <div class="sv-list" id="grab-list">${inline ? '' : '<p class="pk-more soft">Loading…</p>'}</div>`;
+    <div class="sv-list" id="grab-list">${inline ? '' : '<p class="pk-more soft ld-late">Loading…</p>'}</div>`;
 
 function panel(body, { song = false, inline = false }) {
   const P = { root: body, song, inline, open: false, hits: null }; panels.add(P); pc = null; const pcName = D.isPerson() ? 'The' : 'Your';

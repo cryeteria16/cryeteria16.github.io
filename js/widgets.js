@@ -252,14 +252,14 @@ const PAINT = {
       <p class="w-soft">${esc(W.fmtBytes(u.used))} of ${esc(W.fmtBytes(u.quota))} · ${esc(W.fmtBytes(Math.max(0, u.quota - u.used)))} free</p>`;
   },
   photos: (b) => {
-    if (!photos) { b.innerHTML = '<p class="w-soft">Loading…</p>'; return; }
+    if (!photos) { b.innerHTML = '<p class="w-soft ld-late">Loading…</p>'; return; }
     if (!photos.length) { b.innerHTML = '<p class="w-soft">No photos yet.</p>'; return; }
     b.innerHTML = `<div class="w-photos">${photos.map((p, i) => `<button type="button" data-i="${i}" aria-label="${esc(p.name)}"><img src="${esc(W.TUNNEL_URL + p.thumb)}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>`;
     b.querySelectorAll('[data-i]').forEach((x) => x.addEventListener('click', () => W.openPhoto(photos, Number(x.dataset.i))));
     b.querySelectorAll('img').forEach((img) => img.addEventListener('error', () => img.remove()));
   },
   visitors: (b) => {
-    if (!visits) { b.innerHTML = '<p class="w-soft">Loading…</p>'; return; }
+    if (!visits) { b.innerHTML = '<p class="w-soft ld-late">Loading…</p>'; return; }
     const today = W.dayKey(Date.now());
     const days = [...Array(7)].map((_, i) => W.dayKey(Date.now() - (6 - i) * 864e5));
     const count = days.map((d) => visits.filter((v) => W.dayKey(v.at) === d).length);
@@ -270,7 +270,7 @@ const PAINT = {
     b.querySelector('.w-tap').addEventListener('click', () => W.openView('radar'));
   },
   clipboard: (b) => {
-    if (!clips) { b.innerHTML = '<p class="w-soft">Loading…</p>'; return; }
+    if (!clips) { b.innerHTML = '<p class="w-soft ld-late">Loading…</p>'; return; }
     const c = clips.reduce((a, x) => (!a || (x.at || 0) > (a.at || 0) ? x : a), null); // the newest: what is kept at the top is listed first
     if (!c) { b.innerHTML = '<p class="w-soft">Nothing yet. Add text on your phone, copy it here.</p>'; return; }
     b.innerHTML = `<p class="w-clip">${esc((c.title || c.text).slice(0, 220))}${(c.title || c.text).length > 220 ? '…' : ''}</p><div class="w-row">${c.file || c.files ? '' : '<button type="button" class="pill-btn w-copy">Copy</button>'}<button type="button" class="pill-btn w-more">All</button></div>`;

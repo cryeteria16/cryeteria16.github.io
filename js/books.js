@@ -338,7 +338,7 @@ function coverSheet(b) {
     ${covers.has(b.name) ? '<button class="btn btn-block" type="button" data-plain>Use the plain cover</button>' : ''}`);
   const grid = body.querySelector('.bk-cv-grid');
   const look = async (q, author) => {
-    grid.innerHTML = '<p class="sheet-note">Looking…</p>';
+    grid.innerHTML = '<p class="sheet-note ld-late">Looking…</p>';
     let docs;
     try { docs = await olFind(q, author, 9); } catch (e) { if (grid.isConnected) grid.innerHTML = `<p class="sheet-note">${D.esc(e instanceof TypeError ? 'No internet connection.' : e.message)}</p>`; return; }
     if (!grid.isConnected) return;
@@ -434,7 +434,7 @@ function findSheet() {
     <p class="sheet-note">From Project Gutenberg: books old enough to belong to everyone. Only the words you search for are sent.</p>`);
   const list = body.querySelector('.bf-list'); let seq = 0;
   const look = async (q) => {
-    const me = ++seq; list.innerHTML = '<p class="sheet-note">Looking…</p>';
+    const me = ++seq; list.innerHTML = '<p class="sheet-note ld-late">Looking…</p>';
     let d; try { d = await D.api(`/api/books/find${q ? `?q=${encodeURIComponent(q)}` : ''}`); }
     catch (e) { if (me === seq && list.isConnected) list.innerHTML = `<p class="sheet-note">${D.esc(e.offline ? 'Your PC is asleep.' : e.status === 404 ? 'Your PC needs its newest update for this. It gets it by itself within a few minutes.' : e.message)}</p>`; return; }
     if (me !== seq || !list.isConnected) return;
@@ -466,7 +466,7 @@ function findSheet() {
     const box = row.querySelector('.bf-about'); const open = box.hidden;
     box.hidden = !open; more.setAttribute('aria-expanded', String(open));
     if (!open || box.dataset.got) return;
-    box.dataset.got = '1'; box.innerHTML = '<p class="sheet-note">Looking…</p>';
+    box.dataset.got = '1'; box.innerHTML = '<p class="sheet-note ld-late">Looking…</p>';
     try {
       const d = await D.api(`/api/books/find/${encodeURIComponent(row.dataset.id)}`);
       box.innerHTML = `${d.about ? `<p class="ba-about">${D.esc(d.about)}</p>` : '<p class="sheet-note">The library says nothing more about this one.</p>'}${d.subjects?.length ? `<div class="ba-subjects">${d.subjects.map((s) => `<span>${D.esc(s)}</span>`).join('')}</div>` : ''}`;

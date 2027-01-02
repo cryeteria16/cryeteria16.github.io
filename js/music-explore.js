@@ -41,12 +41,12 @@ function paint(arrive) {
   root.classList.toggle('ex-arrive', !!arrive);
   const keepQ = document.activeElement?.classList?.contains('ex-q'); let body = '';
   if (st.tab === 'list') body = listHtml();
-  else if (!home) body = '<p class="empty">Loading…</p>';
-  else if (st.q) body = st.list.length ? `<div class="ex-grid" role="list">${st.list.map(card).join('')}</div>` : `<p class="empty">${st.busy ? 'Looking…' : `Nothing called “${esc(st.q)}”.`}</p>`;
+  else if (!home) body = '<p class="empty ld-late">Loading…</p>';
+  else if (st.q) body = st.list.length ? `<div class="ex-grid" role="list">${st.list.map(card).join('')}</div>` : `<p class="empty${st.busy ? ' ld-late' : ''}">${st.busy ? 'Looking…' : `Nothing called “${esc(st.q)}”.`}</p>`;
   else if (st.genre) {
     body = `<div class="ex-crumb"><button class="btn" data-back>‹ All genres</button><h2 class="section-title tight">${esc(st.gname)}</h2>
       <span class="ex-kinds"><button class="pill-btn${st.kind === 'song' ? ' on' : ''}" data-kind="song">Songs</button><button class="pill-btn${st.kind === 'album' ? ' on' : ''}" data-kind="album">Albums</button></span></div>
-      <div class="ex-grid" role="list">${st.list.map(card).join('')}</div>${st.busy ? '<p class="empty">Loading…</p>' : st.list.length ? '' : '<p class="empty">Nothing in this one right now.</p>'}`;
+      <div class="ex-grid" role="list">${st.list.map(card).join('')}</div>${st.busy ? '<p class="empty ld-late">Loading…</p>' : st.list.length ? '' : '<p class="empty">Nothing in this one right now.</p>'}`;
   } else {
     body = home.rows.map((r) => row(r.t, r.items)).join('')
       + `<section class="ex-genres"><h2 class="section-title tight">By genre</h2><div class="ex-chips">${home.genres.map((g) => `<button class="pill-btn" data-genre="${g.id}" data-name="${esc(g.name)}">${esc(g.name)}</button>`).join('')}</div></section>`;

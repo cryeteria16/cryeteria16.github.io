@@ -145,7 +145,7 @@ export function setLevel(l, from = '', year = '') {
 const gPic = (u) => (D.pic ? D.pic(u) : D.PC + u);
 async function drawCards(year = '') {
   const box = D.$('ph-levels'); const mine = ++cardsToken;
-  if (!box.innerHTML) box.innerHTML = '<p class="ph-empty">Loading…</p>';
+  if (!box.innerHTML) box.innerHTML = '<p class="ph-empty ld-late">Loading…</p>';
   await scrub(true);
   if (mine !== cardsToken || !D.ph.cards) return;
   D.$('ph-years').hidden = level === 'years' || years.length < 2;
@@ -260,7 +260,7 @@ export async function openFolder(dir, hidden = false) {
   D.$('photos-grid').hidden = !inside; D.$('photos-filters').hidden = !inside; D.$('photos-jump').hidden = !inside;
   if (!D.isPerson()) D.$('photos-select').hidden = !inside;
   if (inside) D.reload(); else { D.clear(); scrub(false); }
-  if (!box.innerHTML) box.innerHTML = '<p class="ph-empty">Loading…</p>';
+  if (!box.innerHTML) box.innerHTML = '<p class="ph-empty ld-late">Loading…</p>';
   let data = { folders: [], parent: '', hidden: null };
   if (!hidden) {
     try { data = await D.api(`/api/photos/folders?dir=${encodeURIComponent(dir)}`); }

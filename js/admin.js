@@ -579,7 +579,7 @@ async function loadPick(p) {
   pickPath = p;
   $('fp-where').textContent = p ? showPath(p) : 'Your Vault: pick a folder';
   $('fp-share').disabled = !p; $('fp-up').hidden = !p;
-  const list = $('fp-list'); list.innerHTML = '<div class="row"><span class="soft">Loading…</span></div>';
+  const list = $('fp-list'); list.innerHTML = '<div class="row"><span class="soft ld-late">Loading…</span></div>';
   try {
     const d = await pc(`/api/drive/list?path=${encodeURIComponent(p)}`);
     const dirs = d.items.filter((i) => i.type === 'folder' && !(p === '' && i.name === 'People'));
@@ -754,7 +754,7 @@ async function loadKeys() {
   const draw = async () => {
     if (drawn) return; drawn = true;
     try {
-      const mod = await import('./phone.js?v=21');
+      const mod = await import('./phone.js?v=22');
       await mod.mount($('iphone-box'), { edge, pc, esc, ago }, { section: new URLSearchParams(location.search).get('open') || '' });
     } catch (e) { drawn = false; $('iphone-box').innerHTML = '<p class="note">Could not load. Check your connection and open this again.</p>'; }
   };

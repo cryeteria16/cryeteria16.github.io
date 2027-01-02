@@ -162,7 +162,7 @@ export async function mount(el, D, { section = '' } = {}) {
       ${sec('widget', 'Home Screen widget', widget)}
       ${sec('lock', 'Lock Screen widgets', lockHtml)}
       ${sec('buttons', 'Action Button, Control Centre and Back Tap', buttons)}
-      ${sec('logos', 'Your own logos for the apps', '<div id="ph-logos"><p class="note">Loading…</p></div>')}`;
+      ${sec('logos', 'Your own logos for the apps', '<div id="ph-logos"><p class="note ld-late">Loading…</p></div>')}`;
   };
   // How the automatic backup is doing, from the PC (only asked when that part is opened)
   const fmtWhen = (t) => { const d = new Date(`${t}+04:00`); return isNaN(d) ? t : d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric', hour: 'numeric', minute: '2-digit' }); };

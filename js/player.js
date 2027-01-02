@@ -6,6 +6,8 @@
 // Esc leaves. When an episode ends the next one counts down from 8 and can be stopped.
 // Only opacity moves. No blur. js/lair.js owns the <video> (source, subtitles, saving the place); this file only drives it.
 
+import { fineLine, above } from './fine.js?v=1';
+
 const I = {
   play: '<svg viewBox="0 0 24 24" class="pl-i fill"><path d="M7 4.5v15l13-7.5z"/></svg>',
   pause: '<svg viewBox="0 0 24 24" class="pl-i fill"><path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z"/></svg>',
@@ -39,7 +41,7 @@ export function attach({ card, video, onClose, onNext, onLounge, onQuality, onSu
     <div class="pl-flash" aria-hidden="true"></div>
     <div class="pl-next" hidden><span class="pl-next-k">Next episode in <b class="pl-next-n">8</b></span><b class="pl-next-t"></b><span class="pl-next-b"><button class="pl-pill on" data-a="next-now">${I.play}Play now</button><button class="pl-pill" data-a="next-stop">Cancel</button></span></div>
     <div class="pl-bot">
-      <div class="pl-line" role="slider" tabindex="0" aria-label="Place in the video" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="pl-buf"></i><i class="pl-done"></i><i class="pl-knob"></i><span class="pl-tip" hidden><i class="pl-tip-pic" hidden></i><b class="pl-tip-t"></b></span></div>
+      <div class="pl-line" role="slider" tabindex="0" aria-label="Place in the video" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="pl-buf"></i><i class="pl-done"></i><i class="pl-knob"></i><span class="pl-tip" hidden><i class="pl-tip-pic" hidden></i><b class="pl-tip-t"></b><small class="pl-fine"></small></span></div>
       <div class="pl-row">
         <button class="pl-b" data-a="play" aria-label="Play or pause">${I.play}</button>
         <button class="pl-b" data-a="rew" aria-label="Back 10 seconds">${I.rew}</button>
@@ -138,8 +140,15 @@ export function attach({ card, video, onClose, onNext, onLounge, onQuality, onSu
   }
   q('.pl-vol-in').addEventListener('input', (e) => { video.muted = false; video.volume = Number(e.target.value); state(); });
   // the line: drag, or hover for the time
-  const at = (e) => { const r = line.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
-  line.addEventListener('pointerdown', (e) => { if (!video.duration) return; dragging = true; line.setPointerCapture(e.pointerId); P._dragT = at(e) * video.duration; card.classList.add('pl-drag'); paint(); });
+  const fine = fineLine(); let lift = 0; // a finger further from the line moves slower (js/fine.js), and the picture goes up with it
+  const at = (e, first) => {
+    const r = line.getBoundingClientRect(); const f = (e.clientX - r.left) / r.width; const word = fine.word;
+    const slow = dragging && !first && e.pointerType !== 'mouse'; const out = slow ? fine.move(f, r.top + r.height / 2 - e.clientY, r.width) : fine.start(f);
+    const up = r.top + r.height / 2 - e.clientY; lift = slow ? above(up + 6, Math.max(0, r.top - tip.offsetHeight - 40)) : 0;
+    if (fine.word !== word || first) q('.pl-fine').textContent = fine.word;
+    return out;
+  };
+  line.addEventListener('pointerdown', (e) => { if (!video.duration) return; dragging = true; line.setPointerCapture(e.pointerId); P._dragT = at(e, true) * video.duration; card.classList.add('pl-drag'); paint(); });
   line.addEventListener('pointermove', (e) => {
     if (!video.duration) return; const f = at(e);
     tip.hidden = false; tipT.textContent = clock(f * video.duration);
@@ -149,9 +158,10 @@ export function attach({ card, video, onClose, onNext, onLounge, onQuality, onSu
     }
     const lw = line.clientWidth; const half = (strip ? strip.w + 8 : 56) / 2; // kept inside the line's two ends
     tip.style.left = `${Math.max(half, Math.min(lw - half, f * lw))}px`;
+    tip.style.translate = lift ? `0 ${-lift}px` : '';
     if (dragging) { P._dragT = f * video.duration; paint(); }
   });
-  const drop = () => { if (!dragging) return; dragging = false; card.classList.remove('pl-drag'); video.currentTime = Math.min(video.duration - 0.5, P._dragT); paint(); show(); };
+  const drop = () => { if (!dragging) return; dragging = false; card.classList.remove('pl-drag'); q('.pl-fine').textContent = ''; tip.style.translate = ''; video.currentTime = Math.min(video.duration - 0.5, P._dragT); paint(); show(); };
   line.addEventListener('pointerup', drop); line.addEventListener('pointercancel', drop);
   line.addEventListener('pointerleave', () => { tip.hidden = true; });
   line.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); seek(-10); } else if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); seek(10); } });
@@ -159,8 +169,10 @@ export function attach({ card, video, onClose, onNext, onLounge, onQuality, onSu
   for (const ev of ['play', 'pause', 'ended', 'volumechange', 'ratechange', 'loadedmetadata']) video.addEventListener(ev, () => { if (has) state(); });
   for (const ev of ['timeupdate', 'progress', 'durationchange', 'seeked']) video.addEventListener(ev, () => { if (has) paint(); });
   let cutOff = false; // the line to the PC is gone and being tried again (js/carry.js): the ring keeps turning
-  video.addEventListener('waiting', () => { q('.pl-wait').hidden = false; });
-  for (const ev of ['playing', 'canplay', 'pause', 'seeked', 'emptied']) video.addEventListener(ev, () => { q('.pl-wait').hidden = !cutOff; });
+  let waitT = 0; // the wheel only when it really takes a moment (2 Jan 2027)
+  const wait = (w) => { if (w && !cutOff) { if (!waitT && q('.pl-wait').hidden) waitT = setTimeout(() => { waitT = 0; q('.pl-wait').hidden = false; }, 450); return; } clearTimeout(waitT); waitT = 0; q('.pl-wait').hidden = !w; };
+  video.addEventListener('waiting', () => wait(true));
+  for (const ev of ['playing', 'canplay', 'pause', 'seeked', 'emptied']) video.addEventListener(ev, () => wait(cutOff));
   video.textTracks.addEventListener?.('addtrack', () => { if (has) state(); });
   document.addEventListener('fullscreenchange', () => { if (has) state(); });
   document.addEventListener('webkitfullscreenchange', () => { if (has) state(); });
@@ -195,11 +207,11 @@ export function attach({ card, video, onClose, onNext, onLounge, onQuality, onSu
       return true;
     },
     close() {
-      has = false; cutOff = false; q('.pl-wait').hidden = true; stopCount(); clearTimeout(hideT);
+      has = false; cutOff = false; wait(false); stopCount(); clearTimeout(hideT);
       if (isFull()) full();
       card.classList.remove('pl-on', 'pl-show', 'pl-paused', 'pl-drag'); document.body.classList.remove('theatre'); video.controls = true;
     },
-    line(gone) { cutOff = gone; q('.pl-wait').hidden = !gone; if (gone) card.classList.add('pl-show'); },
+    line(gone) { cutOff = gone; wait(gone); if (gone) card.classList.add('pl-show'); },
     lounge(show) { q('.pl-lounge').hidden = !show; },
     ear(on) { q('.pl-ear').classList.toggle('on', on); }, // the phone has the sound, or may come for it
     voices(on) { q('.pl-vob').hidden = !on; }, // more than one language in this film

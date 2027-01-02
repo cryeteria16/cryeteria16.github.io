@@ -421,7 +421,7 @@ function pinWatch() {
   pinIO.observe(hero);
 }
 // The page's shape while the list is on its way (Horizon; Classic says Loading)
-const skeleton = () => { const grid = S.seg === 'albums' || S.seg === 'lists'; return `<div class="m-sk${grid ? ' m-sk-grid' : ''}" aria-hidden="true">${(grid ? '<i></i>' : '<i><b></b><u></u></i>').repeat(grid ? 6 : 9)}</div><p class="ph-empty m-sk-word">Loading…</p>`; };
+const skeleton = () => { const grid = S.seg === 'albums' || S.seg === 'lists'; return `<div class="m-sk ld-late${grid ? ' m-sk-grid' : ''}" aria-hidden="true">${(grid ? '<i></i>' : '<i><b></b><u></u></i>').repeat(grid ? 6 : 9)}</div><p class="ph-empty m-sk-word ld-late">Loading…</p>`; };
 function art(t, cls = 'thumb', extra = '') {
   const url = coverUrl(t);
   return `<span class="${cls}">${url ? `<img class="m-art" src="${L.esc(url)}" alt="" loading="lazy" decoding="async">` : ''}${L.icon('music')}${extra}</span>`;
@@ -619,7 +619,7 @@ async function moveInList(list, id, before) {
 }
 
 // Explore and the Wanted list (19 Dec 2026): js/music-explore.js, loaded when first opened. Needs the PC on.
-const MX_JS = './music-explore.js?v=2'; let mxMod = null;
+const MX_JS = './music-explore.js?v=3'; let mxMod = null;
 const mxNorm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/\s*[\[(][^\])]*[\])]/g, '').replace(/\s+-\s+(single|ep)$/i, '').replace(/[^a-z0-9]+/g, '');
 const mxWho = (a, b) => { a = mxNorm(a); b = mxNorm(b); return !a || !b || a.includes(b) || b.includes(a); };
 function mxHave(x) { // is it in the owner's music already? by name and artist
@@ -629,7 +629,7 @@ function mxHave(x) { // is it in the owner's music already? by name and artist
 async function showExplore(body, sub) {
   sub.textContent = '';
   let el = body.querySelector('.ex-music');
-  if (!el) { body.innerHTML = '<div class="ex ex-music"><p class="ph-empty">Loading…</p></div>'; el = body.firstChild; }
+  if (!el) { body.innerHTML = '<div class="ex ex-music"><p class="ph-empty ld-late">Loading…</p></div>'; el = body.firstChild; }
   try { mxMod ||= await import(MX_JS); } catch { el.innerHTML = '<p class="ph-empty">Explore could not load. Check the connection.</p>'; return; }
   if (S.seg !== 'explore' || !el.isConnected) return;
   mxMod.render(el, { api: L.api, post: L.postJSON, esc: L.esc, toast: L.showToast, sheet: L.openSheet, closeSheet: L.closeSheet, owner: !L.lookOnly, have: mxHave,

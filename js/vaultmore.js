@@ -69,7 +69,7 @@ export async function remove(list) {
 // ---- Recently deleted ----
 const left = (goes) => { const d = Math.max(0, Math.ceil((goes - Date.now()) / 864e5)); return d <= 0 ? 'goes today' : d === 1 ? '1 day left' : `${d} days left`; };
 export async function bin() {
-  const body = D.openSheet('Recently deleted', '<p class="sheet-note">Loading…</p>'); const wait = body.firstElementChild;
+  const body = D.openSheet('Recently deleted', '<p class="sheet-note ld-late">Loading…</p>'); const wait = body.firstElementChild;
   let d; try { d = await D.api('/api/drive/bin'); } catch (e) { if (wait.isConnected) body.innerHTML = `<p class="sheet-note">${D.esc(e.status === 404 ? 'Your PC needs its update first. It does that by itself within a few minutes.' : e.message)}</p>`; return; }
   if (!wait.isConnected) return; // another sheet is there by now
   if (!d.items.length) { body.innerHTML = '<p class="sheet-note">Nothing here. What you delete stays for 30 days, so you can put it back.</p>'; return; }

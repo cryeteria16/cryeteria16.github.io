@@ -554,12 +554,25 @@ if (FRAMED) window.__lair = {
 };
 document.addEventListener('play', (e) => { const v = e.target; if (v.tagName !== 'VIDEO' || v.muted || v.closest('.vr-screen, .vr-yt')) return; if (FRAMED) SHELL?.playing(window); else wm?.playing(); }, true);
 document.body.dataset.view = 'home'; // css/lair.css widens Home for the widget columns
+// ---------- no flicker while something loads (2 Jan 2027, idea 933) ----------
+// Every "Loading" sign carries ld-late: css/lair.css shows it only after about half a second. Once one has really been seen,
+// what comes in its place fades in (Horizon); what was there sooner simply appears. New signs: give them ld-late, nothing else.
+document.addEventListener('animationstart', (e) => {
+  if (e.animationName !== 'ld-late' || !document.documentElement.hasAttribute('data-glass')) return;
+  const sign = e.target; const box = sign.parentElement; if (!box) return;
+  const mo = new MutationObserver(() => {
+    if (sign.isConnected) return; mo.disconnect();
+    if (!box.isConnected || box.querySelector('.g-in, .ld-late') || box.closest('.ex-arrive')) return; // it arrives in its own way, or waits on
+    box.classList.add('ld-in'); setTimeout(() => box.classList.remove('ld-in'), 360);
+  });
+  mo.observe(box, { childList: true, subtree: true }); setTimeout(() => mo.disconnect(), 60000);
+});
 // ---------- how a page arrives in Horizon (24 Dec 2026): Gallery, Vault, Books and Chat, as Music and Watchables do ----------
 // shape(kind) is the page's outline while its list is on the way (Classic shows the word instead). arriveIn() lets the
 // first things on a page come in one after another: once for each opening of the page, folder, section or chat, never
 // on a repaint of the same thing. Only opacity and a small rise; nothing when the device asks for less motion.
 const SHAPES = { rows: '<i><b></b><u></u></i>'.repeat(8), grid: '<i></i>'.repeat(20), books: '<i></i>'.repeat(8), chat: '<i></i>'.repeat(6) };
-const shape = (kind, word = 'Loading…', cls = 'empty') => `<div class="gsk gsk-${kind}" aria-hidden="true">${SHAPES[kind]}</div>${word ? `<p class="${cls} gsk-word">${word}</p>` : ''}`;
+const shape = (kind, word = 'Loading…', cls = 'empty') => `<div class="gsk gsk-${kind} ld-late" aria-hidden="true">${SHAPES[kind]}</div>${word ? `<p class="${cls} gsk-word ld-late">${word}</p>` : ''}`;
 let viewGen = 0; const arrivedAs = new WeakMap();
 function arriveIn(box, key, sel, max = 18, fromEnd = false) {
   if (!box) return;
@@ -1531,7 +1544,7 @@ function driveToggle(item, el, range) {
 }
 // Moving, Recently deleted, deleting several (js/vaultmore.js)
 function vaultMore(run) {
-  import('./vaultmore.js?v=2').then((m) => {
+  import('./vaultmore.js?v=3').then((m) => {
     m.init({ $, esc, icon, api, postJSON, openSheet, closeSheet, askText, showConfirm, showToast, fmtBytes, folderArt, unpack: driveUnpack, places: placesList, home: vaultHome, isPerson,
       title: (p) => { const t = driveTrail(p); return t.length || !p ? t : [{ name: isPerson() ? 'My folder' : 'Files', path: p }]; },
       changed: () => { LK.forget(); peekShut(); driveKept.clear(); drivePlacesAt = 0; if (drivePicking) drivePick(false); loadDrive(); } });
@@ -1658,7 +1671,7 @@ async function copyText(text) {
   catch { const i = $('sh-url'); if (i) { i.focus(); i.select(); } showToast('Select the link and copy it', 'error'); }
 }
 async function sharesSheet() {
-  const body = openSheet('Shared links', '<p class="sheet-note">Loading…</p>'); const wait = body.firstElementChild;
+  const body = openSheet('Shared links', '<p class="sheet-note ld-late">Loading…</p>'); const wait = body.firstElementChild;
   let list;
   try { list = (await api('/api/shares')).shares; } catch (e) { if (wait.isConnected) body.innerHTML = `<p class="sheet-note">${esc(e.message)}</p>`; return; }
   if (!wait.isConnected) return; // another sheet is there by now
@@ -2207,7 +2220,7 @@ let phItems = [];            // what's shown, in order
 let phNext = null; let phLoading = false; let phTotal = 0;
 let phCounts = null;         // { photos, videos } from the PC (older PCs send only the total)
 const ph = { kind: '', dir: '', hidden: false, zoom: 'all', cards: false }; // filter button, open folder, Hidden (js/gallery.js)
-const GALLERY_JS = './gallery.js?v=10'; let gal = null; let galReady = null;
+const GALLERY_JS = './gallery.js?v=11'; let gal = null; let galReady = null;
 const phQuery = () => { const q = new URLSearchParams({ view: ph.hidden ? 'hidden' : phSeg === 'favs' ? 'favs' : 'all' }); if (ph.dir) q.set('dir', ph.dir); if (ph.kind) q.set('kind', ph.kind); return q; };
 let phFrom = '';             // "2023-07" after Jump to: the Library starts at that month
 let selecting = false; const selected = new Set();
@@ -2458,7 +2471,7 @@ function photosRemoved(paths) {
 
 // ---- Jump to: pick a month and the Library starts there (a big library is a long scroll) ----
 async function jumpSheet() {
-  const body = openSheet('Jump to', '<div id="jump-box"><p class="pk-more soft">Loading…</p></div>');
+  const body = openSheet('Jump to', '<div id="jump-box"><p class="pk-more soft ld-late">Loading…</p></div>');
   const box = body.querySelector('#jump-box');
   let months;
   try { months = (await api(`/api/photos/months?${phQuery()}`)).months || []; }
@@ -2746,7 +2759,7 @@ document.addEventListener('paste', async (e) => {
 
 // ================= Save a video / Get a song (its own file, js/save.js, 28 Dec 2026) =================
 // A link from any site, looked at by the PC first (name, picture, sizes), then saved into Watchables or Music.
-const GRAB_JS = './save.js?v=12';
+const GRAB_JS = './save.js?v=13';
 let grabReady = null;
 function grabLoad() {
   return grabReady ||= import(GRAB_JS).then((m) => {
@@ -2856,7 +2869,7 @@ function switchSrc(v) {
   const el = $('video-el'); if (!playing || playing.path !== v.path || kept.get(v.path)?.done) return;
   const s = srcFor(v); if (s.q === playing.q && voiceOf(v) === playing.voice) return;
   const t = el.currentTime; const was = !el.paused; const rate = el.playbackRate;
-  playing.q = s.q; playing.voice = voiceOf(v); el.dataset.resume = ''; if (t > 1) el.addEventListener('loadedmetadata', () => { el.currentTime = t; }, { once: true }); // also in the last half minute, where a film opened anew would start over
+  stillUp(v, t); playing.q = s.q; playing.voice = voiceOf(v); el.dataset.resume = ''; if (t > 1) el.addEventListener('loadedmetadata', () => { el.currentTime = t; }, { once: true }); // also in the last half minute, where a film opened anew would start over
   el.src = pcUrl(s.src); el.playbackRate = rate; if (was) el.play().catch(() => {});
   qPaint();
 }
@@ -3600,7 +3613,7 @@ $('clock-dxb').addEventListener('click', openStandby);
 $('clock-dxb').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openStandby(); } });
 
 // ================= Widgets either side of Home on wide screens, and the weather (js/widgets.js) =================
-const WIDGETS_JS = './widgets.js?v=11';
+const WIDGETS_JS = './widgets.js?v=12';
 let widgetsMod = null;
 function loadWidgets() {
   const go = () => import(WIDGETS_JS).then((m) => {
@@ -3616,6 +3629,8 @@ function initVideos() {
   const el = $('video-el');
   if (cinemaFits()) setTimeout(() => import(IPHONE ? PHONE_JS : PLAYER_JS).then((m) => { plMod ||= m; }, () => {}), 1200); // here before the first tap on a film
   el.addEventListener('loadedmetadata', () => { const t = Number(el.dataset.resume); el.dataset.resume = ''; if (t && t < el.duration - 30) el.currentTime = t; });
+  el.addEventListener('loadstart', () => { stillNew = true; });
+  for (const ev of ['loadeddata', 'canplay', 'seeked', 'playing', 'timeupdate']) el.addEventListener(ev, stillCheck);
   el.addEventListener('timeupdate', () => { if (Date.now() - lastSave > 5000) savePlaying(); });
   el.addEventListener('pause', savePlaying);
   el.addEventListener('ended', () => {
@@ -3700,7 +3715,7 @@ function warmVideos() {
   const go = () => { if (!videos) api('/api/videos').then((d) => { if (!videos) { vlistKeep(d.items || []); cwKey = ''; showContinue(); } }).catch(() => { videosWarm = false; }); };
   if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500);
 }
-const SKELETON = `<div class="vsk" aria-hidden="true"><p class="empty">Loading…</p><div class="vsk-hero"></div>${'<div class="vsk-row"><i></i><i></i><i></i><i></i><i></i><i></i></div>'.repeat(2)}</div>`;
+const SKELETON = `<div class="vsk ld-late" aria-hidden="true"><p class="empty ld-late">Loading…</p><div class="vsk-hero"></div>${'<div class="vsk-row"><i></i><i></i><i></i><i></i><i></i><i></i></div>'.repeat(2)}</div>`;
 let videosAt = 0; let videosText = ''; // when the PC last gave the list, and what it said
 async function loadVideos(quiet) { // quiet === true: only looking again, the page stays as it is unless something changed
   const list = $('video-list'); quiet = quiet === true && !!videos; const wasOff = videosOffline;
@@ -3803,7 +3818,7 @@ const shelfSeen = 'IntersectionObserver' in window ? new IntersectionObserver((l
 let videoCat = ''; // Watchables' buttons: '' (everything, in rows) | shows | films | links | mine | explore
 // Explore and the watchlist (19 Dec 2026): js/explore.js, loaded the first time it is opened. What is out there
 // (the PC asks the film list), and one watchlist everyone adds to so the owner knows what to get.
-const EXPLORE_JS = './explore.js?v=7'; let exMod = null; let exN = 0; let exAsked = false; let exWanted = '';
+const EXPLORE_JS = './explore.js?v=8'; let exMod = null; let exN = 0; let exAsked = false; let exWanted = '';
 const exNorm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '');
 function exHave(title, kind) { // is it in the Lair already? by name
   const t = exNorm(title); if (!t || !videos) return false;
@@ -4771,7 +4786,7 @@ async function loadSubs(v) {
 // Called straight from a tap, so the phone lets it start playing
 // The cinema player: Horizon only. js/player.js everywhere but on an iPhone, which has one of its own, made for its shape
 // (js/player-phone.js, 1 Jan 2027). In Classic an iPhone opens its own full-screen player, as before.
-const PLAYER_JS = './player.js?v=14'; const PHONE_JS = './player-phone.js?v=2'; const IPHONE = /iPhone|iPod/.test(navigator.userAgent);
+const PLAYER_JS = './player.js?v=15'; const PHONE_JS = './player-phone.js?v=3'; const IPHONE = /iPhone|iPod/.test(navigator.userAgent);
 let plMod = null; let backTo = ''; // the page the film was started from, when it was not Watchables
 const cinemaFits = () => document.documentElement.hasAttribute('data-glass');
 async function cinemaOpen(v) {
@@ -4786,6 +4801,7 @@ async function cinemaOpen(v) {
   pl = mine;
   const nice = niceOf(v); const n = nextEpisode(v.path);
   pl.open({ title: nice.title, sub: nice.sub !== nice.title ? nice.sub : '', next: n ? { v: n, label: `${niceOf(n).title} · ${niceOf(n).sub}` } : null, more: pl.phone ? underFilm(v) : null });
+  { const im = stillBox?.querySelector('img'); if (im) pl.ratio?.(im.naturalWidth / im.naturalHeight); }
   pl.canEar?.(!!v.url); loungeBtn(); loadStrip(v); qPaint(); voicePaint(); paintEar();
 }
 // What stands under the film on an iPhone: the show's episodes (a film series' films, a list's videos), or what the film is about
@@ -4826,13 +4842,46 @@ function togglePip() {
   if (!el.getAttribute('src')) return;
   el.requestPictureInPicture?.().catch(() => showToast('Start the video first, then try again.'));
 }
+// ---- no black before a film (2 Jan 2027, idea 929), Horizon ----
+// A picture stands over the video until the film really shows: the place where it was stopped (the PC's own picture of it), or
+// the video's picture when it starts from the beginning. From one episode to the next, and for another quality or language,
+// what was on the screen stays. Then it fades. It is only ever put up or taken away whole; the players know nothing about it.
+let stillN = 0; let stillNew = false; let stillBox = null;
+function stillUp(v, at = 0) {
+  const el = $('video-el'); if (!cinemaFits()) return;
+  const n = ++stillN; stillNew = false;
+  if (!stillBox) { stillBox = document.createElement('div'); stillBox.className = `v-still${IPHONE ? ' v-ph' : ''}`; stillBox.setAttribute('aria-hidden', 'true'); el.after(stillBox); }
+  const box = stillBox; const was = !!box.childElementCount; box.classList.remove('off');
+  if (el.readyState >= 2 && el.videoWidth && el.getAttribute('src') && !(was && el.seeking)) {
+    try { const c = document.createElement('canvas'); const k = Math.min(1, 1280 / el.videoWidth); c.width = Math.round(el.videoWidth * k); c.height = Math.round(el.videoHeight * k); c.getContext('2d').drawImage(el, 0, 0, c.width, c.height); box.replaceChildren(c); return; } catch { /* no picture of it: the kept one below */ }
+  }
+  if (was) return;
+  const put = (url, next) => {
+    const img = new Image(); img.alt = ''; img.decoding = 'async';
+    img.onload = () => { if (n !== stillN || box.classList.contains('off')) return; if (box.childElementCount) img.className = 'over'; box.appendChild(img); pl?.ratio?.(img.naturalWidth / img.naturalHeight); };
+    img.onerror = () => { if (n === stillN) next?.(); }; img.src = url; return img;
+  };
+  const own = v.preview ? TUNNEL_URL + v.preview : ''; const there = frameUrl(v, at);
+  if (!there) { if (own) put(own); return; }
+  const first = put(there, own ? () => put(own) : null);
+  if (own) setTimeout(() => { if (n === stillN && !first.complete && !box.childElementCount) put(own); }, 350); // the PC is still taking that picture out of the film
+}
+function stillClear() { stillN++; stillBox?.replaceChildren(); stillBox?.classList.remove('off'); }
+function stillCheck() { // the film is there, at its own place
+  const el = $('video-el'); const box = stillBox;
+  if (!box || !stillNew || box.classList.contains('off') || el.readyState < 2 || el.seeking || el.dataset.resume) return;
+  const n = stillN; stillNew = false; let done = false;
+  const go = () => { if (done || n !== stillN) return; done = true; box.classList.add('off'); setTimeout(() => { if (n === stillN) stillClear(); }, 420); };
+  el.requestVideoFrameCallback?.(go); setTimeout(go, el.requestVideoFrameCallback && !el.paused ? 500 : 90);
+}
 function playVideo(v, autoplay = true) {
   if (current !== 'videos') openView('videos');
   const el = $('video-el');
   if (playing && playing.path !== v.path) savePlaying();
   if (tg && tg.path !== v.path) tgLeave(); // another video: the link was for one
   playing = { path: v.path, title: v.name && v.folder !== undefined ? niceOf(v).full : v.title || videoTitle(v.name || v.path.split('/').pop()), copy: !!v.play || !!kept.get(v.path)?.copy, voice: voiceOf(v) };
-  if (v.preview) el.poster = TUNNEL_URL + v.preview; else el.removeAttribute('poster');
+  const at = positions()[v.path]; stillUp(v, at && !(at.d && at.t >= at.d - 30) ? at.t : 0);
+  if (v.preview && !cinemaFits()) el.poster = TUNNEL_URL + v.preview; else el.removeAttribute('poster');
   el.playsInline = cinemaFits(); // an iPhone: on the page, under our own buttons
   $('video-title').textContent = playing.title;
   $('video-card').hidden = false;
@@ -4859,7 +4908,7 @@ function closeVideo() {
   popClose();
   const el = $('video-el');
   clearTimeout(liteTimer); clearTimeout(autoTimer); clearTimeout(enTimer); tgLeave(); el.pause(); savePlaying(); listenMod?.filmStop(); pl?.close(); document.body.classList.remove('theatre');
-  el.controls = true; playing = null; clearSubs(); if (el.src.startsWith('blob:')) URL.revokeObjectURL(el.src); el.removeAttribute('src'); el.load();
+  el.controls = true; playing = null; stillClear(); clearSubs(); if (el.src.startsWith('blob:')) URL.revokeObjectURL(el.src); el.removeAttribute('src'); el.load();
   $('video-card').hidden = true;
   if (backTo) { const to = backTo; backTo = ''; openView(to); }
   renderVideos(); showContinue();
@@ -4901,7 +4950,7 @@ async function tvList() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=40';
+const MUSIC_JS = './music.js?v=41';
 let music = null; let musicReady = null;
 function initMusic() {
   if (musicReady) return musicReady; // already started from Home's Resume music
@@ -4917,7 +4966,7 @@ function initMusic() {
 // ================= Send (its own file, js/clip.js; the Clipboard page until 31 Dec 2026) =================
 // One place to send from: the pile, where it can go, and what was sent last on every device.
 // The list is the helper's doc 'clipboard', so words work with the PC off; pictures and files lie in Files/Clipboard on the PC.
-const CLIP_JS = './clip.js?v=6'; const ALONG_JS = './along.js?v=1';
+const CLIP_JS = './clip.js?v=7'; const ALONG_JS = './along.js?v=1';
 // Take along (js/along.js, 31 Dec 2026): a pile that goes from page to page, then to Send or into a Vault folder
 let alongMod = null; let alongReady = null;
 const mayAlong = () => may('clip');
@@ -4967,7 +5016,7 @@ async function sendFile(file, dir) {
   return u.path || ''; // where the PC put it (its name can differ from the file's)
 }
 // ================= Books (their own file, js/books.js, loaded the first time Books is opened) =================
-const BOOKS_JS = './books.js?v=19';
+const BOOKS_JS = './books.js?v=20';
 // Books, Games, Study, Clipboard and the Film camera keep places and notes on the device as well: somebody else signed in here
 // has their own, never the owner's
 const mineKey = (k) => (isPerson() ? `${k}@${who.username}` : k);
@@ -5145,7 +5194,7 @@ function loadGames() {
   return gamesReady;
 }
 // Study (24 Dec 2026): a path through each course, assignments, labs and exams, owner only; js/study.js, loaded the first time it is opened
-const STUDY_JS = './study.js?v=7';
+const STUDY_JS = './study.js?v=8';
 let studyReady = null;
 function loadStudy() {
   studyReady ||= import(STUDY_JS).then((m) => { m.init({ failHtml, $, esc, icon, fmtBytes, store, newId, dayKey, api, edge, edgeJSON, fetchWithAuth, PC: TUNNEL_URL, showToast, showConfirm, openSheet, closeSheet, openView, openFolder, current: () => current, ...forWho() }); return m; });

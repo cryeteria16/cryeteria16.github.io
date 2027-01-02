@@ -7,6 +7,8 @@
 // Same outside as js/player.js (open, ended, close, strip ...), plus menu() and talk(): lair.js hands its option lists over
 // and they open over the film. js/lair.js owns the <video>; this file only drives it. Only opacity and transform move.
 
+import { fineLine, above } from './fine.js?v=1';
+
 const I = {
   back: '<path d="M15 5l-7 7 7 7"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   play: '<path class="f" d="M7.5 4.8v14.4l12-7.2z"/>', pause: '<path class="f" d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z"/>',
@@ -30,7 +32,7 @@ let P = null; // the one player
 
 export async function attach({ card, video, onClose, onNext, onLounge, onQuality, onTalk, onSpeed, onEar, onEpisode, haptic = () => {}, esc }) {
   if (P) return P;
-  if (!document.querySelector('link[data-ip]')) await new Promise((r) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/player-phone.css?v=2'; l.dataset.ip = '1'; l.onload = l.onerror = r; document.head.append(l); });
+  if (!document.querySelector('link[data-ip]')) await new Promise((r) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/player-phone.css?v=3'; l.dataset.ip = '1'; l.onload = l.onerror = r; document.head.append(l); });
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const act1 = (a, icon, word, cls = '') => `<button class="ip-act ${cls}" data-a="${a}">${ic(icon)}<span>${word}</span></button>`;
   const ui = document.createElement('div'); ui.className = 'pl ip'; ui.innerHTML = `
@@ -42,7 +44,7 @@ export async function attach({ card, video, onClose, onNext, onLounge, onQuality
       <div class="ip-wait" hidden><i></i></div>
       <div class="ip-hop" aria-hidden="true"><b></b></div>
       <div class="ip-bot">
-        <div class="ip-time"><span class="ip-now">0:00</span><div class="ip-line" role="slider" tabindex="0" aria-label="Place in the video" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="ip-all"></i><i class="ip-buf"></i><i class="ip-done"></i><i class="ip-knob"></i><span class="ip-tip"><i class="ip-tip-pic" hidden></i><b></b></span></div><span class="ip-left">0:00</span></div>
+        <div class="ip-time"><span class="ip-now">0:00</span><div class="ip-line" role="slider" tabindex="0" aria-label="Place in the video" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="ip-all"></i><i class="ip-buf"></i><i class="ip-done"></i><i class="ip-knob"></i><span class="ip-tip"><i class="ip-tip-pic" hidden></i><b></b><small class="ip-fine"></small></span></div><span class="ip-left">0:00</span></div>
         <div class="ip-row">${act1('speed', 'speed', 'Speed')}${act1('quality', 'q', 'Quality')}${act1('eps', 'eps', 'Episodes', 'ip-eb')}${act1('talk', 'talk', 'Subtitles', 'ip-tb')}${act1('next', 'next', 'Next', 'ip-nb')}</div>
       </div>
       <div class="ip-after" hidden><span class="ip-after-k">Next in <b>8</b></span><b class="ip-after-t"></b><span class="ip-after-b"><button class="ip-go" data-a="next-now"><i></i>${ic('play')}<span>Play now</span></button><button class="ip-go ip-no" data-a="next-stop"><span>Cancel</span></button></span></div>
@@ -115,10 +117,11 @@ export async function attach({ card, video, onClose, onNext, onLounge, onQuality
     line.setAttribute('aria-valuenow', Math.round(f * 100)); line.setAttribute('aria-valuetext', `${clock(t)} of ${clock(d)}`);
     if (drag) tipAt(f, t);
   }
+  let rise = 0; // the picture goes up with a finger that leaves the line, so it is not under it
   function tipAt(f, t) {
     const tip = q('.ip-tip'); setText(tip.querySelector('b'), clock(t));
     const w = strip ? pic.w : 64; const lw = line.clientWidth; const out = 40; // it may stand a little past the line's ends
-    tip.style.transform = `translateX(${Math.round(Math.max(w / 2 - out, Math.min(lw + out - w / 2, f * lw)) - w / 2)}px)`;
+    tip.style.transform = `translate(${Math.round(Math.max(w / 2 - out, Math.min(lw + out - w / 2, f * lw)) - w / 2)}px, ${-rise}px)`;
     if (!strip) return;
     const i = Math.max(0, Math.min(strip.n - 1, Math.floor(t / strip.every))); tipPic.style.backgroundPosition = `-${(i % strip.cols) * pic.w}px -${Math.floor(i / strip.cols) * pic.h}px`;
   }
@@ -205,10 +208,19 @@ export async function attach({ card, video, onClose, onNext, onLounge, onQuality
   stage.addEventListener('touchend', lift); stage.addEventListener('touchcancel', lift);
 
   // ---- the line ----
-  const at = (e) => Math.max(0, Math.min(1, along(e, line.getBoundingClientRect())));
+  const fine = fineLine(); // further from the line: slower (js/fine.js)
+  const at = (e, first) => {
+    const r = line.getBoundingClientRect(); const f = along(e, r); const word = fine.word;
+    const up = want ? e.clientX - (r.left + r.width / 2) : r.top + r.height / 2 - e.clientY; // above the line, as the film is seen
+    const out = e.pointerType === 'mouse' || first ? fine.start(f) : fine.move(f, up, want ? r.height : r.width);
+    const tip = q('.ip-tip'); const room = Math.max(0, tip.offsetTop + line.offsetTop + q('.ip-bot').offsetTop - 6);
+    rise = first ? 0 : above(up, room);
+    if (fine.word !== word || first) { setText(q('.ip-fine'), fine.word); tip.classList.toggle('slow', !!fine.word); if (!first) haptic('tap'); }
+    return out;
+  };
   let tick = -1;
-  const move = (e) => { const f = at(e); P._dragT = f * video.duration; const end = f === 0 ? 0 : f === 1 ? 1 : -1; if (end !== tick && end >= 0) haptic('edge'); tick = end; paint(); };
-  line.addEventListener('pointerdown', (e) => { if (!video.duration) return; e.preventDefault(); drag = true; try { line.setPointerCapture(e.pointerId); } catch { /* gone already */ } tick = -1; tipSize(); card.classList.add('ip-drag'); haptic('tap'); move(e); show(); });
+  const move = (e, first = false) => { const f = at(e, first); P._dragT = f * video.duration; const end = f === 0 ? 0 : f === 1 ? 1 : -1; if (end !== tick && end >= 0) haptic('edge'); tick = end; paint(); };
+  line.addEventListener('pointerdown', (e) => { if (!video.duration) return; e.preventDefault(); drag = true; try { line.setPointerCapture(e.pointerId); } catch { /* gone already */ } tick = -1; tipSize(); card.classList.add('ip-drag'); haptic('tap'); move(e, true); show(); });
   line.addEventListener('pointermove', (e) => { if (drag) move(e); });
   const drop = (e) => { if (!drag) return; drag = false; card.classList.remove('ip-drag'); if (e.type === 'pointerup') to(P._dragT); paint(); show(); };
   line.addEventListener('pointerup', drop); line.addEventListener('pointercancel', drop);
@@ -265,7 +277,8 @@ export async function attach({ card, video, onClose, onNext, onLounge, onQuality
   const on = (evs, fn) => { for (const ev of evs) video.addEventListener(ev, () => { if (has) fn(); }); };
   on(['play', 'pause', 'ended', 'ratechange'], state); on(['timeupdate', 'progress', 'durationchange', 'seeked'], () => { if (card.classList.contains('ip-show') || drag) paint(); });
   on(['loadedmetadata', 'resize'], () => { if (video.videoWidth && video.videoHeight) ratio = video.videoWidth / video.videoHeight; shape(); moreBtn(); });
-  const wait = (w) => { q('.ip-wait').hidden = !w; card.classList.toggle('ip-waits', w); };
+  let waitT = 0; // the wheel only when it really takes a moment (2 Jan 2027)
+  const wait = (w) => { if (w && !cutOff) { if (!waitT && q('.ip-wait').hidden) waitT = setTimeout(() => { waitT = 0; q('.ip-wait').hidden = false; card.classList.toggle('ip-waits', true); }, 450); return; } clearTimeout(waitT); waitT = 0; q('.ip-wait').hidden = !w; card.classList.toggle('ip-waits', w); };
   on(['waiting'], () => wait(true)); on(['playing', 'canplay', 'pause', 'seeked', 'emptied'], () => wait(cutOff));
   video.textTracks.addEventListener?.('addtrack', () => { if (has) redraw?.(); });
   if (window.WebKitPlaybackTargetAvailabilityEvent) video.addEventListener('webkitplaybacktargetavailabilitychanged', (e) => { air = e.availability === 'available'; q('[data-a="air"]').hidden = !air; });
@@ -284,7 +297,7 @@ export async function attach({ card, video, onClose, onNext, onLounge, onQuality
       season = list().find((x) => x.now)?.s ?? info.seasons?.[0] ?? 0;
       all('.ip-t').forEach((x) => { x.textContent = title || ''; }); all('.ip-s').forEach((x) => { x.textContent = sub || ''; });
       all('.ip-nb').forEach((b) => { b.hidden = !nextUp; }); q('.ip-eb').hidden = list().length < 2;
-      video.controls = false; card.classList.add('pl-on'); document.body.classList.add('theatre');
+      video.controls = false; card.classList.add('pl-on'); document.body.classList.add('theatre'); wait(false); if (!video.paused && video.readyState < 3) wait(true);
       words(); moreBtn(); shape(); drawList(true); paint(); state();
       if (fresh && !calm.matches && !lying()) card.animate([{ transform: 'translateY(56px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: ease });
     },
@@ -310,6 +323,7 @@ export async function attach({ card, video, onClose, onNext, onLounge, onQuality
     menu(title, acts) { cols(() => [{ title, acts }], false); return true; }, // an option list of lair.js, over the film
     talk(get) { cols(get, true); }, // language and subtitles side by side
     note(text) { if (!has || !want) return false; const n = q('.ip-note'); n.textContent = text; n.classList.add('on'); clearTimeout(noteT); noteT = setTimeout(() => n.classList.remove('on'), 3200); return true; }, // a message, readable while the player lies on its side
+    ratio(r) { if (has && r > 0.2 && r < 5 && video.readyState < 1) { ratio = r; shape(); } }, // from the film's picture, before the film itself says it
     get on() { return has; },
   };
   return P;

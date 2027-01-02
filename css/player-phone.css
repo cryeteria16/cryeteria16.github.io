@@ -6,6 +6,8 @@
   display: block; overflow: hidden; padding: 0; background: #000; color: #fff; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 #video-card.ip-card.ip-turn { --st: 0px; --sb: 0px; --sl: max(env(safe-area-inset-top, 0px) - var(--ip-gap, 0px), env(safe-area-inset-bottom, 0px) - var(--ip-gap, 0px), 0px); --sr: var(--sl);
   inset: auto; left: 50%; top: 50%; width: var(--ip-w); height: var(--ip-h); transform: translate(-50%, -50%) rotate(90deg); }
+/* the picture that stands until the film is there (js/lair.js stillUp) lies exactly where the film lies */
+#video-card.ip-card.pl-on .v-still { inset: auto; left: 0; top: 0; width: 100%; height: 100%; } #video-card.ip-card.ip-up .v-still { top: var(--st); height: var(--ip-vh); } #video-card.ip-card.ip-turn .v-still { left: var(--ip-gap, 0px); width: calc(100% - var(--ip-gap, 0px)); } #video-card.ip-card.ip-fill .v-still > * { object-fit: cover; }
 #video-card.ip-card.pl-on .video-el { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-height: none; border-radius: 0; object-fit: contain; }
 #video-card.ip-card.ip-turn .video-el { left: var(--ip-gap, 0px); width: calc(100% - var(--ip-gap, 0px)); } #video-card.ip-card.ip-turn .ip { left: var(--ip-gap, 0px); }
 #video-card.ip-card.ip-up .video-el { top: var(--st); height: var(--ip-vh); }
@@ -52,6 +54,7 @@
 .ip-drag :is(.ip-top, .ip-mid, .ip-row) { opacity: 0; transition-duration: .14s; pointer-events: none; }
 .ip-tip { position: absolute; left: 0; bottom: 44px; display: grid; justify-items: center; gap: 6px; min-width: 64px; opacity: 0; transition: opacity .14s; pointer-events: none; font-size: 21px; font-weight: 700; text-shadow: 0 1px 8px rgba(0, 0, 0, .7); }
 .ip-drag .ip-tip { opacity: 1; } .ip-tip-pic { display: block; border-radius: 12px; background-color: #17171b; background-repeat: no-repeat; box-shadow: 0 0 0 2px #fff, 0 14px 40px rgba(0, 0, 0, .6); } .ip-up .ip-tip { bottom: 36px; font-size: 15px; gap: 3px; } .ip-up .ip-tip-pic { border-radius: 9px; }
+.ip-fine { display: none; } .slow .ip-fine { display: block; margin-top: -3px; font-size: 12.5px; font-weight: 600; opacity: .8; } .ip-up .ip-fine { font-size: 11px; margin-top: 0; }
 .ip-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; max-width: 690px; margin: 0 auto; transition: opacity .2s; } .ip-up .ip-row { display: none; }
 .ip-act { min-height: 44px; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; white-space: nowrap; transition: transform .18s var(--go), opacity .18s; } .ip .ip-row .ip-act { padding: 0 8px; font-size: 14px; font-weight: 600; }
 .ip-act:active { transform: scale(.94); opacity: .7; } .ip-act .ip-i { width: 22px; height: 22px; }

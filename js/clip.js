@@ -270,7 +270,7 @@ function paint() {
   $q('#cb-tools').hidden = clips.length < 6;
   $q('#cb-chips').innerHTML = have.length > 2 ? have.map(([k, l]) => `<button type="button" class="pill-btn${k === filter ? ' on' : ''}" aria-pressed="${k === filter}" data-f="${k}">${l}</button>`).join('') : '';
   const want = q.toLowerCase().split(/\s+/).filter(Boolean); const list = clips.filter((c) => inFilter(c, filter) && want.every((w) => `${c.title || ''} ${c.text} ${c.to || ''} ${c.from || ''}`.toLowerCase().includes(w)));
-  const html = list.length ? list.map(lineOf).join('') : `<p class="empty">${clips.length ? 'Nothing here matches.' : known === true ? 'Nothing yet.' : known ? D.esc(known.message) : 'Loading…'}</p>`;
+  const html = list.length ? list.map(lineOf).join('') : `<p class="empty${clips.length || known ? '' : ' ld-late'}">${clips.length ? 'Nothing here matches.' : known === true ? 'Nothing yet.' : known ? D.esc(known.message) : 'Loading…'}</p>`;
   if (html !== drawn) { drawn = html; $q('#cb-list').innerHTML = html; }
   $q('#cb-clear').hidden = clips.filter((c) => !c.pin).length < 2;
 }

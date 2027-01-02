@@ -322,7 +322,7 @@ function paint() {
   if (run) return paintRun();
   if (route.p === 'home') return paintHome();
   if (indexErr && !index) { title('Study'); body.innerHTML = indexFail(); return; }
-  if (!index) { title('Study'); body.innerHTML = '<p class="soft pad">Loading…</p>'; return; }
+  if (!index) { title('Study'); body.innerHTML = '<p class="soft pad ld-late">Loading…</p>'; return; }
   const meta = courseMeta(route.c);
   if (!meta) return go({ p: 'home', tab: 'courses' });
   if (route.p === 'asg') return paintAsg();
@@ -346,7 +346,7 @@ function paintHome() {
   const tab = route.tab || 'today';
   let html = tabs([['today', 'Today'], ['courses', 'Courses'], ['asg', 'Assignments', openAsg().length], ['exams', 'Exams']], tab, 'tab');
   if (indexErr && !index) html += indexFail();
-  else if (!index) html += '<p class="soft pad">Loading…</p>';
+  else if (!index) html += '<p class="soft pad ld-late">Loading…</p>';
   else if (tab === 'today') html += todayHtml(list);
   else if (tab === 'courses') html += list.length ? `<div class="st-grid">${list.map(courseCard).join('')}</div>` : '<p class="soft pad">No courses yet. They appear here once their files are in Files › Study on your PC.</p>';
   else if (tab === 'asg') html += asgHtml(asgList(), true);
