@@ -13,6 +13,11 @@ const TUNNEL_URL = "https://vault.ibadhasan.com";
 const HOME_LANE = 'https://home.ibadhasan.com:8443';
 // Links meant for other people: the pages this PC keeps open at home.ibadhasan.com, which leads nowhere outside the house
 const SITE = location.hostname === 'home.ibadhasan.com' ? 'https://ibadhasan.com' : location.origin;
+// At home, with House mode on, lists and films come straight from the PC (js/direct.js, 2 Jan 2027). Not there, switched off or
+// broken: everything goes through the internet as before. pcUrl(x) is the address of a film to play now.
+let direct = null; import('./direct.js?v=1').then((m) => { direct = m; }).catch(() => {});
+const dr = (fn, ...a) => { try { return direct?.[fn](...a); } catch { return undefined; } };
+const pcUrl = (rest) => (dr('base') || TUNNEL_URL) + rest;
 let picBase = TUNNEL_URL; let laneAt = 0;
 const picUrl = (u) => (u ? picBase + u : '');
 // At home? The door answers pictures with 403 when no picture is named (a PC that does not hand out pictures there says 404).
@@ -294,10 +299,11 @@ function pcWordsOn(on) {
 // that is dropped is asked once more (twice when the helper says the PC is on), a cut-off answer is a failure, and before
 // the PC is blamed the helper is asked whether the line itself works (lineCheck).
 const SLOW_OK = /^\/api\/(grab\/find|network|docs\/list)/; // these may think for a while
+const HOME_NOT = /^\/api\/(control|pccare|explore(?!\/list)|search|words|classics(?!\/jobs)|books\/find|music\/explore(?!\/list))/; // these wait for Windows, the disk or the internet, often longer than the home road is given
 const reading = new Set(); // reads under way: once the line is known to be dead they stop waiting
 async function once(url, options, ms) {
   const c = new AbortController(); let t = setTimeout(() => c.abort(), ms); const read = !options.method || options.method === 'GET';
-  if (read) reading.add(c);
+  if (read && !String(url).startsWith(HOME_LANE)) reading.add(c); // (the home road does not need the line)
   try {
     const res = await fetchWithAuth(url, { ...options, signal: c.signal });
     clearTimeout(t); t = setTimeout(() => c.abort(), 90_000); // it answered: a long list may take its time on a slow line
@@ -340,6 +346,10 @@ async function call(base, path, options, offlineMsg) {
   const words = typeof options.body === 'string' || !options.body; // a file on its way up may take as long as it needs
   const ms = read ? (SLOW_OK.test(path) ? 50_000 : pc ? 25_000 : 15_000) : words && !pc ? 40_000 : 30 * 60_000;
   let got = null;
+  // at home: a read is tried there once, and asked below as always if nothing comes, or if the PC itself cannot reach the sign-in
+  // helper (503). Slow is not gone: then home is only asked again. Changes go through the internet, as before.
+  const home = pc && read && navigator.onLine !== false && !SLOW_OK.test(path) && !HOME_NOT.test(path) ? dr('base') || base : base; let straight = home !== base;
+  if (straight) try { got = await once(home + path, options, 4000); if (got.res.status === 503) { got = null; straight = false; } } catch (err) { straight = false; dr(err?.name === 'AbortError' ? 'probe' : 'failed'); }
   for (let n = 0; !got; n++) {
     try { got = await once(base + path, options, ms); }
     catch (err) {
@@ -353,7 +363,7 @@ async function call(base, path, options, offlineMsg) {
     }
   }
   const { res, data } = got;
-  if (lineDown) setLine(false);
+  if (straight) dr('answered'); else if (lineDown) setLine(false); // the PC answering at home says nothing about the internet
   if (res.status === 401 && booted) signedOut('Please sign in again.');
   if (!res.ok) throw Object.assign(new Error(data.error || plainStatus(res.status, base === TUNNEL_URL)), { status: res.status, data });
   return data;
@@ -2847,7 +2857,7 @@ function switchSrc(v) {
   const s = srcFor(v); if (s.q === playing.q && voiceOf(v) === playing.voice) return;
   const t = el.currentTime; const was = !el.paused; const rate = el.playbackRate;
   playing.q = s.q; playing.voice = voiceOf(v); el.dataset.resume = ''; if (t > 1) el.addEventListener('loadedmetadata', () => { el.currentTime = t; }, { once: true }); // also in the last half minute, where a film opened anew would start over
-  el.src = TUNNEL_URL + s.src; el.playbackRate = rate; if (was) el.play().catch(() => {});
+  el.src = pcUrl(s.src); el.playbackRate = rate; if (was) el.play().catch(() => {});
   qPaint();
 }
 const qPaint = () => { const label = qWanted() === 'auto' ? `Auto${playing?.q && playing.q !== 'orig' ? ` · ${Q_NAMES[playing.q]}` : ''}` : Q_NAMES[qWanted()]; $('video-q').querySelector('span').textContent = label; pl?.quality?.(label); };
@@ -3033,7 +3043,8 @@ async function saveOne(v) {
         for (let tries = 0; ; tries++) {
           try {
             let r;
-            try { r = await fetch(TUNNEL_URL + src, { headers: { Range: `bytes=${from}-${to}` } }); }
+            const part = { headers: { Range: `bytes=${from}-${to}` } };
+            try { r = await (dr('get', src, part) || fetch(TUNNEL_URL + src, part)); }
             catch { throw Object.assign(new Error('offline'), { offline: true }); }
             if (r.status !== 206) { r.body?.cancel?.(); throw new Error(r.status === 403 ? 'The link ran out. Open Watchables again and tap Download.' : 'Your PC could not send this video just now. Try again in a minute.'); }
             const b = await r.blob();
@@ -3272,7 +3283,7 @@ async function cwStart() {
     let src = '';
     if (k?.done && navigator.serviceWorker?.controller) src = `/_video/${k.id}/play`;
     else if (k?.done) src = await keptSrc(k);
-    else if (v.url) src = TUNNEL_URL + playSrc(v);
+    else if (v.url) src = pcUrl(playSrc(v));
     else return showToast('That video needs your PC, and it is asleep.', 'error');
     if (playing) closeVideo(); // one video at a time
     cw = { path: v.path, title: last.title || videoTitle(v.name || v.path.split('/').pop()) };
@@ -4825,7 +4836,7 @@ function playVideo(v, autoplay = true) {
   if (k?.done && navigator.serviceWorker?.controller) el.src = `/_video/${k.id}/play`; // straight away, so the tap still counts
   else if (k?.done) { keptSrc(k).then((src) => { el.src = src; if (autoplay) el.play().catch(() => {}); }); autoplay = false; }
   else if (v.url) {
-    const s = srcFor(v); el.src = TUNNEL_URL + s.src; playing.q = s.q;
+    const s = srcFor(v); el.src = pcUrl(s.src); playing.q = s.q;
     const want = qNow();
     if (want !== 'orig') { if (s.q === 'orig') liteAsk(v, want, true); const n = nextEpisode(v.path); if (n && !n.lite?.[want]) liteAsk(n, want, false); } // the next episode is made ready ahead
   }
@@ -4857,7 +4868,7 @@ async function openTv() {
   try {
     const m = await import(TV_JS);
     m.open({ carryOn, esc, fmtBytes, showToast, videoTitle, wideOf, showOf, isAnime, episodes, positions, savePos, LINKS: SHELF_LINKS, videos: () => videos,
-      srcOf: async (v) => { const k = kept.get(v.path); if (k?.done && navigator.serviceWorker?.controller) return `/_video/${k.id}/play`; if (k?.done) return keptSrc(k); return v.url ? TUNNEL_URL + playSrc(v) : null; },
+      srcOf: async (v) => { const k = kept.get(v.path); if (k?.done && navigator.serviceWorker?.controller) return `/_video/${k.id}/play`; if (k?.done) return keptSrc(k); return v.url ? pcUrl(playSrc(v)) : null; },
       subsOf: async (v) => { const out = []; for (const s of (v.subs?.length ? v.subs : kept.get(v.path)?.subs) || []) { try { out.push({ vtt: await subText(s), label: s.label || 'Subtitles', lang: s.lang || 'en' }); } catch {} } return out; },
       subsOn: () => store.get(SUBS_KEY) !== 'off',
       onClose: () => { if (current === 'videos') renderVideos(); showContinue(); } });
@@ -4975,7 +4986,7 @@ function loadArriving() {
   return arrivingReady;
 }
 // ================= Control room (its own file, js/control.js, loaded the first time it is opened) =================
-const CONTROL_JS = './control.js?v=24';
+const CONTROL_JS = './control.js?v=25';
 let controlReady = null;
 function loadControl() {
   controlReady ||= import(CONTROL_JS).then((m) => {

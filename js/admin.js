@@ -92,12 +92,20 @@ async function merge(key, patch, button) {
 }
 
 // Watchables on this device (14 Dec 2026): both on unless switched off here; js/lair.js reads them when it downloads
-for (const [id, key] of [['dl-smart', 'lair.dl.smart'], ['dl-fast', 'lair.dl.fast'], ['video-bg', 'lair.video.bg'], ['tr-on', 'lair.trailers'], ['lair-winmode', 'lair.winmode'], ['lair-cols', 'lair.columns'], ['lair-glide', 'lair.glide']]) {
+for (const [id, key] of [['dl-smart', 'lair.dl.smart'], ['dl-fast', 'lair.dl.fast'], ['video-bg', 'lair.video.bg'], ['tr-on', 'lair.trailers'], ['lair-winmode', 'lair.winmode'], ['lair-cols', 'lair.columns'], ['lair-glide', 'lair.glide'], ['lair-direct', 'lair.direct']]) {
   const box = $(id);
   try { box.checked = localStorage.getItem(key) !== '0'; } catch { box.checked = true; }
   box.addEventListener('change', () => { try { if (box.checked) localStorage.removeItem(key); else localStorage.setItem(key, '0'); } catch {} });
 }
 import('./side.js?v=1').then((m) => { $('cols-row').hidden = !m.tablet(); }).catch(() => {});
+// At home, straight from the PC (2 Jan 2027, js/direct.js): the switch is this device's own; the line says what is so right now.
+// The PC is only asked when this page of Settings is looked at.
+import('./direct.js?v=1').then((m) => {
+  const row = $('direct-row'); const SAY = { home: 'In use now', away: 'Not at home', off: 'House mode is off (Control room)', never: 'Off on this device' };
+  const say = () => m.probe().then((s) => { $('direct-now').textContent = SAY[s] || SAY.away; });
+  $('lair-direct').addEventListener('change', say); row.hidden = false;
+  new IntersectionObserver((l) => { if (l.some((x) => x.isIntersecting)) say(); }).observe(row);
+}).catch(() => {});
 // Glide scrolling is a computer's switch (js/glass.js); The Lair as an app shows once the browser says it can be installed.
 if (matchMedia('(hover: hover) and (pointer: fine)').matches) $('glide-row').hidden = false;
 {

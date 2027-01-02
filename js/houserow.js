@@ -32,6 +32,7 @@ async function save(t, path, body, take, said) {
   busy = true; t.disabled = true;
   try { take(await C.postJSON(path, body)); C.showToast(said, 'success'); } catch (e) { C.showToast(e.message, 'error'); }
   busy = false; paint();
+  if (path.startsWith('/api/direct')) import('./direct.js?v=1').then((m) => m.probe()).catch(() => { /* the page finds out by itself within 2 minutes */ });
 }
 async function look() {
   const b = C.$('hr-check'); busy = true; b.disabled = true; b.textContent = 'Checking…';

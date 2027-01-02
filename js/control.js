@@ -21,7 +21,7 @@ import { sum } from './arriving.js?v=1';
 //                                   (or data-name) is what the line under More says.
 //   #ct-house-wrap / #ct-house      js/houserow.js alone: the pages this PC keeps and house mode, under the Doctor.
 const PLUGS = [
-  './houserow.js?v=1', // the pages this PC keeps, and house mode
+  './houserow.js?v=2', // the pages this PC keeps, and house mode
 ];
 const plugs = []; // those that started
 const shown = (m) => { try { Promise.resolve(m.show?.()).catch(() => { /* its own trouble */ }); } catch { /* its own trouble */ } };
