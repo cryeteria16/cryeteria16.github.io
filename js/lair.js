@@ -3818,7 +3818,7 @@ const shelfSeen = 'IntersectionObserver' in window ? new IntersectionObserver((l
 let videoCat = ''; // Watchables' buttons: '' (everything, in rows) | shows | films | links | mine | explore
 // Explore and the watchlist (19 Dec 2026): js/explore.js, loaded the first time it is opened. What is out there
 // (the PC asks the film list), and one watchlist everyone adds to so the owner knows what to get.
-const EXPLORE_JS = './explore.js?v=8'; let exMod = null; let exN = 0; let exAsked = false; let exWanted = '';
+const EXPLORE_JS = './explore.js?v=9'; let exMod = null; let exN = 0; let exAsked = false; let exWanted = '';
 const exNorm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '');
 function exHave(title, kind) { // is it in the Lair already? by name
   const t = exNorm(title); if (!t || !videos) return false;

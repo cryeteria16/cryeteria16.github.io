@@ -8,8 +8,9 @@
 let ctx = null; let root = null;
 let home = null; let wl = { items: [], me: '' }; let wlAt = 0;
 // Since 2 Jan 2027 Explore opens on YouTube (js/tube.js: the newest videos of the channels somebody follows), or where it was left.
-let tube = null; const remember = (t) => { try { localStorage.setItem('lair.explore', t); } catch { /* private mode */ } };
-const st = { tab: (() => { try { return localStorage.getItem('lair.explore') === 'explore' ? 'explore' : 'tube'; } catch { return 'tube'; } })(), kind: '', genre: '', gname: '', page: 1, pages: 1, list: [], q: '' };
+// Put away the same day at the owner's wish: TUBE = true brings it back, everything else is still here.
+const TUBE = false; let tube = null; const remember = (t) => { try { localStorage.setItem('lair.explore', t); } catch { /* private mode */ } };
+const st = { tab: (() => { if (!TUBE) return 'explore'; try { return localStorage.getItem('lair.explore') === 'explore' ? 'explore' : 'tube'; } catch { return 'tube'; } })(), kind: '', genre: '', gname: '', page: 1, pages: 1, list: [], q: '' };
 const byKey = new Map(); // every title seen this visit, for the sheet
 
 const esc = (s) => ctx.esc(s);
@@ -40,7 +41,7 @@ const chips = (kind, list) => `<div class="ex-chips">${list.map((g) => `<button 
 function head() {
   const n = waiting().length;
   return `<div class="ex-head">
-    <div class="ex-tabs" role="tablist"><button class="pill-btn${st.tab === 'tube' ? ' on' : ''}" data-tab="tube">YouTube</button><button class="pill-btn${st.tab === 'explore' ? ' on' : ''}" data-tab="explore">Films and shows</button>${ctx.free ? `<button class="pill-btn${st.tab === 'free' ? ' on' : ''}" data-tab="free">Free films</button>` : ''}<button class="pill-btn${st.tab === 'list' ? ' on' : ''}" data-tab="list">Watchlist${n ? ` <b class="dl-n">${n}</b>` : ''}</button></div>
+    <div class="ex-tabs" role="tablist">${TUBE ? `<button class="pill-btn${st.tab === 'tube' ? ' on' : ''}" data-tab="tube">YouTube</button>` : ''}<button class="pill-btn${st.tab === 'explore' ? ' on' : ''}" data-tab="explore">${TUBE ? 'Films and shows' : 'Explore'}</button>${ctx.free ? `<button class="pill-btn${st.tab === 'free' ? ' on' : ''}" data-tab="free">Free films</button>` : ''}<button class="pill-btn${st.tab === 'list' ? ' on' : ''}" data-tab="list">Watchlist${n ? ` <b class="dl-n">${n}</b>` : ''}</button></div>
     ${st.tab === 'explore' ? `<input class="ex-q" type="search" placeholder="Find any film or show" value="${esc(st.q)}" aria-label="Find any film or show" enterkeyhint="search">` : ''}${st.tab === 'free' ? `<input class="ex-q" type="search" placeholder="Find a free film" value="${esc(fr.q)}" aria-label="Find a free film" enterkeyhint="search">` : ''}
   </div>`;
 }
@@ -224,7 +225,7 @@ async function fresh(force) {
 }
 
 export async function render(el, c) {
-  ctx = c; css();
+  ctx = c; if (TUBE) css();
   if (st.tab === 'free' && !ctx.free) st.tab = 'explore'; // the try-out was switched off
   if (root !== el || !el.querySelector('.ex-head')) { root = el; if (!el._ex) { el._ex = true; wire(); } paint(); }
   else if (st.tab === 'tube') tubeOpen();
