@@ -127,3 +127,5 @@
 /* computers: room for the whole line, and the rows of circles end softly */
 @media (min-width: 760px) { .qr .qr-pill { min-width: 410px; } .qr-rps { -webkit-mask: linear-gradient(90deg, #000 calc(100% - 26px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 26px), transparent); padding-right: 26px; } }
 :root[data-glass][data-light="day"] .qr-bits :is(h3, p, .qr-hb span) { color: var(--rm-ink); opacity: .84; }
+/* all of it on the device (3 Jan 2027) */
+.qr-sv[hidden] { display: none !important; } .qr-sv i { display: block; } .qr-sv span { font-variant-numeric: tabular-nums; white-space: nowrap; } .qr-sv.done span { display: none; } .qr-sv.done { color: #2f9c58; } [data-light="night"] .qr-sv.done { color: #7fd09a; } :root[data-glass] .qr .qr-sv.done { width: 48px; padding: 0; justify-content: center; } .qr-svb { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 6px; }

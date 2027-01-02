@@ -5,6 +5,7 @@
 //   ayah   each ayah and its translation
 // The pages, the places of the words and the recitation are on the PC (lair-server quran.js); nothing of them is in this repo.
 // A page that was opened stays on the device, so it is there at once and with the PC off. The place is kept per person.
+// "Save offline" puts all of it on the device, recitation too; what is marked without a connection is sent later.
 let D; const $ = (id) => document.getElementById(id);
 const night = () => document.documentElement.dataset.light === 'night';
 const KEEP = 'lair-quran-v1'; const NOTE = 'lair.quran'; const MOST = 70; // pages kept on the device
@@ -18,20 +19,83 @@ const esc = (v) => D.esc(v); const sur = (key) => I.surahs[Number(String(key).sp
 const nameOf = (key) => `${sur(key).name}, ayah ${num(key)}`; const shown = (p) => p + 1; // the number printed on the page
 const clampPage = (p) => Math.max(1, Math.min(610, p));
 const svg = (d, fill) => `<svg viewBox="0 0 24 24" aria-hidden="true" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'}>${d}</svg>`;
-const PLAY = svg('<path d="M7.5 4.8v14.4a.8.8 0 0 0 1.2.7l11.3-7.2a.8.8 0 0 0 0-1.4L8.700 4.100a.8.8 0 0 0-1.2.7z"/>', 1); const STOP = svg('<rect x="6.2" y="4.5" width="4" height="15" rx="1.2"/><rect x="13.800" y="4.5" width="4" height="15" rx="1.2"/>', 1); const TICK = svg('<path d="m5 12.500 4.500 4.500L19 7.500"/>'); const MARK = svg('<path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4.300L6 20V5a1 1 0 0 1 1-1z"/>'); const AA = svg('<path d="M2.500 18 7.500 6l5 12M4.200 14h6.600"/><path d="M21 12.500V18M21 15.200a2.800 2.800 0 1 1-5.600 0 2.800 2.800 0 0 1 5.600 0z"/>'); const MORE = svg('<circle cx="6" cy="12" r="1.700"/><circle cx="12" cy="12" r="1.700"/><circle cx="18" cy="12" r="1.700"/>', 1); const BACK = svg('<path d="m15 6-6 6 6 6"/>');
+const PLAY = svg('<path d="M7.5 4.8v14.4a.8.8 0 0 0 1.2.7l11.3-7.2a.8.8 0 0 0 0-1.4L8.700 4.100a.8.8 0 0 0-1.2.7z"/>', 1); const STOP = svg('<rect x="6.2" y="4.5" width="4" height="15" rx="1.2"/><rect x="13.800" y="4.5" width="4" height="15" rx="1.2"/>', 1); const DOWN = svg('<path d="M12 4v11M7 10.500l5 5 5-5M5 20h14"/>'); const TICK = svg('<path d="m5 12.500 4.500 4.500L19 7.500"/>'); const MARK = svg('<path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4.300L6 20V5a1 1 0 0 1 1-1z"/>'); const AA = svg('<path d="M2.500 18 7.500 6l5 12M4.200 14h6.600"/><path d="M21 12.500V18M21 15.200a2.800 2.800 0 1 1-5.600 0 2.800 2.800 0 0 1 5.600 0z"/>'); const MORE = svg('<circle cx="6" cy="12" r="1.700"/><circle cx="12" cy="12" r="1.700"/><circle cx="18" cy="12" r="1.700"/>', 1); const BACK = svg('<path d="m15 6-6 6 6 6"/>');
 
 // ---------- what comes from the PC, and what is kept here ----------
 const store = { get: () => { try { return JSON.parse(localStorage.getItem(NOTE) || 'null') || {}; } catch { return {}; } }, set: (v) => { try { localStorage.setItem(NOTE, JSON.stringify(v)); } catch { /* full or private */ } } };
 const box = () => caches.open(KEEP).catch(() => null);
 const urlOf = (path) => `/quran-kept/${I?.v || 1}${path}`;
 async function kept(path, as) { // pages do not change: the kept one is used first
-  const c = await box(); const k = urlOf(path); const have = c && await c.match(k).catch(() => null); if (have) return have[as]();
-  const r = await D.fetchWithAuth(`${D.PC}/api/quran${path}`); if (!r.ok) throw Object.assign(new Error((await r.json().catch(() => ({}))).error || 'The PC did not answer.'), { status: r.status });
+  const all = await saved(path); if (all) return all[as](); const c = await box(); const k = urlOf(path); const have = c && await c.match(k).catch(() => null); if (have) return have[as]();
+  let r; try { r = await D.fetchWithAuth(`${D.PC}/api/quran${path}`); } catch (e) { const older = await saved(path, true); if (older) return older[as](); throw e; } if (!r.ok) throw Object.assign(new Error((await r.json().catch(() => ({}))).error || 'The PC did not answer.'), { status: r.status });
   const body = await r.blob(); if (c) c.put(k, new Response(body, { headers: { 'Content-Type': r.headers.get('Content-Type') || '' } })).then(() => trim(c)).catch(() => {});
   return as === 'json' ? JSON.parse(await body.text()) : body;
 }
 let trimAt = 0;
 async function trim(c) { if (Date.now() - trimAt < 20_000) return; trimAt = Date.now(); const l = (await c.keys()).filter((k) => /\/pic\//.test(k.url)); for (const k of l.slice(0, Math.max(0, l.length - MOST))) await c.delete(k); }
+// ---------- all of it on the device (3 Jan 2027) ----------
+// Its own store, which stays when somebody signs out (it is the same for everybody). The recordings lie in it in pieces,
+// so a save that was cut off goes on where it was. The version is in each address: after a correction on the PC only
+// what changed is fetched again, and until then the older one still opens without a connection.
+const ALL = 'lair-quran-all-v1'; const PIECE = 8 * 1024 * 1024; const NOTE2 = 'lair.quran.all';
+const canSave = typeof caches !== 'undefined' && isSecureContext; const gb = (b) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.round(b / 1e6)} MB`);
+const sv = { on: false, wait: '', got: 0, total: 0, full: false, stop: false, looked: null, again: 0, lock: null };
+const wish = () => { try { return JSON.parse(localStorage.getItem(NOTE2) || 'null') || {}; } catch { return {}; } }; const wishSet = (v) => { try { if (v) localStorage.setItem(NOTE2, JSON.stringify(v)); else localStorage.removeItem(NOTE2); } catch { /* private */ } };
+const allBox = () => (canSave ? caches.open(ALL).catch(() => null) : Promise.resolve(null));
+const addr = (path) => { const t = /^\/times\/\d+/.exec(path)?.[0]; return t ? `/quran-all/t${I?.tv || 0}${t}` : `/quran-all/v${I?.v || 1}${path}`; };
+const tail = (url) => url.replace(/^.*?\/quran-all\/[tv]\d+/, ''); const pieces_ = (s) => Math.ceil(I.snd[s - 1] / PIECE);
+async function saved(path, older) {
+  if (!wish().any) return null; const c = await allBox(); if (!c) return null; if (!older) return (await c.match(addr(path)).catch(() => null)) || null;
+  const t = tail(addr(path)); const k = (await c.keys().catch(() => [])).find((r) => tail(r.url) === t); return k ? c.match(k) : null;
+}
+const wanted = () => { const l = []; for (let p = 1; p <= 610; p++) l.push(`/page/${p}`, `/pic/${p}`, `/pic/${p}?ink=light`); for (let s = 1; s <= 114; s++) l.push(`/times/${s}`); const each = I.pgs / l.length; const all = l.map((path) => ({ path, b: each })); I.snd.forEach((n, i) => { for (let k = 0; k * PIECE < n; k++) all.push({ path: `/sound/${i + 1}/${k}`, s: i + 1, from: k * PIECE, b: Math.min(PIECE, n - k * PIECE) }); }); return all; };
+async function look() { // what is here, read from the store itself: a browser may have cleared it
+  if (!canSave || !I?.snd || sv.on) return []; const c = await allBox(); if (!c) return []; const have = new Set((await c.keys().catch(() => [])).map((r) => r.url.replace(/^https?:\/\/[^/]+/, '')));
+  const l = wanted(); const miss = l.filter((x) => !have.has(addr(x.path))); sv.total = l.reduce((n, x) => n + x.b, 0); sv.got = sv.total - miss.reduce((n, x) => n + x.b, 0); sv.full = !miss.length; if (have.size && !wish().any) wishSet({ ...wish(), any: 1 }); paintSave(); return miss;
+}
+async function saveAll() {
+  while (sv.on && sv.stop) await new Promise((ok) => setTimeout(ok, 100)); if (sv.on || sv.soon || !canSave || !I?.snd) return; sv.soon = true; try { await saveRun(); } finally { sv.soon = false; }
+}
+async function saveRun() {
+  const miss = await look(); wishSet({ any: 1, want: 1 }); if (!miss.length) { wishSet({ any: 1 }); return; }
+  try { navigator.storage?.persist?.().catch(() => {}); const e = await navigator.storage.estimate(); const need = sv.total - sv.got; if (e.quota && need > e.quota - e.usage) { wishSet({ any: 1 }); D.showToast(`This needs ${gb(need)}, and the device has room for about ${gb(Math.max(0, e.quota - e.usage))}.`, 'error'); return; } } catch { /* not told: it is tried */ }
+  sv.on = true; sv.stop = false; sv.wait = ''; paintSave(); try { sv.lock = await navigator.wakeLock?.request('screen'); } catch { /* the screen may go off */ }
+  const c = await allBox(); let n = 0; let halt = null; let newPass = null;
+  const bring = async (x) => {
+    for (let t = 0; ; t++) {
+      if (sv.stop || halt) return; let r; let b;
+      try { r = x.s ? await D.near(`/api/quran/sound/${x.s}?t=${encodeURIComponent(pass)}`, { headers: { Range: `bytes=${x.from}-${x.from + x.b - 1}` } }) : await D.fetchWithAuth(`${D.PC}/api/quran${x.path}`); if (r.ok) b = await r.blob(); } catch { r = null; }
+      if (b && (x.s ? r.status === 206 && b.size === x.b : b.size)) { if (sv.stop) return; await c.put(addr(x.path), new Response(b, { headers: { 'Content-Type': r.headers.get('Content-Type') || '' } })); sv.got += x.b; paintSave(); return; }
+      if (r?.status === 403 && x.s && t < 2) { newPass ||= refresh().catch(() => {}).finally(() => { newPass = null; }); await newPass; continue; } // the link ran out
+      if (t >= 3) throw new Error('lost'); await new Promise((ok) => setTimeout(ok, 1000 * (t + 1)));
+    }
+  };
+  const lane = async () => { while (n < miss.length && !halt && !sv.stop) await bring(miss[n++]).catch((e) => { halt ||= e; }); };
+  await Promise.all([1, 2, 3, 4].map(lane)); sv.on = false; try { await sv.lock?.release(); } catch { /* gone already */ } sv.lock = null; clearTimeout(sv.again);
+  if (sv.stop) { await look(); return; }
+  if (halt?.name === 'QuotaExceededError') { wishSet({ any: 1 }); await look(); D.showToast('There is not enough room on this device for all of it.', 'error'); return; }
+  const left = await look(); if (left.length) { sv.wait = navigator.onLine === false ? 'net' : 'pc'; paintSave(); sv.again = setTimeout(goOn, 20_000); return; } // it goes on by itself
+  wishSet({ any: 1 }); const now = new Set(wanted().map((x) => addr(x.path))); for (const k of await c.keys()) if (!now.has(k.url.replace(/^https?:\/\/[^/]+/, ''))) await c.delete(k); D.showToast('The whole Quran is on this device now. It works without internet.', 'success');
+}
+const goOn = () => { if (wish().want && !sv.on && document.visibilityState === 'visible') saveAll().catch(() => {}); };
+function saveStop() { sv.stop = true; sv.wait = ''; clearTimeout(sv.again); wishSet({ any: 1 }); paintSave(); }
+async function saveGone() { saveStop(); while (sv.on) await new Promise((ok) => setTimeout(ok, 100)); for (const [s, u] of urls) if (s !== S) { URL.revokeObjectURL(u); urls.delete(s); } await caches.delete(ALL).catch(() => {}); wishSet(null); await look(); wishSet(null); D.showToast('Taken off this device. It is still on the PC.'); }
+const pct = () => (sv.total ? Math.min(99, Math.floor(sv.got / sv.total * 100)) : 0);
+const saveWord = () => (sv.full ? 'Saved' : sv.on && !sv.stop ? `Saving ${pct()}%` : sv.wait ? `Waiting, ${pct()}%` : sv.got ? `Go on saving, ${pct()}%` : `Save offline, ${gb(sv.total)}`);
+let saveT2 = 0; function paintSave() { if (!saveT2) saveT2 = setTimeout(() => { saveT2 = 0; for (const b of document.querySelectorAll('.qr-sv')) { b.hidden = !sv.total; b.classList.toggle('done', sv.full); const w = saveWord(); const t = b.lastElementChild; if (t.textContent !== w) { t.textContent = w; b.setAttribute('aria-label', sv.full ? 'The whole Quran is saved on this device' : w); b.title = sv.full ? 'Saved on this device' : ''; b.firstElementChild.innerHTML = sv.full ? TICK : DOWN; } } const s = document.querySelector('#sheet.active .qr-svs'); if (s) s.innerHTML = saveText(); }, 150); }
+const saveText = () => `<p class="qr-note">${sv.full ? `Every page, both translations and all 114 recitations are on this device, ${gb(sv.total)}. They work without internet and with the PC off.` : `${gb(sv.got)} of ${gb(sv.total)} is on this device. ${sv.wait === 'net' ? 'There is no internet right now. It goes on by itself when it is back.' : sv.wait ? 'The PC is not answering right now. It goes on by itself when it does.' : sv.on && !sv.stop ? 'Keep The Lair open until it is done. If it is closed, it goes on the next time.' : 'It goes on where it stopped.'}`}</p><div class="qr-svb">${sv.full ? '' : sv.on && !sv.stop || sv.wait ? '<button type="button" class="qr-c" data-save="stop">Pause</button>' : '<button type="button" class="qr-c" data-save="go">Go on</button>'}<button type="button" class="qr-c" data-save="gone">Take off this device</button></div>`;
+function saveTap() {
+  if (!sv.got && !sv.on && !sv.wait) { D.showToast(`Saving the whole Quran, ${gb(sv.total)}. Keep The Lair open until it is done.`); saveAll().catch(() => {}); return; }
+  const el = D.openSheet('On this device', `<div class="qr-sheet qr-svs">${saveText()}</div>`); if (el._qs) return; el._qs = true;
+  el.addEventListener('click', (e) => { const k = e.target.closest('[data-save]')?.dataset.save; if (!k) return; if (k === 'stop') saveStop(); else if (k === 'go') saveAll().catch(() => {}); else { D.closeSheet(); saveGone().catch(() => {}); } });
+}
+// a saved recording, as one file again. The next surah's is made ready while this one ends, so it goes on with the screen off
+const urls = new Map();
+async function sound(s) {
+  if (urls.has(s)) return urls.get(s); if (!I?.snd || !wish().any) return ''; const c = await allBox(); if (!c) return ''; const l = [];
+  for (let k = 0; k < pieces_(s); k++) { const r = await saved(`/sound/${s}/${k}`); if (!r) return ''; l.push(await r.blob()); } const b = new Blob(l, { type: 'audio/mp4' }); if (b.size !== I.snd[s - 1]) return '';
+  if (!urls.has(s)) urls.set(s, URL.createObjectURL(b)); for (const k of [...urls.keys()]) if (urls.size > 3 && k !== S && k !== s) { URL.revokeObjectURL(urls.get(k)); urls.delete(k); } return urls.get(s);
+}
 const once = (map, k, make) => { if (!map.has(k)) { const p = make(); map.set(k, p); p.catch(() => map.delete(k)); } return map.get(k); };
 const page = (p) => once(mem.page, p, () => kept(`/page/${p}`, 'json').then((d) => { d.lines.forEach((l) => l.w.sort((a, b) => b[1] - a[1])); return d; }));
 const times = (s) => once(mem.times, s, () => kept(`/times/${s}${I.tv ? `?t=${I.tv}` : ''}`, 'json'));
@@ -41,20 +105,34 @@ function pic(p) {
   for (const k of [...mem.pic.keys()].slice(0, Math.max(0, mem.pic.size - 12))) { if (document.querySelector(`#view-quran img[data-pic="${parseInt(k, 10)}"]`)) continue; mem.pic.get(k).then((u) => URL.revokeObjectURL(u)).catch(() => {}); mem.pic.delete(k); }
   return got;
 }
-let book = { recent: [], marks: [], known: {} }; let others = []; let freshAt = 0; let edits = 0; let asking = null; let moved = false; // what this person keeps; everybody's bookmarks; whether the place was changed since The Lair opened
+let book = { recent: [], marks: [], known: {} }; let others = []; const OUT = () => D.mineKey('lair.quran.out'); const waiting = () => { try { const l = JSON.parse(localStorage.getItem(OUT()) || '[]'); return Array.isArray(l) ? l : []; } catch { return []; } };
+const waits = (l) => { try { if (l.length) localStorage.setItem(OUT(), JSON.stringify(l.slice(-400))); else localStorage.removeItem(OUT()); } catch { /* full or private */ } };
+// Every change goes through this line, one after the other. Without an answer it waits here and is sent when the PC is back.
+let sending = null;
+function send(what, body) { if (D.isGuest()) return; waits([...waiting(), { what, body: { ...body, at: Date.now() }, id: `${Date.now()}${Math.random()}` }]); flush(); }
+function flush() {
+  sending ||= (async () => {
+    for (let x = waiting()[0]; x; x = waiting()[0]) {
+      let r = null; try { r = await D.postJSON(`/api/quran/${x.what}`, x.body); } catch (e) { if (!e?.status || e.status >= 500 || e.status === 401) return false; D.showToast(e.message, 'error'); freshAt = 0; }
+      waits(waiting().filter((y) => y.id !== x.id)); if (waiting().length) continue;
+      if (r?.recent) book.recent = r.recent; if (r?.known) book.known = r.known; if (r?.marks) { book.marks = r.marks; others = r.others || others; } if (r) { keepBook(); if (r.marks) changed(); } else refresh().then(changed).catch(() => {});
+    } return true;
+  })().catch(() => false).finally(() => { sending = null; }); return sending;
+}
+let freshAt = 0; let edits = 0; let asking = null; let moved = false; // what this person keeps; everybody's bookmarks; whether the place was changed since The Lair opened
 function take(d) { if (I && I.v !== d.v) { mem.page.clear(); mem.times.clear(); mem.pic.clear(); } else if (I && I.tv !== d.tv) mem.times.clear(); I = d; [W, H] = d.size; F = d.frame; }
 function placeFrom(last) { if (!last?.page) return; st.page = clampPage(last.page); st.key = last.key || '1:1'; st.at = last.at || 0; if (last.tab === 'word' || last.tab === 'ayah') st.tr = last.tab; }
 function refresh() { // the PC's answer; what is kept here is shown until then
   asking ||= (async () => {
-    const was = edits; const d = await D.api('/api/quran'); const { pass: p, me, book: b, others: o, ...index } = d; take(index); pass = p; freshAt = Date.now(); box().then((c) => c?.put('/quran-kept/index', new Response(JSON.stringify(index)))).catch(() => {});
-    if (!D.isGuest()) { if (b && was === edits) book = { recent: b.recent || [], marks: b.marks || [], known: b.known || {} }; others = o || []; } const newer = !moved && !on && (me?.at || 0) > (st.at || 0); if (newer) placeFrom(me); keepBook(); return newer;
+    if (!D.isGuest() && waiting().length && !sending) await Promise.race([flush(), new Promise((ok) => setTimeout(ok, 6000))]); const was = edits; const d = await D.api('/api/quran'); const { pass: p, me, book: b, others: o, ...index } = d; take(index); pass = p; freshAt = Date.now(); box().then((c) => c?.put('/quran-kept/index', new Response(JSON.stringify(index)))).catch(() => {});
+    if (!D.isGuest()) { if (b && was === edits && !waiting().length) book = { recent: b.recent || [], marks: b.marks || [], known: b.known || {} }; others = o || []; } const newer = !moved && !on && (me?.at || 0) > (st.at || 0); if (newer) placeFrom(me); keepBook(); look().then(goOn).catch(() => {}); return newer;
   })().finally(() => { asking = null; }); return asking;
 }
 const keepBook = () => { knownNow = null; store.set({ ...store.get(), book, others, pass }); };
 async function load(again) {
   if (!I) {
     const c = await box(); const r = c && await c.match('/quran-kept/index').catch(() => null); const d = r && await r.json().catch(() => null); const mine = store.get();
-    if (d?.wc && !I) { take(d); pass = mine.pass || ''; } if (mine.book) book = { recent: [], marks: [], known: {}, ...mine.book }; others = mine.others || []; if (!moved) placeFrom(mine); if (mine.tr === 'word' || mine.tr === 'ayah') st.tr = mine.tr; if (mine.rep) R = { ...R, pause: !!mine.rep.pause }; if (mine.size) size = { ...size, ...mine.size };
+    if (d?.wc && !I) { take(d); pass = mine.pass || ''; } if (mine.book) book = { recent: [], marks: [], known: {}, ...mine.book }; others = mine.others || []; if (!moved) placeFrom(mine); if (mine.tr === 'word' || mine.tr === 'ayah') st.tr = mine.tr; if (mine.rep) R = { ...R, pause: !!mine.rep.pause }; if (mine.size) size = { ...size, ...mine.size }; if (I) look().catch(() => {});
   }
   if (!I || again) await refresh(); else if (Date.now() - freshAt > 20_000) refresh().then((newer) => { if (D.here() && st.mode === 'home') { if (newer) draw(); else homeBits(); } else marks(); }).catch(() => { /* the PC is off: what is kept here stays */ });
 }
@@ -62,7 +140,7 @@ let saveT = 0; let stayT = 0;
 function save() {
   moved = true; st.at = Date.now(); const tab = st.mode === 'home' ? store.get().tab || 'read' : st.mode; const v = { page: st.page, key: st.key, tab, tr: st.tr, at: st.at, rep: { pause: R.pause }, size }; store.set({ ...store.get(), ...v });
   clearTimeout(saveT); saveT = setTimeout(() => { if (!D.isGuest()) D.postJSON('/api/quran/place', { page: v.page, key: v.key, tab }).catch(() => { /* kept here; sent with the next one */ }); }, 1500);
-  clearTimeout(stayT); stayT = setTimeout(() => { book.recent = lately(book.recent, { page: v.page, key: v.key, at: Date.now() }); keepBook(); if (!D.isGuest()) D.postJSON('/api/quran/place', { page: v.page, key: v.key, tab, stay: true }).then((r) => { if (r?.recent) { book.recent = r.recent; keepBook(); } }).catch(() => {}); }, 6000); // stayed on it: one of the last pages read
+  clearTimeout(stayT); stayT = setTimeout(() => { book.recent = lately(book.recent, { page: v.page, key: v.key, at: Date.now() }); keepBook(); send('place', { page: v.page, key: v.key, tab, stay: true }); }, 6000); // stayed on it: one of the last pages read
 }
 // a reading goes on over many pages: it stays one entry and moves along (the same on the PC)
 const lately = (list, e) => { const l = list.filter((r) => r.page !== e.page); const f = l[0]; if (f && Math.abs(f.page - e.page) <= 2 && e.at - f.at < 3600_000) l.shift(); return [e, ...l].slice(0, 12); };
@@ -76,16 +154,15 @@ const share = (x) => { const p = x * 100; return p >= 99.95 ? '100%' : p === 0 ?
 const whole = () => { allWords ||= I.surahs.reduce((x, s) => x + words_(s.n), 0); return [...sets().keys()].reduce((x, s) => x + knownOf(s), 0) / allWords; };
 const ranges = (keys) => { const l = []; for (const k of keys) { const [s, n] = k.split(':').map(Number); const z = l[l.length - 1]; if (z && z.s === s && z.to === n - 1) z.to = n; else l.push({ s, from: n, to: n }); } return l; };
 const keysOf = (d) => [...new Set(d.lines.flatMap((l) => l.w.map((w) => w[0])))];
-const failed = (was) => (e) => { book = was; keepBook(); changed(); D.showToast(e?.status ? e.message : 'That was not saved. The PC may be off.', 'error'); };
 function changed() { marks(); if (st.mode === 'home') homeBits(); known_(); paintPlay(); }
 function setKnown(keys, yes) {
-  edits++;  const was = JSON.parse(JSON.stringify(book)); const m = new Map([...sets()].map(([s, o]) => [s, new Set(o)])); for (const k of keys) { const [s, n] = k.split(':').map(Number); if (!m.has(s)) m.set(s, new Set()); if (yes) m.get(s).add(n); else m.get(s).delete(n); }
+  edits++; const m = new Map([...sets()].map(([s, o]) => [s, new Set(o)])); for (const k of keys) { const [s, n] = k.split(':').map(Number); if (!m.has(s)) m.set(s, new Set()); if (yes) m.get(s).add(n); else m.get(s).delete(n); }
   book = { ...book, known: Object.fromEntries([...m].filter(([, o]) => o.size).map(([s, o]) => [s, ranges([...o].sort((x, y) => x - y).map((n) => `${s}:${n}`)).map((r) => (r.from === r.to ? r.from : `${r.from}-${r.to}`)).join(',')])) }; keepBook(); changed();
-  if (!D.isGuest()) D.postJSON('/api/quran/known', { list: ranges(keys), on: yes }).then((r) => { if (r?.known) { book.known = r.known; keepBook(); } }).catch(failed(was));
+  send('known', { list: ranges(keys), on: yes });
 }
 function setMark(key, p, yes) {
-  edits++;  const was = JSON.parse(JSON.stringify(book)); book = { ...book, marks: [...(yes ? [{ page: p, key, at: Date.now() }] : []), ...book.marks.filter((m) => m.key !== key)].slice(0, 60) }; keepBook(); changed(); D.showToast(yes ? `Bookmark: ${nameOf(key)}` : 'Bookmark taken away');
-  if (!D.isGuest()) D.postJSON('/api/quran/mark', { key, page: p, on: yes }).then((r) => { if (r?.marks) { book.marks = r.marks; others = r.others || others; keepBook(); changed(); } }).catch(failed(was));
+  edits++; book = { ...book, marks: [...(yes ? [{ page: p, key, at: Date.now() }] : []), ...book.marks.filter((m) => m.key !== key)].slice(0, 60) }; keepBook(); changed(); D.showToast(yes ? `Bookmark: ${nameOf(key)}` : 'Bookmark taken away');
+  send('mark', { key, page: p, on: yes });
 }
 const markHere = () => book.marks.find((m) => (st.mode === 'read' && two ? visible(m.page) : m.page === st.page));
 
@@ -126,8 +203,8 @@ function homeBits() { const el = $('qr-body').querySelector('.qr-bits'); if (!el
 async function home() {
   const B = $('qr-body'); const s = sur(st.key); const first = !st.at; const list = small.matches || !D.glass();
   B.innerHTML = `<div class="qr-home"><button type="button" class="qr-say" data-do="open" aria-label="Open ${esc(nameOf(st.key))}"></button>
-    <div class="qr-now"><div><h2>${esc(nameOf(st.key))}</h2><p>Page ${shown(st.page)}. ${first ? 'Start here.' : ago(st.at)}</p></div><div class="qr-acts"><button type="button" class="qr-go" data-do="open"><span>${first ? 'Start reading' : 'Continue reading'}</span></button><button type="button" class="qr-b rm-g" data-do="listen">${PLAY}<span>Listen</span></button>${list ? '' : '<button type="button" class="qr-b rm-g" data-do="all">All surahs</button>'}</div></div><div class="qr-bits"></div>
-    ${list ? `<div class="qr-list rm-g">${finder()}</div>` : `<div class="qr-cards">${I.surahs.map((x) => rowOf(x, x === s)).join('')}</div>`}</div>`; homeBits();
+    <div class="qr-now"><div><h2>${esc(nameOf(st.key))}</h2><p>Page ${shown(st.page)}. ${first ? 'Start here.' : ago(st.at)}</p></div><div class="qr-acts"><button type="button" class="qr-go" data-do="open"><span>${first ? 'Start reading' : 'Continue reading'}</span></button><button type="button" class="qr-b rm-g" data-do="listen">${PLAY}<span>Listen</span></button>${list ? '' : '<button type="button" class="qr-b rm-g" data-do="all">All surahs</button>'}${canSave ? '<button type="button" class="qr-b qr-sv rm-g" data-do="save" hidden><i></i><span></span></button>' : ''}</div></div><div class="qr-bits"></div>
+    ${list ? `<div class="qr-list rm-g">${finder()}</div>` : `<div class="qr-cards">${I.surahs.map((x) => rowOf(x, x === s)).join('')}</div>`}</div>`; homeBits(); paintSave();
   const row = B.querySelector('.qr-cards'); const c = row?.querySelector('[aria-current]'); if (c) { row.scrollLeft = Math.max(0, c.offsetLeft - c.offsetWidth - 20); }
   sayHome(); paintPlay();
 }
@@ -323,7 +400,7 @@ function onClick(e) {
   if (b.classList.contains('qr-a')) { if (d.key === st.key && T) toggle(); else play(d.key); return; }
   if (b.classList.contains('qr-page')) { if (Date.now() - dragged < 350) return; keyAt(b, e).then((k) => { if (k) play(k); }).catch(() => {}); return; }
   if (b.classList.contains('qr-ar')) { const r = b.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * 100; const u = [...b.querySelectorAll('u')].find((q) => x >= parseFloat(q.style.left) && x <= parseFloat(q.style.left) + parseFloat(q.style.width)); if (u) play(u.dataset.key); return; } if (d.key) { play(d.key); return; }
-  const act = { listen: () => { const k = st.key; open(homeTab); play(k); }, open: () => open(homeTab), all: allSurahs, goto: toPage, next: () => step(1), prev: () => step(-1), toggle, again: () => show(), ayah: () => ofAyah(st.key), heart: heartSheet, size: sizeSheet, mark: () => { const m = markHere(); if (m) setMark(m.key, m.page, false); else here_().then(([k, p]) => setMark(k, p, true)); }, repeat: () => { const el = D.openSheet('Repeat', controls('sheet')); wire(el); paintPlay(); } }[d.do]; act?.();
+  const act = { listen: () => { const k = st.key; open(homeTab); play(k); }, open: () => open(homeTab), all: allSurahs, goto: toPage, next: () => step(1), prev: () => step(-1), toggle, again: () => show(), ayah: () => ofAyah(st.key), heart: heartSheet, save: saveTap, size: sizeSheet, mark: () => { const m = markHere(); if (m) setMark(m.key, m.page, false); else here_().then(([k, p]) => setMark(k, p, true)); }, repeat: () => { const el = D.openSheet('Repeat', controls('sheet')); wire(el); paintPlay(); } }[d.do]; act?.();
 }
 function wire(el) { // a sheet of ours
   if (el._qr) return; el._qr = true; el.addEventListener('click', (e) => { if (e.target.closest('.qr-sheet, .qr-ctl')) onClick(e); }); el.addEventListener('input', onInput); el.addEventListener('change', onChange);
@@ -339,16 +416,16 @@ async function wholePage(p) { // every page of this print begins and ends with a
 // ---------- the recitation ----------
 // One recording per surah. cur is the ayah being read, by its place in T. To give time to recite it back, the same ayah
 // runs once more without sound: it is then exactly as long as the ayah, and a phone with its screen off does not stop it.
-const au = new Audio(); au.preload = 'auto'; let on = false; let T = null; let S = 0; let cur = 0; let turns = 1; let yours = false; let gen = 0; let busy = false; let follow = true; let timer = 0; let retried = 0;
+const au = new Audio(); au.preload = 'auto'; let on = false; let T = null; let S = 0; let cur = 0; let turns = 1; let yours = false; let dud = false; let gen = 0; let busy = false; let follow = true; let timer = 0; let retried = 0;
 const wait = (ev, ms) => new Promise((ok, no) => { const t = setTimeout(() => { off(); no(new Error('slow')); }, ms); const yes = () => { off(); ok(); }; const bad = () => { off(); no(new Error('sound')); }; const off = () => { clearTimeout(t); au.removeEventListener(ev, yes); au.removeEventListener('error', bad); }; au.addEventListener(ev, yes); au.addEventListener('error', bad); });
 const pageNow = () => { const k = st.key; const t = T?.[cur]; if (!t) return st.page; let p = t[2]; const f = spread.get(k); if (f !== undefined && (au.currentTime * 1000 - t[0]) / (t[1] - t[0]) > f) p++; return p; };
 const spread = new Map(); // ayahs that go on over the page: how much of them is on the first one
 async function over(k, p) { if (spread.has(k) || p >= 610) return; try { const [a, b] = await Promise.all([page(p), page(p + 1)]); const n = (d) => d.lines.reduce((s, l) => s + l.w.filter((w) => w[0] === k).reduce((q, w) => q + w[2] - w[1], 0), 0); const y = n(b); if (y) { const x = n(a); spread.set(k, x / (x + y)); } } catch { /* turned at the next ayah */ } }
 // A speaker, and headphones even more, need a moment to wake up and swallow what is played in it. So a tap first plays a
 // second of near silence; the voice waits until that has run for WAKE ms and then begins in the pause before the ayah.
-const WAKE = 500; let warm = null; let warmAt = -1e9;
+const WAKE = 500; let warm = null; let still_ = ''; let warmAt = -1e9;
 function wake() {
-  if (performance.now() - warmAt < 700) return; if (!warm) { const n = 9600; const b = new DataView(new ArrayBuffer(44 + n * 2)); const s = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0))); s(0, 'RIFF'); b.setUint32(4, 36 + n * 2, true); s(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 8000, true); b.setUint32(28, 16000, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); s(36, 'data'); b.setUint32(40, n * 2, true); for (let i = 0; i < n; i++) b.setInt16(44 + i * 2, i % 97 ? 0 : 1, true); warm = new Audio(URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' }))); }
+  if (performance.now() - warmAt < 700) return; if (!warm) { const n = 9600; const b = new DataView(new ArrayBuffer(44 + n * 2)); const s = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0))); s(0, 'RIFF'); b.setUint32(4, 36 + n * 2, true); s(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 8000, true); b.setUint32(28, 16000, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); s(36, 'data'); b.setUint32(40, n * 2, true); for (let i = 0; i < n; i++) b.setInt16(44 + i * 2, i % 97 ? 0 : 1, true); still_ = URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' })); warm = new Audio(still_); }
   warmAt = performance.now(); try { warm.currentTime = 0; } catch { /* not there yet */ } warm.play().catch(() => {});
 }
 const awake = () => new Promise((ok) => setTimeout(ok, Math.max(0, WAKE - (performance.now() - warmAt))));
@@ -358,13 +435,14 @@ async function play(key, keep) {
   wake(); const my = ++gen; const [s, a] = key.split(':').map(Number); mine = true; D.hush(); mine = false;
   if (R.times && !R.page) { if (R.s !== s) R = { ...R, s, from: a, to: a }; else if (a < R.from || a > R.to) { const n = R.to - R.from; R.from = a; R.to = Math.min(I.surahs[s - 1].ayahs, a + n); } }
   if (!keep) { turns = 1; follow = true; } yours = false; st.key = key; on = true; au.muted = true; busy = true;
-  if (S !== s || !au.src || au.error) { S = s; au.src = `${D.PC}/api/quran/sound/${s}?t=${encodeURIComponent(pass)}`; } au.play().catch(() => {}); told(); paintPlay(); marks(); gold();
-  try { const t = await times(s); if (my !== gen) return; T = t; cur = a - 1; over(key, t[cur][2]); if (R.times && R.page && t[cur][2] !== R.page) { const p = t[cur][2]; const d = await page(p); if (my !== gen) return; R.page = p; R.first = d.lines.find((l) => l.w.length).w[0][0]; } await seek(startOf(cur), my, !keep); if (my !== gen) return; if (au.paused && on) await au.play(); retried = 0; } catch (e) { if (my !== gen) return; busy = false;
+  const net = () => `${D.PC}/api/quran/sound/${s}?t=${encodeURIComponent(pass)}`; // a saved one takes a moment to put together; until then the near silence plays, or an iPhone would not let it start later
+  if (S !== s || !au.src || au.error || dud) { S = s; const u = urls.get(s) || (wish().any && I.snd ? '' : net()); dud = !u; au.src = u || still_; } au.play().catch(() => {}); told(); paintPlay(); marks(); gold();
+  try { if (dud) { const u = (await sound(s).catch(() => '')) || net(); if (my !== gen) return; dud = false; au.src = u; au.play().catch(() => {}); } const t = await times(s); if (my !== gen) return; T = t; cur = a - 1; over(key, t[cur][2]); if (R.times && R.page && t[cur][2] !== R.page) { const p = t[cur][2]; const d = await page(p); if (my !== gen) return; R.page = p; R.first = d.lines.find((l) => l.w.length).w[0][0]; } await seek(startOf(cur), my, !keep); if (my !== gen) return; if (au.paused && on) await au.play(); retried = 0; } catch (e) { if (my !== gen) return; busy = false;
     if (e?.name === 'NotAllowedError') { hold(); return; } if (!retried) { retried = 1; S = 0; try { await load(true); if (my === gen) play(key, true); return; } catch { /* said below */ } } retried = 0; hold(); D.showToast('The recitation could not be fetched. The PC may be off.', 'error'); return; }
   clearInterval(timer); timer = setInterval(tick, 60); at(true);
 }
 function hold() { on = false; au.pause(); clearInterval(timer); timer = 0; told(); paintPlay(); }
-function toggle() { if (on) { hold(); return; } if (T && S === sur(st.key).n && !au.error) { on = true; mine = true; D.hush(); mine = false; wake(); const my = ++gen; au.play().catch(() => {}); seek(Math.max(startOf(cur), au.currentTime * 1000 - 700), my, true).then(() => { if (my === gen && on && au.paused) return au.play(); }).catch(() => { if (my === gen) hold(); }); clearInterval(timer); timer = setInterval(tick, 60); told(); paintPlay(); } else play(st.key); }
+function toggle() { if (on) { hold(); return; } if (T && S === sur(st.key).n && !au.error && !dud) { on = true; mine = true; D.hush(); mine = false; wake(); const my = ++gen; au.play().catch(() => {}); seek(Math.max(startOf(cur), au.currentTime * 1000 - 700), my, true).then(() => { if (my === gen && on && au.paused) return au.play(); }).catch(() => { if (my === gen) hold(); }); clearInterval(timer); timer = setInterval(tick, 60); told(); paintPlay(); } else play(st.key); }
 function next() { // the ayah is over
   const my = ++gen; const last = T.length - 1; let to = cur + 1; if (R.times && R.page) {
     if (cur >= last || T[to][2] !== R.page) { // the page goes on with the next surah, or is over
@@ -382,7 +460,7 @@ function tick(end) {
 au.addEventListener('timeupdate', () => tick()); au.addEventListener('ended', () => { if (on && !busy) tick(true); }); au.addEventListener('pause', () => { if (on && !busy && !au.ended && !au.seeking) setTimeout(() => { if (on && !busy && au.paused && !au.ended) hold(); }, 120); }); au.addEventListener('playing', () => { if (on) paintPlay(); });
 let barAt = 0; let pageWas = 0;
 function at(changed) { // where the recitation is, on the page
-  const p = pageNow(); if (changed && T && cur >= T.length - 2 && S < 114) times(S + 1).catch(() => {}); if (changed) { told(); save(); marks(); gold(); paintPlay(); } if (st.mode !== 'home' && D.here() && follow && (changed || p !== pageWas) && !visible(p)) turnTo(p); else if (follow && p !== st.page && (!D.here() || st.mode === 'home' || visible(p))) { st.page = p; } pageWas = p;
+  const p = pageNow(); if (changed && T && cur >= T.length - 2 && S < 114) { times(S + 1).catch(() => {}); sound(S + 1).catch(() => {}); } if (changed) { told(); save(); marks(); gold(); paintPlay(); } if (st.mode !== 'home' && D.here() && follow && (changed || p !== pageWas) && !visible(p)) turnTo(p); else if (follow && p !== st.page && (!D.here() || st.mode === 'home' || visible(p))) { st.page = p; } pageWas = p;
   if (Date.now() - barAt > 110 && T?.[cur]) { barAt = Date.now(); const [a, b] = T[cur]; const k = Math.max(0, Math.min(1, (au.currentTime * 1000 - a) / (b - a))); document.querySelectorAll('.qr-bar i').forEach((i) => { i.style.transform = `scaleX(${k.toFixed(3)})`; }); }
 }
 function words2() { const s = sur(st.key); if (yours && on) return 'Your turn'; if (R.times && (R.page || R.s === s.n)) { const many = R.page ? `Page ${shown(R.page)}, ` : R.from === R.to ? '' : `Ayah ${R.from} to ${R.to}, `; return R.times === 99 ? `${many}${many ? 'time' : 'Time'} ${turns}` : `${many}${many ? 'time' : 'Time'} ${turns} of ${R.times}`; } const k = sets().size && !small.matches ? whole() : 0; return `Page ${shown(pageNow())}${k ? `, ${share(k)} memorized` : ''}`; }
@@ -408,9 +486,10 @@ export const sounding = () => on;
 // ---------- the start ----------
 let dressed = null;
 export function init(d) {
-  D = d; document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="/css/quran.css?v=3">'); const ln = document.head.lastElementChild; dressed = Promise.race([new Promise((ok) => { ln.onload = ok; ln.onerror = ok; }), new Promise((ok) => setTimeout(ok, 2500))]);
+  D = d; document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="/css/quran.css?v=4">'); const ln = document.head.lastElementChild; dressed = Promise.race([new Promise((ok) => { ln.onload = ok; ln.onerror = ok; }), new Promise((ok) => setTimeout(ok, 2500))]);
   $('qr-up').insertAdjacentHTML('afterend', '<div id="qr-tools" hidden></div>'); $('qr-tools').addEventListener('click', onClick); holds($('qr-body'));
   new MutationObserver(() => { if (!I || !D.here() || st.mode === 'home' && !$('qr-body').firstElementChild) return; $('qr-body').querySelectorAll('img[data-pic]').forEach((im) => im.removeAttribute('src')); fill($('qr-body')); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-light'] });
+  addEventListener('online', () => { setTimeout(() => { flush(); goOn(); }, 1500); }); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(() => { if (waiting().length) flush(); goOn(); }, 1200); });
   const B = $('qr-body'); B.addEventListener('click', onClick); B.addEventListener('input', onInput); B.addEventListener('change', onChange); $('qr-up').addEventListener('click', () => open('home'));
   B.addEventListener('wheel', (e) => { const r = e.target.closest('.qr-cards'); if (!r || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; const was = r.scrollLeft; r.scrollLeft += e.deltaY; if (r.scrollLeft !== was) e.preventDefault(); }, { passive: false });
   addEventListener('keydown', (e) => { if (!D.here() || e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || document.querySelector('#sheet.active')) return; if (st.mode === 'home') return; if (e.key === 'ArrowLeft' || e.key === 'PageDown' && st.mode === 'read') { e.preventDefault(); step(1); } else if (e.key === 'ArrowRight' || e.key === 'PageUp' && st.mode === 'read') { e.preventDefault(); step(-1); } else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); toggle(); } else if (e.key === 'Escape') open('home'); });
