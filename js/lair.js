@@ -3,7 +3,7 @@
 //   TUNNEL_URL: the home PC itself (Vault files, videos, music). Only when the PC is on.
 import { passkeySupported, registerPasskey, loginWithPasskey } from './passkey.js?v=1';
 import { carryOn } from './carry.js?v=1';
-import * as LK from './looks.js?v=15'; // how Horizon's pages are laid out (31 Dec 2026)
+import * as LK from './looks.js?v=16'; // how Horizon's pages are laid out (31 Dec 2026)
 
 const EDGE = "https://api.ibadhasan.com";
 const TUNNEL_URL = "https://vault.ibadhasan.com";
@@ -930,8 +930,8 @@ function draftSet(k, t) { const all = store.get(DRAFT) || {}; const key = `${who
 window.lairDraft = { get: draftGet, set: draftSet };
 function forgetDevice() {
   try { navigator.serviceWorker?.controller?.postMessage({ forget: 'pics' }); caches.delete('lair-pics-v1'); caches.delete('lair-room-v1'); store.del('lair.room'); store.del('lair.wall'); } catch {} // the kept small pictures (sw.js)
-  for (const k of ['lair.clip', 'lair.along', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars', 'lair.comms', 'lair.docdates', 'lair.music.pass', 'lair.hand', 'lair.mail', 'lair.mail.draft', 'lair.mail.pics', 'lair.mood', 'lair.games', 'lair.games.shelf', 'lair.study', 'lair.study.dates', 'lair.study.run', 'lair.study.used', 'lair.keep', 'lair.quran', LABS_KEY, WHERE_KEY, DRAFT]) store.del(k);
-  try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('lair.music.last') || k.startsWith('lair.videoList') || k.startsWith('lair.gal.first'))) localStorage.removeItem(k); } } catch {}
+  for (const k of ['lair.clip', 'lair.along', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars', 'lair.comms', 'lair.comms.msgs', 'lair.docdates', 'lair.music.pass', 'lair.hand', 'lair.mail', 'lair.mail.draft', 'lair.mail.pics', 'lair.mood', 'lair.games', 'lair.games.shelf', 'lair.study', 'lair.study.dates', 'lair.study.run', 'lair.study.used', 'lair.keep', 'lair.quran', LABS_KEY, WHERE_KEY, DRAFT]) store.del(k);
+  try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('lair.music.last') || k.startsWith('lair.videoList') || k.startsWith('lair.gal.first') || k.startsWith(LAST))) localStorage.removeItem(k); } } catch {}
 }
 function signedOut(message = '') {
   session.clear(); store.del(WHO_KEY); forgetDevice();
@@ -1383,17 +1383,45 @@ async function newFolder() {
 
 let driveAsk = 0; // only the newest folder asked for is shown, however late an earlier one answers
 const driveKept = new Map(); // folders seen this visit: shown at once when opened again, while the PC is asked what changed
-let drivePlaces = null; let drivePlacesAt = 0;
+// What a page showed last is kept on the device too (2 Jan 2027), so the Vault and the Gallery open at once after The Lair
+// was closed; the PC's answer replaces it a moment later. The last 24 small lists, up to a week; forgotten on Lock.
+const LAST = 'lair.last:';
+const lastKeyOf = (k) => `${LAST}${whoKey()}|${k}`;
+function lastGet(k) { try { const r = JSON.parse(localStorage.getItem(lastKeyOf(k)) || 'null'); return r && Date.now() - r.at < 7 * 864e5 ? r.v : null; } catch { return null; } }
+function lastSet(k, v) {
+  try {
+    const t = JSON.stringify({ at: Date.now(), v }); const key = lastKeyOf(k);
+    if (t.length > 90_000) return localStorage.removeItem(key); // a very big folder is asked for each time
+    localStorage.setItem(key, t);
+    const all = Object.keys(localStorage).filter((x) => x.startsWith(LAST)); if (all.length <= 24) return;
+    const at = (x) => Number(/^\{"at":(\d+)/.exec(localStorage.getItem(x) || '')?.[1]) || 0;
+    all.map((x) => [at(x), x]).sort((a, b) => a[0] - b[0]).slice(0, all.length - 24).forEach(([, x]) => localStorage.removeItem(x));
+  } catch { /* full, or private mode */ }
+}
+function lastDrop(start = '') { try { for (const x of Object.keys(localStorage)) if (x.startsWith(start ? lastKeyOf(start) : LAST)) localStorage.removeItem(x); } catch { /* private mode */ } }
+const driveForget = () => { driveKept.clear(); lastDrop('v:'); }; // something was moved or deleted: no folder is shown from memory
+const passOver = (exp) => !!exp && parseInt(exp, 36) * 1000 < Date.now() + 60_000; // the links in a kept folder hold for a day or two
+let driveAway = false; // the PC did not answer last time: the page says so, and does not go back and forth
+function driveFromDevice(path) {
+  if (pcOnline === false || driveAway) return null; const k = lastGet(`v:${path}`); if (!k?.data?.items) return null;
+  if (k.usage && !lastUsage) renderUsage(k.usage);
+  return { items: driveUnpack(k.data), can: k.can, old: passOver(k.data.exp) };
+}
+let drivePlaces = null; let drivePlacesAt = 0; let placesAsk = null;
 const driveSig = (l) => l.map((i) => `${i.name}|${i.modified}|${i.size ?? i.count ?? ''}|${i.look?.c || ''}${i.look?.i || ''}`).join('\n');
 async function placesList(fresh) {
-  if (!drivePlaces || fresh || Date.now() - drivePlacesAt > 5 * 60_000) { const d = await api('/api/drive/list?path='); drivePlaces = d.items; drivePlacesAt = Date.now(); renderUsage(d.usage); }
+  if (!drivePlaces || fresh || Date.now() - drivePlacesAt > 5 * 60_000) {
+    placesAsk ||= api('/api/drive/list?path=').then((d) => { drivePlaces = d.items; drivePlacesAt = Date.now(); renderUsage(d.usage); lastSet('places', d.items); }).finally(() => { placesAsk = null; });
+    await placesAsk;
+  }
   return drivePlaces.map((i) => (i.path === vaultHome() ? { ...i, name: isPerson() ? 'My folder' : 'Files' } : { ...i, name: PLACE_NAMES[i.path] || i.name }));
 }
 const driveUp = () => (drivePlaces?.some((i) => i.path === drivePath) || !drivePath.includes('/') ? vaultHome() : drivePath.split('/').slice(0, -1).join('/'));
 const driveStale = () => { if (driveAt && Date.now() - driveAt > 5 * 60_000 && !drivePicking) loadDrive(); };
 let driveSoonT = 0; const driveSoon = () => { clearTimeout(driveSoonT); driveSoonT = setTimeout(() => { if (current === 'vault') loadDrive(); else driveAt = driveAt && 1; }, 600); }; // after an upload: once for a whole batch
+let driveOld = false; // what is on the page came from the device and its links have run out
 function driveTake(rec) {
-  driveItems = rec.items; driveCan = rec.can; driveReadOnly = driveCan === 'look'; driveShown = drivePath;
+  driveOld = !!rec.old; driveItems = rec.items; driveCan = rec.can; driveReadOnly = driveCan === 'look'; driveShown = drivePath;
 }
 async function loadDrive(path = drivePath) {
   path ||= vaultHome();
@@ -1402,29 +1430,33 @@ async function loadDrive(path = drivePath) {
     if (drivePicking) drivePick(false);
     driveQuery = ''; $('drive-search').value = ''; driveWords = null; wordsSeq++; clearTimeout(wordsTimer);
     drivePath = path; driveDrawn = 0;
-    const kept = driveKept.get(path);
+    const kept = driveKept.get(path) || driveFromDevice(path); if (!drivePlaces) drivePlaces = lastGet('places');
     if (kept) { driveTake(kept); renderDrive(); if (current === 'vault') window.scrollTo(0, 0); }
     else {
       driveShown = null; driveItems = []; driveReadOnly = isPerson(); driveHead(); $('drive-count').textContent = ''; $('drive-words')?.remove(); list.classList.add('going');
       slow = setTimeout(() => { if (me !== driveAsk) return; list.className = `drive ${driveLayout === 'grid' ? 'grid' : 'list'}`; list.innerHTML = shape(driveLayout === 'grid' ? 'grid' : 'rows'); }, list.children.length ? 260 : 0);
     }
   }
+  const places = path === vaultHome() ? placesList() : null; places?.catch(() => {}); // asked side by side, not one after the other
   try {
     const data = await api(`/api/drive/list?v=2&path=${encodeURIComponent(path)}`);
-    if (me !== driveAsk) return;
+    driveAway = false; if (me !== driveAsk) return;
     const first = driveShown !== path; const was = first ? '' : driveSig(driveItems) + driveCan;
     drivePath = path; store.set('lair.drivePath', path === vaultHome() ? '' : path); driveAt = Date.now();
     const rec = { items: driveUnpack(data), can: !isPerson() ? 'edit' : data.can || (data.readOnly === false ? 'edit' : 'look') };
+    const wasOld = driveOld;
+    if (!/(^|\/)hidden(\/|$)/i.test(path)) lastSet(`v:${path}`, { data, can: rec.can, usage: data.usage });
     driveKept.delete(path); driveKept.set(path, rec); if (driveKept.size > 40) driveKept.delete(driveKept.keys().next().value);
-    driveTake(rec); renderUsage(data.usage);
-    if (first || !list.querySelector('.item') || was !== driveSig(rec.items) + rec.can) renderDrive(); // nothing new: nothing moves
-    if (path === vaultHome()) placesList().then(() => { if (me === driveAsk) drivePaintPlaces(); }, () => {});
+    const same = !first && !wasOld && list.querySelector('.item') && was === driveSig(rec.items) + rec.can;
+    if (same) { const by = new Map(driveItems.map((i) => [i.path, i])); rec.items = rec.items.map((i) => (by.has(i.path) ? Object.assign(by.get(i.path), i) : i)); } // nothing new: nothing moves, only the links are fresh ones
+    driveTake(rec); renderUsage(data.usage); if (!same) renderDrive();
+    if (places) places.then(() => { if (me === driveAsk) drivePaintPlaces(); }, () => {});
     else if (!drivePlaces && isPerson()) placesList().then(() => {}, () => {});
   } catch (e) {
     if (me !== driveAsk) return;
-    if ((e.status === 404 || e.status === 403) && path !== vaultHome()) { driveKept.delete(path); showToast('That folder is not there any more.'); return loadDrive(vaultHome()); }
+    if ((e.status === 404 || e.status === 403) && path !== vaultHome()) { driveKept.delete(path); lastDrop(`v:${path}`); showToast('That folder is not there any more.'); return loadDrive(vaultHome()); }
     if (!e.offline && driveShown === path && driveItems.length) { showToast(e.message, 'error'); return; } // the list stays
-    driveItems = []; driveShown = null; driveKept.clear(); if (drivePicking) drivePick(false);
+    driveAway = !!e.offline; driveItems = []; driveShown = null; driveKept.clear(); if (drivePicking) drivePick(false);
     LK.last(false); list.className = 'drive list'; $('drive-words')?.remove(); $('drive-count').textContent = ''; $('drive-select').hidden = true;
     $('drive-add').disabled = !!e.offline;
     if (e.offline) { $('drive-usage-text').textContent = 'PC asleep'; $('drive-places').hidden = true; }
@@ -1459,7 +1491,7 @@ function driveHead() {
 }
 function drivePaintPlaces() {
   const box = $('drive-places'); const front = drivePath === vaultHome();
-  if (LK.on) LK.RM.vault({ front: front && !driveQuery, usage: lastUsage, places: drivePlaces, names: PLACE_NAMES, home: vaultHome(), open: loadDrive, canAdd: !driveReadOnly, person: isPerson(), peeks: LK.peeks });
+  if (LK.on) LK.RM.vault({ front: front && !driveQuery, usage: lastUsage, places: drivePlaces, names: PLACE_NAMES, home: vaultHome(), open: loadDrive, canAdd: !driveReadOnly, person: isPerson(), peeks: LK.peeks, peekLast: LK.peekLast });
   if (LK.on) { box.hidden = true; return lkPlaces(); }
   if (!front || !drivePlaces || driveQuery) { box.hidden = true; return; }
   const tile = (attr, ic, name, sub) => `<button type="button" class="dp-b" ${attr}><span class="dp-ic">${icon(ic)}</span><span class="dp-t"><b>${esc(name)}</b><span>${esc(sub)}</span></span></button>`;
@@ -1548,7 +1580,7 @@ function vaultMore(run) {
   import('./vaultmore.js?v=3').then((m) => {
     m.init({ $, esc, icon, api, postJSON, openSheet, closeSheet, askText, showConfirm, showToast, fmtBytes, folderArt, unpack: driveUnpack, places: placesList, home: vaultHome, isPerson,
       title: (p) => { const t = driveTrail(p); return t.length || !p ? t : [{ name: isPerson() ? 'My folder' : 'Files', path: p }]; },
-      changed: () => { LK.forget(); peekShut(); driveKept.clear(); drivePlacesAt = 0; if (drivePicking) drivePick(false); loadDrive(); } });
+      changed: () => { LK.forget(); peekShut(); driveForget(); drivePlacesAt = 0; if (drivePicking) drivePick(false); loadDrive(); } });
     run(m);
   }).catch(() => showToast('Could not open that. Check your connection.', 'error'));
 }
@@ -1629,7 +1661,7 @@ async function renameItem(item) {
 async function deleteItem(item, after = () => loadDrive()) {
   const what = item.type === 'folder' ? 'this folder and everything in it' : 'this file';
   if (!(await showConfirm(`Delete ${item.name}?`, `This moves ${what} to Recently deleted. ${isPerson() ? 'It is gone for good after 30 days.' : 'You can put it back from the Vault for 30 days.'}`, 'Delete'))) return false;
-  try { await postJSON('/api/drive/delete', { path: item.path }); showToast('Deleted', 'success'); peekShut(); driveKept.clear(); after(); return true; }
+  try { await postJSON('/api/drive/delete', { path: item.path }); showToast('Deleted', 'success'); peekShut(); driveForget(); after(); return true; }
   catch (e) { showToast(e.message, 'error'); return false; }
 }
 
@@ -2221,7 +2253,7 @@ let phItems = [];            // what's shown, in order
 let phNext = null; let phLoading = false; let phTotal = 0;
 let phCounts = null;         // { photos, videos } from the PC (older PCs send only the total)
 const ph = { kind: '', dir: '', hidden: false, zoom: 'all', cards: false }; // filter button, open folder, Hidden (js/gallery.js)
-const GALLERY_JS = './gallery.js?v=11'; let gal = null; let galReady = null;
+const GALLERY_JS = './gallery.js?v=12'; let gal = null; let galReady = null;
 const phQuery = () => { const q = new URLSearchParams({ view: ph.hidden ? 'hidden' : phSeg === 'favs' ? 'favs' : 'all' }); if (ph.dir) q.set('dir', ph.dir); if (ph.kind) q.set('kind', ph.kind); return q; };
 let phFrom = '';             // "2023-07" after Jump to: the Library starts at that month
 let selecting = false; const selected = new Set();
@@ -2248,7 +2280,7 @@ function initPhotos() {
   phMore.observe($('photos-more'));
   galReady = import(GALLERY_JS).then((m) => {
     m.init({ $, api, edge, esc, icon, haptic, PC: TUNNEL_URL, pic: picUrl, openSheet, showToast, isPerson, ph, whoCan, cancelSelect: () => { if (selecting) setSelecting(false); }, query: phQuery, from: () => phFrom, setFrom: (v) => { phFrom = v; },
-      rows: LK.on, sharper: (tall) => LK.sharper($('photos-grid'), tall), onMonths: (l) => { LK.setMonths(l); galTop(); }, onLevel: () => galTop(),
+      lastGet, lastSet, rows: LK.on, sharper: (tall) => LK.sharper($('photos-grid'), tall), onMonths: (l) => { LK.setMonths(l); galTop(); }, onLevel: () => galTop(),
       reload: () => loadPhotos(false), clear: () => { phToken++; phItems = []; phNext = null; $('photos-grid').innerHTML = ''; $('photos-sub').textContent = ''; paintPhotoFoot(); } });
     gal = m; if (phLib() && phItems.length) m.scrub(true);
   }).catch(() => {});
@@ -2290,6 +2322,7 @@ let phToken = 0; // only the newest load paints (Search can start one while the 
 // The Library's first 120 as last shown are kept on the device (16 Dec 2026), so it
 // opens at once; the PC's answer replaces them. Forgotten on Lock (forgetDevice).
 const galFirstKey = () => `lair.gal.first:${whoKey()}${phSeg === 'favs' ? ':favs' : ''}`; // Favourites too since 23 Dec 2026
+const galSeen = new Map(); // folders, Hidden, one kind: their first 120 as shown this visit, at once when opened again
 async function loadPhotos(more) {
   const grid = $('photos-grid');
   const q = phQuery(); const plain = !more && ['view=all', 'view=favs'].includes(q.toString()) && !phFrom && phLib();
@@ -2298,7 +2331,7 @@ async function loadPhotos(more) {
   if (!more) {
     picLane();
     phItems = []; phNext = null;
-    if (plain) { try { kept = JSON.parse(localStorage.getItem(galFirstKey()) || 'null'); } catch {} }
+    if (plain) { try { kept = JSON.parse(localStorage.getItem(galFirstKey()) || 'null'); } catch {} } else if (!phFrom) kept = galSeen.get(q.toString()) || null;
     if (kept && Array.isArray(kept.items) && kept.items.length && Date.now() - kept.at < 7 * 864e5) {
       grid.innerHTML = ''; phTotal = kept.total || 0; phCounts = kept.counts || null;
       appendPhotos(kept.items); phItems = kept.items.slice(); galTop(); arriveIn(grid, phKey(), '.ph-month, .ph', 28);
@@ -2314,6 +2347,7 @@ async function loadPhotos(more) {
     phNext = data.next || null; phTotal = Number(data.total) || 0;
     phCounts = Number.isFinite(data.photos) && Number.isFinite(data.videos) ? { photos: data.photos, videos: data.videos } : null;
     if (plain) { try { localStorage.setItem(galFirstKey(), JSON.stringify({ at: Date.now(), items: data.items, total: phTotal, counts: phCounts })); } catch {} }
+    else if (!more && !phFrom) { const k = q.toString(); galSeen.delete(k); galSeen.set(k, { at: Date.now(), items: data.items, total: phTotal, counts: phCounts }); if (galSeen.size > 12) galSeen.delete(galSeen.keys().next().value); }
     // the same photos as shown from the device, links less than 20 hours old: keep the grid, take the fresh list
     if (kept && Date.now() - kept.at < 20 * 36e5 && kept.items.length === data.items.length && kept.items.every((x, i) => x.path === data.items[i].path && !x.fav === !data.items[i].fav && x.dur === data.items[i].dur && x.r === data.items[i].r)) {
       phItems = data.items.slice();
@@ -2448,7 +2482,7 @@ async function setFavs(items, on) { // shown at once; put back if the PC did not
   const paths = items.filter((i) => !i.fav === on).map((i) => i.path); if (!paths.length) return true;
   try { localStorage.removeItem(`lair.gal.first:${whoKey()}:favs`); } catch {} // the list as last shown is no longer right
   const quiet = $('photo-lightbox').classList.contains('active');
-  paintFav(paths, on);
+  paintFav(paths, on); galSeen.clear();
   try { for (let n = 0; n < paths.length; n += 1000) await postJSON('/api/photos/favourite', { paths: paths.slice(n, n + 1000), on }); }
   catch (e) { paintFav(paths, !on); showToast(e.offline ? 'Your PC is asleep, so Favourites cannot change now.' : e.message, 'error'); return false; }
   if (!quiet) { showToast(paths.length === 1 ? (on ? 'Added to Favourites' : 'Taken off Favourites') : `${paths.length.toLocaleString()} ${on ? 'added to' : 'taken off'} Favourites`, on ? 'success' : ''); if (!$('photo-lightbox').classList.contains('active')) favLeave(); }
@@ -2459,6 +2493,7 @@ function refreshTile(it) {
   if (old) old.replaceWith(photoTile(it));
 }
 function photosRemoved(paths) {
+  galSeen.clear();
   const gone = new Set(paths);
   phItems = phItems.filter(i => !gone.has(i.path));
   paths.forEach(p => document.querySelector(`.ph[data-path="${CSS.escape(p)}"]`)?.remove());
@@ -4952,7 +4987,7 @@ async function tvList() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=46';
+const MUSIC_JS = './music.js?v=47';
 let music = null; let musicReady = null;
 function initMusic() {
   if (musicReady) return musicReady; // already started from Home's Resume music
@@ -4976,7 +5011,7 @@ function loadAlong() {
   alongReady ||= import(ALONG_JS).then((m) => { m.init({ esc, icon, newId, postJSON, picUrl, showToast, haptic, actionSheet, openView, store: ownStore, may: mayAlong,
     shows: () => (!FRAMED || current === 'vault') && !['clip', 'reader', 'pad', 'live', 'filmcam'].includes(current),
     here: () => { if (current !== 'vault' || driveReadOnly || driveCan !== 'edit' || !drivePath) return null; const t = driveTrail(drivePath); return { path: drivePath, name: t.length ? t[t.length - 1].name : isPerson() ? 'My folder' : 'Files' }; },
-    changed: () => { peekShut(); driveKept.clear(); loadDrive(); } }); alongMod = m; return m; });
+    changed: () => { peekShut(); driveForget(); loadDrive(); } }); alongMod = m; return m; });
   alongReady.catch(() => { alongReady = null; });
   return alongReady;
 }
@@ -5018,7 +5053,7 @@ async function sendFile(file, dir) {
   return u.path || ''; // where the PC put it (its name can differ from the file's)
 }
 // ================= Books (their own file, js/books.js, loaded the first time Books is opened) =================
-const BOOKS_JS = './books.js?v=24';
+const BOOKS_JS = './books.js?v=25';
 // Books, Games, Study, Clipboard and the Film camera keep places and notes on the device as well: somebody else signed in here
 // has their own, never the owner's
 const mineKey = (k) => (isPerson() ? `${k}@${who.username}` : k);
@@ -5042,7 +5077,7 @@ function loadArriving() {
   return arrivingReady;
 }
 // ================= Control room (its own file, js/control.js, loaded the first time it is opened) =================
-const CONTROL_JS = './control.js?v=29';
+const CONTROL_JS = './control.js?v=30';
 let controlReady = null;
 function loadControl() {
   controlReady ||= import(CONTROL_JS).then((m) => {
@@ -5121,7 +5156,7 @@ if (!TOUCHY && matchMedia('(any-hover: hover) and (any-pointer: fine)').matches)
 }).catch(() => {}), FRAMED ? 200 : 900);
 
 // Communication (15 Dec 2026): chat and the voice room, js/comms.js, loaded the first time it is opened
-const COMMS_JS = './comms.js?v=27';
+const COMMS_JS = './comms.js?v=28';
 let commsReady = null; let commsMod = null;
 function loadComms() {
   commsReady ||= import(COMMS_JS).then((m) => {
@@ -5174,7 +5209,7 @@ function loadFilmcam() {
 // photos taken while the PC was off are still on this device: they go up once it answers
 function sendFilm() { if (FRAMED || !may('camera')) return; try { if (localStorage.getItem(mineKey('lair.film.left'))) loadFilmcam().then((m) => m.send()).catch(() => {}); } catch { /* private mode */ } }
 // Mail (js/mail.js, 27 Dec 2026): the owner's e-mail at ibadhasan.com, owner only
-const MAIL_JS = './mail.js?v=5';
+const MAIL_JS = './mail.js?v=6';
 let mailReady = null; let mailWant = ''; let mailAsked = 0;
 function loadMail() {
   mailReady ||= import(MAIL_JS).then((m) => { m.init({ esc, icon, store, newId, edge, edgeJSON, fetchWithAuth, EDGE, PC: TUNNEL_URL, showToast, showConfirm, askText, actionSheet, openSheet, onSheetClose, openFolder, shape, arriveIn, failHtml, haptic, person: isPerson(), onUnread: paintMailTile, current: () => current }); return m; });
@@ -5322,7 +5357,7 @@ if (/\bTheLairApp\//.test(navigator.userAgent)) import('./app.js?v=2').catch(() 
 // A link somebody was sent (js/invite.js): the token leaves the address bar at once
 const inToken = !FRAMED && /^#in=(in_[\w-]{10,200})$/.exec(location.hash)?.[1];
 // Horizon's page layouts (js/looks.js) first: a remembered session opens its page right below
-if (LK.on) LK.init({ closeSong: () => (wm?.musicModule() || music)?.close(), download: () => saveVideo(), maySave: () => may('save'), places: openPlaces, group: (name, el) => pickGroup(name, el, true), openSheet, toast: showToast, menu: actionSheet, openView, view: () => current, api, postJSON, picUrl, fmtBytes, tint: picTint, store: ownStore, openSearch: () => openSearch(), openItem, showActions, openPhoto: (it) => openLightbox(it, phItems, 'photos'),
+if (LK.on) LK.init({ lastGet, lastSet, closeSong: () => (wm?.musicModule() || music)?.close(), download: () => saveVideo(), maySave: () => may('save'), places: openPlaces, group: (name, el) => pickGroup(name, el, true), openSheet, toast: showToast, menu: actionSheet, openView, view: () => current, api, postJSON, picUrl, fmtBytes, tint: picTint, store: ownStore, openSearch: () => openSearch(), openItem, showActions, openPhoto: (it) => openLightbox(it, phItems, 'photos'),
   vault: (v) => (v === 'links' ? sharesSheet() : v === 'bin' ? vaultMore((m) => m.bin()) : loadDrive(vaultHome())) });
 // A remembered session goes straight in; the helper confirms it in the background.
 if (inToken) {

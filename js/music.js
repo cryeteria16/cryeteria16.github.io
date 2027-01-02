@@ -10,7 +10,7 @@ const KEY = { lib: '/_music/library', track: (id) => `/_music/track/${id}`, cove
 const PASS_FRESH_MS = 10 * 3600_000; // links to songs and covers are refreshed well before they run out
 const PAGE = 300;                    // rows drawn at a time
 
-import * as RM from './rooms.js?v=8'; // Horizon's glass rooms
+import * as RM from './rooms.js?v=9'; // Horizon's glass rooms
 let L; // helpers from lair.js: $, esc, icon, api, postJSON, fetchWithAuth, PC, showToast, showConfirm, askText, openSheet, closeSheet, actionSheet, openView, queueUploads, fmtBytes
 const canSave = typeof caches !== 'undefined';
 

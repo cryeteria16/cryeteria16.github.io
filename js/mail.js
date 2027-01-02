@@ -41,6 +41,18 @@ function shortWhen(ms) {
 const longWhen = (ms) => `${new Date(ms).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Dubai' })}, ${time(ms)}`;
 const say = (er) => D.showToast(er?.message || 'That did not work. Try again.', 'error');
 
+// What was read from the helper stays for this visit (2 Jan 2027): a box opens as it was last, and an e-mail that was opened
+// or read ahead is there at once. The newest four of the Inbox are read ahead; reading ahead marks nothing as read.
+const boxes = new Map(); const kept = new Map(); // box -> { items, more }   conversation -> { at, list, ask }
+function thread(t, id) {
+  const k = kept.get(t); if (k?.ask) return k.ask; if (k?.list && Date.now() - k.at < 60_000) return Promise.resolve(k.list);
+  const n = { ...(k || {}) }; n.ask = D.edge(`/mail/thread/${encodeURIComponent(id)}`).then(({ items: list }) => { n.list = list; n.at = Date.now(); return list; }).finally(() => { n.ask = null; if (!n.list && kept.get(t) === n) kept.delete(t); });
+  kept.delete(t); kept.set(t, n); if (kept.size > 16) kept.delete(kept.keys().next().value); return n.ask;
+}
+async function ahead() {
+  if (navigator.connection?.saveData) return;
+  for (const t of threads().slice(0, 4)) { if (D.current() !== 'mail' || document.hidden || box !== 'inbox' || query) return; if (!kept.has(t.m.thread)) try { await thread(t.m.thread, t.m.id); } catch { return; } }
+}
 export function init(deps) { D = deps; }
 export function show(id) {
   if (!document.querySelector('link[data-mail]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/mail.css?v=3'; l.dataset.mail = '1'; document.head.append(l); }
@@ -63,9 +75,10 @@ async function load(older = false) {
     const r = await D.edge(`/mail?${p}`); if (n !== seq) return; if (!Array.isArray(r?.items)) throw new Error('Your e-mails could not be read. Try again.');
     items = older ? [...items, ...r.items.filter((x) => !items.some((y) => y.id === x.id))] : r.items; more = r.more; set = r.set; failed = null; setUnread(r.unread); if (pane === 'set' && !setDirty()) paintSet();
     if (!older) lastSeen = Math.max(0, ...r.items.map((x) => x.at));
+    if (!query && !only) boxes.set(box, { items, more });
     if (box === 'inbox' && !query && !only && !older) D.store.set(LIST, { items: items.slice(0, 60), set, unread }); // shown at once next time
   } catch (er) { if (n !== seq) return; failed = er; if (items.length) say(er); }
-  loading = false; paintList(); poll();
+  loading = false; paintList(); poll(); if (box === 'inbox' && !query && !only && !older && !failed) ahead();
 }
 function setUnread(n) { unread = n; D.onUnread(n); paintBar(); }
 // While the page is open and on screen, one small question a minute: is there anything new?
@@ -106,6 +119,7 @@ function paintList() {
 }
 const idsOf = (id) => threads().find((t) => t.ids.includes(id))?.ids || [id];
 async function markAll(ids, what, words) {
+  if (!('seen' in what) || 'box' in what) kept.clear(); // starred or moved: read again when opened
   try { const r = await D.edgeJSON('POST', '/mail/mark', { ids, ...what }); setUnread(r.unread); if (words) D.showToast(words, 'success'); return true; } catch (er) { say(er); return false; }
 }
 // Move a conversation, with a way back in the message itself
@@ -145,11 +159,17 @@ const frames = new Map(); // e-mail id -> { html, pics } what its sealed frame s
 async function openMail(id) {
   const m = items.find((x) => x.id === id); dropUrls(); frames.clear();
   open = { id, thread: m?.thread || id, list: null, unfold: new Set([id]) }; setPane('read');
-  try {
-    const { items: list } = await D.edge(`/mail/thread/${encodeURIComponent(id)}`); if (open?.id !== id || pane !== 'read') return; // something else is there by now
+  const put = (list) => {
     const fresh = list.filter((x) => !x.seen).map((x) => x.id); open.thread = list[0].thread; open.list = list; for (const x of fresh) open.unfold.add(x); open.unfold.add(list.at(-1).id); paintRead();
-    if (fresh.length) { for (const x of items) if (fresh.includes(x.id)) x.seen = true; markAll(fresh, { seen: true }); paintList(); }
-  } catch (er) { if (open?.id !== id || pane !== 'read') return; open.failed = er; paintRead(); }
+    if (fresh.length) { for (const x of [...items, ...list]) if (fresh.includes(x.id)) x.seen = true; markAll(fresh, { seen: true }); paintList(); }
+  };
+  const sig = (l) => JSON.stringify(l.map((x) => ({ ...x, seen: 0 }))); const t = m?.thread || id; const k = kept.get(t); const now = k?.list && threads().find((x) => x.ids.includes(id))?.ids.every((i) => k.list.some((y) => y.id === i)) ? k.list : null;
+  if (now) put(now);
+  else if (k?.list) k.at = 0; // an answer came in since: read again
+  try {
+    const list = await thread(t, id); if (open?.id !== id || pane !== 'read') return; // something else is there by now
+    if (!now || (list !== now && sig(list) !== sig(now))) put(list);
+  } catch (er) { if (now) return; if (open?.id !== id || pane !== 'read') return; open.failed = er; paintRead(); }
 }
 const roundBtn = (a, ic, label, on = false) => `<button class="round${on ? ' on' : ''}" data-a="${a}" aria-label="${label}" title="${label}">${D.icon(ic)}</button>`;
 function paintRead() {
@@ -279,7 +299,7 @@ async function block(who, on) {
 }
 async function erase(ids, all = '') {
   if (!(await D.showConfirm('Delete for good?', `${all ? `Everything in ${BOXES[all]}` : ids.length === 1 ? 'This e-mail' : `These ${ids.length} e-mails`} will be gone. This cannot be undone. Files already in the Vault stay there.`, 'Delete'))) return;
-  try { await D.edgeJSON('POST', '/mail/erase', all ? { all } : { ids }); if (pane === 'read') closePane(); D.showToast('Deleted.', 'success'); load(); } catch (er) { say(er); }
+  kept.clear(); boxes.clear(); try { await D.edgeJSON('POST', '/mail/erase', all ? { all } : { ids }); if (pane === 'read') closePane(); D.showToast('Deleted.', 'success'); load(); } catch (er) { say(er); }
 }
 function showOnly(a) { only = a; query = ''; $('ml-q').value = ''; items = []; box = 'inbox'; if (!wide() || pane !== 'addrs') setPane(''); paintBar(); paintList(); load(); }
 
@@ -398,7 +418,7 @@ async function saveSet() {
 // ================= wiring =================
 function wire() {
   wired = true; const v = $('view-mail'); let qT = 0;
-  v.querySelector('#ml-segs').addEventListener('click', (ev) => { const b = ev.target.closest('[data-box]'); if (!b) return; box = b.dataset.box; query = ''; only = ''; $('ml-q').value = ''; items = []; if (pane === 'read') closePane(); paintBar(); loading = true; paintList(); load(); });
+  v.querySelector('#ml-segs').addEventListener('click', (ev) => { const b = ev.target.closest('[data-box]'); if (!b) return; box = b.dataset.box; query = ''; only = ''; $('ml-q').value = ''; items = boxes.get(box)?.items || []; more = boxes.get(box)?.more || false; if (pane === 'read') closePane(); paintBar(); loading = true; paintList(); load(); });
   $('ml-q').addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => { const q = $('ml-q').value.trim(); if (q === query) return; query = q; items = []; loading = true; paintBar(); paintList(); load(); }, 350); });
   $('ml-new').addEventListener('click', () => { if (draft) setPane('write'); else write(); });
   $('ml-more').addEventListener('click', () => D.actionSheet('Mail', [{ label: 'Addresses', icon: 'link', run: () => setPane('addrs') }, { label: 'Look for new e-mails', icon: 'refresh', run: () => load() }, { label: 'Mail settings', icon: 'settings', run: () => setPane('set') }], $('ml-more')));

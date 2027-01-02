@@ -26,6 +26,18 @@ const dm = (id) => `dm:${[S.me.id, id].sort().join(':')}`;
 const otherOf = (room) => { const p = room.split(':'); return p[1] === S.me.id ? p[2] : p[1]; };
 const nameOf = (room) => (room === 'all' ? 'Everyone' : S.people.find(p => p.id === otherOf(room))?.name || 'Someone');
 const room = (r) => { if (!S.rooms.has(r)) S.rooms.set(r, { msgs: [], loaded: false, more: false }); return S.rooms.get(r); };
+// The last messages of each chat are kept on the device (2 Jan 2027), so a chat opens at once and the helper's answer comes
+// in behind. Thirty a chat, eight chats, forgotten on Lock ('lair.comms.msgs' in lair.js forgetDevice).
+const KEEP = 'lair.comms.msgs'; let keepT = 0;
+function keepMsgs() {
+  clearTimeout(keepT); keepT = setTimeout(() => {
+    if (!S.me) return; const was = D.store.get(KEEP); const rooms = was?.me === S.me.id ? { ...was.rooms } : {};
+    for (const [r, st] of S.rooms) if (st.loaded) rooms[r] = { at: st.msgs.at(-1)?.at || 0, msgs: st.msgs.filter((m) => m.id).slice(-30).map(({ el, ...m }) => m) };
+    const next = { me: S.me.id, rooms: Object.fromEntries(Object.entries(rooms).sort((a, b) => b[1].at - a[1].at).slice(0, 8)) };
+    if (JSON.stringify(next).length < 250_000) D.store.set(KEEP, next); else D.store.del?.(KEEP);
+  }, 700);
+}
+const lastMsgs = (r) => { const k = D.store.get(KEEP); const l = k && k.me === S.me?.id ? k.rooms?.[r]?.msgs : null; return Array.isArray(l) ? l.filter((m) => m && m.at > Date.now() - S.days * 864e5) : []; };
 const clock = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 const dayOf = (ms) => { const d = new Date(ms); const t = new Date(); const y = new Date(Date.now() - 864e5); return d.toDateString() === t.toDateString() ? 'Today' : d.toDateString() === y.toDateString() ? 'Yesterday' : d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }); };
 const initials = (n) => String(n || '?').trim().slice(0, 1).toUpperCase();
@@ -54,7 +66,7 @@ export function init(deps) {
 export async function show() {
   shown = true;
   const had = D.store.get('lair.comms'); // the last list, at once
-  if (!S.me && had?.me) { S.me = had.me; S.people = had.people || []; S.last = had.last || {}; }
+  if (!S.me && had?.me) { S.me = had.me; S.people = had.people || []; S.last = had.last || {}; S.days = had.days || S.days; }
   paint();
   try {
     const o = await D.edge('/chat/open');
@@ -62,11 +74,14 @@ export async function show() {
     if (o.top > S.top) for (const r of S.rooms.values()) r.loaded = false; // something was written while this page was closed: the chats are read again
     S.top = Math.max(S.top, o.top); S.days = o.days; S.max = o.voiceMax;
     S.last = Object.fromEntries(o.last.map(m => [m.room, m]));
-    D.store.set('lair.comms', { me: S.me, people: S.people, last: S.last });
+    D.store.set('lair.comms', { me: S.me, people: S.people, last: S.last, days: S.days });
     S.quietSince = Date.now();
     paint(); if (S.cur) openRoom(S.cur, false);
     else if (window.innerWidth >= 900) openRoom('all', false); // computers: something open beside the list
-  } catch (e) { D.$('cm-list').innerHTML = D.failHtml(e); return; }
+  } catch (e) { // what was there last time stays on the page; asked again in a moment
+    if (!S.me) { D.$('cm-list').innerHTML = D.failHtml(e); return; }
+    D.$('cm-note').textContent = e.offline ? 'No internet connection. This is how it was last time.' : e.message; stop(); timer = setTimeout(() => { if (shown && !document.hidden) show(); }, 8000); return;
+  }
   loop();
 }
 export function hidden() { shown = false; stop(); } // the page was left (the voice room carries on)
@@ -89,7 +104,7 @@ async function tick() {
 function take(m) {
   S.top = Math.max(S.top, m.id); S.last[m.room] = m;
   const r = room(m.room);
-  if (r.loaded && !r.msgs.some(x => x.id === m.id)) { const i = r.msgs.findIndex(x => x.pending && x.text === m.text && m.who === S.me.id); if (i >= 0) { const [p] = r.msgs.splice(i, 1); swap(p, m); } r.msgs.push(m); }
+  if ((r.loaded || r.msgs.length) && !r.msgs.some(x => x.id === m.id)) { const i = r.msgs.findIndex(x => x.pending && x.text === m.text && m.who === S.me.id); if (i >= 0) { const [p] = r.msgs.splice(i, 1); swap(p, m); } r.msgs.push(m); keepMsgs(); }
   if (m.room === S.cur && S.open && !document.hidden) { if (!m.el?.isConnected) addBubble(m); seen(m.room, m.id); }
   else if (m.who !== S.me.id) S.unread[m.room] = (S.unread[m.room] || 0) + 1;
 }
@@ -169,13 +184,18 @@ async function openRoom(r, focus = true) {
   D.$('view-comms').classList.add('cm-open');
   D.$('cm-chat').hidden = false; fit(); setTimeout(mend, 60); paintHead(); paintList();
   const box = D.$('cm-msgs'); const st = room(r);
+  let same = false;
   if (!st.loaded) {
-    box.innerHTML = D.shape('chat');
-    try { const a = await D.edge(`/chat/room/${encodeURIComponent(r)}`); st.msgs = a.msgs; st.more = a.more; st.loaded = true; }
-    catch (e) { if (S.cur === r) box.innerHTML = `<p class="empty">${esc(e.offline ? 'No internet connection.' : e.message)}</p>`; return; }
+    if (!st.msgs.length) st.msgs = lastMsgs(r);
+    const had = st.msgs.length > 0; const sig = () => st.msgs.map((m) => `${m.id || m.at}|${m.text}|${m.photo || ''}`).join('\n'); const was = had ? sig() : ''; const from = Math.max(S.top, 0, ...st.msgs.map((m) => m.id || 0));
+    if (had) { st.more = false; if (focus || !box.querySelector('.cm-msg')) { drawMsgs(); D.arriveIn(box, `room|${r}`, '.cm-msg', 12, true); } } else box.innerHTML = D.shape('chat');
+    try { // what was said or sent while the answer was on its way is kept behind it
+      const a = await D.edge(`/chat/room/${encodeURIComponent(r)}`); const ids = new Set(a.msgs.map((m) => m.id));
+      st.msgs = [...a.msgs, ...st.msgs.filter((m) => !ids.has(m.id) && (m.pending || m.failed || m.id > from))]; st.more = a.more; st.loaded = true; same = had && !a.more && was === sig(); keepMsgs();
+    } catch (e) { if (had) return; if (S.cur === r) box.innerHTML = `<p class="empty">${esc(e.offline ? 'No internet connection.' : e.message)}</p>`; return; }
     if (S.cur !== r) return;
   }
-  drawMsgs(); D.arriveIn(box, `room|${r}`, '.cm-msg', 12, true);
+  if (!same) { drawMsgs(); D.arriveIn(box, `room|${r}`, '.cm-msg', 12, true); }
   const top = st.msgs.filter(m => m.id).pop(); if (top && (S.unread[r] || 0) > 0) seen(r, top.id); else if (top) { delete S.unread[r]; badge(); }
   paintList();
   if (focus && window.matchMedia('(hover: hover)').matches) D.$('cm-text').focus();
@@ -185,7 +205,7 @@ function drawMsgs() {
   if (st.more) { const b = document.createElement('button'); b.className = 'btn cm-older'; b.dataset.cm = 'older'; b.textContent = 'Earlier messages'; box.appendChild(b); }
   if (!st.msgs.length) box.insertAdjacentHTML('beforeend', `<p class="empty cm-first">${S.cur === 'all' ? 'Nothing said yet. This chat is for everyone in Communication.' : `Nothing said yet. Only you and ${esc(nameOf(S.cur))} can read this chat.`}</p>`);
   let day = ''; let prev = null;
-  for (const m of st.msgs) { const d = dayOf(m.at); if (d !== day) { day = d; box.insertAdjacentHTML('beforeend', `<div class="cm-day"><span>${esc(d)}</span></div>`); prev = null; } box.appendChild(bubble(m, prev)); prev = m; }
+  for (const m of st.msgs) { const d = dayOf(m.at); if (d !== day) { day = d; box.insertAdjacentHTML('beforeend', `<div class="cm-day"><span>${esc(d)}</span></div>`); prev = null; } const el = bubble(m, prev); if (m.pending || m.failed) m.el = el; box.appendChild(el); prev = m; }
   box.scrollTop = box.scrollHeight;
 }
 // A picture's place is held before it arrives, so the chat does not jump: 4 by 3 the first time, its own shape after
@@ -252,7 +272,7 @@ async function picture(id, blob) {
 }
 function removeMsg(m, el) {
   D.actionSheet(m.text ? m.text.slice(0, 60) : 'Picture', [{ label: 'Remove this message', icon: 'x', danger: true, run: async () => {
-    try { await D.edge(`/chat/msg/${m.id}`, { method: 'DELETE' }); const st = room(m.room); st.msgs = st.msgs.filter(x => x.id !== m.id); el.remove(); if (S.last[m.room]?.id === m.id) { S.last[m.room] = st.msgs.filter(x => x.id).pop(); if (!S.last[m.room]) delete S.last[m.room]; paintList(); } }
+    try { await D.edge(`/chat/msg/${m.id}`, { method: 'DELETE' }); const st = room(m.room); st.msgs = st.msgs.filter(x => x.id !== m.id); keepMsgs(); el.remove(); if (S.last[m.room]?.id === m.id) { S.last[m.room] = st.msgs.filter(x => x.id).pop(); if (!S.last[m.room]) delete S.last[m.room]; paintList(); } }
     catch (e) { D.showToast(e.message, 'error'); }
   } }]);
 }
@@ -271,7 +291,7 @@ async function post(r, text, file, from) {
     if (file) { const up = await D.authFetch(`${D.EDGE}/chat/photo?room=${encodeURIComponent(r)}`, { method: 'POST', headers: { 'Content-Type': file.type }, body: file }); const j = await up.json().catch(() => ({})); if (!up.ok) throw new Error(j.error || 'The picture could not be sent.'); photo = j.id; pics.set(photo, URL.createObjectURL(file)); }
     const { msg } = await D.edgeJSON('POST', '/chat/send', { room: r, text, photo });
     const i = st.msgs.indexOf(m); if (i >= 0) st.msgs.splice(i, 1);
-    if (!st.msgs.some(x => x.id === msg.id)) st.msgs.push(msg);
+    if (!st.msgs.some(x => x.id === msg.id)) st.msgs.push(msg); keepMsgs();
     S.top = Math.max(S.top, msg.id); S.last[r] = msg; S.quietSince = Date.now();
     if (S.cur === r && !swap(m, msg)) { m.el?.remove(); if (!D.$('cm-msgs').querySelector(`[data-id="${msg.id}"]`)) addBubble(msg); }
     paintList(); loop(); return true;
@@ -310,6 +330,7 @@ export function dropAt(t) {
 }
 // The Send page (js/clip.js): who there is to send to, and one message to one of them. True when it went.
 export async function contacts() {
+  if (!S.me) { const had = D.store.get('lair.comms'); if (had?.me && had.people?.length) { S.me = had.me; S.people = had.people; S.last = had.last || {}; S.days = had.days || S.days; } } // who was there last time, at once
   if (!S.me) { const o = await D.edge('/chat/open'); S.me = o.me; S.people = o.people; S.days = o.days; S.max = o.voiceMax; S.voice = o.voice; S.unread = o.unread || {}; S.last = Object.fromEntries(o.last.map(m => [m.room, m])); }
   return S.people.filter(p => !p.me).map(p => ({ name: p.name, room: dm(p.id) }));
 }

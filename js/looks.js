@@ -4,8 +4,8 @@
 //   Watchables  the big picture says one line; what is on the go stands right under it
 //   Gallery     the newest month opens with one of its photographs; whole photographs in rows, never cut
 //   Vault       the last files used as pictures, and folders that show what is in them
-import * as HF from './home-free.js?v=8'; // the owner's Home, where everything can be moved
-import * as RM from './rooms.js?v=8'; // the glass rooms: the menu, the picture behind a page
+import * as HF from './home-free.js?v=9'; // the owner's Home, where everything can be moved
+import * as RM from './rooms.js?v=9'; // the glass rooms: the menu, the picture behind a page
 export { RM };
 const R = document.documentElement;
 export const on = R.hasAttribute('data-glass') && R.hasAttribute('data-velvet');
@@ -184,25 +184,30 @@ export function sharper(grid, tall) {
 const DOC = /\.(pdf|docx|pptx|xlsx|odt|odp|ods|rtf|txt|md|csv|log)$/i;
 export const pageOf = (it) => (it.type !== 'folder' && !it.thumb && it.url?.startsWith('/api/drive/file?') && DOC.test(it.name) ? it.url.replace('/api/drive/file?', '/api/drive/page?') : '');
 const known = new Map(); // what is in the folders of one place: { at, folders }
+export const peekLast = (path) => known.get(path)?.folders || D.lastGet?.(`p:${path}`) || null; // as last seen, from the device
 export async function peeks(path) {
   const k = known.get(path); if (k && Date.now() - k.at < 60_000) return k.folders;
-  const { folders } = await D.api(`/api/drive/peeks?path=${encodeURIComponent(path)}`); known.set(path, { at: Date.now(), folders }); if (known.size > 30) known.delete(known.keys().next().value); return folders;
+  const { folders } = await D.api(`/api/drive/peeks?path=${encodeURIComponent(path)}`); known.set(path, { at: Date.now(), folders }); D.lastSet?.(`p:${path}`, folders); if (known.size > 30) known.delete(known.keys().next().value); return folders;
 }
 export const forget = () => { known.clear(); };
 export const folderPeek = (art) => `<span class="lk-pk">${art}</span>`;
 function fill(el, f, word) {
   if (!f) return; const box = el.querySelector('.lk-pk'); const sub = el.querySelector('.item-meta, .dp-s');
-  if (f.pics?.length && !box.classList.contains('has')) {
-    box.classList.add('has'); const art = box.querySelector('.thumb'); if (art && !art.className.includes('fl-')) art.remove();
-    for (const p of f.pics) { const i = new Image(); i.alt = ''; i.loading = 'lazy'; i.decoding = 'async'; i.onload = () => i.classList.add('ld'); i.onerror = () => { i.className = 'no'; }; i.src = D.picUrl(p); box.append(i); }
+  const key = (f.pics || []).map((u) => String(u).split('&')[0]).join('|'); // the links change every day, the pictures do not
+  if (f.pics?.length && box._pk !== key) {
+    box._pk = key; box.querySelectorAll('img').forEach((i) => i.remove()); box.classList.add('has'); const art = box.querySelector('.thumb'); if (art && !art.className.includes('fl-')) art.remove();
+    for (const p of f.pics) { const i = new Image(); i.alt = ''; i.loading = 'lazy'; i.decoding = 'async'; i.onload = () => i.classList.add('ld'); i.onerror = () => { i.className = 'no'; box._pk = ''; }; i.src = D.picUrl(p); box.append(i); }
   }
   if (sub) sub.textContent = f.n ? `${f.n.toLocaleString()} ${word || 'file'}${f.n === 1 ? '' : 's'}` : 'Empty';
 }
 const WORD = { Photos: 'photo', Movies: 'file', Music: 'song' };
 export async function look(path, list, places) { // the folders on the page show three things from inside them
   const all = [...list.querySelectorAll('.item.lk-f')]; const mine = [...list.querySelectorAll('.lk-place')];
-  try { if (all.length) { const f = await peeks(path); all.forEach((el) => { if (el.isConnected) fill(el, f[el._it.path.split('/').pop()] || { n: 0 }, path === 'Files' && el._it.name === 'Books' ? 'book' : ''); }); } } catch { /* an older PC: plain folders */ }
-  try { if (mine.length && places) { const f = await peeks(''); mine.forEach((el) => { if (el.isConnected && f[el.dataset.p]) fill(el, f[el.dataset.p], WORD[el.dataset.p]); }); } } catch { /* the same */ }
+  const put = (f, old) => all.forEach((el) => { const k = el._it.path.split('/').pop(); if (el.isConnected && (f[k] || !old)) fill(el, f[k] || { n: 0 }, path === 'Files' && el._it.name === 'Books' ? 'book' : ''); });
+  const put2 = (f) => mine.forEach((el) => { if (el.isConnected && f[el.dataset.p]) fill(el, f[el.dataset.p], WORD[el.dataset.p]); });
+  const was = all.length && peekLast(path); if (was) put(was, true); const was2 = mine.length && places && peekLast(''); if (was2) put2(was2);
+  try { if (all.length) put(await peeks(path)); } catch { /* an older PC: plain folders */ }
+  try { if (mine.length && places) put2(await peeks('')); } catch { /* the same */ }
 }
 export const place = (p, name, icon) => { const el = make(`<button type="button" class="lk-place" data-p=""><span class="lk-pk"><span class="thumb">${ic(icon)}</span></span><span class="item-text"><span class="item-name"></span><span class="dp-s"></span></span></button>`); el.dataset.p = p.path; el.querySelector('.item-name').textContent = name; el.querySelector('.dp-s').textContent = p.shared ? 'Shared with you' : p.used != null ? D.fmtBytes(p.used) : 'Look only'; return el; };
 
@@ -212,17 +217,22 @@ const day = (ms) => { const at = (t) => new Date(t).toLocaleDateString('en-CA', 
   return n <= 0 ? 'today' : n === 1 ? 'yesterday' : n < 7 ? new Date(ms).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'Asia/Dubai' }) : new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(n > 300 ? { year: 'numeric' } : {}), timeZone: 'Asia/Dubai' }); };
 let lastAsk = 0; let lastShown = ''; let lastAt = 0;
 export async function last(show) {
+  if (!$('lk-last')) return; // Classic has no such row
+  if (show && !$('lk-last').childElementCount) { const l = D.lastGet?.('used'); if (Array.isArray(l) && l.length) lastDraw($('lk-last'), l); } // as last seen, until the PC answers
   const box = $('lk-last'); if (!show) { box.hidden = true; return; } box.hidden = !box.childElementCount; if (Date.now() - lastAt < 20_000) return; lastAt = Date.now(); const me = ++lastAsk;
   try {
     const mine = D.store.get('lair.vault.used') || [];
     const [a, b] = await Promise.all([D.api('/api/drive/recent'), mine.length ? D.postJSON('/api/drive/items', { paths: mine.map((x) => x.p) }).catch(() => ({ items: [] })) : { items: [] }]);
     if (me !== lastAsk) return; const by = new Map();
     for (const i of a.items) by.set(i.path, { ...i, at: i.modified }); for (const i of b.items) if (i.type !== 'folder') by.set(i.path, { ...i, at: Math.max(i.modified || 0, mine.find((x) => x.p === i.path)?.at || 0) });
-    const l = [...by.values()].filter((i) => i.thumb || pageOf(i)).sort((x, y) => y.at - x.at).slice(0, 4); const key = l.map((i) => `${i.path}|${i.modified}|${day(i.at)}`).join('\n');
-    if (key !== lastShown || !box.childElementCount) { lastShown = key;
+    const l = [...by.values()].filter((i) => i.thumb || pageOf(i)).sort((x, y) => y.at - x.at).slice(0, 4); D.lastSet?.('used', l); lastDraw(box, l);
+    box.hidden = !l.length;
+  } catch { lastAt = 0; if (me === lastAsk) box.hidden = !box.childElementCount; }
+}
+function lastDraw(box, l) {
+    const key = l.map((i) => `${i.path}|${i.modified}|${day(i.at)}`).join('\n');
+    if (key !== lastShown || !box.childElementCount || box.querySelector('.no')) { lastShown = key;
       box.replaceChildren(...l.map((i) => { const el = make('<button type="button" class="lk-l"><span class="lk-lp"></span><b></b><small></small></button>'); const doc = !i.thumb; el.classList.toggle('doc', doc); el.querySelector('b').textContent = i.name; el.querySelector('small').textContent = day(i.at); el.title = i.name;
         const im = new Image(); im.alt = ''; im.decoding = 'async'; im.onload = () => im.classList.add('ld'); im.onerror = () => { im.remove(); el.querySelector('.lk-lp').innerHTML = ic(doc ? 'doc' : 'image'); el.classList.add('no'); }; im.src = D.picUrl(doc ? pageOf(i) : i.thumb.replace('size=thumb', 'size=wide')); el.querySelector('.lk-lp').append(im);
         el.addEventListener('click', () => D.openItem(i)); el.addEventListener('contextmenu', (e) => { e.preventDefault(); D.showActions(i); }); return el; })); }
-    box.hidden = !l.length;
-  } catch { lastAt = 0; if (me === lastAsk) box.hidden = !box.childElementCount; }
 }

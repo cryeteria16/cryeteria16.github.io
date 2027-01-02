@@ -59,13 +59,19 @@ function yearOnScreen() {
   if (!y && heads[0]) y = (D.ph.cards ? heads[0].id.replace('phy-', '') : heads[0].dataset.month).slice(0, 4);
   return /^\d{4}$/.test(y) ? y : '';
 }
+const seen = new Map(); // months per filter or folder, this visit
+const same = (a, b) => a.length === b.length && a.every((m, i) => m.ym === b[i].ym && m.n === b[i].n && String(m.cover).split('&')[0] === String(b[i].cover).split('&')[0]);
 export async function scrub(show) {
   const s = D.$('ph-years');
   if (!show) { s.hidden = true; scrubKey = ''; return; }
   const q = D.query(); const key = q.toString();
   if (key !== scrubKey) {
     scrubKey = key;
-    try { months = (await D.api(`/api/photos/months?${q}`)).months || []; } catch { if (key === scrubKey) { scrubKey = ''; months = []; s.hidden = true; } return; } // asked again next time
+    const was = key === 'view=all' ? D.lastGet?.('months') : seen.get(key); const ask = D.api(`/api/photos/months?${q}`).then((d) => { const l = d.months || []; if (key === 'view=all') D.lastSet?.('months', l); seen.set(key, l); return l; });
+    if (was?.length) { // the PC's answer comes in behind, and is drawn only if something changed
+      months = was;
+      ask.then((l) => { if (key !== scrubKey || same(l, was)) { if (key === scrubKey) months = l; return; } scrubKey = ''; if (D.ph.cards) drawCards('', true); else scrub(true); }, () => { if (key === scrubKey) scrubKey = ''; });
+    } else try { months = await ask; } catch { if (key === scrubKey) { scrubKey = ''; months = []; s.hidden = true; } return; } // asked again next time
     if (key !== scrubKey) return;
     D.onMonths?.(months);
     years = [...new Set(months.map((m) => m.ym.slice(0, 4)).filter((y) => /^\d{4}$/.test(y)))];
@@ -143,7 +149,7 @@ export function setLevel(l, from = '', year = '') {
 }
 // a picture from the PC: over home Wi-Fi when at home (lair.js picUrl), else through the internet
 const gPic = (u) => (D.pic ? D.pic(u) : D.PC + u);
-async function drawCards(year = '') {
+async function drawCards(year = '', stay = false) {
   const box = D.$('ph-levels'); const mine = ++cardsToken;
   if (!box.innerHTML) box.innerHTML = '<p class="ph-empty ld-late">Loading…</p>';
   await scrub(true);
@@ -159,7 +165,7 @@ async function drawCards(year = '') {
     box.innerHTML = [...byYear].map(([y, list]) => `<h2 class="ph-month phc-y" id="phy-${y}">${y}<small>${n(list.reduce((a, m) => a + m.n, 0))}</small></h2><div class="phc-grid phc-months">${list.map((m) => `<button class="phc" data-ym="${m.ym}" aria-label="${monthOf(m.ym)} ${y}, ${n(m.n)} items">${D.icon('photos')}${pic(m)}<span class="phc-t">${monthOf(m.ym)}</span><span class="phc-n">${n(m.n)}</span></button>`).join('')}</div>`).join('');
   }
   const at = year && document.getElementById(`phy-${year}`);
-  if (at) at.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
+  if (stay) return; if (at) at.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
 }
 // one step closer (+1) or further away (−1)
 function step(dir) {

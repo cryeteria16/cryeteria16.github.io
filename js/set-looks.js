@@ -4,7 +4,7 @@
 //   init({ panes, open })   panes: [[section, [page ids]]]   open(id): shows a page        front(): the tiles
 //   tell(key, value)        what admin.js has read meanwhile: people, me, sessions, passkeys, look, wall
 import { small, now } from './places.js?v=3';
-import * as RM from './rooms.js?v=8';
+import * as RM from './rooms.js?v=9';
 const R = document.documentElement;
 export const on = R.hasAttribute('data-glass') && R.hasAttribute('data-velvet');
 const $ = (id) => document.getElementById(id);

@@ -4,7 +4,7 @@
 //           screen and its size. A computer and a phone have one each, kept on this device. Nothing kept = the standard one.
 //   depth   the sky is found once per wallpaper (cut below) and the rest of the picture is laid over the time.
 // Classic, the people the owner let in, and "The earlier Home" (lair.hf.off) keep the Home from before.
-import * as RM from './rooms.js?v=8';
+import * as RM from './rooms.js?v=9';
 const $ = (id) => document.getElementById(id); const B = document.body; const root = document.documentElement;
 const make = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const ic = (n) => `<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
