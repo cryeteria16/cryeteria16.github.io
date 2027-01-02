@@ -7,7 +7,9 @@
 // for everyone, which the PC saves into Watchables.
 let ctx = null; let root = null;
 let home = null; let wl = { items: [], me: '' }; let wlAt = 0;
-const st = { tab: 'explore', kind: '', genre: '', gname: '', page: 1, pages: 1, list: [], q: '' };
+// Since 2 Jan 2027 Explore opens on YouTube (js/tube.js: the newest videos of the channels somebody follows), or where it was left.
+let tube = null; const remember = (t) => { try { localStorage.setItem('lair.explore', t); } catch { /* private mode */ } };
+const st = { tab: (() => { try { return localStorage.getItem('lair.explore') === 'explore' ? 'explore' : 'tube'; } catch { return 'tube'; } })(), kind: '', genre: '', gname: '', page: 1, pages: 1, list: [], q: '' };
 const byKey = new Map(); // every title seen this visit, for the sheet
 
 const esc = (s) => ctx.esc(s);
@@ -38,13 +40,14 @@ const chips = (kind, list) => `<div class="ex-chips">${list.map((g) => `<button 
 function head() {
   const n = waiting().length;
   return `<div class="ex-head">
-    <div class="ex-tabs" role="tablist"><button class="pill-btn${st.tab === 'explore' ? ' on' : ''}" data-tab="explore">Explore</button>${ctx.free ? `<button class="pill-btn${st.tab === 'free' ? ' on' : ''}" data-tab="free">Free films</button>` : ''}<button class="pill-btn${st.tab === 'list' ? ' on' : ''}" data-tab="list">Watchlist${n ? ` <b class="dl-n">${n}</b>` : ''}</button></div>
+    <div class="ex-tabs" role="tablist"><button class="pill-btn${st.tab === 'tube' ? ' on' : ''}" data-tab="tube">YouTube</button><button class="pill-btn${st.tab === 'explore' ? ' on' : ''}" data-tab="explore">Films and shows</button>${ctx.free ? `<button class="pill-btn${st.tab === 'free' ? ' on' : ''}" data-tab="free">Free films</button>` : ''}<button class="pill-btn${st.tab === 'list' ? ' on' : ''}" data-tab="list">Watchlist${n ? ` <b class="dl-n">${n}</b>` : ''}</button></div>
     ${st.tab === 'explore' ? `<input class="ex-q" type="search" placeholder="Find any film or show" value="${esc(st.q)}" aria-label="Find any film or show" enterkeyhint="search">` : ''}${st.tab === 'free' ? `<input class="ex-q" type="search" placeholder="Find a free film" value="${esc(fr.q)}" aria-label="Find a free film" enterkeyhint="search">` : ''}
   </div>`;
 }
 
 function paint(arrive) {
   if (!root || !root.isConnected) return;
+  root.classList.toggle('ex-tube', st.tab === 'tube'); if (st.tab === 'tube') return tubeOpen();
   root.classList.toggle('ex-arrive', !!arrive); // the new page's pieces rise in, once
   const keepQ = document.activeElement?.classList?.contains('ex-q'); let body = '';
   if (st.tab === 'list') body = listHtml();
@@ -62,6 +65,16 @@ function paint(arrive) {
   root.innerHTML = head() + `<p class="ex-note">${st.tab === 'list' ? (ctx.owner ? 'What people would like to watch. Tick one when it is in the Lair.' : 'What you and the others asked for. Ibad adds them when he can.') : st.tab === 'free' ? 'Old films and shorts the Internet Archive keeps free for everyone. Tap + and your PC saves it into Watchables.' : 'Tap + on anything you would like to watch here. It goes on the watchlist for Ibad to get.'}</p>` + oldLine() + body;
   if (keepQ) { const q = root.querySelector('.ex-q'); q?.focus(); q?.setSelectionRange(q.value.length, q.value.length); }
 }
+// the YouTube part has a place of its own under the same buttons, and keeps it while it is open
+async function tubeOpen() {
+  let el = root.querySelector('.tu-at');
+  if (!el) { root.innerHTML = head() + '<div class="tu-at"></div>'; el = root.querySelector('.tu-at'); }
+  try { [tube] = await Promise.all([tube || import('./tube.js?v=1'), css()]); } catch { el.innerHTML = '<p class="empty">This could not load. Check the connection.</p>'; return; }
+  if (st.tab === 'tube' && el.isConnected) tube.render(el, { ...ctx, live: () => st.tab === 'tube' && el.isConnected });
+}
+// its styles, also for the row of buttons above every part; waited for a moment so nothing shows without them
+let dress = null; const css = () => dress ||= new Promise((y) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/tube.css?v=1'; l.onload = y; l.onerror = y; document.head.append(l); setTimeout(y, 2500); });
+export const onTube = () => st.tab === 'tube';
 
 // One search (27 Dec 2026): what is in the library already, what the PC can add for free, and what can be asked for,
 // one under the other. The library answers at once from this device; the other two come when they come.
@@ -79,7 +92,7 @@ async function findFree(n) {
   let l = []; try { l = (await ctx.api(`/api/classics?q=${encodeURIComponent(st.q)}`)).items || []; } catch { /* the archive is slow or the PC older: the other parts still show */ }
   if (n !== ask) return; found.free = l.filter((x) => !x.have).slice(0, 12); found.freeBusy = false; paint();
 }
-export function search(q) { st.tab = 'explore'; st.q = q; load(); }
+export function search(q) { if (st.tab === 'tube') tube?.leave(); st.tab = 'explore'; st.q = q; load(); }
 
 function listHtml() {
   const line = (it) => {
@@ -181,7 +194,7 @@ function wire() {
   root.addEventListener('click', (e) => {
     const t = (sel) => e.target.closest(sel);
     let b;
-    if ((b = t('[data-tab]'))) { if (st.tab === b.dataset.tab) return; st.tab = b.dataset.tab; ctx.swap(() => paint(true)); if (st.tab === 'list') fresh(true); if (st.tab === 'free') freeOpen(); return; }
+    if ((b = t('[data-tab]'))) { if (st.tab === b.dataset.tab) return; if (st.tab === 'tube') tube?.leave(); st.tab = b.dataset.tab; if (st.tab === 'tube' || st.tab === 'explore') remember(st.tab); ctx.swap(() => paint(true)); if (st.tab === 'list') fresh(true); if (st.tab === 'free') freeOpen(); if (st.tab === 'explore') films(); return; }
     if ((b = t('[data-lopen]'))) return lib.list[b.dataset.lopen]?.run();
     if ((b = t('[data-fsave]'))) return freeSave(b.dataset.fsave);
     if ((b = t('[data-fopen]'))) return freeSheet(b.dataset.fopen);
@@ -207,16 +220,20 @@ function wire() {
 // the watchlist again, when it is older than a minute (or asked for)
 async function fresh(force) {
   if (!force && Date.now() - wlAt < 60000) return;
-  try { wl = await ctx.api('/api/explore/list'); wlAt = Date.now(); ctx.count(waiting().length); paint(); } catch { /* the PC is asleep: the last list stays */ }
+  try { wl = await ctx.api('/api/explore/list'); wlAt = Date.now(); ctx.count(waiting().length); if (st.tab === 'tube') tabsPaint(false); else paint(); } catch { /* the PC is asleep: the last list stays */ }
 }
 
 export async function render(el, c) {
-  ctx = c;
+  ctx = c; css();
   if (st.tab === 'free' && !ctx.free) st.tab = 'explore'; // the try-out was switched off
   if (root !== el || !el.querySelector('.ex-head')) { root = el; if (!el._ex) { el._ex = true; wire(); } paint(); }
+  else if (st.tab === 'tube') tubeOpen();
   fresh(false);
   if (st.tab === 'free') freeOpen();
-  if (!home) { try { home = await ctx.api('/api/explore'); } catch (e) { root.innerHTML = head() + `<p class="empty">${esc(e.message)}</p>`; return; } paint(true); }
+  if (st.tab !== 'tube') films();
+}
+async function films() {
+  if (!home) { try { home = await ctx.api('/api/explore'); } catch (e) { if (st.tab !== 'explore') return; root.innerHTML = head() + `<p class="empty">${esc(e.message)}</p>`; return; } paint(true); }
 }
 export const count = () => waiting().length;
 

@@ -3803,7 +3803,7 @@ const shelfSeen = 'IntersectionObserver' in window ? new IntersectionObserver((l
 let videoCat = ''; // Watchables' buttons: '' (everything, in rows) | shows | films | links | mine | explore
 // Explore and the watchlist (19 Dec 2026): js/explore.js, loaded the first time it is opened. What is out there
 // (the PC asks the film list), and one watchlist everyone adds to so the owner knows what to get.
-const EXPLORE_JS = './explore.js?v=5'; let exMod = null; let exN = 0; let exAsked = false; let exWanted = '';
+const EXPLORE_JS = './explore.js?v=7'; let exMod = null; let exN = 0; let exAsked = false; let exWanted = '';
 const exNorm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '');
 function exHave(title, kind) { // is it in the Lair already? by name
   const t = exNorm(title); if (!t || !videos) return false;
@@ -3823,10 +3823,13 @@ function exLib(q) {
   return out.sort((a, b) => (b.show || 0) - (a.show || 0)).slice(0, 18);
 }
 function exCount(n) { if (n === exN) return; exN = n; const b = document.querySelector('#videos-cats [data-cat="explore"]'); if (b) b.innerHTML = `Explore${n ? `<b class="dl-n">${n}</b>` : ''}`; }
+// the quiet picture behind Explore's lists: the colours of something that is here
+function exRoom() { const v = videos?.[0]; const m = v && (vmeta.shows[showOf(v)] || vmeta.films[v.path]); return v ? { ...stageBack(m, v), url: m?.back ? art(m.back, 400) : wideOf(v), small: '', kind: 'blur' } : null; }
 async function openExplore(el) {
   try { exMod ||= await import(EXPLORE_JS); } catch { showToast('Explore could not load. Check the connection.', 'error'); return; }
   await trLoad(); if (videoCat !== 'explore') return;
   exMod.render(el, { api, post: postJSON, esc, toast: showToast, sheet: openSheet, closeSheet, have: exHave, owner: !isPerson(), free: labOn('freefilms'), count: exCount, swap: vSwap, reload: () => loadVideos(), trailer: trMod, lib: exLib,
+    icon, haptic, hush: () => hushMe(), grab: may('save') ? (link) => grabSheet({ link }) : null, room: (w) => { if (LK.on) LK.RM.back('videos', w || exRoom()); },
     find: (title) => { videoCat = ''; videoQuery = title.toLowerCase(); $('videos-search').value = title; renderVideos(); } });
   if (exWanted) { exMod.search(exWanted); exWanted = ''; }
 }
@@ -4069,7 +4072,8 @@ function renderVideosNow() {
   }
   }
 
-  if (LK.on) { LK.RM.sub('videos', !!videoShow, videoShow ? (isAnime(episodes(videoShow)[0] || {}) ? 'Anime' : 'Watchables') : 'Watchables'); if (!videoShow && (videoQuery || ['links', 'mine', 'explore'].includes(videoCat))) { const v = videos[0]; const m = v && (vmeta.shows[showOf(v)] || vmeta.films[v.path]); LK.RM.back('videos', v ? { ...stageBack(m, v), url: m?.back ? art(m.back, 400) : wideOf(v), small: '', kind: 'blur' } : null); } }
+  if (LK.on) { LK.RM.sub('videos', !!videoShow, videoShow ? (isAnime(episodes(videoShow)[0] || {}) ? 'Anime' : 'Watchables') : 'Watchables'); if (!videoShow && (videoQuery || ['links', 'mine', 'explore'].includes(videoCat)) && !(exOn && exMod?.onTube())) LK.RM.back('videos', exRoom()); }
+  if (!exOn) document.body.classList.remove('tu-on');
   if (exOn) { list.classList.remove('fresh'); shelfIntro = false; openExplore(list); return; }
   exPeek();
 
