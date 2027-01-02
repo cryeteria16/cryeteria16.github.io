@@ -5196,7 +5196,7 @@ function loadGames() {
   return gamesReady;
 }
 // The Quran (2 Jan 2027): the mushaf, its recitation and its translation, for everybody in The Lair; js/quran.js
-const QURAN_JS = './quran.js?v=2';
+const QURAN_JS = './quran.js?v=3';
 let quranReady = null; let quranMod = null;
 function loadQuran() {
   quranReady ||= import(QURAN_JS).then((m) => { m.init({ esc, api, postJSON, fetchWithAuth, PC: TUNNEL_URL, showToast, openSheet, closeSheet, openView, hush: () => hushMe(), isGuest, here: () => current === 'quran', glass: () => !!LK.on, sub: (on) => LK.on && LK.RM.sub('quran', on), room: (k) => { if (LK.on) LK.RM.quran(k); } }); quranMod = m; return m; });

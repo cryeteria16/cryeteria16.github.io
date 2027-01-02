@@ -257,19 +257,27 @@ const wait = (ev, ms) => new Promise((ok, no) => { const t = setTimeout(() => { 
 const pageNow = () => { const k = st.key; const t = T?.[cur]; if (!t) return st.page; let p = t[2]; const f = spread.get(k); if (f !== undefined && (au.currentTime * 1000 - t[0]) / (t[1] - t[0]) > f) p++; return p; };
 const spread = new Map(); // ayahs that go on over the page: how much of them is on the first one
 async function over(k, p) { if (spread.has(k) || p >= 610) return; try { const [a, b] = await Promise.all([page(p), page(p + 1)]); const n = (d) => d.lines.reduce((s, l) => s + l.w.filter((w) => w[0] === k).reduce((q, w) => q + w[2] - w[1], 0), 0); const y = n(b); if (y) { const x = n(a); spread.set(k, x / (x + y)); } } catch { /* turned at the next ayah */ } }
-async function seek(ms, my) { busy = true; au.muted = true; try { if (au.readyState < 1) await wait('loadedmetadata', 25_000); if (my !== gen) return; if (Math.abs(au.currentTime * 1000 - ms) > 25) { const w = wait('seeked', 25_000); au.currentTime = ms / 1000; await w; } } finally { if (my === gen) { busy = false; au.muted = yours; if (!yours && au.currentTime * 1000 - ms > 120 && au.currentTime * 1000 - ms < 3000) au.currentTime = ms / 1000; } } } // it ran on unheard while it was looking for the place: once more from there
+// A speaker, and headphones even more, need a moment to wake up and swallow what is played in it. So a tap first plays a
+// second of near silence; the voice waits until that has run for WAKE ms and then begins in the pause before the ayah.
+const WAKE = 500; let warm = null; let warmAt = -1e9;
+function wake() {
+  if (performance.now() - warmAt < 700) return; if (!warm) { const n = 9600; const b = new DataView(new ArrayBuffer(44 + n * 2)); const s = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0))); s(0, 'RIFF'); b.setUint32(4, 36 + n * 2, true); s(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 8000, true); b.setUint32(28, 16000, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); s(36, 'data'); b.setUint32(40, n * 2, true); for (let i = 0; i < n; i++) b.setInt16(44 + i * 2, i % 97 ? 0 : 1, true); warm = new Audio(URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' }))); }
+  warmAt = performance.now(); try { warm.currentTime = 0; } catch { /* not there yet */ } warm.play().catch(() => {});
+}
+const awake = () => new Promise((ok) => setTimeout(ok, Math.max(0, WAKE - (performance.now() - warmAt))));
+async function seek(ms, my, still) { busy = true; au.muted = true; try { if (au.readyState < 1) await wait('loadedmetadata', 25_000); if (my !== gen) return; if (still) au.pause(); if (Math.abs(au.currentTime * 1000 - ms) > 25) { const w = wait('seeked', 25_000); au.currentTime = ms / 1000; await w; } if (still) await awake(); } finally { if (my === gen) { busy = false; au.muted = yours; if (!yours && au.currentTime * 1000 - ms > 120 && au.currentTime * 1000 - ms < 3000) au.currentTime = ms / 1000; } } } // it ran on unheard while it was looking for the place: once more from there
 const startOf = (k) => (k === 0 && S !== 1 && S !== 9 && (R.page || !R.times) ? 0 : T[k][3] ?? Math.max(0, T[k][0] - 20)); // a little before the ayah, in the pause; a surah from its bismillah
 async function play(key, keep) {
-  const my = ++gen; const [s, a] = key.split(':').map(Number); mine = true; D.hush(); mine = false;
+  wake(); const my = ++gen; const [s, a] = key.split(':').map(Number); mine = true; D.hush(); mine = false;
   if (R.times && !R.page) { if (R.s !== s) R = { ...R, s, from: a, to: a }; else if (a < R.from || a > R.to) { const n = R.to - R.from; R.from = a; R.to = Math.min(I.surahs[s - 1].ayahs, a + n); } }
   if (!keep) { turns = 1; follow = true; } yours = false; st.key = key; on = true; au.muted = true; busy = true;
   if (S !== s || !au.src || au.error) { S = s; au.src = `${D.PC}/api/quran/sound/${s}?t=${encodeURIComponent(pass)}`; } au.play().catch(() => {}); told(); paintPlay(); marks(); gold();
-  try { const t = await times(s); if (my !== gen) return; T = t; cur = a - 1; over(key, t[cur][2]); if (R.times && R.page && t[cur][2] !== R.page) { const p = t[cur][2]; const d = await page(p); if (my !== gen) return; R.page = p; R.first = d.lines.find((l) => l.w.length).w[0][0]; } await seek(startOf(cur), my); if (my !== gen) return; if (au.paused && on) await au.play(); retried = 0; } catch (e) { if (my !== gen) return; busy = false;
+  try { const t = await times(s); if (my !== gen) return; T = t; cur = a - 1; over(key, t[cur][2]); if (R.times && R.page && t[cur][2] !== R.page) { const p = t[cur][2]; const d = await page(p); if (my !== gen) return; R.page = p; R.first = d.lines.find((l) => l.w.length).w[0][0]; } await seek(startOf(cur), my, !keep); if (my !== gen) return; if (au.paused && on) await au.play(); retried = 0; } catch (e) { if (my !== gen) return; busy = false;
     if (e?.name === 'NotAllowedError') { hold(); return; } if (!retried) { retried = 1; S = 0; try { await load(true); if (my === gen) play(key, true); return; } catch { /* said below */ } } retried = 0; hold(); D.showToast('The recitation could not be fetched. The PC may be off.', 'error'); return; }
   clearInterval(timer); timer = setInterval(tick, 60); at(true);
 }
 function hold() { on = false; au.pause(); clearInterval(timer); timer = 0; told(); paintPlay(); }
-function toggle() { if (on) { hold(); return; } if (T && S === sur(st.key).n && !au.error) { on = true; mine = true; D.hush(); mine = false; au.play().catch(() => hold()); clearInterval(timer); timer = setInterval(tick, 60); told(); paintPlay(); } else play(st.key); }
+function toggle() { if (on) { hold(); return; } if (T && S === sur(st.key).n && !au.error) { on = true; mine = true; D.hush(); mine = false; wake(); const my = ++gen; au.play().catch(() => {}); seek(Math.max(startOf(cur), au.currentTime * 1000 - 700), my, true).then(() => { if (my === gen && on && au.paused) return au.play(); }).catch(() => { if (my === gen) hold(); }); clearInterval(timer); timer = setInterval(tick, 60); told(); paintPlay(); } else play(st.key); }
 function next() { // the ayah is over
   const my = ++gen; const last = T.length - 1; let to = cur + 1; if (R.times && R.page) {
     if (cur >= last || T[to][2] !== R.page) { // the page goes on with the next surah, or is over
@@ -281,7 +289,7 @@ function next() { // the ayah is over
   const on_ = to === cur + 1 && !yours; yours = false; cur = to; st.key = `${S}:${cur + 1}`; over(st.key, T[cur][2]); if (on_) au.muted = false; else seek(startOf(cur), my).then(() => { if (my === gen && on && au.paused) au.play().catch(() => hold()); }).catch(() => hold()); at(true);
 }
 function tick(end) {
-  if (!on || !T || busy) return; const t = au.currentTime * 1000; const [a, b] = T[cur]; const n = T[cur + 1]; const stop = n ? Math.min(b + 160, n[0] - 15) : b + 900; if (end !== true && t < stop) { at(); return; }
+  if (!on || !T || busy) return; const t = au.currentTime * 1000; const [a, b] = T[cur]; const n = T[cur + 1]; const stop = n ? Math.min(b + 160, n[0] - 15) : b + 900; if (yours && stop - t < 600) wake(); if (end !== true && t < stop) { at(); return; }
   if (R.pause && !yours) { const my = ++gen; yours = true; seek(a, my).then(() => { if (my === gen && on && au.paused) au.play().catch(() => hold()); }).catch(() => hold()); told(); paintPlay(); return; } next();
 }
 au.addEventListener('timeupdate', () => tick()); au.addEventListener('ended', () => { if (on && !busy) tick(true); }); au.addEventListener('pause', () => { if (on && !busy && !au.ended && !au.seeking) setTimeout(() => { if (on && !busy && au.paused && !au.ended) hold(); }, 120); }); au.addEventListener('playing', () => { if (on) paintPlay(); });
