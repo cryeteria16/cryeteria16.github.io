@@ -6,9 +6,11 @@
 // The pages, the places of the words and the recitation are on the PC (lair-server quran.js); nothing of them is in this repo.
 // A page that was opened stays on the device, so it is there at once and with the PC off. The place is kept per person.
 let D; const $ = (id) => document.getElementById(id);
+const night = () => document.documentElement.dataset.light === 'night';
 const KEEP = 'lair-quran-v1'; const NOTE = 'lair.quran'; const MOST = 70; // pages kept on the device
 const small = matchMedia('(max-width: 759.98px)'); const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let I = null; let pass = ''; let W = 1940; let H = 2717; let F = [190, 105, 1560, 2547]; // the lists; a page and its frame, in points of the picture
+let size = { a: 100, t: 100 }; // how large the Arabic and the translation are, in hundredths; kept on the device
 let st = { page: 1, key: '1:1', mode: 'home', tr: 'word', at: 0 };
 let R = { s: 0, from: 1, to: 1, times: 0, pause: false, page: 0, first: '' }; // repeat: times 0 = off, 99 = until stopped; page = a whole page, from its first ayah
 const mem = { page: new Map(), times: new Map(), pic: new Map() };
@@ -16,7 +18,7 @@ const esc = (v) => D.esc(v); const sur = (key) => I.surahs[Number(String(key).sp
 const nameOf = (key) => `${sur(key).name}, ayah ${num(key)}`; const shown = (p) => p + 1; // the number printed on the page
 const clampPage = (p) => Math.max(1, Math.min(610, p));
 const svg = (d, fill) => `<svg viewBox="0 0 24 24" aria-hidden="true" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'}>${d}</svg>`;
-const PLAY = svg('<path d="M7.5 4.8v14.4a.8.8 0 0 0 1.2.7l11.3-7.2a.8.8 0 0 0 0-1.4L8.700 4.100a.8.8 0 0 0-1.2.7z"/>', 1); const STOP = svg('<rect x="6.2" y="4.5" width="4" height="15" rx="1.2"/><rect x="13.800" y="4.5" width="4" height="15" rx="1.2"/>', 1); const BACK = svg('<path d="m15 6-6 6 6 6"/>');
+const PLAY = svg('<path d="M7.5 4.8v14.4a.8.8 0 0 0 1.2.7l11.3-7.2a.8.8 0 0 0 0-1.4L8.700 4.100a.8.8 0 0 0-1.2.7z"/>', 1); const STOP = svg('<rect x="6.2" y="4.5" width="4" height="15" rx="1.2"/><rect x="13.800" y="4.5" width="4" height="15" rx="1.2"/>', 1); const TICK = svg('<path d="m5 12.500 4.500 4.500L19 7.500"/>'); const MARK = svg('<path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4.300L6 20V5a1 1 0 0 1 1-1z"/>'); const AA = svg('<path d="M2.500 18 7.500 6l5 12M4.200 14h6.600"/><path d="M21 12.500V18M21 15.200a2.800 2.800 0 1 1-5.600 0 2.800 2.800 0 0 1 5.600 0z"/>'); const MORE = svg('<circle cx="6" cy="12" r="1.700"/><circle cx="12" cy="12" r="1.700"/><circle cx="18" cy="12" r="1.700"/>', 1); const BACK = svg('<path d="m15 6-6 6 6 6"/>');
 
 // ---------- what comes from the PC, and what is kept here ----------
 const store = { get: () => { try { return JSON.parse(localStorage.getItem(NOTE) || 'null') || {}; } catch { return {}; } }, set: (v) => { try { localStorage.setItem(NOTE, JSON.stringify(v)); } catch { /* full or private */ } } };
@@ -34,28 +36,63 @@ const once = (map, k, make) => { if (!map.has(k)) { const p = make(); map.set(k,
 const page = (p) => once(mem.page, p, () => kept(`/page/${p}`, 'json').then((d) => { d.lines.forEach((l) => l.w.sort((a, b) => b[1] - a[1])); return d; }));
 const times = (s) => once(mem.times, s, () => kept(`/times/${s}${I.tv ? `?t=${I.tv}` : ''}`, 'json'));
 function pic(p) {
-  const had = mem.pic.get(p); if (had) { mem.pic.delete(p); mem.pic.set(p, had); return had; }
-  const got = once(mem.pic, p, () => kept(`/pic/${p}`, 'blob').then((b) => URL.createObjectURL(b)));
-  for (const k of [...mem.pic.keys()].slice(0, Math.max(0, mem.pic.size - 12))) { if (document.querySelector(`#view-quran img[data-pic="${k}"]`)) continue; mem.pic.get(k).then((u) => URL.revokeObjectURL(u)).catch(() => {}); mem.pic.delete(k); }
+  const k_ = `${p}${night() ? 'n' : ''}`; const had = mem.pic.get(k_); if (had) { mem.pic.delete(k_); mem.pic.set(k_, had); return had; }
+  const got = once(mem.pic, k_, () => kept(`/pic/${p}${night() ? '?ink=light' : ''}`, 'blob').then((b) => URL.createObjectURL(b)));
+  for (const k of [...mem.pic.keys()].slice(0, Math.max(0, mem.pic.size - 12))) { if (document.querySelector(`#view-quran img[data-pic="${parseInt(k, 10)}"]`)) continue; mem.pic.get(k).then((u) => URL.revokeObjectURL(u)).catch(() => {}); mem.pic.delete(k); }
   return got;
 }
+let book = { recent: [], marks: [], known: {} }; let others = []; let freshAt = 0; let edits = 0; let asking = null; let moved = false; // what this person keeps; everybody's bookmarks; whether the place was changed since The Lair opened
+function take(d) { if (I && I.v !== d.v) { mem.page.clear(); mem.times.clear(); mem.pic.clear(); } else if (I && I.tv !== d.tv) mem.times.clear(); I = d; [W, H] = d.size; F = d.frame; }
+function placeFrom(last) { if (!last?.page) return; st.page = clampPage(last.page); st.key = last.key || '1:1'; st.at = last.at || 0; if (last.tab === 'word' || last.tab === 'ayah') st.tr = last.tab; }
+function refresh() { // the PC's answer; what is kept here is shown until then
+  asking ||= (async () => {
+    const was = edits; const d = await D.api('/api/quran'); const { pass: p, me, book: b, others: o, ...index } = d; take(index); pass = p; freshAt = Date.now(); box().then((c) => c?.put('/quran-kept/index', new Response(JSON.stringify(index)))).catch(() => {});
+    if (!D.isGuest()) { if (b && was === edits) book = { recent: b.recent || [], marks: b.marks || [], known: b.known || {} }; others = o || []; } const newer = !moved && !on && (me?.at || 0) > (st.at || 0); if (newer) placeFrom(me); keepBook(); return newer;
+  })().finally(() => { asking = null; }); return asking;
+}
+const keepBook = () => { knownNow = null; store.set({ ...store.get(), book, others, pass }); };
 async function load(again) {
-  if (I && !again) return; const c = await box(); let d = null;
-  try { d = await D.api('/api/quran'); c?.put('/quran-kept/index', new Response(JSON.stringify({ ...d, pass: '', me: null }))).catch(() => {}); } catch (e) { const r = c && await c.match('/quran-kept/index').catch(() => null); if (!r) throw e; d = await r.json(); }
-  if (I && I.v !== d.v) { mem.page.clear(); mem.times.clear(); mem.pic.clear(); } I = d; pass = d.pass; [W, H] = d.size; F = d.frame;
-  if (again) return; const mine = store.get(); const last = [mine, d.me || {}].filter((x) => x.page).sort((a, b) => (b.at || 0) - (a.at || 0))[0];
-  if (last) { st.page = clampPage(last.page); st.key = last.key || '1:1'; st.at = last.at || 0; if (last.tab === 'word' || last.tab === 'ayah') st.tr = last.tab; } if (mine.tr === 'word' || mine.tr === 'ayah') st.tr = mine.tr; if (mine.rep) R = { ...R, pause: !!mine.rep.pause };
+  if (!I) {
+    const c = await box(); const r = c && await c.match('/quran-kept/index').catch(() => null); const d = r && await r.json().catch(() => null); const mine = store.get();
+    if (d?.wc && !I) { take(d); pass = mine.pass || ''; } if (mine.book) book = { recent: [], marks: [], known: {}, ...mine.book }; others = mine.others || []; if (!moved) placeFrom(mine); if (mine.tr === 'word' || mine.tr === 'ayah') st.tr = mine.tr; if (mine.rep) R = { ...R, pause: !!mine.rep.pause }; if (mine.size) size = { ...size, ...mine.size };
+  }
+  if (!I || again) await refresh(); else if (Date.now() - freshAt > 20_000) refresh().then((newer) => { if (D.here() && st.mode === 'home') { if (newer) draw(); else homeBits(); } else marks(); }).catch(() => { /* the PC is off: what is kept here stays */ });
 }
-let saveT = 0;
+let saveT = 0; let stayT = 0;
 function save() {
-  st.at = Date.now(); const tab = st.mode === 'home' ? store.get().tab || 'read' : st.mode; const v = { page: st.page, key: st.key, tab, tr: st.tr, at: st.at, rep: { pause: R.pause } }; store.set(v);
-  clearTimeout(saveT); if (D.isGuest()) return; saveT = setTimeout(() => { D.postJSON('/api/quran/place', { page: v.page, key: v.key, tab }).catch(() => { /* kept here; sent with the next one */ }); }, 1500);
+  moved = true; st.at = Date.now(); const tab = st.mode === 'home' ? store.get().tab || 'read' : st.mode; const v = { page: st.page, key: st.key, tab, tr: st.tr, at: st.at, rep: { pause: R.pause }, size }; store.set({ ...store.get(), ...v });
+  clearTimeout(saveT); saveT = setTimeout(() => { if (!D.isGuest()) D.postJSON('/api/quran/place', { page: v.page, key: v.key, tab }).catch(() => { /* kept here; sent with the next one */ }); }, 1500);
+  clearTimeout(stayT); stayT = setTimeout(() => { book.recent = lately(book.recent, { page: v.page, key: v.key, at: Date.now() }); keepBook(); if (!D.isGuest()) D.postJSON('/api/quran/place', { page: v.page, key: v.key, tab, stay: true }).then((r) => { if (r?.recent) { book.recent = r.recent; keepBook(); } }).catch(() => {}); }, 6000); // stayed on it: one of the last pages read
 }
+// a reading goes on over many pages: it stays one entry and moves along (the same on the PC)
+const lately = (list, e) => { const l = list.filter((r) => r.page !== e.page); const f = l[0]; if (f && Math.abs(f.page - e.page) <= 2 && e.at - f.at < 3600_000) l.shift(); return [e, ...l].slice(0, 12); };
+
+// ---------- bookmarks, and what is known by heart ----------
+let knownNow = null; const sets = () => { if (!knownNow) { knownNow = new Map(); for (const [s, t] of Object.entries(book.known || {})) { const o = new Set(); for (const p of String(t).split(',')) { const [x, y] = p.split('-').map(Number); for (let i = x; x && i <= (y || x); i++) o.add(i); } knownNow.set(Number(s), o); } } return knownNow; };
+const knows = (key) => { const [s, n] = key.split(':').map(Number); return !!sets().get(s)?.has(n); };
+const words_ = (s) => I.wc[s - 1].reduce((x, y) => x + y, 0); let allWords = 0;
+const knownOf = (s) => [...(sets().get(s) || [])].reduce((x, n) => x + (I.wc[s - 1][n - 1] || 0), 0);
+const share = (x) => { const p = x * 100; return p >= 99.95 ? '100%' : p === 0 ? '0%' : p < 0.1 ? '0.1%' : p < 10 ? `${p.toFixed(1)}%` : `${Math.min(99, Math.round(p))}%`; };
+const whole = () => { allWords ||= I.surahs.reduce((x, s) => x + words_(s.n), 0); return [...sets().keys()].reduce((x, s) => x + knownOf(s), 0) / allWords; };
+const ranges = (keys) => { const l = []; for (const k of keys) { const [s, n] = k.split(':').map(Number); const z = l[l.length - 1]; if (z && z.s === s && z.to === n - 1) z.to = n; else l.push({ s, from: n, to: n }); } return l; };
+const keysOf = (d) => [...new Set(d.lines.flatMap((l) => l.w.map((w) => w[0])))];
+const failed = (was) => (e) => { book = was; keepBook(); changed(); D.showToast(e?.status ? e.message : 'That was not saved. The PC may be off.', 'error'); };
+function changed() { marks(); if (st.mode === 'home') homeBits(); known_(); paintPlay(); }
+function setKnown(keys, yes) {
+  edits++;  const was = JSON.parse(JSON.stringify(book)); const m = new Map([...sets()].map(([s, o]) => [s, new Set(o)])); for (const k of keys) { const [s, n] = k.split(':').map(Number); if (!m.has(s)) m.set(s, new Set()); if (yes) m.get(s).add(n); else m.get(s).delete(n); }
+  book = { ...book, known: Object.fromEntries([...m].filter(([, o]) => o.size).map(([s, o]) => [s, ranges([...o].sort((x, y) => x - y).map((n) => `${s}:${n}`)).map((r) => (r.from === r.to ? r.from : `${r.from}-${r.to}`)).join(',')])) }; keepBook(); changed();
+  if (!D.isGuest()) D.postJSON('/api/quran/known', { list: ranges(keys), on: yes }).then((r) => { if (r?.known) { book.known = r.known; keepBook(); } }).catch(failed(was));
+}
+function setMark(key, p, yes) {
+  edits++;  const was = JSON.parse(JSON.stringify(book)); book = { ...book, marks: [...(yes ? [{ page: p, key, at: Date.now() }] : []), ...book.marks.filter((m) => m.key !== key)].slice(0, 60) }; keepBook(); changed(); D.showToast(yes ? `Bookmark: ${nameOf(key)}` : 'Bookmark taken away');
+  if (!D.isGuest()) D.postJSON('/api/quran/mark', { key, page: p, on: yes }).then((r) => { if (r?.marks) { book.marks = r.marks; others = r.others || others; keepBook(); changed(); } }).catch(failed(was));
+}
+const markHere = () => book.marks.find((m) => (st.mode === 'read' && two ? visible(m.page) : m.page === st.page));
 
 // ---------- pieces of a page ----------
 const frameBox = [F[0] - 22, F[1] - 22, F[2] + 44, F[3] + 44];
 const cut = (p, x0, x1, y0, y1, more = '') => { const w = x1 - x0; const h = y1 - y0; return `<span class="qr-cut" style="aspect-ratio:${w}/${h};${more}"><img data-pic="${p}" alt="" draggable="false" style="width:${(W / w * 100).toFixed(3)}%;left:${(-x0 / w * 100).toFixed(3)}%;top:${(-y0 / h * 100).toFixed(3)}%"></span>`; };
-function fill(root) { for (const im of root.querySelectorAll('img[data-pic]:not([src])')) pic(Number(im.dataset.pic)).then((u) => { im.src = u; im.onload = () => im.classList.add('in'); }).catch(() => im.closest('.qr-page')?.classList.add('lost')); }
+function fill(root) { for (const im of root.querySelectorAll('img[data-pic]:not([src])')) pic(Number(im.dataset.pic)).then((u) => { im.onload = () => im.classList.add('in'); im.src = u; }).catch(() => im.closest('.qr-page')?.classList.add('lost')); }
 const runs = (d, key) => d.lines.flatMap((l) => { const w = l.w.filter((x) => x[0] === key); return w.length ? [{ l, x0: Math.max(F[0] + 32, Math.min(...w.map((x) => x[1]))), x1: Math.min(F[0] + F[2] - 34, Math.max(...w.map((x) => x[2]))), y0: l.y[0], y1: l.y[1], w }] : []; });
 // a long piece is shown in two halves on a phone, parted between two words
 function halves(r) {
@@ -70,17 +107,27 @@ function ago(at) {
   return `You stopped here on ${d.toLocaleDateString('en-GB', gone < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'long' })}.`;
 }
 const tabs = (now) => `<div class="qr-tabs rm-g" role="group" aria-label="How to read">${[['read', 'Mushaf'], ['tr', 'Translation']].map(([k, n]) => `<button type="button" data-tab="${k}" aria-pressed="${k === now}">${n}</button>`).join('')}</div>`;
+const markB = () => `<button type="button" class="qr-x qr-mk rm-g" data-do="mark" aria-label="Bookmark this page" title="Bookmark" aria-pressed="${!!markHere()}">${MARK}</button>`;
+const sizeB = () => `<button type="button" class="qr-x qr-aa rm-g" data-do="size" aria-label="Size of the text" title="Size">${AA}</button>`;
 const trTabs = () => `<div class="qr-tabs rm-g" role="group" aria-label="Translation">${[['word', 'Word by word'], ['ayah', 'Ayah by ayah']].map(([k, n]) => `<button type="button" data-tab="${k}" aria-pressed="${k === st.mode}">${n}</button>`).join('')}</div>`;
 let homeTab = 'read';
-const rowOf = (s, now) => `<button type="button" class="qr-s" data-surah="${s.n}"${now ? ' aria-current="true"' : ''}><i>${s.n}</i><b>${esc(s.name)}</b><span>${esc(s.en)}, ${s.ayahs}<em> ayahs</em></span></button>`;
+const rowOf = (s, now) => `<button type="button" class="qr-s" data-surah="${s.n}"${now ? ' aria-current="true"' : ''}><i>${s.n}</i><b>${esc(s.name)}</b><span>${esc(s.en)}, ${s.ayahs}<em> ayahs</em></span>${sets().get(s.n)?.size ? `<u title="Memorized">${share(knownOf(s.n) / words_(s.n))}</u>` : ''}</button>`;
 const rowsOf = (q) => { const t = (v) => String(v).toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '').replace(/^(al|an|ar|as|at|az|ad|ash|adh)(?=.{3})/, ''); const k = t(q || ''); const l = k ? I.surahs.filter((s) => String(s.n) === k || t(s.name).includes(k) || t(s.en).includes(k)) : I.surahs; return l.map((s) => rowOf(s, s.n === sur(st.key).n)).join('') || '<p class="qr-none">No surah with that name.</p>'; };
 const juzOf = () => I.juz.map((j) => `<button type="button" class="qr-s" data-at="${j.key}" data-page="${j.page}"><i>${j.n}</i><b>Juz ${j.n}</b><span>${esc(nameOf(j.key))}, page ${shown(j.page)}</span></button>`).join('');
 const finder = () => `<div class="qr-finder"><input class="qr-find" type="search" placeholder="Find a surah" aria-label="Find a surah" autocomplete="off" enterkeyhint="search"><div class="qr-tabs qr-what" role="group" aria-label="List"><button type="button" data-list="s" aria-pressed="true">Surahs</button><button type="button" data-list="j" aria-pressed="false">Juz</button></div></div><div class="qr-rows">${rowsOf()}</div>`;
+const when = (at) => { const d = new Date(at); const n = new Date(); const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(); const gone = Math.round((day(n) - day(d)) / 86400000); return gone <= 0 ? 'today' : gone === 1 ? 'yesterday' : d.toLocaleDateString('en-GB', gone < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'short' }); };
+const dot = (m, sub, c = '') => `<button type="button" class="qr-rp${c}" data-at="${m.key}" data-page="${m.page}" aria-label="Page ${shown(m.page)}, ${esc(nameOf(m.key))}, ${esc(sub)}"><i>${shown(m.page)}</i><b>${esc(sur(m.key).name)}</b><span>${esc(sub)}</span></button>`;
+function bits() { // the last pages, everybody's bookmarks, and what is known by heart
+  const now = st.at ? st.page : 0; const rec = book.recent.filter((r) => r.page !== now).slice(0, 8); const bm = [...book.marks.map((m) => ({ ...m, mine: 1 })), ...others].sort((x, y) => y.at - x.at).slice(0, 40); const p = whole(); const n = [...sets().values()].reduce((x, o) => x + o.size, 0);
+  const row = (name, l) => (l ? `<section class="qr-row_"><h3>${name}</h3><div class="qr-rps">${l}</div></section>` : '');
+  return `${row('Recent pages', rec.map((r) => dot(r, when(r.at))).join(''))}${row('Bookmarks', bm.map((m) => dot(m, m.mine ? when(m.at) : `${m.name}, ${when(m.at)}`, m.mine ? ' mine' : ' other')).join(''))}<section class="qr-row_ qr-heart"><h3>Memorized</h3>${n ? `<button type="button" class="qr-hb" data-do="heart"><b>${share(p)}</b><span>${n} ${n === 1 ? 'ayah' : 'ayahs'} of the Quran</span><em><i style="width:${(p * 100).toFixed(2)}%"></i></em></button>` : '<p>Hold your finger on an ayah, or right-click it, to mark it as memorized.</p>'}</section>`;
+}
+function homeBits() { const el = $('qr-body').querySelector('.qr-bits'); if (!el) return; const h = bits(); if (el._h !== h) { el._h = h; const at = [...el.querySelectorAll('.qr-rps')].map((x) => x.scrollLeft); el.innerHTML = h; el.querySelectorAll('.qr-rps').forEach((x, i) => { x.scrollLeft = at[i] || 0; }); } }
 async function home() {
   const B = $('qr-body'); const s = sur(st.key); const first = !st.at; const list = small.matches || !D.glass();
-  B.innerHTML = `<div class="qr-home"><div class="qr-top">${tabs(homeTab)}</div><button type="button" class="qr-say" data-do="open" aria-label="Open ${esc(nameOf(st.key))}"></button>
-    <div class="qr-now"><div><h2>${esc(nameOf(st.key))}</h2><p>Page ${shown(st.page)}. ${first ? 'Start here.' : ago(st.at)}</p></div><div class="qr-acts"><button type="button" class="qr-go" data-do="listen">${PLAY}<span>Listen from here</span></button><button type="button" class="qr-b rm-g" data-do="open">Open the page</button>${list ? '' : '<button type="button" class="qr-b rm-g" data-do="all">All surahs</button>'}</div></div>
-    ${list ? `<div class="qr-list rm-g">${finder()}</div>` : `<div class="qr-cards">${I.surahs.map((x) => rowOf(x, x === s)).join('')}</div>`}</div>`;
+  B.innerHTML = `<div class="qr-home"><button type="button" class="qr-say" data-do="open" aria-label="Open ${esc(nameOf(st.key))}"></button>
+    <div class="qr-now"><div><h2>${esc(nameOf(st.key))}</h2><p>Page ${shown(st.page)}. ${first ? 'Start here.' : ago(st.at)}</p></div><div class="qr-acts"><button type="button" class="qr-go" data-do="open"><span>${first ? 'Start reading' : 'Continue reading'}</span></button><button type="button" class="qr-b rm-g" data-do="listen">${PLAY}<span>Listen</span></button>${list ? '' : '<button type="button" class="qr-b rm-g" data-do="all">All surahs</button>'}</div></div><div class="qr-bits"></div>
+    ${list ? `<div class="qr-list rm-g">${finder()}</div>` : `<div class="qr-cards">${I.surahs.map((x) => rowOf(x, x === s)).join('')}</div>`}</div>`; homeBits();
   const row = B.querySelector('.qr-cards'); const c = row?.querySelector('[aria-current]'); if (c) { row.scrollLeft = Math.max(0, c.offsetLeft - c.offsetWidth - 20); }
   sayHome(); paintPlay();
 }
@@ -92,7 +139,7 @@ async function sayHome() { // the ayah itself, cut from the print: two lines of 
 }
 
 // ---------- the pages ----------
-const pageHtml = (p, c) => `<div class="qr-page" data-p="${p}" style="aspect-ratio:${c[2]}/${c[3]}" data-c="${c.join()}"><div class="qr-marks"></div><img data-pic="${p}" alt="Page ${shown(p)} of the mushaf" draggable="false" style="width:${W / c[2] * 100}%;left:${-c[0] / c[2] * 100}%;top:${-c[1] / c[3] * 100}%"><p class="qr-lost">This page could not be fetched. The PC may be off.</p></div>`;
+const pageHtml = (p, c) => `<div class="qr-page" data-p="${p}" style="aspect-ratio:${c[2]}/${c[3]}" data-c="${c.join()}"><div class="qr-green"></div><div class="qr-marks"></div><img data-pic="${p}" alt="Page ${shown(p)} of the mushaf" draggable="false" style="width:${W / c[2] * 100}%;left:${-c[0] / c[2] * 100}%;top:${-c[1] / c[3] * 100}%"><p class="qr-lost">This page could not be fetched. The PC may be off.</p></div>`;
 const full = [0, 0, W, H]; let two = false;
 const leftLeaf = [34, 0, 1776, 2717]; const rightLeaf = [130, 0, 1776, 2717]; // side by side the inner margins are narrower
 function fits() { // how tall the book may be, and whether both pages have room
@@ -100,29 +147,37 @@ function fits() { // how tall the book may be, and whether both pages have room
 }
 const rightOf = (p) => (two && p % 2 === 0 ? p - 1 : p); // odd on the right, even on the left, as the book lies open
 const visible = (p) => (st.mode === 'read' && two ? rightOf(st.page) === rightOf(p) : st.page === p);
-function marks(root = $('qr-body')) { // the ayah being read, in gold below the ink
-  for (const el of root.querySelectorAll('.qr-page')) {
-    const m = el.querySelector('.qr-marks'); const p = Number(el.dataset.p); const c = el.dataset.c.split(',').map(Number);
-    page(p).then((d) => { const key = st.key; const sig = lit() ? key : ''; if (m.dataset.k === sig) return; m.dataset.k = sig; m.innerHTML = sig ? runs(d, sig).map((r) => `<i style="left:${((r.x0 - c[0]) / c[2] * 100).toFixed(2)}%;width:${((r.x1 - r.x0) / c[2] * 100).toFixed(2)}%;top:${((r.y0 - c[1]) / c[3] * 100).toFixed(2)}%;height:${((r.y1 - r.y0) / c[3] * 100).toFixed(2)}%"></i>`).join('') : ''; }).catch(() => {});
-  }
-}
 const lit = () => on || T !== null || R.times > 0; // nothing is marked until something is played
+const box_ = (r, c, cls = '') => `<i${cls} style="left:${((r.x0 - c[0]) / c[2] * 100).toFixed(2)}%;width:${((r.x1 - r.x0) / c[2] * 100).toFixed(2)}%;top:${((r.y0 - c[1]) / c[3] * 100).toFixed(2)}%;height:${((r.y1 - r.y0) / c[3] * 100).toFixed(2)}%"></i>`;
+function marks(root = $('qr-body')) { // the ayah being read, in gold below the ink; what is known by heart, in green; the bookmarks at the edge
+  for (const el of root.querySelectorAll('.qr-page')) {
+    const m = el.querySelector('.qr-marks'); const g = el.querySelector('.qr-green'); const p = Number(el.dataset.p); const c = el.dataset.c.split(',').map(Number);
+    page(p).then((d) => {
+      const key = st.key; const sig = lit() ? key : ''; if (m.dataset.k !== sig) { m.dataset.k = sig; const r = sig ? runs(d, sig) : []; m.innerHTML = r.map((x) => box_(x, c)).join(''); if (r.length && small.matches && st.mode === 'read' && follow && p === st.page) intoView(m); }
+      const kn = keysOf(d).filter(knows); const bm = [...book.marks.filter((x) => x.page === p).map((x) => ({ ...x, mine: 1 })), ...others.filter((x) => x.page === p)]; const sg = JSON.stringify([kn, bm.map((x) => [x.key, x.name])]); if (g.dataset.k === sg) return; g.dataset.k = sg;
+      const at = new Map(); g.innerHTML = kn.flatMap((k) => runs(d, k)).map((x) => box_(x, c)).join('') + bm.map((x) => { const r = runs(d, x.key)[0]; if (!r) return ''; const n = at.get(r.y0) || 0; at.set(r.y0, n + 1); return `<span class="qr-tag${x.mine ? ' mine' : ''}" title="${esc(x.mine ? 'Your bookmark' : `${x.name}’s bookmark`)}" style="top:${(((r.y0 + r.y1) / 2 - c[1]) / c[3] * 100).toFixed(2)}%;--n:${n}">${x.mine ? MARK : esc(x.name.slice(0, 1).toUpperCase())}</span>`; }).join('');
+    }).catch(() => {});
+  }
+  const on_ = String(!!(I && markHere())); for (const b of document.querySelectorAll('.qr-mk')) b.setAttribute('aria-pressed', on_);
+}
+function intoView(m) { const a = m.firstElementChild?.getBoundingClientRect(); const z = m.lastElementChild?.getBoundingClientRect(); if (!a) return; const low = innerHeight - 150; if (z.bottom > low || a.top < 60) scrollTo({ top: Math.max(0, scrollY + (a.top + z.bottom) / 2 - low / 2), behavior: calm.matches ? 'auto' : 'smooth' }); }
 async function keyAt(el, e) {
   const p = Number(el.dataset.p); const c = el.dataset.c.split(',').map(Number); const b = el.getBoundingClientRect(); const x = (e.clientX - b.left) / b.width * c[2] + c[0]; const y = (e.clientY - b.top) / b.height * c[3] + c[1];
   const d = await page(p); const l = d.lines.find((q) => y >= q.y[0] - 8 && y <= q.y[1] + 8); if (!l) return null; let best = null; let far = 90; for (const w of l.w) { const q = x < w[1] ? w[1] - x : x > w[2] ? x - w[2] : 0; if (q < far) { far = q; best = w[0]; } } return best;
 }
 function pickers() { const s = sur(st.key); const opt = (v) => Array.from({ length: s.ayahs }, (_, i) => `<option value="${i + 1}"${i + 1 === v ? ' selected' : ''}>Ayah ${i + 1}</option>`).join(''); const same = R.s === s.n && R.times && !R.page; const a = same ? R.from : num(st.key); const b = same ? R.to : Math.max(a, R.s === s.n ? R.to : a); return [opt(a), opt(same ? b : a)]; }
+const MOREB = `<button type="button" class="qr-x qr-more" data-do="ayah" aria-label="Bookmark or mark this ayah as memorized" title="Bookmark, memorized">${MORE}</button>`;
 const chips = () => { const two_ = st.mode === 'read' && two; const r = rightOf(st.page); const l = two_ ? [r, r + 1].filter((p) => p <= 610) : [st.page]; return l.map((p) => `<button type="button" class="qr-c" data-whole="${p}" title="Repeat the whole page" aria-pressed="${!!R.times && R.page === p}">${two_ ? `Page ${shown(p)}` : 'This whole page'}</button>`).join(''); };
 function controls(where) {
   const often = [[0, 'Off'], [3, '3'], [5, '5'], [10, '10'], [99, 'Non-stop']]; const [a, b] = pickers();
-  return `<div class="qr-ctl" data-where="${where}"><div class="qr-play"><button type="button" class="qr-pp" data-do="toggle" aria-label="Play">${PLAY}</button><div><b class="qr-w1"></b><span class="qr-w2"></span></div></div><div class="qr-bar"><i></i></div>
+  return `<div class="qr-ctl" data-where="${where}"><div class="qr-play"><button type="button" class="qr-pp" data-do="toggle" aria-label="Play">${PLAY}</button><div><b class="qr-w1"></b><span class="qr-w2"></span></div>${where === 'side' ? MOREB : ''}</div><div class="qr-bar"><i></i></div>
     <h3>Repeat</h3><div class="qr-row qr-whole">${chips()}</div><div class="qr-row"><select class="qr-sel" data-r="from" aria-label="From">${a}</select><span>to</span><select class="qr-sel" data-r="to" aria-label="To">${b}</select></div>
     <h3>How often</h3><div class="qr-row">${often.map(([v, n]) => `<button type="button" class="qr-c" data-times="${v}" aria-pressed="${R.times === v}">${n}</button>`).join('')}</div>
     <h3>Pause after each, to recite it back</h3><div class="qr-row"><button type="button" class="qr-c" data-pause="0" aria-pressed="${!R.pause}">Off</button><button type="button" class="qr-c" data-pause="1" aria-pressed="${R.pause}">As long as the ayah</button></div></div>`;
 }
 const pagesLine = () => { if (!two || st.mode !== 'read') return `Page ${shown(st.page)}`; const r = rightOf(st.page); return `${shown(r)} and ${shown(r + 1)}`; };
 const foot = () => `<div class="qr-foot rm-g"><button type="button" data-do="next">Next page</button><button type="button" class="qr-where" data-do="goto">${pagesLine()}</button><button type="button" data-do="prev">Previous</button></div>`;
-const pill = () => `<div class="qr-pill rm-g"><button type="button" class="qr-pp" data-do="toggle" aria-label="Play">${PLAY}</button><div><b class="qr-w1"></b><span class="qr-w2"></span></div><button type="button" class="qr-rep" data-do="repeat">Repeat</button></div>`;
+const pill = () => `<div class="qr-pill rm-g"><button type="button" class="qr-pp" data-do="toggle" aria-label="Play">${PLAY}</button><button type="button" class="qr-mid" data-do="ayah"><b class="qr-w1"></b><span class="qr-w2"></span></button>${MOREB}<button type="button" class="qr-rep" data-do="repeat">Repeat</button></div>`;
 function read() {
   const B = $('qr-body'); two = fits();
   if (small.matches) { const old = B.querySelector('.qr-track'); if (!old) { B.innerHTML = `<div class="qr-one"><div class="qr-track"></div></div>`; swipes(B.querySelector('.qr-track')); } track(); paintPlay(); return; }
@@ -135,7 +190,7 @@ function read() {
 let turn = 0; let turnedByHand = false;
 function side(all) {
   const el = $('qr-body').querySelector('.qr-side'); if (!el) return; const s = sur(st.key);
-  if (all || el.dataset.s !== String(s.n)) { el.dataset.s = s.n; el.innerHTML = `<div class="qr-panel rm-g"><div class="qr-head"><button type="button" class="qr-x" id="qr-back" aria-label="Back to the surahs">${BACK}</button>${tabs('read')}</div><button type="button" class="qr-name" data-do="all"><b>${esc(s.name)}</b><span>${esc(I.reader)}</span></button>${controls('side')}</div>${foot()}`; }
+  if (all || el.dataset.s !== String(s.n)) { el.dataset.s = s.n; el.innerHTML = `<div class="qr-panel rm-g"><div class="qr-head"><button type="button" class="qr-x" id="qr-back" aria-label="Back to the surahs">${BACK}</button>${tabs('read')}${markB()}</div><button type="button" class="qr-name" data-do="all"><b>${esc(s.name)}</b><span>${esc(I.reader)}</span></button>${controls('side')}</div>${foot()}`; }
   el.querySelector('.qr-where').textContent = pagesLine(); paintPlay();
 }
 // the phone: three pages in a row, the next one on the left as in the book
@@ -143,7 +198,7 @@ function track() {
   const t = $('qr-body').querySelector('.qr-track'); const want = [st.page - 1, st.page, st.page + 1].filter((p) => p >= 1 && p <= 610);
   for (const el of [...t.children]) if (!want.includes(Number(el.dataset.p))) el.remove();
   for (const p of want) { let el = [...t.children].find((x) => Number(x.dataset.p) === p); if (!el) { t.insertAdjacentHTML('beforeend', pageHtml(p, frameBox)); el = t.lastElementChild; } el.style.setProperty('--x', String(st.page - p)); el.toggleAttribute('inert', p !== st.page); el.setAttribute('aria-hidden', String(p !== st.page)); }
-  t.style.transition = 'none'; t.style.transform = ''; fill(t); marks();
+  t.style.transition = 'none'; t.style.transform = ''; fill(t); marks(); ahead(st.page);
 }
 let dragged = 0;
 function swipes(t) {
@@ -176,44 +231,52 @@ function lineHtml(p, r, most) {
   const en = r.l.un ? `<div class="qr-en sum">${esc(words.map((x) => x[3]).join(' | '))}</div>` : `<div class="qr-en">${words.map((x) => `<span data-key="${x[0]}" data-c="${(((x[1] + x[2]) / 2 - r.x0) / w).toFixed(4)}" data-w="${((x[2] - x[1]) / w).toFixed(4)}">${esc(x[3])}</span>`).join('')}</div>`;
   return `<div class="qr-ln${r.l.inv ? ' inv' : ''}" data-l="${r.l.n}" style="width:${(w / most * 100).toFixed(2)}%"><div class="qr-ar" data-x="${r.x0},${r.x1}">${gold}${cut(p, r.x0, r.x1, r.y0 + (r.l.inv ? 17 : 8), r.y1 - (r.l.inv ? 16 : 6))}</div>${en}</div>`;
 }
+// On a phone the words flow: each with its meaning below it, as many beside each other as fit at the size somebody chose.
+// The circle stays with the last word of its ayah.
+const pieces = (w) => { const l = []; for (const x of w) { const z = l[l.length - 1]; if (x[3] === 0 && z && z.key === x[0]) { z.x0 = x[1]; z.end = 1; } else l.push({ key: x[0], x0: x[1], x1: x[2], en: x[3] || '', end: x[3] === 0 }); } for (const z of l) { z.x0 = Math.max(F[0] + 32, z.x0); z.x1 = Math.min(F[0] + F[2] - 34, z.x1); } return l; };
+const wordCut = (p, z, y0, y1) => cut(p, z.x0, z.x1, y0, y1, `width:calc(var(--u) * ${Math.round(z.x1 - z.x0)})`);
+const flowHtml = (p, l) => `<div class="qr-flow">${l.flatMap((r) => pieces(r.w).map((z) => `<span class="qr-wd${r.l.inv ? ' inv' : ''}" data-key="${z.key}">${wordCut(p, z, r.y0 + (r.l.inv ? 17 : 8), r.y1 - (r.l.inv ? 16 : 6))}<small>${esc(z.en)}</small></span>`)).join('')}</div>`;
+const soon = (q) => Promise.race([q.catch(() => {}), new Promise((ok) => setTimeout(ok, 1500))]);
 async function words() {
-  const B = $('qr-body'); const p = st.page; const at = ++turn; if (!B.querySelector('.qr-words')) B.innerHTML = '<div class="qr-wait" aria-busy="true"></div>';
-  let d; try { d = await page(p); } catch (e) { if (at === turn) lost(e); return; } if (at !== turn || st.mode !== 'word') return;
+  const B = $('qr-body'); const p = st.page; const at = ++turn; if (!B.firstElementChild) B.innerHTML = '<div class="qr-wait" aria-busy="true"></div>';
+  let d; try { d = await page(p); } catch (e) { if (at === turn) lost(e); return; } if (at !== turn || st.mode !== 'word') return; await soon(pic(p)); if (at !== turn || st.mode !== 'word') return;
   const L = F[0] + 26; const X = F[0] + F[2] - 26; const parts = [];
   for (const l of [...d.lines.map((q) => ({ ...q, k: 1 })), ...(d.rest || [])].sort((a, b) => a.n - b.n)) {
     if (!l.k) { parts.push({ rest: l }); continue; } const r = { l, x0: Math.max(F[0] + 32, Math.min(...l.w.map((w) => w[1])) - 6), x1: Math.min(F[0] + F[2] - 34, Math.max(...l.w.map((w) => w[2])) + 6), y0: l.y[0], y1: l.y[1], w: l.w };
-    parts.push(...(small.matches ? halves(r) : [r]));
+    parts.push(...(small.matches ? (l.un ? halves(r) : [{ flow: [r] }]) : [r]));
+    const y = parts.at(-2); if (parts.at(-1).flow && y?.flow) { y.flow.push(...parts.pop().flow); }
   }
-  const most = small.matches ? Math.max(...parts.filter((r) => !r.rest).map((r) => r.x1 - r.x0), F[2] * 0.5) : X - L + 40;
-  B.innerHTML = `<div class="qr-bartop">${small.matches ? '' : tabs('tr')}${small.matches ? '' : pill()}${trTabs()}</div><div class="qr-words" data-p="${p}">${parts.map((r) => (r.rest ? `<div class="qr-rest">${cut(p, p < 3 ? F[0] + 190 : F[0] + 34, p < 3 ? F[0] + F[2] - 190 : F[0] + F[2] - 36, p < 3 ? r.rest.y[1] - 520 : r.rest.y[0] + 8, r.rest.y[1] - 6)}</div>` : lineHtml(p, r, most))).join('')}</div>${foot()}`;
-  fill(B); layAll(); document.fonts?.ready.then(() => { if (at === turn) layAll(); }); gold(true); paintPlay(); ahead(p);
+  const most = X - L + 40;
+  B.innerHTML = `<div class="qr-bartop">${small.matches ? '' : tabs('tr') + pill()}<div class="qr-tools">${trTabs()}${sizeB()}${small.matches ? '' : markB()}</div></div><div class="qr-words" data-p="${p}">${parts.map((r) => (r.rest ? `<div class="qr-rest">${cut(p, p < 3 ? F[0] + 190 : F[0] + 34, p < 3 ? F[0] + F[2] - 190 : F[0] + F[2] - 36, p < 3 ? r.rest.y[1] - 520 : r.rest.y[0] + 8, r.rest.y[1] - 6)}</div>` : r.flow ? flowHtml(p, r.flow) : lineHtml(p, r, most))).join('')}</div>${foot()}`;
+  fill(B); layAll(); document.fonts?.ready.then(() => { if (at === turn) layAll(); }); known_(); gold(true); paintPlay(); ahead(p);
 }
-const ahead = (p) => { if (p < 610) { page(p + 1).catch(() => {}); pic(p + 1).catch(() => {}); } };
+const ahead = (p) => { for (const q of [p + 1, p - 1, p + 2]) if (q >= 1 && q <= 610) { page(q).catch(() => {}); pic(q).catch(() => {}); } };
 
 // ---------- ayah by ayah ----------
 async function ayahs() {
-  const B = $('qr-body'); const p = st.page; const at = ++turn; if (!B.querySelector('.qr-ayahs')) B.innerHTML = '<div class="qr-wait" aria-busy="true"></div>';
-  let d; try { d = await page(p); } catch (e) { if (at === turn) lost(e); return; } if (at !== turn || st.mode !== 'ayah') return;
+  const B = $('qr-body'); const p = st.page; const at = ++turn; if (!B.firstElementChild) B.innerHTML = '<div class="qr-wait" aria-busy="true"></div>';
+  let d; try { d = await page(p); } catch (e) { if (at === turn) lost(e); return; } if (at !== turn || st.mode !== 'ayah') return; await soon(pic(p)); if (at !== turn || st.mode !== 'ayah') return;
   const keys = [...new Set(d.lines.flatMap((l) => l.w.map((w) => w[0])))]; let was = 0;
-  const item = (k) => { const s = sur(k); const head = s.n !== was ? `<h3>${esc(s.name)}</h3>` : ''; was = s.n; let ar = ''; if (small.matches) { const r = runs(d, k).flatMap(halves); const most = Math.max(F[2] * 0.52, ...r.map((x) => x.x1 - x.x0)); ar = `<div class="qr-arab">${r.map((x) => cut(p, x.x0 - 2, x.x1 + 2, x.y0 + 4, x.y1 - 4, `width:${((x.x1 - x.x0) / most * 100).toFixed(2)}%`)).join('')}</div>`; } return `${head}<button type="button" class="qr-a" data-key="${k}">${ar}<i>${num(k)}</i><span>${esc(d.tr[k] || '')}</span><em>${PLAY}</em></button>`; };
-  B.innerHTML = `<div class="qr-bartop">${small.matches ? '' : `<button type="button" class="qr-x rm-g" id="qr-back" aria-label="Back to the surahs">${BACK}</button>${tabs('tr')}`}${trTabs()}</div><div class="qr-both"><div class="qr-ayahs rm-g" data-p="${p}">${keys.map(item).join('')}</div>${small.matches ? '' : `<div class="qr-leaf">${pageHtml(p, full)}</div>`}</div><div class="qr-under">${small.matches ? '' : pill()}${foot()}</div>`;
-  fill(B); marks(); gold(true); paintPlay(); ahead(p);
+  const item = (k) => { const s = sur(k); const head = s.n !== was ? `<h3>${esc(s.name)}</h3>` : ''; was = s.n; let ar = ''; if (small.matches) { ar = `<div class="qr-arab">${runs(d, k).map((r) => pieces(r.w).map((z) => wordCut(p, z, r.y0 + (r.l.inv ? 17 : 9), r.y1 - (r.l.inv ? 16 : 7)).replace('qr-cut"', `qr-cut${r.l.inv ? ' inv' : ''}"`)).join('')).join('')}</div>`; } return `${head}<button type="button" class="qr-a" data-key="${k}">${ar}<i>${num(k)}</i><span>${esc(d.tr[k] || '')}</span><s hidden title="Memorized">${TICK}</s><em>${PLAY}</em></button>`; };
+  B.innerHTML = `<div class="qr-bartop">${small.matches ? '' : `<button type="button" class="qr-x rm-g" id="qr-back" aria-label="Back to the surahs">${BACK}</button>${tabs('tr')}`}<div class="qr-tools">${trTabs()}${sizeB()}${small.matches ? '' : markB()}</div></div><div class="qr-both"><div class="qr-ayahs rm-g" data-p="${p}">${keys.map(item).join('')}</div>${small.matches ? '' : `<div class="qr-leaf">${pageHtml(p, full)}</div>`}</div><div class="qr-under">${small.matches ? '' : pill()}${foot()}</div>`;
+  fill(B); marks(); known_(); gold(true); paintPlay(); ahead(p);
 }
+function known_() { for (const el of $('qr-body').querySelectorAll('.qr-a')) el.querySelector('s').hidden = !knows(el.dataset.key); for (const el of $('qr-body').querySelectorAll('.qr-wd, .qr-en [data-key]')) el.classList.toggle('kn', knows(el.dataset.key)); }
 // the ayah being read, in the two translations; it is brought into view while the recitation is followed
 function gold(first) {
-  const B = $('qr-body'); const key = lit() ? st.key : ''; let hit = null; for (const el of B.querySelectorAll('.qr-ar u, .qr-a')) { el.classList.toggle('on', el.dataset.key === key); if (!hit && el.dataset.key === st.key) hit = el; } for (const el of B.querySelectorAll('.qr-en [data-key]')) el.classList.toggle('on', el.dataset.key === key);
+  const B = $('qr-body'); const key = lit() ? st.key : ''; let hit = null; for (const el of B.querySelectorAll('.qr-ar u, .qr-a, .qr-wd')) { el.classList.toggle('on', el.dataset.key === key); if (!hit && el.dataset.key === st.key) hit = el; } for (const el of B.querySelectorAll('.qr-en [data-key]')) el.classList.toggle('on', el.dataset.key === key);
   if (!hit || !(follow || first) || (first && turnedByHand)) return; const r = hit.getBoundingClientRect(); const list = B.querySelector('.qr-ayahs'); const how = calm.matches || first ? 'auto' : 'smooth';
   if (list && list.scrollHeight > list.clientHeight + 4 && getComputedStyle(list).overflowY !== 'visible') { const q = list.getBoundingClientRect(); if (r.top < q.top + 10 || r.bottom > q.bottom - 10) list.scrollTo({ top: list.scrollTop + r.top - q.top - q.height * 0.25, behavior: how }); return; }
-  if (r.top < 120 || r.bottom > innerHeight - 170) scrollTo({ top: scrollY + r.top - innerHeight * 0.28, behavior: how });
+  if (r.top < 120 || r.bottom > innerHeight - 200) scrollTo({ top: scrollY + r.top - innerHeight * 0.28, behavior: how });
 }
 function lost(e) { $('qr-body').innerHTML = `<div class="qr-off"><p>${esc(e?.status ? e.message : 'The PC is not answering, and this page is not on this device yet.')}</p><button type="button" class="btn" data-do="again">Try again</button></div>`; }
 
 // ---------- going about ----------
 function draw() {
-  const m = st.mode; document.body.dataset.qr = m; const s = I ? sur(st.key) : null; const inn = m !== 'home'; $('qr-title').textContent = inn && small.matches ? s.name : 'Quran'; $('qr-page').textContent = inn && small.matches ? `Page ${shown(st.page)}` : ''; $('qr-up').hidden = !inn; D.sub?.(inn && small.matches);
+  const m = st.mode; document.body.dataset.qr = m; const s = I ? sur(st.key) : null; const inn = m !== 'home'; $('qr-title').textContent = inn && small.matches ? s.name : 'Quran'; $('qr-page').textContent = inn && small.matches ? `Page ${shown(st.page)}` : ''; $('qr-up').hidden = !inn; const tl = $('qr-tools'); tl.hidden = !(inn && small.matches); if (!tl.hidden) tl.innerHTML = tabs(m === 'read' ? 'read' : 'tr') + markB(); D.sub?.(inn && small.matches);
   if (m === 'home') home(); else if (m === 'read') read(); else if (m === 'word') words(); else ayahs(); D.room?.(m === 'home' ? 'wall' : 'soft'); paintMini();
 }
-function open(mode, p, key) { if (p) st.page = clampPage(p); if (key) st.key = key; if (mode === 'tr') mode = st.tr; if (mode === 'word' || mode === 'ayah') st.tr = mode; const fresh = st.mode !== mode; st.mode = mode; turnedByHand = false; if (fresh) $('qr-body').innerHTML = ''; follow = true; if (mode !== 'home') save(); draw(); if (fresh || p) scrollTo(0, 0); }
+function open(mode, p, key) { if (p) st.page = clampPage(p); if (key) st.key = key; if (mode === 'tr') mode = st.tr; if (mode === 'word' || mode === 'ayah') st.tr = mode; const fresh = st.mode !== mode; st.mode = mode; turnedByHand = false; if (mode !== 'home') homeTab = mode === 'read' ? 'read' : 'tr'; if (fresh && (mode === 'home' || mode === 'read' || !$('qr-body').querySelector('.qr-words, .qr-ayahs, .qr-one, .qr-read'))) $('qr-body').innerHTML = ''; follow = true; if (mode !== 'home') save(); draw(); if (fresh || p) scrollTo(0, 0); }
 async function turnTo(p, byHand) { // another page; the place goes with it unless something is being read out
   p = clampPage(p); if (p === st.page && st.mode !== 'read') return; st.page = p; turnedByHand = !!byHand; if (byHand) follow = on && visible(pageNow());
   if (!on) { const d = await page(p).catch(() => null); if (d && st.page === p && d.lines[0]) { const had = d.lines.some((l) => l.w.some((w) => w[0] === st.key)); if (!had) { st.key = d.lines[0].w[0][0]; T = null; if (R.times) setTimes(0, true); } } }
@@ -226,9 +289,33 @@ function toPage() { const el = D.openSheet('Go to a page', '<form class="qr-to">
 async function go(key, p) { // a surah or a juz from a list
   const mode = st.mode === 'home' ? homeTab : st.mode; if (!on) T = null; else if (key !== st.key) hold(); if (!p) { p = I.surahs[Number(key.split(':')[0]) - 1].page; } if (R.times && R.s !== Number(key.split(':')[0])) R.times = 0; D.closeSheet(); T = null; open(mode, p, key);
 }
+const here_ = async () => { const p = st.page; const d = await page(p); const l = keysOf(d); return [l.includes(st.key) ? st.key : l[0], p]; }; // the ayah a bookmark of this page stands at
+async function pageOf(key) { const here = await page(st.page).catch(() => null); if (here && keysOf(here).includes(key)) return st.page; const t = await times(Number(key.split(':')[0])); return t[num(key) - 1][2]; }
+async function ofAyah(key) { // what can be done with one ayah: a long press, a right-click, or the three dots
+  let p; let keys; try { p = await pageOf(key); keys = keysOf(await page(p)); } catch { D.showToast('The PC is not answering right now.', 'error'); return; } const s = sur(key); const all = Array.from({ length: s.ayahs }, (_, i) => `${s.n}:${i + 1}`);
+  const html = () => { const bm = book.marks.some((m) => m.key === key); const who = others.filter((m) => m.key === key).map((m) => m.name); const c = (w, l, n) => `<button type="button" class="qr-c" data-k="${w}" aria-pressed="${l.every(knows)}">${n}</button>`; return `<div class="qr-row"><button type="button" class="qr-c" data-k="play">Play from here</button><button type="button" class="qr-c" data-k="mark" aria-pressed="${bm}">${bm ? 'Bookmarked' : 'Bookmark'}</button></div>${who.length ? `<p class="qr-note">${esc(who.join(', '))} ${who.length > 1 ? 'have' : 'has'} a bookmark here.</p>` : ''}<h3>Memorized</h3><div class="qr-row">${c('ayah', [key], 'This ayah')}${c('page', keys, `Page ${shown(p)}`)}${c('surah', all, 'This surah')}</div><p class="qr-note">${share(whole())} of the Quran, ${share(knownOf(s.n) / words_(s.n))} of ${esc(s.name)}.</p>`; };
+  const el = D.openSheet(nameOf(key), `<div class="qr-ctl qr-of">${html()}</div>`); const box = el.querySelector('.qr-of'); box.addEventListener('click', (e) => { const k = e.target.closest('[data-k]')?.dataset.k; if (!k) return; if (k === 'play') { D.closeSheet(); play(key); return; } if (k === 'mark') setMark(key, p, !book.marks.some((m) => m.key === key)); else { const l = k === 'ayah' ? [key] : k === 'page' ? keys : all; setKnown(l, !l.every(knows)); } box.innerHTML = html(); });
+}
+function heartSheet() { const l = [...sets()].filter(([, o]) => o.size).sort((x, y) => x[0] - y[0]); const el = D.openSheet(`Memorized: ${share(whole())}`, `<div class="qr-sheet"><div class="qr-rows">${l.map(([s]) => rowOf(I.surahs[s - 1])).join('')}</div></div>`); wire(el); }
+function sized() { const B = $('qr-body'); B.style.setProperty('--qa', size.a / 100); B.style.setProperty('--qt', size.t / 100); }
+function sizeSheet() {
+  const arab = small.matches || st.mode === 'word'; const r = (k, n, lo, hi) => `<label class="qr-size"><span>${n}</span><output>${size[k]}%</output><input type="range" min="${lo}" max="${hi}" step="5" value="${size[k]}" data-size="${k}" aria-label="${n}"></label>`;
+  const el = D.openSheet('Size', `<div class="qr-ctl qr-sizes">${arab ? r('a', 'Arabic', 60, 180) : ''}${r('t', 'Translation', 70, 180)}<button type="button" class="qr-c" data-size="0">Back to normal</button></div>`); const box = el.querySelector('.qr-sizes');
+  const put = () => { sized(); if (st.mode === 'word') layAll(); store.set({ ...store.get(), size }); box.querySelectorAll('input').forEach((i) => { i.value = size[i.dataset.size]; i.previousElementSibling.textContent = `${size[i.dataset.size]}%`; }); };
+  box.addEventListener('input', (e) => { const k = e.target.dataset.size; if (k) { size[k] = Number(e.target.value); put(); } }); box.addEventListener('click', (e) => { if (e.target.dataset.size === '0') { size = { a: 100, t: 100 }; put(); } });
+}
+// a finger held on an ayah, or a right-click
+let heldAt = 0;
+async function keyUnder(e) { const t = e.target.closest?.('.qr-page, .qr-a, .qr-wd, .qr-en [data-key], .qr-ar'); if (!t) return null; if (t.classList.contains('qr-page')) return keyAt(t, e); if (t.dataset.key) return t.dataset.key; const r = t.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * 100; return [...t.querySelectorAll('u')].find((q) => x >= parseFloat(q.style.left) && x <= parseFloat(q.style.left) + parseFloat(q.style.width))?.dataset.key || null; }
+function holds(B) {
+  let t = 0; let x = 0; let y = 0; const off = () => { clearTimeout(t); t = 0; };
+  B.addEventListener('touchstart', (e) => { off(); if (e.touches.length > 1) return; const p = e.touches[0]; x = p.clientX; y = p.clientY; const q = { target: e.target, clientX: x, clientY: y }; t = setTimeout(async () => { t = 0; const k = await keyUnder(q).catch(() => null); if (!k) return; heldAt = Date.now(); navigator.vibrate?.(12); ofAyah(k); }, 480); }, { passive: true });
+  B.addEventListener('touchmove', (e) => { if (t && Math.hypot(e.touches[0].clientX - x, e.touches[0].clientY - y) > 9) off(); }, { passive: true }); B.addEventListener('touchend', () => { if (heldAt && Date.now() - heldAt < 5000) heldAt = Date.now(); off(); }, { passive: true }); B.addEventListener('touchcancel', off, { passive: true });
+  B.addEventListener('contextmenu', (e) => { if (!e.target.closest('.qr-page, .qr-a, .qr-wd, .qr-en, .qr-ar')) return; e.preventDefault(); if (e.pointerType === 'touch' || Date.now() - heldAt < 1500) return; keyUnder(e).then((k) => { if (k) ofAyah(k); }).catch(() => {}); });
+}
 function onClick(e) {
-  const b = e.target.closest('button, .qr-page, .qr-ar, .qr-en [data-key]'); if (!b) return; const d = b.dataset;
-  if (d.tab) { const m = d.tab; if (st.mode === 'home') { homeTab = m === 'tr' ? 'tr' : 'read'; b.parentNode.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); return; } if (m === 'tr' ? st.mode === 'word' || st.mode === 'ayah' : st.mode === m) return; open(m); return; }
+  const b = e.target.closest('button, .qr-page, .qr-ar, .qr-en [data-key], .qr-wd'); if (!b || Date.now() - heldAt < 700) return; const d = b.dataset;
+  if (d.tab) { const m = d.tab; if (m === 'tr' ? st.mode === 'word' || st.mode === 'ayah' : st.mode === m) return; open(m); return; }
   if (d.surah) { go(`${d.surah}:1`); return; } if (d.at) { go(d.at, Number(d.page)); return; }
   if (d.list) { const el = b.closest('.qr-list, .qr-sheet'); b.parentNode.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); el.querySelector('.qr-find').value = ''; el.querySelector('.qr-find').hidden = d.list === 'j'; el.querySelector('.qr-rows').innerHTML = d.list === 'j' ? juzOf() : rowsOf(); return; }
   if (d.times) { setTimes(Number(d.times)); return; } if (d.whole) { const p = Number(d.whole); if (R.times && R.page === p) setTimes(0); else wholePage(p); return; } if (d.pause) { R.pause = d.pause === '1'; save(); paintPlay(); return; }
@@ -236,7 +323,7 @@ function onClick(e) {
   if (b.classList.contains('qr-a')) { if (d.key === st.key && T) toggle(); else play(d.key); return; }
   if (b.classList.contains('qr-page')) { if (Date.now() - dragged < 350) return; keyAt(b, e).then((k) => { if (k) play(k); }).catch(() => {}); return; }
   if (b.classList.contains('qr-ar')) { const r = b.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * 100; const u = [...b.querySelectorAll('u')].find((q) => x >= parseFloat(q.style.left) && x <= parseFloat(q.style.left) + parseFloat(q.style.width)); if (u) play(u.dataset.key); return; } if (d.key) { play(d.key); return; }
-  const act = { listen: () => { const k = st.key; open(homeTab); play(k); }, open: () => open(homeTab), all: allSurahs, goto: toPage, next: () => step(1), prev: () => step(-1), toggle, again: () => show(), repeat: () => { const el = D.openSheet('Repeat', controls('sheet')); wire(el); paintPlay(); } }[d.do]; act?.();
+  const act = { listen: () => { const k = st.key; open(homeTab); play(k); }, open: () => open(homeTab), all: allSurahs, goto: toPage, next: () => step(1), prev: () => step(-1), toggle, again: () => show(), ayah: () => ofAyah(st.key), heart: heartSheet, size: sizeSheet, mark: () => { const m = markHere(); if (m) setMark(m.key, m.page, false); else here_().then(([k, p]) => setMark(k, p, true)); }, repeat: () => { const el = D.openSheet('Repeat', controls('sheet')); wire(el); paintPlay(); } }[d.do]; act?.();
 }
 function wire(el) { // a sheet of ours
   if (el._qr) return; el._qr = true; el.addEventListener('click', (e) => { if (e.target.closest('.qr-sheet, .qr-ctl')) onClick(e); }); el.addEventListener('input', onInput); el.addEventListener('change', onChange);
@@ -298,17 +385,17 @@ function at(changed) { // where the recitation is, on the page
   const p = pageNow(); if (changed && T && cur >= T.length - 2 && S < 114) times(S + 1).catch(() => {}); if (changed) { told(); save(); marks(); gold(); paintPlay(); } if (st.mode !== 'home' && D.here() && follow && (changed || p !== pageWas) && !visible(p)) turnTo(p); else if (follow && p !== st.page && (!D.here() || st.mode === 'home' || visible(p))) { st.page = p; } pageWas = p;
   if (Date.now() - barAt > 110 && T?.[cur]) { barAt = Date.now(); const [a, b] = T[cur]; const k = Math.max(0, Math.min(1, (au.currentTime * 1000 - a) / (b - a))); document.querySelectorAll('.qr-bar i').forEach((i) => { i.style.transform = `scaleX(${k.toFixed(3)})`; }); }
 }
-function words2() { const s = sur(st.key); if (yours && on) return 'Your turn'; if (R.times && (R.page || R.s === s.n)) { const many = R.page ? `Page ${shown(R.page)}, ` : R.from === R.to ? '' : `Ayah ${R.from} to ${R.to}, `; return R.times === 99 ? `${many}${many ? 'time' : 'Time'} ${turns}` : `${many}${many ? 'time' : 'Time'} ${turns} of ${R.times}`; } return `Page ${shown(pageNow())}`; }
+function words2() { const s = sur(st.key); if (yours && on) return 'Your turn'; if (R.times && (R.page || R.s === s.n)) { const many = R.page ? `Page ${shown(R.page)}, ` : R.from === R.to ? '' : `Ayah ${R.from} to ${R.to}, `; return R.times === 99 ? `${many}${many ? 'time' : 'Time'} ${turns}` : `${many}${many ? 'time' : 'Time'} ${turns} of ${R.times}`; } const k = sets().size && !small.matches ? whole() : 0; return `Page ${shown(pageNow())}${k ? `, ${share(k)} memorized` : ''}`; }
 function paintPlay() {
   if (!I) return; const s = sur(st.key); if (st.mode !== 'home') for (const el of document.querySelectorAll(`${small.matches ? '#qr-title, ' : ''}.qr-name b`)) if (el.textContent !== s.name) el.textContent = s.name; for (const el of document.querySelectorAll('.qr-pp')) { const k = on ? 'stop' : 'play'; if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = on ? STOP : PLAY; el.setAttribute('aria-label', on ? 'Pause' : 'Play'); } } for (const el of document.querySelectorAll('.qr-a')) { const m = el.querySelector('em'); const k = on && el.dataset.key === st.key ? 'stop' : 'play'; if (m.dataset.k !== k) { m.dataset.k = k; m.innerHTML = k === 'stop' ? STOP : PLAY; } }
-  for (const el of document.querySelectorAll('.qr-w1')) { const t = el.closest('.qr-ctl') || (small.matches && !el.closest('.qr-mini')) ? `Ayah ${num(st.key)}` : nameOf(st.key); if (el.textContent !== t) el.textContent = t; } for (const el of document.querySelectorAll('.qr-w2')) { const t = words2(); if (el.textContent !== t) el.textContent = t; }
-  for (const c of document.querySelectorAll('.qr-ctl')) { c.querySelectorAll('[data-times]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.times) === R.times))); c.querySelectorAll('[data-pause]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.pause === '1') === R.pause))); const wh = c.querySelector('.qr-whole'); const ch = chips(); if (wh._h !== ch) { wh._h = ch; wh.innerHTML = ch; } const same = R.times && !R.page && R.s === s.n; const f = c.querySelector('[data-r="from"]'); const t = c.querySelector('[data-r="to"]'); if (f.options.length !== s.ayahs) { const [x, y] = pickers(); f.innerHTML = x; t.innerHTML = y; } else if (document.activeElement !== f && document.activeElement !== t) { f.value = String(same ? R.from : num(st.key)); t.value = String(same ? R.to : num(st.key)); } }
+  for (const el of document.querySelectorAll('.qr-w1')) { const t = el.closest('.qr-ctl') || el.closest('.qr-side') ? `Ayah ${num(st.key)}` : nameOf(st.key); if (el.textContent !== t) el.textContent = t; } for (const el of document.querySelectorAll('.qr-w2')) { const t = words2(); if (el.textContent !== t) el.textContent = t; }
+  for (const c of document.querySelectorAll('.qr-ctl')) { c.querySelectorAll('[data-times]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.times) === R.times))); c.querySelectorAll('[data-pause]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.pause === '1') === R.pause))); const wh = c.querySelector('.qr-whole'); if (!wh) continue; const ch = chips(); if (wh._h !== ch) { wh._h = ch; wh.innerHTML = ch; } const same = R.times && !R.page && R.s === s.n; const f = c.querySelector('[data-r="from"]'); const t = c.querySelector('[data-r="to"]'); if (f.options.length !== s.ayahs) { const [x, y] = pickers(); f.innerHTML = x; t.innerHTML = y; } else if (document.activeElement !== f && document.activeElement !== t) { f.value = String(same ? R.from : num(st.key)); t.value = String(same ? R.to : num(st.key)); } }
   for (const b of document.querySelectorAll('.qr-rep')) b.setAttribute('aria-pressed', String(R.times > 0)); paintMini();
 }
 // while it is read on another page of The Lair: one small line to stop it or come back
 // on a phone the line with play and Repeat lies over the page, outside what moves
-function dock() { let d = $('qr-dock'); const want = small.matches && I && D.here() && st.mode !== 'home'; if (!want) { d?.remove(); return; } if (d) return; const t = document.createElement('template'); t.innerHTML = pill(); d = t.content.firstElementChild; d.id = 'qr-dock'; d.classList.add('qr-dock'); d.addEventListener('click', onClick); document.body.append(d); paintPlay(); }
-function paintMini() { dock(); const away = on && !D.here(); let m = $('qr-mini'); if (!away) { m?.remove(); return; } if (m) return; m = document.createElement('div'); m.id = 'qr-mini'; m.className = 'qr-pill qr-mini rm-g'; m.innerHTML = `<button type="button" class="qr-pp" aria-label="Pause">${STOP}</button><button type="button" class="qr-mid"><b class="qr-w1"></b><span class="qr-w2"></span></button>`; document.body.append(m); m.firstChild.addEventListener('click', hold); m.lastChild.addEventListener('click', () => D.openView('quran')); paintPlay(); }
+function dock() { let d = $('qr-dock'); const want = small.matches && I && ((D.here() && st.mode !== 'home') || on); document.body.classList.toggle('qr-line', !!want); if (!want) { d?.remove(); return; } d?.classList.toggle('away', !D.here()); if (d) return; const t = document.createElement('template'); t.innerHTML = pill(); d = t.content.firstElementChild; d.id = 'qr-dock'; d.classList.add('qr-dock'); d.classList.toggle('away', !D.here()); d.addEventListener('click', (e) => { if (!D.here() && !e.target.closest('.qr-pp')) { e.stopPropagation(); D.openView('quran'); return; } onClick(e); }); document.body.append(d); paintPlay(); }
+function paintMini() { dock(); const away = on && !D.here() && !small.matches; let m = $('qr-mini'); if (!away) { m?.remove(); return; } if (m) return; m = document.createElement('div'); m.id = 'qr-mini'; m.className = 'qr-pill qr-mini rm-g'; m.innerHTML = `<button type="button" class="qr-pp" aria-label="Pause">${STOP}</button><button type="button" class="qr-mid"><b class="qr-w1"></b><span class="qr-w2"></span></button>`; document.body.append(m); m.firstChild.addEventListener('click', hold); m.lastChild.addEventListener('click', () => D.openView('quran')); paintPlay(); }
 let setUp = false; let mine = false;
 function told() { // the lock screen
   const m = navigator.mediaSession; if (!m || typeof MediaMetadata === 'undefined') return; if (!on) { if (setUp) m.playbackState = 'paused'; return; }
@@ -319,16 +406,21 @@ export function quiet() { if (on && !mine) hold(); } // something else starts to
 export const sounding = () => on;
 
 // ---------- the start ----------
+let dressed = null;
 export function init(d) {
-  D = d; document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="/css/quran.css?v=2">');
+  D = d; document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="/css/quran.css?v=3">'); const ln = document.head.lastElementChild; dressed = Promise.race([new Promise((ok) => { ln.onload = ok; ln.onerror = ok; }), new Promise((ok) => setTimeout(ok, 2500))]);
+  $('qr-up').insertAdjacentHTML('afterend', '<div id="qr-tools" hidden></div>'); $('qr-tools').addEventListener('click', onClick); holds($('qr-body'));
+  new MutationObserver(() => { if (!I || !D.here() || st.mode === 'home' && !$('qr-body').firstElementChild) return; $('qr-body').querySelectorAll('img[data-pic]').forEach((im) => im.removeAttribute('src')); fill($('qr-body')); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-light'] });
   const B = $('qr-body'); B.addEventListener('click', onClick); B.addEventListener('input', onInput); B.addEventListener('change', onChange); $('qr-up').addEventListener('click', () => open('home'));
   B.addEventListener('wheel', (e) => { const r = e.target.closest('.qr-cards'); if (!r || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; const was = r.scrollLeft; r.scrollLeft += e.deltaY; if (r.scrollLeft !== was) e.preventDefault(); }, { passive: false });
   addEventListener('keydown', (e) => { if (!D.here() || e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || document.querySelector('#sheet.active')) return; if (st.mode === 'home') return; if (e.key === 'ArrowLeft' || e.key === 'PageDown' && st.mode === 'read') { e.preventDefault(); step(1); } else if (e.key === 'ArrowRight' || e.key === 'PageUp' && st.mode === 'read') { e.preventDefault(); step(-1); } else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); toggle(); } else if (e.key === 'Escape') open('home'); });
   let wasSmall = small.matches; let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (!D.here() || !I) return; const turnOver = wasSmall !== small.matches; wasSmall = small.matches; if (turnOver) { $('qr-body').innerHTML = ''; draw(); } else if (st.mode === 'read') { const was = two; if (!small.matches && fits() !== was) { $('qr-body').innerHTML = ''; draw(); } } else if (st.mode === 'word') layAll(); else if (st.mode === 'home') sayHome(); }, 160); });
   document.addEventListener('play', (e) => { if (e.target.tagName === 'VIDEO' && !e.target.muted) quiet(); }, true);
 }
+// before it is opened: what the device already has is read, and the page somebody is on, so that it is there at once
+export async function ready() { try { await load(); } catch { return; } page(st.page).catch(() => {}); pic(st.page).then(() => ahead(st.page)).catch(() => {}); }
 export async function show() {
-  const B = $('qr-body'); if (!I) B.innerHTML = '<div class="qr-wait" aria-busy="true"></div>'; try { await load(); } catch (e) { document.body.dataset.qr = 'home'; B.innerHTML = `<div class="qr-off"><p>${esc(e?.message || 'The PC is not answering right now.')}</p><button type="button" class="btn" data-do="again">Try again</button></div>`; return; } if (!D.here()) return;
+  const B = $('qr-body'); if (!I) B.innerHTML = '<div class="qr-wait" aria-busy="true"></div>'; try { await load(); await dressed; sized(); } catch (e) { document.body.dataset.qr = 'home'; B.innerHTML = `<div class="qr-off"><p>${esc(e?.message || 'The PC is not answering right now.')}</p><button type="button" class="btn" data-do="again">Try again</button></div>`; return; } if (!D.here()) return;
   if (!B.querySelector('.qr-home, .qr-read, .qr-one, .qr-words, .qr-ayahs')) { st.mode = 'home'; homeTab = store.get().tab && store.get().tab !== 'read' ? 'tr' : 'read'; } draw();
 }
-export function leave() { $('qr-dock')?.remove(); if (st.mode === 'home') $('qr-body').innerHTML = ''; setTimeout(paintMini, 0); }
+export function leave() { if (st.mode === 'home') $('qr-body').innerHTML = ''; setTimeout(paintMini, 0); }
