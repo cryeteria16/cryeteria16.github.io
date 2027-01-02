@@ -7,6 +7,7 @@
 // who: 'owner' for the owner's things only; area: one of photos/movies/music/chat/files (or a list: any of them);
 // mouse: true for things only a computer has (not told to phones).
 const NEWS = [
+  { id: 'quran', date: '2027-01-02', title: 'The Quran', text: 'The 15-line mushaf with the recitation of Abdul Rahman Al-Majid. Tap an ayah to hear it, repeat it with time to recite it back, and read the meaning under every word.', go: 'quran' },
   { id: 'yt-lists', date: '2027-01-02', area: 'music', title: 'Playlists by their link', text: 'Paste a playlist’s link into Download and pick Audibles: it becomes a playlist of the same name, in the same order. Paste it again later and only the new songs are fetched.', go: 'music' },
   { id: 'yt-search', date: '2027-01-02', area: 'movies', title: 'Search like on YouTube', text: 'Download is a wide page now: suggestions while you type, as many results as you scroll, and the arrow on each one downloads it. Tap a picture to watch first.', go: 'videos' },
   { id: 'one-download', date: '2027-01-02', area: 'movies', title: 'One Download for everything', text: 'The arrow at the top right of every page: paste a link or search, then tap Audibles or Watchables and it starts. A song is recognised and offered as a song first. Music is called Audibles now.', go: 'videos' },

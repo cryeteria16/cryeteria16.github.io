@@ -3,7 +3,7 @@
 //   TUNNEL_URL: the home PC itself (Vault files, videos, music). Only when the PC is on.
 import { passkeySupported, registerPasskey, loginWithPasskey } from './passkey.js?v=1';
 import { carryOn } from './carry.js?v=1';
-import * as LK from './looks.js?v=11'; // how Horizon's pages are laid out (31 Dec 2026)
+import * as LK from './looks.js?v=12'; // how Horizon's pages are laid out (31 Dec 2026)
 
 const EDGE = "https://api.ibadhasan.com";
 const TUNNEL_URL = "https://vault.ibadhasan.com";
@@ -510,7 +510,7 @@ async function checkWho() {
 }
 
 // ================= navigation =================
-const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'music', 'search', 'clip', 'study', 'mail', 'live', 'webcam', 'filmcam', 'games', 'control', 'arriving', 'pc', 'comms', ...BOOK_VIEWS];
+const VIEWS = ['home', 'photos', 'vault', 'videos', 'radar', 'music', 'search', 'clip', 'quran', 'study', 'mail', 'live', 'webcam', 'filmcam', 'games', 'control', 'arriving', 'pc', 'comms', ...BOOK_VIEWS];
 const onOpen = {}; // view -> run once when first shown
 let current = 'home';
 // ---- pages in windows, and two pages side by side (js/windows.js, 22 Dec 2026) ----
@@ -547,7 +547,7 @@ const runCmd = ([name, ...a]) => { try { return CMDS[name]?.(...a); } catch { /*
 function whenVideos(fn, t0 = Date.now()) { if (videos) fn(); else if (Date.now() - t0 < 15000) setTimeout(() => whenVideos(fn, t0), 150); }
 // what is open here, so it can go on somewhere else
 const whereNow = () => (current === 'videos' && playing && !$('video-card').hidden ? ['play', playing.path] : current === 'videos' && videoShow ? ['show', videoShow] : null);
-function hushMe() { document.querySelectorAll('video').forEach((v) => { if (!v.paused && !v.muted && !v.closest('.vr-screen, .vr-yt')) v.pause(); }); if (music && mcState?.playing && !mcState.away) music.resume(); }
+function hushMe() { document.querySelectorAll('video').forEach((v) => { if (!v.paused && !v.muted && !v.closest('.vr-screen, .vr-yt')) v.pause(); }); if (music && mcState?.playing && !mcState.away) music.resume(); quranMod?.quiet(); }
 if (FRAMED) window.__lair = {
   cmd: runCmd, back: () => goBack(), vis: setShown, hush: hushMe, where: whereNow, music: () => music, musicOn: () => !!(music && mcState?.playing), leaveVoice: () => { if (commsMod?.inVoice()) commsMod.leaveVoice(); },
   busy: () => (uploading ? 'Files are still being sent from here. Closing stops them.' : vdl.active || vdl.queue.length ? 'A video is still downloading here. Closing stops it; it can carry on later from where it was.' : commsMod?.inVoice() ? 'You are sitting in the Lounge here. Closing leaves it.' : ''),
@@ -599,6 +599,7 @@ function openView(target, opt = {}) {
   if (!VIEWS.includes(target) || !viewAllowed(target)) target = 'home';
   if (current === 'reader' && target !== 'reader') booksMod?.leave(); // keep the place in the book
   if (current === 'study' && target !== 'study') studyReady?.then((m) => m.leave()).catch(() => {}); // a paper under way stops keeping the screen on
+  if (current === 'quran' && target !== 'quran') quranReady?.then((m) => m.leave()).catch(() => {}); // the recitation goes on, as a song does
   if (current === 'mail' && target !== 'mail') mailReady?.then((m) => m.leave()).catch(() => {}); // what is being written is kept
   if (target !== 'vault') peekShut(); // the iPad's third column: its sound does not go on elsewhere
   if (current === 'pad' && target !== 'pad') padReady?.then((m) => m.leave()).catch(() => {}); // the line to the PC closes
@@ -632,6 +633,7 @@ function openView(target, opt = {}) {
   alongMod?.paint();
   if (target === 'clip') loadClip().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Send. Check your connection.', 'error'));
   if (target === 'study') loadStudy().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Study. Check your connection.', 'error'));
+  if (target === 'quran') loadQuran().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open the Quran. Check your connection.', 'error'));
   if (target === 'live') loadLive().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Go live. Check your connection.', 'error'));
   if (target === 'webcam') loadWebcam().then((m) => { if (current === target) m.show(); }).catch(() => showToast('Could not open Webcam. Check your connection.', 'error'));
   if (target === 'filmcam') loadFilmcam().then((m) => { if (current === target) m.show(from !== target); }).catch(() => showToast('Could not open the Film camera. Check your connection.', 'error'));
@@ -699,7 +701,7 @@ const grow = (() => {
 // A fixed map (js/map.js, 1 Jan 2027; Horizon only): the pages sit in one order, left to right, and a change that is not
 // an opening from Home moves sideways by it. Without the file, or if it throws, pages arrive as before.
 let mapMod = null;
-if (document.documentElement.hasAttribute('data-glass')) import('./map.js?v=3').then((m) => { mapMod = m; }).catch(() => {});
+if (document.documentElement.hasAttribute('data-glass')) import('./map.js?v=5').then((m) => { mapMod = m; }).catch(() => {});
 // Each page keeps its place: leaving a page notes how far down it was, and coming back within half an hour returns there
 // (until The Lair is closed). Tapping the page's own button again still goes to the top. Nothing is stored or fetched for it.
 const placeY = {};
@@ -929,7 +931,7 @@ function draftSet(k, t) { const all = store.get(DRAFT) || {}; const key = `${who
 window.lairDraft = { get: draftGet, set: draftSet };
 function forgetDevice() {
   try { navigator.serviceWorker?.controller?.postMessage({ forget: 'pics' }); caches.delete('lair-pics-v1'); caches.delete('lair-room-v1'); store.del('lair.room'); store.del('lair.wall'); } catch {} // the kept small pictures (sw.js)
-  for (const k of ['lair.clip', 'lair.along', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars', 'lair.comms', 'lair.docdates', 'lair.music.pass', 'lair.hand', 'lair.mail', 'lair.mail.draft', 'lair.mail.pics', 'lair.mood', 'lair.games', 'lair.games.shelf', 'lair.study', 'lair.study.dates', 'lair.study.run', 'lair.study.used', 'lair.keep', LABS_KEY, WHERE_KEY, DRAFT]) store.del(k);
+  for (const k of ['lair.clip', 'lair.along', 'lair.shelf', 'lair.cal', 'lair.wish', 'lair.books', 'lair.search.recent', 'lair.drives', 'lair.cars', 'lair.comms', 'lair.docdates', 'lair.music.pass', 'lair.hand', 'lair.mail', 'lair.mail.draft', 'lair.mail.pics', 'lair.mood', 'lair.games', 'lair.games.shelf', 'lair.study', 'lair.study.dates', 'lair.study.run', 'lair.study.used', 'lair.keep', 'lair.quran', LABS_KEY, WHERE_KEY, DRAFT]) store.del(k);
   try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('lair.music.last') || k.startsWith('lair.videoList') || k.startsWith('lair.gal.first'))) localStorage.removeItem(k); } } catch {}
 }
 function signedOut(message = '') {
@@ -3571,7 +3573,7 @@ function openWall() {
   const look = () => { tick = 0; const y = window.scrollY; const on = (current === 'videos' && !videoShow) || (small.matches && !selecting && !document.body.classList.contains('m-picking') && !['reader', 'board'].includes(current) && !document.body.classList.contains('h-editing')); if (!on || y < 160 || y < lastY - 6) document.body.classList.remove('dock-away'); else if (y > lastY + 6 && y < lastY + 200) document.body.classList.add('dock-away'); lastY = y; }; // a jump (a page going back to its place) is not a scroll down
   window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(look); }, { passive: true });
 }
-const NEWS_JS = './news.js?v=117';
+const NEWS_JS = './news.js?v=119';
 // New in Watchables, in the same popup (19 Dec 2026
 // ). The device keeps a short code for every show episode and film it has
 // been told about, per person (lair.news.vids:<who>, kept through Lock: codes only, no names); what the PC lists beyond
@@ -4950,7 +4952,7 @@ async function tvList() {
 }
 
 // ================= Music (its own file, js/music.js, loaded the first time it is opened) =================
-const MUSIC_JS = './music.js?v=41';
+const MUSIC_JS = './music.js?v=43';
 let music = null; let musicReady = null;
 function initMusic() {
   if (musicReady) return musicReady; // already started from Home's Resume music
@@ -5016,7 +5018,7 @@ async function sendFile(file, dir) {
   return u.path || ''; // where the PC put it (its name can differ from the file's)
 }
 // ================= Books (their own file, js/books.js, loaded the first time Books is opened) =================
-const BOOKS_JS = './books.js?v=20';
+const BOOKS_JS = './books.js?v=22';
 // Books, Games, Study, Clipboard and the Film camera keep places and notes on the device as well: somebody else signed in here
 // has their own, never the owner's
 const mineKey = (k) => (isPerson() ? `${k}@${who.username}` : k);
@@ -5193,6 +5195,15 @@ function loadGames() {
   gamesReady.catch(() => { gamesReady = null; });
   return gamesReady;
 }
+// The Quran (2 Jan 2027): the mushaf, its recitation and its translation, for everybody in The Lair; js/quran.js
+const QURAN_JS = './quran.js?v=1';
+let quranReady = null; let quranMod = null;
+function loadQuran() {
+  quranReady ||= import(QURAN_JS).then((m) => { m.init({ esc, api, postJSON, fetchWithAuth, PC: TUNNEL_URL, showToast, openSheet, closeSheet, openView, hush: () => hushMe(), isGuest, here: () => current === 'quran', glass: () => !!LK.on, sub: (on) => LK.on && LK.RM.sub('quran', on), room: (k) => { if (LK.on) LK.RM.quran(k); } }); quranMod = m; return m; });
+  quranReady.catch(() => { quranReady = null; });
+  return quranReady;
+}
+window.addEventListener('lair-music', (e) => { if (e.detail?.playing && !e.detail.away) quranMod?.quiet(); });
 // Study (24 Dec 2026): a path through each course, assignments, labs and exams, owner only; js/study.js, loaded the first time it is opened
 const STUDY_JS = './study.js?v=8';
 let studyReady = null;
@@ -5224,7 +5235,7 @@ if (!FRAMED) navigator.serviceWorker?.addEventListener('message', (e) => { if (t
 if (!FRAMED) setTimeout(() => { try { if (localStorage.getItem('lair.push') && session.get() && !isPerson()) import('./notify.js?v=2').then((m) => m.refresh(edge)).catch(() => {}); } catch { /* private mode */ } }, 9000);
 
 // ================= Search everything (its own file, js/search.js, loaded the first time Search is opened) =================
-const SEARCH_JS = './search.js?v=44';
+const SEARCH_JS = './search.js?v=46';
 // Search in a window of its own (Classic on a computer): films, photos, songs and the full-screen things it finds open in
 // The Lair behind it, not inside the small window, which goes down to the taskbar with its results still in it
 if (!FRAMED) {
@@ -5296,7 +5307,7 @@ const STUDY_KEEP = [new URL(STUDY_JS, import.meta.url).href, '/css/study.css?v=5
 if ('serviceWorker' in navigator && !FRAMED) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
     const mine = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'));
-    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(CLIP_JS, import.meta.url).href, new URL(ALONG_JS, import.meta.url).href, '/css/clip.css?v=2', ...(keepMay() ? [new URL(KEEP_JS, import.meta.url).href, '/css/keep.css?v=2'] : []), new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL('./side.js?v=1', import.meta.url).href, new URL('./wall.js?v=5', import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=5', import.meta.url).href, '/css/shelf.css?v=4', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MAIL_JS, import.meta.url).href, '/css/mail.css?v=2', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=3']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
+    if (reg.active) reg.active.postMessage({ keep: [location.pathname, ...(window.__lookFiles || []), new URL(MUSIC_JS, import.meta.url).href, new URL(MOUSE_JS, import.meta.url).href, new URL(CLIP_JS, import.meta.url).href, new URL(ALONG_JS, import.meta.url).href, '/css/clip.css?v=2', ...(keepMay() ? [new URL(KEEP_JS, import.meta.url).href, '/css/keep.css?v=2'] : []), new URL(BOOKS_JS, import.meta.url).href, new URL(SEARCH_JS, import.meta.url).href, new URL(QURAN_JS, import.meta.url).href, '/css/quran.css?v=1', new URL(GALLERY_JS, import.meta.url).href, new URL(WIDGETS_JS, import.meta.url).href, new URL('./side.js?v=1', import.meta.url).href, new URL('./wall.js?v=5', import.meta.url).href, new URL(COMMS_JS, import.meta.url).href, new URL(CONTROL_JS, import.meta.url).href, new URL(PC_JS, import.meta.url).href, new URL(STANDBY_JS, import.meta.url).href, new URL(NEWS_JS, import.meta.url).href, new URL(WINDOWS_JS, import.meta.url).href, new URL(PLACES_JS, import.meta.url).href, new URL('./music-shelf.js?v=5', import.meta.url).href, '/css/shelf.css?v=4', ...(isPerson() ? [] : [...STUDY_KEEP, new URL(MAIL_JS, import.meta.url).href, '/css/mail.css?v=2', new URL(GAMES_JS, import.meta.url).href, '/css/games.css?v=3']), '/fonts/ibad-hand.woff2?v=2', ...mine] });
   }).catch(() => {});
 }
 

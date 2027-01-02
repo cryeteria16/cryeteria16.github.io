@@ -156,6 +156,7 @@ function places() {
     { label: 'Go live', words: 'go live broadcast stream streaming camera cameras film event family watch link director', icon: 'camera', go: 'live', ok: may('camera') },
     { label: 'Mail', words: 'mail email e-mail emails inbox post letters write send addresses address alias junk spam', icon: 'mail', go: 'mail', ok: may('mail') },
     { label: 'Games', words: 'games game play gameboy game boy color advance gba gbc nes nintendo super snes sega mega drive genesis dos cartridge emulator arcade saves controller', icon: 'pad', go: 'games', ok: may('games') },
+    { label: 'Quran', words: 'quran koran mushaf surah ayah juz recitation translation abdul rahman al majid islam', icon: 'quran', go: 'quran', ok: true },
     { label: 'Study', words: 'study courses course university college engineering assignments exams labs formula sheet revision heat transfer', icon: 'cap', go: 'study', ok: may('study') },
     { label: 'From Google', words: 'google photos drive takeout export import bring home account gallery vault', icon: 'pc', run: () => { try { sessionStorage.setItem('lair.ct.more', '1'); } catch { /* private mode */ } L.openView('control'); }, ok: !p },
     { label: 'Electricity and low power at night', words: 'electricity power cost price dirhams aed watts kwh dewa bill low power night saver energy', icon: 'bulb', run: () => { try { sessionStorage.setItem('lair.ct.more', '1'); } catch { /* private mode */ } L.openView('control'); }, ok: !p },

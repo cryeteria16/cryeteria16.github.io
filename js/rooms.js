@@ -18,7 +18,7 @@ if (on && glass() !== 50) setGlass(glass(), false);
 
 // ---------- the menu ----------
 const PLACES = [['home', 'Home', '<path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/>'], ['videos', 'Watchables', '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M8 5v14M16 5v14M3.5 12h17M3.5 8.5H8M3.5 15.5H8M16 8.5h4.5M16 15.5h4.5"/>', 'need-movies'],
-  ['music', 'Audibles', '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>', 'need-music'], ['books', 'Books', '<path d="M12 6.5C10 5 7 4.6 3.5 5v13c3.5-.4 6.5 0 8.5 1.5 2-1.5 5-1.9 8.5-1.5V5c-3.5-.4-6.5 0-8.5 1.5zM12 6.5v13"/>', 'need-books'],
+  ['music', 'Audibles', '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>', 'need-music'], ['quran', 'Quran', '<path d="M12 5.5C10 4 7 3.7 3.5 4v9.5c3.5-.3 6.5 0 8.5 1.5 2-1.5 5-1.8 8.5-1.5V4c-3.5-.3-6.5 0-8.5 1.5zM12 5.5V15M7 20.5l10-4M17 20.5l-10-4"/>'], ['books', 'Books', '<path d="M12 6.5C10 5 7 4.6 3.5 5v13c3.5-.4 6.5 0 8.5 1.5 2-1.5 5-1.9 8.5-1.5V5c-3.5-.4-6.5 0-8.5 1.5zM12 6.5v13"/>', 'need-books'],
   ['photos', 'Gallery', '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m4 16 5-5 6 6 2-2 3 3"/>', 'need-photos'], ['vault', 'Vault', '<path d="M3.5 7.5a2 2 0 0 1 2-2H9l2 2.5h7.5a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>'], ['control', 'Control room', '<path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>', 'need-control']];
 let nav = null; let clock = null;
 function menu() {
@@ -66,9 +66,9 @@ if (on) {
 export function init(deps) {
   D = deps; if (!on) return;
   // the pages without a look of their own stand in the same frame: this line, this pill, the menu (css/rooms.css, @O)
-  for (const v of ['comms', 'mail', 'study', 'clip', 'filmcam', 'webcam', 'live', 'games', 'pc', 'arriving', 'radar', 'search']) {
+  for (const v of ['quran', 'comms', 'mail', 'study', 'clip', 'filmcam', 'webcam', 'live', 'games', 'pc', 'arriving', 'radar', 'search']) {
     const sec = document.getElementById(`view-${v}`); const h = sec?.querySelector('.page-head'); if (!h) continue;
-    sec.classList.add('lk', 'rm-o'); h.classList.add('lk-head'); if (!h.querySelector('.head-actions')) h.append(make('<div class="head-actions"></div>'));
+    sec.classList.add('lk'); if (v !== 'quran') sec.classList.add('rm-o'); h.classList.add('lk-head'); if (!h.querySelector('.head-actions')) h.append(make('<div class="head-actions"></div>'));
   }
   for (const h of document.querySelectorAll('.lk > .lk-head')) {
     const acts = h.querySelector('.head-actions'); const more = acts.querySelector('.lk-more, #ml-more'); if (more) acts.append(more); acts.classList.add('rm-acts');
@@ -162,6 +162,10 @@ async function roomGet() {
 }
 export async function room(view) { // the page named stands in the photograph
   if (!on) return; try { roomBusy ||= roomGet(); const u = await roomBusy; roomBusy = null; const kind = u && u === wallUrl ? 'wall' : 'room'; const at = kind === 'wall' && innerHeight > innerWidth ? '36% 50%' : '50% 50%'; back(view, u ? { url: u, kind, at } : null); if (view === 'settings') { want['settings'] = u ? { url: u, kind, at, key: `room|${u}` } : null; paint(); } } catch { roomBusy = null; }
+}
+// The Quran stands in the wallpaper too: clear behind its opening, only its colours behind the pages
+export async function quran(kind) {
+  if (!on) return; let u = ''; try { u = await roomGet(); } catch { /* its own colour then */ } back('quran', u ? (kind === 'wall' ? { url: u, kind: u === wallUrl ? 'wall' : 'room', at: innerHeight > innerWidth ? '36% 50%' : '50% 78%' } : { url: u, kind: 'blur' }) : { hue: 34, kind: 'blur' });
 }
 async function roomSet(u) { roomUrl = ''; await caches.open(ROOM).then((c) => c.delete('/_room')).catch(() => {}); put('lair.room', JSON.stringify(u ? { u } : { none: 1 })); await room(document.body.dataset.roomPage || 'vault'); }
 // A picture from this device: made no larger than a screen needs and kept here only, never sent anywhere

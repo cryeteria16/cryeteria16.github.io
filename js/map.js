@@ -16,7 +16,7 @@
 
 // The order. First the dock's four, then Home's apps in their first order, the PC's pages, Search, and last Phone
 // backup and Settings (the dock's last button). It is fixed here and does not follow Edit Home.
-export const ORDER = ['home', 'vault', 'photos', 'videos', 'music', 'comms', 'mail', 'books', 'study', 'clip', 'live', 'webcam', 'filmcam', 'games', 'pc', 'control', 'arriving', 'radar', 'search', 'backup', 'settings'];
+export const ORDER = ['home', 'vault', 'photos', 'videos', 'music', 'quran', 'comms', 'mail', 'books', 'study', 'clip', 'live', 'webcam', 'filmcam', 'games', 'pc', 'control', 'arriving', 'radar', 'search', 'backup', 'settings'];
 const SAME = { reader: 'books' }; // an open book sits where Books is: opening it is depth, not a step sideways
 const place = (v) => ORDER.indexOf(SAME[v] || v);
 

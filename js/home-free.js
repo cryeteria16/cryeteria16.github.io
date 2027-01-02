@@ -4,13 +4,13 @@
 //           screen and its size. A computer and a phone have one each, kept on this device. Nothing kept = the standard one.
 //   depth   the sky is found once per wallpaper (cut below) and the rest of the picture is laid over the time.
 // Classic, the people the owner let in, and "The earlier Home" (lair.hf.off) keep the Home from before.
-import * as RM from './rooms.js?v=4';
+import * as RM from './rooms.js?v=6';
 const $ = (id) => document.getElementById(id); const B = document.body; const root = document.documentElement;
 const make = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const ic = (n) => `<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n)); const buzz = (k) => window.lairHaptic?.(k);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const APPS = { photos: ['Gallery', 'photos'], music: ['Audibles', 'music'], books: ['Books', 'book'], comms: ['Chat', 'chat', 'cm-badge'], mail: ['Mail', 'mail', 'ml-badge'], videos: ['Watchables', 'film'], vault: ['Vault', 'folder'], control: ['Control room', 'pc'],
+const APPS = { photos: ['Gallery', 'photos'], music: ['Audibles', 'music'], quran: ['Quran', 'quran'], books: ['Books', 'book'], comms: ['Chat', 'chat', 'cm-badge'], mail: ['Mail', 'mail', 'ml-badge'], videos: ['Watchables', 'film'], vault: ['Vault', 'folder'], control: ['Control room', 'pc'],
   study: ['Study', 'cap'], clip: ['Send', 'send'], camera: ['Camera', 'camera'], games: ['Games', 'pad'], pc: ['My Computer', 'drive'], arriving: ['Arriving', 'cloudup'], radar: ['Visitors', 'radar'], search: ['Search', 'search'], settings: ['Settings', 'settings'], keep: ['Keep', 'plus'] };
 const PARTS = { clock: 'Time', date: 'Date and weather', song: 'Song' };
 const BASE = { clock: [268, 86], date: [18, 17], song: [84, 72], app: [76, 58] };      // how large at size 1: computer, phone
