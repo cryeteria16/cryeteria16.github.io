@@ -7,15 +7,15 @@ import { size } from './transfers.js?v=6';
 let C; let bound = false; let timer = null; let data = null; let busy = false; let asked = 0;
 const FAST = 2500; const SLOW = 10_000;
 const FROM = { torrent: 'qBittorrent', save: 'From a link', phone: 'iPhone on the cable', upload: 'Sent to The Lair', backup: 'Phone backup', share: 'Incoming', steam: 'Steam' };
-const WORK = { iphone: 'Making a copy for the iPhone', copy: 'Copying into the Vault', subs: 'Writing subtitles', subsen: 'Translating subtitles', incoming: 'Sorting into the Gallery' };
-const clock = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Dubai' });
+export const WORK = { iphone: 'Making a copy for the iPhone', copy: 'Copying into the Vault', subs: 'Writing subtitles', subsen: 'Translating subtitles', incoming: 'Sorting into the Gallery' };
+export const clock = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Dubai' });
 const speed = (b) => (b >= 1e7 ? `${Math.round(b / 1e6)} MB/s` : b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB/s` : b >= 1e3 ? `${Math.round(b / 1e3)} KB/s` : '');
 const late = (s) => s > 20 * 3600; // further off than the clock can say
 function wait(s) { const m = Math.max(1, Math.ceil(s / 60)); if (m < 60) return `${m} min`; const h = Math.floor(m / 60); return h < 48 ? `${h} h${m % 60 && h < 10 ? ` ${m % 60} min` : ''}` : `${Math.round(h / 24)} days`; }
 const WORD = { waiting: 'Next', held: 'Waits', paused: 'Paused', stalled: 'Stuck', checking: 'Checking', trouble: 'Look', moving: 'On its way' };
 
 // what stands on a row: [the big word, the small one under it, the line under the name]
-function words(i) {
+export function words(i) {
   const pct = i.pct === null ? null : Math.floor(i.pct);
   const big = i.state === 'moving' && i.eta !== null ? (late(i.eta) ? wait(i.eta) : clock(Date.now() + i.eta * 1000)) : i.state === 'moving' && pct !== null ? `${pct}%` : i.state === 'moving' && i.done ? size(i.done) : WORD[i.state] || '';
   const small = i.state === 'moving' && i.eta !== null ? (late(i.eta) ? 'left' : `in ${wait(i.eta)}`) : '';

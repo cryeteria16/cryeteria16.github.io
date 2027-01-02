@@ -8,6 +8,7 @@
 // mouse: true for things only a computer has (not told to phones).
 const NEWS = [
   { id: 'quran-offline', date: '2027-01-02', title: 'The Quran without internet', text: 'Save offline puts every page, both translations and all 114 recitations on this device, 1.5 GB. What is marked without a connection is sent later.', go: 'quran' },
+  { id: 'control-one', date: '2027-01-02', who: 'owner', title: 'Control room on one screen', text: 'On a computer, and on an iPad held sideways, everything stands in three panes: how the PC is, what you can do, what is on its way. Each monitor has a brightness of its own.', go: 'control' },
   { id: 'quran-marks', date: '2027-01-02', title: 'Quran: bookmarks, size and memorized', text: 'Translation sits next to the mushaf, with a slider for the size. Recent pages are kept, bookmarks are seen by everybody here, and ayahs marked as memorized turn green and count up. Hold an ayah for its choices.', go: 'quran' },
   { id: 'quran', date: '2027-01-02', title: 'The Quran', text: 'The 15-line mushaf with the recitation of Abdul Rahman Al-Majid. Tap an ayah to hear it, repeat it with time to recite it back, and read the meaning under every word.', go: 'quran' },
   { id: 'yt-lists', date: '2027-01-02', area: 'music', title: 'Playlists by their link', text: 'Paste a playlist’s link into Download and pick Audibles: it becomes a playlist of the same name, in the same order. Paste it again later and only the new songs are fetched.', go: 'music' },

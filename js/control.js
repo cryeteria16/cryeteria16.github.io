@@ -3,11 +3,11 @@
 // from anywhere: Restart Lair, Restart tunnel, Close a heavy app. No remote restart, sleep or shut down of the PC itself
 // (13 Dec 2026): it cannot be switched back on from outside.
 // It asks the PC again every 15 seconds, only while this page is open and on screen.
-import * as more from './pcmore.js?v=7';
+import * as more from './pcmore.js?v=8';
 import * as care from './pccare.js?v=3';
 import * as power from './pcpower.js?v=2';
-import * as screen from './pcscreen.js?v=5';
-import { sum } from './arriving.js?v=1';
+import * as screen from './pcscreen.js?v=6';
+import { sum } from './arriving.js?v=2';
 
 // Parts that may be missing (1 Jan 2027). Everything above is needed for the Control room to open at all. A part listed
 // here is fetched on its own after the page is up, so one that is not there, does not load or breaks while starting is
@@ -22,6 +22,7 @@ import { sum } from './arriving.js?v=1';
 //   #ct-house-wrap / #ct-house      js/houserow.js alone: the pages this PC keeps and house mode, under the Doctor.
 const PLUGS = [
   './houserow.js?v=2', // the pages this PC keeps, and house mode
+  './console.js?v=2', // the whole page on one screen, on a computer and an iPad held wide
   './updrow.js?v=1', // Take updates: new versions of the PC's side can be held back
 ];
 const plugs = []; // those that started
@@ -29,6 +30,7 @@ const shown = (m) => { try { Promise.resolve(m.show?.()).catch(() => { /* its ow
 const plug = (p) => import(p).then((m) => { m.init(C); plugs.push(m); if (C.current() === 'control') shown(m); }).catch(() => { /* left out */ });
 function plugShow() { for (const m of plugs) shown(m); }
 
+const told = { data: null, asleep: false, seen: '', look: [], mon: null, coming: null }; // the last of each, for a part that started later (C.told)
 const tell = (detail) => window.dispatchEvent(new CustomEvent('lair-ct', { detail })); // Horizon's big words at the top (js/looks.js)
 let C; // what lair.js hands over
 let timer = null; let data = null; let bound = false;
@@ -56,8 +58,9 @@ const day = (ms) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', m
 const tunnelOk = (sid) => `$sd = ((sc.exe sdshow Cloudflared) -join '').Trim(); sc.exe sdset Cloudflared ($sd -replace '^D:', 'D:(A;;LCRPWPRC;;;${sid})')`;
 
 export function init(deps) {
-  C = deps;
+  C = deps; C.told = told;
   if (bound) return; bound = true;
+  window.addEventListener('lair-ct', (e) => { const x = e.detail; if (x.data) told.asleep = false; if (x.asleep) told.data = null; for (const k of Object.keys(told)) if (k in x) told[k] = x[k]; });
   C.$('ct-refresh').addEventListener('click', () => load(true));
   C.$('ct-lair').addEventListener('click', restartLair);
   C.$('ct-tunnel').addEventListener('click', restartTunnel);
@@ -69,7 +72,7 @@ export function init(deps) {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && C.current() === 'control') { load(); loadComing(); more.show(); care.show(); power.show(); screen.show(); plugShow(); } });
 }
 export function show() {
-  try { if (sessionStorage.getItem('lair.ct.more')) { sessionStorage.removeItem('lair.ct.more'); C.$('ct-fold').open = true; } } catch { /* private mode */ } // Search › Electricity and the like are in there
+  try { const want = sessionStorage.getItem('lair.ct.more'); if (want) { sessionStorage.removeItem('lair.ct.more'); C.$('ct-fold').open = true; C.$('view-control').dataset.part = want; } } catch { /* private mode */ } // Search › Electricity and the like are in there
   tell({ open: true }); foldWatch(); paintFromHelper(); load(); loadComing(); more.show(); care.show(); power.show(); screen.show(); plugShow(); }
 
 // More (27 Dec 2026): the parts needed now and then are folded away. What needs a look is still said, on the line under
@@ -100,9 +103,9 @@ async function loadComing() {
   if (C.current() !== 'control') return;
   const line = C.$('ct-arr'); let on = false;
   try {
-    const d = await C.api('/api/arriving'); on = d.items.some((i) => i.state !== 'paused'); line.hidden = !on;
+    const d = await C.api('/api/arriving'); tell({ coming: d }); on = d.items.some((i) => i.state !== 'paused'); line.hidden = !on;
     if (on) { const s = sum(d); C.$('ct-arr-big').textContent = s.big; C.$('ct-arr-sub').textContent = s.small || 'See what it is'; }
-  } catch { line.hidden = true; } // PC asleep, or not updated yet
+  } catch { line.hidden = true; tell({ coming: null }); } // PC asleep, or not updated yet
   finally { if (C.current() === 'control' && document.visibilityState === 'visible') xTimer = setTimeout(loadComing, on ? COMING_MS : REFRESH_MS); }
 }
 
@@ -150,7 +153,7 @@ function paint() {
   const g = [gauge('CPU', `${d.cpu ?? '--'}%`, Number(d.cpu) || 0, 'In use right now'),
     gauge('Memory', `${Math.round(pct(memUsed, d.memory.total))}%`, pct(memUsed, d.memory.total), `${C.fmtBytes(memUsed)} of ${C.fmtBytes(d.memory.total)}`)];
   if (d.gpu) g.push(gauge('Graphics', d.gpu.temp != null ? `${Math.round(d.gpu.temp)}°C` : `${d.gpu.load ?? '--'}%`, Number(d.gpu.load) || 0, `${d.gpu.load ?? '--'}% busy · ${C.fmtBytes(d.gpu.memUsed || 0)} / ${C.fmtBytes(d.gpu.memTotal || 0)}`, d.gpu.temp >= 83 ? 'hot' : ''));
-  for (const k of d.disks) g.push(gauge(`Free on ${k.id}${k.name ? ` (${k.name})` : ''}`, C.fmtBytes(k.free), pct(k.size - k.free, k.size), `${Math.round(pct(k.size - k.free, k.size))}% full of ${C.fmtBytes(k.size)}`));
+  for (const k of d.disks) g.push(gauge(`Free on ${k.id}${k.name ? ` (${k.name})` : ''}`, C.fmtBytes(k.free), pct(k.size - k.free, k.size), `${Math.round(pct(k.size - k.free, k.size))}% full of ${C.fmtBytes(k.size)}`, 'ct-disk'));
   C.$('ct-gauges').innerHTML = g.join('');
 
   const t = d.tunnel; const lr = t.lastRestart;

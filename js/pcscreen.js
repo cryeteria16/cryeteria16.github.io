@@ -23,6 +23,18 @@ function named() {
   const l = list().slice().sort((a, b) => a.left - b.left); const two = l.length === 2 && l[0].left !== l[1].left;
   return l.map((m, i) => ({ ...m, name: two ? ['Left monitor', 'Right monitor'][i] : m.main ? 'Main monitor' : l.length === 2 ? 'Second monitor' : `Monitor ${i + 1}` }));
 }
+// For the Control room on one screen (js/console.js): each monitor with a name, a switch and a brightness of its own. With
+// one monitor, or a PC that does not tell them apart, both go through the monitor as a whole.
+export const all = () => (!d ? [] : list().length ? named() : [{ id: 0, name: 'Monitor', left: 0, on: d.on && d.seen !== false, bright: d.bright, seen: d.seen }]);
+export const anyOn = () => !!d && lit();
+export const both = () => power(!lit());
+export const flip = (which, on) => (which ? one(which, on) : power(on));
+const due = new Map(); let dimming = false;
+export async function dim(which, v) { // one at a time, always ending on the last place of each slider
+  due.set(which, v); if (dimming) return; dimming = true;
+  while (due.size) { const [w, n] = due.entries().next().value; due.delete(w); try { const r = await C.postJSON('/api/monitor', w ? { which: w, bright: n } : { bright: n }); if (!due.size) d = r; } catch (e) { C.showToast(e.message, 'error'); } }
+  dimming = false; paint();
+}
 function later() { clearTimeout(again); again = setTimeout(show, 4000); } // a waking monitor needs a moment before it says so
 async function one(which, on) {
   if (busy) { paint(); return; } busy = true; const m = named().find((x) => x.id === which); m && (d.list.find((x) => x.id === which).on = on); paint();

@@ -94,6 +94,25 @@ if (on) {
 }
 
 // ---------- Control room ----------
+// Whether all is well, in words: [the big line, the small one, is something wrong]. s: { data, asleep, seen, look }, as told
+// by js/control.js ('lair-ct'). Also for the Control room on one screen in both looks (js/console.js).
+const zone = (ms, o) => new Date(ms).toLocaleString('en-GB', { ...o, timeZone: 'Asia/Dubai' });
+export function ctWords(s, bytes, under = 'Under More, further down', again = 'Restart it with the button below') {
+  if (s.asleep) return ['Your PC is asleep', s.seen ? `Last seen ${s.seen}` : 'Everything here comes back when it is on', false];
+  const d = s.data; if (!d) return ['\u00a0', 'Asking your PC…', false];
+  const l = []; // what is not as it should be, worst first
+  if (d.tunnel.state !== 'Running') l.push(['The tunnel is down', again]);
+  for (const x of d.heal?.now || []) if (x.id !== 'tunnel' || d.tunnel.state === 'Running') l.push([x.title, x.text]);
+  if (d.gpu?.temp >= 85) l.push(['The PC is hot', `${Math.round(d.gpu.temp)} degrees`]);
+  for (const k of d.disks) if (k.size && k.free / k.size < 0.1) l.push([`${k.name || k.id} is nearly full`, `${bytes(k.free)} left`]);
+  if (d.shutdowns?.count && Date.now() - d.shutdowns.last < 2 * 864e5) l.push(['The PC went off by itself', zone(d.shutdowns.last, { weekday: 'long', hour: '2-digit', minute: '2-digit' })]);
+  for (const n of s.look) if (n !== 'the tunnel') l.push([`${n} needs a look`, under]);
+  if (l.length) return l.length === 1 ? [...l[0], true] : [`${l.length} things need a look`, l.map((x) => x[0]).join(' · '), true];
+  const m = d.heal?.mended?.[0]; if (m && Date.now() - m.at < 864e5) return ['All is well', m.text, false]; // mended by itself in the last day
+  const b = d.lastBackup?.at; const w = b ? day(b) : ''; const backed = !b ? '' : w === 'today' ? `Backed up at ${zone(b, { hour: '2-digit', minute: '2-digit' })}` : `Backed up ${w === 'yesterday' ? w : `on ${w}`}`;
+  return ['All is well', [backed, d.gpu?.temp != null ? `${Math.round(d.gpu.temp)} degrees` : '', d.updatesWaiting ? 'Windows waits for a restart' : ''].filter(Boolean).join(' · '), false];
+}
+
 // In big words whether all is well, what is on the PC's screens right now, and the buttons used most. The numbers and the
 // rest of the page stay under it.
 if (on) {
@@ -109,26 +128,9 @@ if (on) {
   const eye = new MutationObserver(same); for (const x of [scr, $('ct-mon')]) eye.observe(x, { attributes: true, attributeFilter: ['hidden', 'aria-pressed'] }); same();
 
   const S = { data: null, asleep: false, seen: '', look: [], mon: null, shots: null }; let timer = 0; let asking = false;
-  const zone = (ms, o) => new Date(ms).toLocaleString('en-GB', { ...o, timeZone: 'Asia/Dubai' });
-  const backed = (ms) => { const w = day(ms); return w === 'today' ? `Backed up at ${zone(ms, { hour: '2-digit', minute: '2-digit' })}` : `Backed up ${w === 'yesterday' ? w : `on ${w}`}`; };
-  function wrong(d) { // what is not as it should be, worst first: [big words, small words]
-    const l = [];
-    if (d.tunnel.state !== 'Running') l.push(['The tunnel is down', 'Restart it with the button below']);
-    for (const x of d.heal?.now || []) if (x.id !== 'tunnel' || d.tunnel.state === 'Running') l.push([x.title, x.text]);
-    if (d.gpu?.temp >= 85) l.push(['The PC is hot', `${Math.round(d.gpu.temp)} degrees`]);
-    for (const k of d.disks) if (k.size && k.free / k.size < 0.1) l.push([`${k.name || k.id} is nearly full`, `${D.fmtBytes(k.free)} left`]);
-    if (d.shutdowns?.count && Date.now() - d.shutdowns.last < 2 * 864e5) l.push(['The PC went off by itself', zone(d.shutdowns.last, { weekday: 'long', hour: '2-digit', minute: '2-digit' })]);
-    for (const n of S.look) if (n !== 'the tunnel') l.push([`${n} needs a look`, 'Under More, further down']);
-    return l;
-  }
   function say() {
-    const h = $('lk-say'); const p = $('lk-sub'); const put = (a, b) => { if (h.textContent !== a) h.textContent = a; if (p.textContent !== b) p.textContent = b; };
-    face.classList.toggle('off', S.asleep); if (S.asleep) return put('Your PC is asleep', S.seen ? `Last seen ${S.seen}` : 'Everything here comes back when it is on');
-    const d = S.data; if (!d) return put('\u00a0', 'Asking your PC…');
-    const l = wrong(d); face.classList.toggle('bad', l.length > 0); if (l.length === 1) return put(...l[0]);
-    if (l.length) return put(`${l.length} things need a look`, l.map((x) => x[0]).join(' · '));
-    const m = d.heal?.mended?.[0]; if (m && Date.now() - m.at < 864e5) return put('All is well', m.text); // mended by itself in the last day
-    put('All is well', [d.lastBackup?.at ? backed(d.lastBackup.at) : '', d.gpu?.temp != null ? `${Math.round(d.gpu.temp)} degrees` : '', d.updatesWaiting ? 'Windows waits for a restart' : ''].filter(Boolean).join(' · '));
+    const h = $('lk-say'); const p = $('lk-sub'); const [a, b, bad] = ctWords(S, D.fmtBytes);
+    face.classList.toggle('off', S.asleep); face.classList.toggle('bad', bad); if (h.textContent !== a) h.textContent = a; if (p.textContent !== b) p.textContent = b;
   }
   function screens() {
     const box = $('lk-scr'); const s = S.shots; const ms = S.mon?.list || []; if (!s || S.asleep) { box.hidden = true; return; }
@@ -142,9 +144,9 @@ if (on) {
       el.querySelector('em').textContent = off ? '' : s.locked ? 'Locked' : ''; el.querySelector('b').textContent = name; el.querySelector('small').textContent = off ? ' · off' : typeof br === 'number' ? ` · ${br}% bright` : ''; el.setAttribute('aria-label', `${name} screen${off ? ', off' : ''}`);
     });
   }
-  // the pictures: again every 15 seconds (30 on a phone), only while this page is open and on screen
+  // the pictures: again every 15 seconds (30 on a phone), only while this page is open and on screen. On one screen js/console.js shows them
   async function look() {
-    clearTimeout(timer); if (asking || D.view?.() !== 'control' || document.hidden) return; asking = true; let next = small.matches ? 30_000 : 15_000;
+    clearTimeout(timer); if (asking || D.view?.() !== 'control' || document.hidden || sec.classList.contains('cs-on')) return; asking = true; let next = small.matches ? 30_000 : 15_000;
     try { S.shots = await D.api('/api/monitor/shots'); screens(); } catch (e) { if (e.status === 404) next = 0; if (e.offline || e.status >= 500) { S.shots = null; screens(); } }
     asking = false; if (next && D.view() === 'control') timer = setTimeout(look, next);
   }
